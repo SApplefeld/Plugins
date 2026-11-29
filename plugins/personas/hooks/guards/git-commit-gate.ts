@@ -22,8 +22,35 @@
 //     that one git call and nothing else (isLone states the reading). A
 //     substitution on a lone command leaves it lone, its word refused below as
 //     one the shell rewrites. A wrapper ahead of git, such as env, xargs or sudo, makes
-//     git's word other than the first, so the command is compound;
-//   on the lone command, the git-grammar refusals below.
+//     git's word other than the first, so the command is compound. A command
+//     whose one git call, found at any depth, leads it with its output handled
+//     counts as lone: piped through tail, head or grep, or sent to a file,
+//     where the file form may then take an echo of the exit code and, after
+//     the echo, a read back of that file (handledEnd states the closed form).
+//     It runs that one git step and filters or files its output. A redirect
+//     target is /dev/null or a relative path of letters, digits, dots, dashes
+//     and underscores in segments split by /, opening with no dash, with no
+//     segment of two dots or more, none that is .git with any closing dots,
+//     and none that is a Windows device name (targetPath states the rule).
+//     The target is read as spelled, so a working directory inside a .git
+//     folder, at the Git Bash root or under /dev, where a relative target
+//     such as dev/sda names a device, or a link or junction on the path, is
+//     not seen. A handled command is still refused where a redirect target is
+//     spelled as one of the git call's own words, and where merged-pr-push,
+//     asked through its own pushCall, finds a push in the git call alone and
+//     reads the whole command otherwise, or reads a push in a command
+//     holding a line continuation or a CRLF line ending (gateReason states
+//     the comparison). The handled form is off on the PowerShell tool, so a
+//     PowerShell call holding one is compound. The lone form reads a PowerShell call by bash
+//     rules, and its residual is the shapes PowerShell reads otherwise, among
+//     them a backslash escape, a backslash line continuation, a \$ or a
+//     subexpression inside double quotes, the typographic quotes U+2018 to
+//     U+201F, an unquoted comma, which PowerShell reads as an array whose
+//     elements each reach git as its own word, a quoted span followed
+//     directly by more text, which reaches git as two words, and a
+//     single-dash word holding a period, which PowerShell splits there;
+//   on the lone command, the git-grammar refusals below, over the call's own
+//     words, which end where its handling begins.
 // The git-grammar refusals deny:
 //   a blanket git add, git stage being the same command: -A, --all, -u,
 //     --update or --no-ignore-removal (git's other name for --all), alone, in
@@ -144,8 +171,9 @@
 // The lone rule costs false refusals, by design, since a shape the lexer could
 // misread fails closed rather than open. Any chain, pipeline, wrapper,
 // redirect or heredoc beside a git add, commit or push refuses, cd sub && git
-// commit included: run each git step as its own call, and write git -C sub in
-// place of the cd. A heredoc whose body is not data, one fed to a shell or an
+// commit included, outside the handled-output form handledEnd states: run
+// each git step as its own call, and write git -C sub in place of the cd. A
+// heredoc whose body is not data, one fed to a shell or an
 // interpreter, consumed by a loop or xargs, unquoted, on an intro line
 // carrying an excluded construct, in a call that also introduces an
 // unquoted heredoc, or in a call holding any text before its intro or after
@@ -168,8 +196,8 @@
 // text to bash and to the lexer alike, so the body runs on to the next line
 // that is the delimiter alone. Where no such line follows, the body has no
 // terminator and test 6 refuses it, a false refusal and never a leak: spell
-// the terminator alone on its line. A git with no
-// subcommand word inside a compound command refuses as compound too,
+// the terminator alone on its line. A git with no subcommand word inside a
+// compound command off the handled-output form refuses as compound too,
 // git --version && node -v included, and so does a bare git word standing as
 // an operand, as in which git, since the lexer reads it as a git call with no
 // subcommand word. Where every git word a compound command holds reads as an
@@ -239,6 +267,7 @@ import {
   maskExact, maskQuoted, memoized, nestedPayloads, offendingDelimiter, readUnderContinuations, resolveTarget, segment, spliceContinuations,
   tokens, type DelimiterFault, type LexHost, type VerdictMemo,
 } from "./readonly-agent";
+import { pushCall } from "./merged-pr-push";
 
 // A half-open range of command indexes, the lexer's own span shape.
 type Span = { from: number; to: number };
@@ -865,9 +894,285 @@ const COMPOUND_MARK = /[;|&(){}<>`\r\n]/;
 // command's first word, in any spelling commandPositions accepts (\git, a path
 // prefix, .exe).
 function isLone(masked: string, first: GitCall): boolean {
-  if (first.depth !== 0 || COMPOUND_MARK.test(masked.trim())) return false;
+  if (COMPOUND_MARK.test(masked.trim())) return false;
+  return leadsCommand(masked, first, /\s/);
+}
+
+// What the text before a handled call's git word may not hold: a blank, a
+// COMPOUND_MARK, a $, a quote, or a control character, the quote mask and the
+// substitution sentinel among them. The handled form reads no mark before the
+// git word, so this test alone keeps a command glued in front of it, as in
+// ls;git push | tail -3, out of the form, while \git, a path prefix and .exe
+// still lead.
+const HANDLED_LEAD_REFUSED = new RegExp(`[\\s$'"\\x00-\\x1f]|${COMPOUND_MARK.source}`);
+
+// True where `first` is a top-level call whose git word is the command's
+// first word: the text from the command's first non-blank character to the
+// end of the git word holds nothing `refused` matches.
+function leadsCommand(masked: string, first: GitCall, refused: RegExp): boolean {
+  if (first.depth !== 0) return false;
   const lead = masked.length - masked.trimStart().length;
-  return !/\s/.test(masked.slice(lead, first.at));
+  return !refused.test(masked.slice(lead, first.at));
+}
+
+// The filters a handled git call's output may pass through or be read back
+// by, each spelled bare and lowercase. Each reads its input or a named file
+// and writes only to its own output.
+const HANDLED_FILTERS = new Set(["tail", "head", "grep"]);
+
+// A redirect target's spelling the handled form reads: a relative path of
+// letters, digits, dots, dashes and underscores, in segments split by single
+// slashes, opening with no dash.
+const TARGET_PATH = /^(?!-)[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
+// A target segment that names a Windows device, with or without an
+// extension. Some Windows versions open such a name as the device in any
+// folder, so the form refuses it in any segment.
+const TARGET_DEVICE = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/i;
+
+// An echo word: $? and ASCII letters, digits and _ = : . / -, bare, or the
+// same with blanks inside one pair of double quotes.
+const ECHO_WORD = /^(?:[A-Za-z0-9_=:./-]|\$\?)+$|^"(?:[A-Za-z0-9 \t_=:./-]|\$\?)*"$/;
+
+// A word the lexer would read as a git call's name.
+const GIT_NAME = /^(?:.*\/)?git(?:\.(?:exe|cmd|bat|ps1))?$/i;
+
+// The characters that end a word in the handled tail, and the ones the tail
+// refuses wherever they stand outside quotes.
+const TAIL_BREAK = " \t\n;|&<>";
+const TAIL_REFUSED = "(){}`#\r";
+
+// One piece of the text after a handled git call: a word, as its range in the
+// command; a pipe; a separator, ; or a line break; or a redirect, with the
+// descriptors it sends (1 standard output, 2 standard error) and its
+// target's range, or no target for 2>&1.
+type Piece = { kind: "word"; from: number; to: number } | { kind: "pipe" } | { kind: "sep" }
+  | { kind: "redirect"; fds: number; target: { from: number; to: number } | null };
+
+// The end of the word that opens at `from` in the masked text, or -1 where the
+// word holds a character the tail refuses: one of TAIL_REFUSED, a control
+// character other than a quoted span's mask, the substitution sentinel, or a
+// backslash escaping a blank, a break, a refused character, a $ or nothing.
+function tailWordEnd(masked: string, from: number, to: number): number {
+  let j = from;
+  while (j < to && !TAIL_BREAK.includes(masked[j])) {
+    const c = masked[j];
+    if (TAIL_REFUSED.includes(c) || c === "\x02" || (c < " " && c !== "\x00" && c !== "\t")) return -1;
+    if (c === "\\") {
+      const next = masked[j + 1];
+      if (j + 1 >= to || TAIL_BREAK.includes(next) || TAIL_REFUSED.includes(next) || next === "$" || next < " ") return -1;
+      j += 2;
+      continue;
+    }
+    j++;
+  }
+  return j;
+}
+
+// The pieces of the masked text over [from, to), or null where any of it is
+// off the handled grammar's alphabet: a character the tail refuses, &&, ||, |&,
+// a lone &, <, >|, >&, &>>, a descriptor other than a lone 2 before a redirect,
+// a 2> other than 2>&1, 2> or 2>>, or a redirect with no target.
+function tailPieces(masked: string, from: number, to: number): Piece[] | null {
+  const pieces: Piece[] = [];
+  // True where index `k` lies inside the tail and holds one of `set`.
+  const charIn = (set: string, k: number): boolean => k < to && set.includes(masked[k]);
+  // The target word after a redirect operator ending at `at`, blanks allowed
+  // before it, or null where none stands there or it is a descriptor number.
+  const targetAt = (at: number): { from: number; to: number } | null => {
+    let k = at;
+    while (k < to && (masked[k] === " " || masked[k] === "\t")) k++;
+    const e = tailWordEnd(masked, k, to);
+    if (e <= k || (/^[0-9]+$/.test(masked.slice(k, e)) && charIn("<>&", e))) return null;
+    return { from: k, to: e };
+  };
+  // A redirect whose operator ends at `opEnd`, sending `fds`.
+  const redirect = (opEnd: number, fds: number): number => {
+    if (charIn("&|(<>", opEnd)) return -1;
+    const target = targetAt(opEnd);
+    if (target === null) return -1;
+    pieces.push({ kind: "redirect", fds, target });
+    return target.to;
+  };
+  let i = from;
+  while (i < to) {
+    const c = masked[i];
+    if (c === " " || c === "\t") { i++; continue; }
+    if (c === "\n" || c === ";") { pieces.push({ kind: "sep" }); i++; continue; }
+    if (c === "|") {
+      if (masked[i + 1] === "|" || masked[i + 1] === "&") return null;
+      pieces.push({ kind: "pipe" });
+      i++;
+      continue;
+    }
+    if (c === "&") {
+      if (masked[i + 1] !== ">" || masked[i + 2] === ">") return null;
+      i = redirect(i + 2, 3);
+    } else if (c === ">") {
+      i = masked[i + 1] === ">" ? redirect(i + 2, 1) : redirect(i + 1, 1);
+    } else if (c === "<") {
+      return null;
+    } else {
+      const e = tailWordEnd(masked, i, to);
+      if (e < 0) return null;
+      const word = masked.slice(i, e);
+      if (/^[0-9]+$/.test(word) && charIn("<>&", e)) {
+        if (word !== "2" || masked[e] !== ">") return null;
+        if (masked.startsWith(">&1", e) && (e + 3 >= to || " \t\n;|>".includes(masked[e + 3]))) {
+          pieces.push({ kind: "redirect", fds: 2, target: null });
+          i = e + 3;
+        } else {
+          i = masked[e + 1] === ">" ? redirect(e + 2, 2) : redirect(e + 1, 2);
+        }
+      } else {
+        pieces.push({ kind: "word", from: i, to: e });
+        i = e;
+      }
+    }
+    if (i < 0) return null;
+  }
+  return pieces;
+}
+
+// True where a word reaches its command as the text written: no substitution,
+// no $ or backtick outside single quotes, every quote closed, and the masked
+// copy agreeing with the reading here on which characters are quoted, so the
+// word is read as the mask read it.
+function literalWord(raw: string, mask: string): boolean {
+  if (mask.includes("\x02")) return false;
+  let q = "";
+  for (let k = 0; k < raw.length; k++) {
+    const ch = raw[k];
+    if (q !== "") {
+      if (ch === q) { if (mask[k] !== ch) return false; q = ""; continue; }
+      if (mask[k] !== "\x00") return false;
+      if (q === '"' && (ch === "$" || ch === "`")) return false;
+      if (q === '"' && ch === "\\") { k++; if (mask[k] !== "\x00") return false; }
+      continue;
+    }
+    if (mask[k] !== ch || ch === "$" || ch === "`" || ch < " ") return false;
+    if (ch === "'" || ch === '"') q = ch;
+    else if (ch === "\\") { k++; if (mask[k] !== raw[k]) return false; }
+  }
+  return q === "";
+}
+
+// A redirect target's path as the shell opens it, or null where the gate does
+// not read it as a file the git step's output may go to. The target is bare,
+// or wrapped whole in one pair of quotes, with the masked copy reading the
+// same quotes. Inside them it is /dev/null, or a relative path TARGET_PATH
+// reads, so it holds no colon, no backslash, no blank, no expansion and no
+// quote, and opens with no slash and no dash. No segment of that path is two
+// dots or more, which climbs out of the checkout; .git in any letter case
+// with any closing dots, since a write there can plant a hook or rewrite a
+// ref; or a name TARGET_DEVICE reads, since Windows opens it as a device.
+function targetPath(raw: string, mask: string): string | null {
+  const wrapped = raw.length >= 2 && (raw[0] === '"' || raw[0] === "'") && raw[raw.length - 1] === raw[0];
+  const inner = wrapped ? raw.slice(1, -1) : raw;
+  if (mask !== (wrapped ? raw[0] + "\x00".repeat(inner.length) + raw[0] : raw)) return null;
+  if (inner === "/dev/null") return inner;
+  if (!TARGET_PATH.test(inner)) return null;
+  const refused = (s: string) => /^\.{2,}$/.test(s) || /^\.git\.*$/i.test(s) || TARGET_DEVICE.test(s);
+  return inner.split("/").some(refused) ? null : inner;
+}
+
+// Where the command is one git call with its output handled, the index at
+// which the call's own words end and the path of each redirect target, as the
+// shell opens it; null where it is not. The command fits where `first`, the
+// only git call found at any depth that the gate governs or whose verb it
+// cannot know, leads it with nothing HANDLED_LEAD_REFUSED matches before its
+// git word, the masked text, trimmed, holds no #, the call's
+// words end at a mark no backslash escapes, and the text after them is one
+// of:
+//   piped: an optional 2>&1, then one stage or more, each | and a filter of
+//     HANDLED_FILTERS with literal words and no redirect;
+//   to a file or to the caller: one or two redirects with nothing between
+//     them, each >, >>, 2>, 2>> or &> with a target targetPath reads, or
+//     2>&1, which stands only beside a redirect with a target, the two
+//     sending different descriptors;
+// then, only after the to-a-file form whose redirects send standard output to
+// a file, since only there does $? report on the git step rather than on a
+// filter, one echo after ; or a line break, its words ECHO_WORD and none a git
+// name; then, after the echo alone, one read back after ; or a line break, a filter of
+// HANDLED_FILTERS with literal words whose last word is the standard-output
+// target spelled as the redirect spells it. Nothing else follows. A
+// descriptor digit directly before a redirect, the 2 of 2>&1, is part of the
+// redirect, so the call's words end before it.
+function handledEnd(cmd: string, masked: string, first: GitCall): { end: number; targets: string[] } | null {
+  if (!leadsCommand(masked, first, HANDLED_LEAD_REFUSED)) return null;
+  const to = masked.trimEnd().length;
+  if (masked.slice(0, to).includes("#")) return null;
+  let mark = first.at;
+  while (mark < to && !COMPOUND_MARK.test(masked[mark])) mark++;
+  if (mark >= to) return null;
+  let escapes = 0;
+  while (masked[mark - 1 - escapes] === "\\") escapes++;
+  if (escapes % 2 === 1) return null;
+  let end = mark;
+  let d = mark;
+  while (d > first.at && /[0-9]/.test(masked[d - 1])) d--;
+  if (d < mark && /\s/.test(masked[d - 1]) && "<>&".includes(masked[mark])) {
+    if (masked.slice(d, mark) !== "2" || masked[mark] !== ">") return null;
+    end = d;
+  }
+  const pieces = tailPieces(masked, end, to);
+  if (pieces === null) return null;
+  const raw = (w: { from: number; to: number }) => cmd.slice(w.from, w.to);
+  const literal = (w: { from: number; to: number }) => literalWord(raw(w), masked.slice(w.from, w.to));
+  let p = 0;
+  // A filter and its literal words, from piece p, or null where p opens no
+  // filter or a word after it is not literal.
+  const filter = (): Extract<Piece, { kind: "word" }>[] | null => {
+    const name = pieces[p];
+    if (name?.kind !== "word" || !HANDLED_FILTERS.has(raw(name))) return null;
+    const words = [name];
+    for (p++; pieces[p]?.kind === "word"; p++) {
+      const w = pieces[p] as Extract<Piece, { kind: "word" }>;
+      if (!literal(w)) return null;
+      words.push(w);
+    }
+    return words;
+  };
+  let stdout: { from: number; to: number } | null = null;
+  const targets: string[] = [];
+  const lead = pieces[0];
+  if (lead?.kind === "redirect" && lead.target === null && pieces[1]?.kind === "pipe") p = 1;
+  if (pieces[p]?.kind === "pipe") {
+    while (pieces[p]?.kind === "pipe") {
+      p++;
+      if (filter() === null) return null;
+    }
+  } else {
+    const redirects: Extract<Piece, { kind: "redirect" }>[] = [];
+    while (redirects.length < 2 && pieces[p]?.kind === "redirect") redirects.push(pieces[p++] as Extract<Piece, { kind: "redirect" }>);
+    if (redirects.length === 0 || redirects.every((r) => r.target === null)) return null;
+    if (redirects.length === 2 && (redirects[0].fds & redirects[1].fds) !== 0) return null;
+    for (const r of redirects) {
+      if (r.target === null) continue;
+      const target = targetPath(raw(r.target), masked.slice(r.target.from, r.target.to));
+      if (target === null) return null;
+      targets.push(target);
+      if ((r.fds & 1) !== 0) stdout = r.target;
+    }
+  }
+  if (pieces[p]?.kind === "sep") {
+    if (stdout === null) return null;
+    p++;
+    const echo = pieces[p];
+    if (echo?.kind !== "word" || raw(echo) !== "echo") return null;
+    let words = 0;
+    for (p++; pieces[p]?.kind === "word"; p++, words++) {
+      const w = pieces[p] as Extract<Piece, { kind: "word" }>;
+      if (!ECHO_WORD.test(raw(w)) || masked.slice(w.from, w.to).includes("\x02") || GIT_NAME.test(raw(w))) return null;
+    }
+    if (words === 0) return null;
+    if (pieces[p]?.kind === "sep") {
+      p++;
+      const read = filter();
+      if (read === null || read.length < 2 || raw(read[read.length - 1]) !== raw(stdout)) return null;
+    }
+  }
+  return p === pieces.length ? { end, targets } : null;
 }
 
 // The refusal a lone git call's own words earn, or null. A call of unknown
@@ -897,8 +1202,13 @@ async function loneReason(call: GitCall, cwd: string | null, host: () => Promise
 // refused naming the fault's text before any git call is judged. A command running no git add,
 // stage, commit or push, and no git call of unknown verb, passes. One running any is
 // refused by the two chain rules over every named verb it runs, then as
-// compound unless it is one lone plain git command, which then takes its own
-// words' refusal. So a git with no verb word passes only as the lone command.
+// compound unless it is one lone plain git command, or, on the Bash tool, its
+// one git call with its output handled as handledEnd reads it, which takes
+// its own words' refusal, the handled call read over its words alone, with a
+// redirect target spelled as one of those words refused as compound. So a git
+// with no verb word passes alone or, on the Bash tool, as that one call with
+// its output handled, as in git --version 2>&1 | head -1, and is compound
+// anywhere else.
 // A compound command whose every git word reads as an operand, with no word
 // after it or a literal one off a subcommand name's shape, is refused with
 // the advice to quote the word. A compound command whose every git call is a
@@ -908,9 +1218,11 @@ async function loneReason(call: GitCall, cwd: string | null, host: () => Promise
 // `spliceContinuations` takes them, `exact` the reading of comments and
 // heredoc bodies the gate's decide chose for this pass, carried to every
 // depth, and `cmd` arrives with its CRLF pairs normalized once by the gate's
-// decide. A text at any depth past the in-word continuation cap is refused
-// unread. `memo` is the call's, holding each nested text's read.
-async function gateReason(cmd: string, cwd: string | null, powershell: boolean, join: boolean, boundary: number, exact: boolean, host: () => Promise<LexHost>, io: GateIo, memo: VerdictMemo): Promise<string | null> {
+// decide, while `raw` is the command as the hook received it, the text
+// merged-pr-push reads. A text at any depth past the in-word continuation
+// cap is refused unread. `memo` is the call's, holding each nested text's
+// read.
+async function gateReason(cmd: string, raw: string, cwd: string | null, powershell: boolean, join: boolean, boundary: number, exact: boolean, host: () => Promise<LexHost>, io: GateIo, memo: VerdictMemo): Promise<string | null> {
   const subs: Span[] = [];
   const read = maskOf(cmd, subs, join, boundary, exact, !powershell);
   if (read.delimiter !== null) return delimiterRefusal(read.delimiter, io);
@@ -924,8 +1236,47 @@ async function gateReason(cmd: string, cwd: string | null, powershell: boolean, 
   if (runs("commit") && runs("push")) return COMMIT_AND_PUSH;
   const operands = found.every((x) => x.unknown !== null && (x.unknown.why === "absent" || (x.unknown.why === "unread" && x.unknown.literal)));
   if (found.every((x) => x.verb === "commit" && readsStdin(x.args))) return STDIN_MESSAGE;
-  if (!isLone(read.masked, found[0])) return operands ? GIT_OPERAND : COMPOUND;
-  return loneReason(found[0], cwd, host, io);
+  if (isLone(read.masked, found[0])) return loneReason(found[0], cwd, host, io);
+  const handled = found.length === 1 && !powershell ? handledEnd(read.cmd, read.masked, found[0]) : null;
+  if (handled === null) return operands ? GIT_OPERAND : COMPOUND;
+  // A handled command passes only where merged-pr-push, which reads the same
+  // hook command through its own pushCall, judges it no more weakly than the
+  // git call alone. Where pushCall finds a push in the command as the hook holds
+  // it, the command is off the form unless the gate read that text unchanged,
+  // with no line continuation and no CRLF, so the handling's offset is an
+  // offset in it. Then pushCall reads the command again, cut where the
+  // handling begins. Where it finds a push there too, both readings must name
+  // the same -C folders and the same redirecting option, and the whole
+  // reading's operands, split on blanks, must be the cut reading's, or those
+  // followed by one final 2, the descriptor digit of 2>&1 or 2>, which
+  // pushCall keeps. That 2 is tolerated only where the cut reading holds no
+  // word, or two or more, not opening with -: merged-pr-push takes the second
+  // such word as the branch, so beside exactly one it would stand as the
+  // branch and the checkout read would be skipped. So where merged-pr-push
+  // reads a push in the git call alone, no word of the handling, and no later
+  // push word in a quoted operand, moves it.
+  const whole = pushCall(raw);
+  if (whole !== null) {
+    if (read.cmd !== raw) return COMPOUND;
+    const lone = pushCall(raw.slice(0, handled.end));
+    if (lone !== null) {
+      const words = (text: string) => text.split(/\s+/).filter((t) => t !== "");
+      const cut = words(lone.operands);
+      const all = words(whole.operands);
+      const digit = all.length === cut.length + 1 && all[cut.length] === "2";
+      const sameDirs = whole.dirs.length === lone.dirs.length && whole.dirs.every((d, k) => d === lone.dirs[k]);
+      if (whole.redirect !== lone.redirect || !sameDirs) return COMPOUND;
+      if (!cut.every((t, k) => all[k] === t) || !(all.length === cut.length || digit)) return COMPOUND;
+      if (digit && cut.filter((t) => !t.startsWith("-")).length === 1) return COMPOUND;
+    }
+  }
+  // The call read again over its own words alone, which end where its
+  // handling begins. A redirect target spelled as one of those words, such as
+  // the file a git add stages or the file a commit's -F reads, is off the
+  // form, since the shell empties the file before git reads it.
+  const call = gitCallAt(read.cmd.slice(0, handled.end), read.masked.slice(0, handled.end), found[0].at, 0, powershell);
+  if (call === null || call.words.some((w) => handled.targets.includes(w.text))) return COMPOUND;
+  return loneReason(call, cwd, host, io);
 }
 
 // The no-git test the matcher and decide share: a plain scan, in any letter
@@ -963,7 +1314,8 @@ type GateIo = Pick<GitCommitGateDeps, "readFile" | "quote">;
  * compound command, stages or commits by blanket, commits with -a, commits a
  * title off the shape or a message the guard cannot read, holds a word the
  * shell may rewrite in a lone git add, commit or push, or runs a git whose
- * subcommand it cannot know, a git with no subcommand passing only alone,
+ * subcommand it cannot know, a git with no subcommand passing only alone or,
+ * on the Bash tool, with its output handled,
  * with one line naming the shape, what to do instead and the doctrine bullet.
  * Any session's call, keyed on no agent type. A command with no "git" in it
  * matches nothing. The cwd is the session's, trimmed.
@@ -993,7 +1345,7 @@ export function gitCommitGateGuard(deps: GitCommitGateDeps): BeforeGuard {
         const under = (exact: boolean) => readUnderContinuations(
           unix,
           exact,
-          (text, join, boundary) => gateReason(text, cwd, e.tool === "PowerShell", join, boundary, exact, host, deps, memo),
+          (text, join, boundary) => gateReason(text, cmd, cwd, e.tool === "PowerShell", join, boundary, exact, host, deps, memo),
           (r) => r !== null,
           () => CAPPED_CONTINUATIONS,
         );
