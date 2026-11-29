@@ -309,13 +309,13 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - passage: The summary gains a `tree` line for each repository and a `read` line counting the tree files Gemini opened, which `tree-read.txt` lists. The usage log's bytes sent then count those files with the question and the attached files. A consult with code beside a plan is still a consult on the plan and not a code review, and each finding is checked against the repository before anyone acts on it.
 
 ### C033
-- key: Know that the question, the attached files and each named tree go to Google, and that agy receives the session's whole environment; a session whose environment holds a token it would not hand to Google's tool does not run the consult.
-- class: rule
+- key: Know that the question, the attached files and each named tree go to Google, and that agy receives only a fixed list of the session's variables, one fixed setting and `MSYSTEM`.
+- class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:69
-- provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6, Approach paragraph "What leaves the machine"; `consult.sh` starts agy with no environment of its own, so agy inherits the session's.
+- provenance: `docs/archive/claude-kit_consult-env-allowlist_spec_v1.md` section 3 2026-11-29, pull request 1570, item 4.
 - verdict: keep
-- reason: The earlier text said only the question and files leave the machine, which was untrue of the environment agy inherits. What Google's tool does with that environment is outside the kit's sight, so the one control a session holds is not to start it with a token present.
-- passage: The question, the attached files and each named tree go to Google. `agy` also receives the whole environment of the session that starts it, and what Google's tool does with that is outside the kit's sight. So a session whose environment holds a token it would not hand to Google's tool does not run the consult.
+- reason: A session deciding whether it may run the consult reads here what crosses. `consult.sh` starts agy from its list `agy_env_names`, one fixed setting and `MSYSTEM` alone, so a token stays out of agy and no session judges its own environment. The listed values still cross, outside the kit's sight.
+- passage: The question, the attached files and each named tree go to Google. Of the session's variables, `agy` receives only the 23 operating-system and profile variables named in `consult.sh`'s `agy_env_names`. It also receives `AGY_CLI_DISABLE_AUTO_UPDATE=1`, which the script sets, and `MSYSTEM`, which Git Bash adds. So a token in any other variable stays out of `agy`. The listed values cross. The operator's decision of 2026-11-28 accepted every variable crossing before the list. What Google's tool does with the values is outside the kit's sight.
 
 ### C034
 - key: Send a tree only where the machine's operator has released that repository's committed code to the Google account agy signs in with.

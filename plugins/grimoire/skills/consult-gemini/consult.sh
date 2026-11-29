@@ -11,7 +11,13 @@
 # 2 bad arguments or a tree that is refused; 3 unavailable: the system is not Git Bash on Windows, agy is not installed,
 # or agy asked for a Google sign-in. Each exit 3 of a run prints one line that opens `verdict: UNAVAILABLE - `; a check shows a
 # missing agy by its `agy: missing` line.
+# agy receives only the variables named in agy_env_names below, the setting AGY_CLI_DISABLE_AUTO_UPDATE=1, and MSYSTEM,
+# which Git Bash's runtime adds to every process it starts.
 set -u
+
+agy_env_names=(PATH PATHEXT COMSPEC SYSTEMROOT SYSTEMDRIVE WINDIR TEMP TMP USERPROFILE HOMEDRIVE HOMEPATH HOME APPDATA
+	LOCALAPPDATA PROGRAMDATA PROGRAMFILES COMMONPROGRAMFILES USERNAME USERDOMAIN COMPUTERNAME OS PROCESSOR_ARCHITECTURE
+	NUMBER_OF_PROCESSORS)
 
 usage() { echo "usage: consult.sh <low|medium|high> [--tree <repository>@<commit> ...] [file ...] < question, or consult.sh --check" >&2; }
 
@@ -306,9 +312,33 @@ byte_length
 
 listed_before=$(credential_listed)
 
+# Runs in the background job's own subshell, so the script's environment is untouched, and ends in exec, so the job's
+# process id is agy's. Every name bash exports and every name in the script's starting environment is removed by env -u
+# unless it matches a listed name without regard to letter case, as Windows matches names, and is that name's first
+# spelling; PATH is kept under that spelling with the script's own value. The removal never rests on bash's export flags,
+# since a local variable hides an exported one of the same name, and it reaches a name bash cannot hold, such as
+# ProgramFiles(x86). bash's exec adds SHLVL back, so it is removed too. The starting environment is split on its NUL
+# bytes and each entry is cut to its name, so no value is split into lines or written anywhere. Where it cannot be read,
+# agy is not started and the job exits 1.
+start_agy() {
+	local name upper drop=(-u SHLVL) entries=()
+	local -A keep=() seen=([PATH]=1) handled=()
+	for name in "${agy_env_names[@]}"; do keep[$name]=1; done
+	mapfile -d '' entries < "/proc/$$/environ" || exit 1
+	for name in $(compgen -e) "${entries[@]%%=*}"; do
+		[[ -z $name || -n ${handled[$name]:-} ]] && continue
+		handled[$name]=1
+		upper=${name^^}
+		[[ $name == PATH ]] && continue
+		if [[ -n ${keep[$upper]:-} && -z ${seen[$upper]:-} ]]; then seen[$upper]=1; else drop+=(-u "$name"); fi
+	done
+	# env sets the variable after its removals, so the setting holds whatever the caller's environment spells.
+	exec env "${drop[@]}" AGY_CLI_DISABLE_AUTO_UPDATE=1 agy "$@"
+}
+
 # agy runs in the background so a sign-in prompt is caught at once rather than after its 60-second wait.
 # Only a failed sign-in writes these texts to stderr; a healthy run writes nothing there.
-agy --model "gemini-4-neon-$tier" --sandbox --output-format stream-json -p "$question" > events.ndjson 2> stderr.txt &
+start_agy --model "gemini-4-neon-$tier" --sandbox --output-format stream-json -p "$question" > events.ndjson 2> stderr.txt &
 agy_pid=$!
 sign_in_text='authentication required|not authenticated'
 # The wait on agy ends before the caller's Bash call times out: 120 s, the Bash tool's default, for low and medium,

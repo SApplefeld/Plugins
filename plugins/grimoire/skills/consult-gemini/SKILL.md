@@ -66,7 +66,7 @@ To let Gemini read a repository's committed code beside the question, add `--tre
 
 ## What Leaves the Machine
 
-The question, the attached files and each named tree go to Google. `agy` also receives the whole environment of the session that starts it, and what Google's tool does with that is outside the kit's sight. So a session whose environment holds a token it would not hand to Google's tool does not run the consult. Whether the environment holds one is the session's own judgment, from what it knows it was started with, and it never prints its environment to decide.
+The question, the attached files and each named tree go to Google. Of the session's variables, `agy` receives only the 23 operating-system and profile variables named in `consult.sh`'s `agy_env_names`. It also receives `AGY_CLI_DISABLE_AUTO_UPDATE=1`, which the script sets, and `MSYSTEM`, which Git Bash adds. So a token in any other variable stays out of `agy`. The listed values cross. The operator's decision of 2026-11-28 accepted every variable crossing before the list. What Google's tool does with the values is outside the kit's sight.
 
 A tree is sent only where the machine's operator has released that repository's committed code to the Google account `agy` signs in with. A session that does not know of that release asks the person first. Never send a secret, a credential or customer data, whatever the repository. The gate refuses reads it resolves outside the work folder, and the kit's security model names the shapes it misses, so attach every file the question needs or name the tree that holds it.
 
