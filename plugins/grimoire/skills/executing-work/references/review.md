@@ -20,6 +20,20 @@ Part of the executing-work skill: step 3 of the section loop, with the dispatch 
 
    **Every reviewer dispatch carries the standing absence-check clause as the Dispatch Brief states it, each sentence before `Build the control`, the blind lens included.** The clause changes with no section, and a reviewer's clean sweep is the last check there is. The control-building and probe sentences from there on bind a writer alone, since every reviewer runs read-only.
 
+   **Trial: every code lens attaches a patch to each Critical and Major.** Each section round's code lens dispatch carries a `Patches:` line and the clause below, and no other does, finishing reviews included. Before every dispatch, re-dispatches included, the session makes an empty folder under the checkout's `.kit/scratch/patches/`, the line giving its absolute path in forward slashes, since Bash drops an unquoted backslash. Its name is a time stamp and lens, such as `20261127-141003-blind`, with no plan, section or round, since a round number tells the blind lens a Critical preceded. The path before it is the checkout's, alike for every diff there, so line and clause pass the blind test as contract inputs. A Critical or Major closing in neither form is adjudicated as it stands, patch not offered.
+
+   ```
+   For each Critical and Major you report, write one proposed patch to a file of its own in the Patches folder, by its full path, named 1.patch, 2.patch and so on in the order of your findings. Write each file with a quoted heredoc, cat > "<full path>" <<'KIT_PATCH_END', in a Bash call of its own, with nothing after the terminator line, KIT_PATCH_END. One file holds one finding's patch. A patch is one or more edits in this form:
+   === FILE <path from the repository root>
+   --- OLD
+   <the exact text to replace, copied from the file>
+   +++ NEW
+   <the text to put in its place>
+   === END
+   An edit that makes a new file leaves its OLD part empty, and one that only removes text leaves its NEW part empty. Patch your finding and nothing beside it.
+   Close the finding's line with `patch: <full path>`. Where you cannot write one, close it with `patch: none - <why>`. Report every finding you would have reported with no patch asked: a finding you cannot patch is still a finding. Change nothing in the tree, and apply no patch.
+   ```
+
    **No run of this session's overlaps the round, so any contention is somebody else's.** Where exactly one shared resource in this repo would block a reviewer's build or run, and anything holds it, a sibling session's suite or build included, carry the Dispatch Brief's workspace-constraint line into every reviewer brief.
 
    **A section's first review round runs every reviewer at opus over an opus writer or a Fable-led session's own section, and one tier up over a lower writer.** Every per-section lens's ceiling is Opus, the scope adjudicator's and the finding verifier's included. Round 1 is the full roster: the code pair, the document pair, or both where the Audience rule above summons both, plus each advisory lens whose trigger holds. Every later round is one dispatch at the writer tier, opus the ceiling and sonnet the floor: the prose-reviewer, carrying its round 1 brief, where the fix delta touched only deliverable documents, else the adversarial-reviewer. A later round whose fix delta meets the security lens's trigger above summons that lens at its ceiling beside the one dispatch. The finishing pass is no stand-in, since its all-prose waiver does not share the trigger. The adversarial dispatch's round 1 brief gains `Fix delta:`, the files the fix round changed, from the fix writer's report or the orchestrator's edits. `Adjudicated findings:` lists each Critical and Major this section's earlier rounds returned, as the lens printed it, with its disposition from a closed set: fixed, justified-not-fixed, refused, refuted, declared, Minor-listed, held, deferred, routed-out. `refuted` entries carry the verifier's ground. From the fourth round a `Step back:` line names the rounds run and asks first whether the remaining findings share a cause in the approach, and that round reads the whole changeset.
