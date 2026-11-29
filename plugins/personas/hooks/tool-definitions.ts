@@ -199,7 +199,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       properties: {
         id: {
           type: "string",
-          description: "id is the ask's id, ask-<nodeId>-<ms>.",
+          description: "id is the ask's id, ask-<nodeId>-<ms>. Where the Open asks: list or the [ASKS] block shows a placeholder in an ask's id, pass the id as shown there, whole and as written, its placeholder included.",
         },
         outcome: {
           type: "string",

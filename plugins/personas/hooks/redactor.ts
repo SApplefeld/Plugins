@@ -1350,11 +1350,13 @@ export function setRedactorOn(on: boolean): void {
 // by what it stands for, in the detector's one pass, so a LITERAL one gives
 // the placeholder text it stands for. The same text where the vault holds
 // none of its placeholders or the switch is off. A reading can hold a real
-// secret. Its one caller is the lookup of agentic_resolve in tool-call.ts,
-// which compares a reading with the ids of records and hands it to nothing
-// else, so a refused tool still receives no real value. That caller reads
-// twice at most, so a LITERAL placeholder's second reading is the secret itself;
-// two reads are safe only where the reading reaches an equality test alone.
+// secret. Its two callers are lookups in tool-call.ts: that of
+// agentic_resolve, which compares a reading with the ids of the records
+// addressed to the persona, and that of ask_close, which compares one with
+// the ids on the persona's own ask ledger. Each hands a reading to nothing
+// else, so a refused tool still receives no real value. Each reads twice at
+// most, so a LITERAL placeholder's second reading is the secret itself; two
+// reads are safe only where the reading reaches an equality test alone.
 export function vaultReading(text: string): string {
   return redactorOn ? restore(text) : text;
 }

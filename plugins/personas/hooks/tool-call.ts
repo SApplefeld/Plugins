@@ -1962,7 +1962,22 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `ask_close: outcome must be "answered", "stood" or "withdrawn".` };
     }
-    const entry = sess.state.asks.find((a) => a.id === askId);
+    let entry = sess.state.asks.find((a) => a.id === askId);
+    // A caller whose redactor hid the ask's id holds a placeholder for it, so
+    // where the id as given names no ask, the vault's reading of it is tried,
+    // and then the reading of that reading, since a placeholder read back
+    // from a tool's output stands for the placeholder's own text. Two reads
+    // at most. A reading can hold a real secret: it is compared here with the
+    // ids on this persona's own ledger and goes nowhere else, into no store,
+    // log, notice, answer or record. Everything below names the ask by its
+    // own id, and the refusal names the id as given. The note and outcome are
+    // never read through the vault.
+    for (let reading = askId, reads = 0; !entry && reads < 2; reads++) {
+      const deeper = vaultReading(reading);
+      if (deeper === reading) break;
+      reading = deeper;
+      entry = sess.state.asks.find((a) => a.id === reading);
+    }
     if (!entry) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `ask_close: no ask on this persona's ledger has id "${headPoints(askId, 50)}".` };
