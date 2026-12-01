@@ -2,8 +2,8 @@
 // hand a session a line a named person wrote and, on a host that gives the door operator standing,
 // to read what a session waits on and settle it, to read a persona's open asks and answer one, and
 // to read a session's status. They sit on the loopback listener between the relay routes and the
-// hook intake, and exist only while a door key is loaded. Three are served at either standing and
-// five more at operator standing alone, so the door serves eight paths at operator standing, and
+// hook intake, and exist only while a door key is loaded. Four are served at either standing and
+// five more at operator standing alone, so the door serves nine paths at operator standing, and
 // two more, POST /door/upload and GET /door/file, where attachments are on too.
 //
 //   Every request carries the header X-Channels-Door: the door key file's contents.
@@ -29,6 +29,22 @@
 //        `name` the name the files store reduced, and `size` its bytes. It is empty on every line
 //        of a door that does not serve GET /door/file.
 //     -> 400 on a missing or empty lineage or a malformed since or limit
+//     -> 404 on a lineage no registry record carries
+//
+//   GET /door/receipts?lineage=<l>
+//     -> 200 {"lineage": "...", "ringStart": "...", "receipts": [{"lineId": "...", "seq": 12,
+//        "receipt": "delivered"}]}
+//        One entry for each line of the lineage the ring holds that carries a `lineId`, the id a
+//        POST /door/line named, oldest first and at most the ring's capacity. Only a door line
+//        carries one, and an answer to an ask does not. Where two lines carry one id, the newer
+//        alone is listed. `seq` is the line's sequence number, as GET /door/lines shows it.
+//        `receipt` is where the line stands, read from the receipt tracker at the request:
+//        `delivered` to the session, `picked-up` by a turn, `answered`, `noted` when the turn closed
+//        with no words, or `warned` while a Discord host's session is in a harness error. It is
+//        null where the line was never staged, where the tracker no longer holds it, as once the
+//        session's conversation is forgotten or 50 newer messages of it are staged, and on every
+//        line of a host that built no tracker. Neither the line's text nor its receipt key is shown.
+//     -> 400 on a missing or empty lineage
 //     -> 404 on a lineage no registry record carries
 //
 //   POST /door/line
@@ -269,6 +285,8 @@ import type { RepeatLogSurface } from "./repeat-log.ts";
 import { WEB_FILE_ID, WEB_FILE_URL_PREFIX, readUpload, refuseUpload } from "./routing/attachments.ts";
 import type { WebFiles } from "./routing/attachments.ts";
 import type { DoorAnswerStatus, DoorDeliveryStatus, DoorVerdictStatus } from "./routing/inbound.ts";
+import type { ReceiptStage } from "./routing/receipts.ts";
+import { DOOR_LINE_ID } from "./routing/response-gate.ts";
 import { fit, isBlankText } from "./sanitize.ts";
 import type { PendingPermission, Verdict } from "./security/permission.ts";
 import {
@@ -298,9 +316,6 @@ const MAX_NAME_LENGTH = 100;
 
 /** The bound on the goal a status read answers, in UTF-16 units, the cut marker included. */
 const MAX_STATUS_GOAL_LENGTH = 300;
-
-/** A line id: 1 to 64 letters, digits and hyphens. */
-const LINE_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 /** The most file ids one line may name, the count one Discord message may carry. */
 const MAX_LINE_FILES = 10;
@@ -340,9 +355,22 @@ export type DoorRoutesOptions = {
   ring: Pick<TalkRing, "since" | "newestSeq" | "startedAt">;
   /**
    * The inbound router's door delivery, or a stand-in answering `no-session` where no router exists.
-   * `fileIds` are the ids a line names, empty where it names none.
+   * `fileIds` are the ids a line names, empty where it names none. `lineId` is the id a line's body
+   * named, given by `POST /door/line` and by no other caller.
    */
-  deliverDoor: (lineage: string, name: string, text: string, fileIds: readonly string[]) => Promise<DoorOutcome>;
+  deliverDoor: (
+    lineage: string,
+    name: string,
+    text: string,
+    fileIds: readonly string[],
+    lineId?: string,
+  ) => Promise<DoorOutcome>;
+  /**
+   * The receipt tracker's stage for a thread message, read at each `/door/receipts` request, or
+   * null for a message it does not hold. Where it is absent, or returns null for every message as
+   * it does on a host that built no tracker, every line that route lists reads no receipt.
+   */
+  stageOf?: (threadId: string, messageId: string) => ReceiptStage | null;
   /**
    * What a session waits on: the question desk's held entries and the permission desk's open
    * requests for it. Present only on a host whose door runs at operator standing, and
@@ -411,6 +439,7 @@ export type DoorRoutesOptions = {
 type DoorRoute =
   | "/door/lineages"
   | "/door/lines"
+  | "/door/receipts"
   | "/door/line"
   | "/door/pending"
   | "/door/status"
@@ -424,6 +453,7 @@ type DoorRoute =
 const ROUTE_METHOD: Readonly<Record<DoorRoute, "GET" | "POST">> = {
   "/door/lineages": "GET",
   "/door/lines": "GET",
+  "/door/receipts": "GET",
   "/door/line": "POST",
   "/door/pending": "GET",
   "/door/status": "GET",
@@ -529,7 +559,7 @@ function plainOrNull(value: string | null, limit: number): string | null {
 /**
  * Returns a handler that reports whether it took the request, so the caller can fall through to the
  * hook intake for everything else. It takes a request whose path before any `?` is exactly one of
- * the door paths it serves, compared as the raw string with no decoding, and no other: the three
+ * the door paths it serves, compared as the raw string with no decoding, and no other: the four
  * every door serves, each of `/door/pending`, `/door/status`, `/door/answer`, `/door/permission`
  * and `/door/ask` whose callback the options hold, and `/door/upload` and `/door/file` where they
  * hold `files`.
@@ -613,6 +643,44 @@ export function createDoorRoutes(
       // The sequence numbers between `since` and the oldest line still held are the ones dropped.
       missed: newer.length === 0 ? 0 : Math.max(0, newer[0].seq - since - 1),
       lines: newer.slice(0, limit).map((line) => shown(line, options.files !== undefined)),
+    });
+  }
+
+  /**
+   * The stage of each line the ring holds for a lineage under a `lineId`, which only a door line
+   * carries. The ring's lines are read whole here and never through `shown`, so the lines read
+   * carries neither a line's id nor its receipt key. A line's stage is read from the tracker at the
+   * request, and is null where the line has no receipt key, the tracker no longer holds it or the
+   * door holds no tracker.
+   */
+  function receipts(response: ServerResponse, query: URLSearchParams): void {
+    const lineage = query.get("lineage");
+    if (lineage === null || lineage === "") {
+      refuse(response, "/door/receipts", 400, "lineage is missing");
+      return;
+    }
+    if (!options.records().some((record) => record.lineage === lineage)) {
+      refuse(response, "/door/receipts", 404, "no session carries that lineage");
+      return;
+    }
+    // One entry an id, in the ring's order. A later line under an id already seen replaces the
+    // earlier one and takes its own place, so the list stays oldest first by the line it shows.
+    const byId = new Map<string, HeldLine>();
+    for (const held of options.ring.since(lineage, 0)) {
+      if (held.lineId === undefined) continue;
+      byId.delete(held.lineId);
+      byId.set(held.lineId, held);
+    }
+    const { stageOf } = options;
+    send(response, 200, {
+      lineage,
+      ringStart: options.ring.startedAt,
+      receipts: [...byId].map(([lineId, held]) => ({
+        lineId,
+        seq: held.seq,
+        receipt:
+          held.tracked === null || stageOf === undefined ? null : stageOf(held.tracked.threadId, held.tracked.messageId),
+      })),
     });
   }
 
@@ -750,7 +818,7 @@ export function createDoorRoutes(
       refuse(response, "/door/line", 400, "text is not a string");
       return;
     }
-    if (typeof lineId !== "string" || !LINE_ID.test(lineId)) {
+    if (typeof lineId !== "string" || !DOOR_LINE_ID.test(lineId)) {
       refuse(response, "/door/line", 400, "lineId is not 1 to 64 letters, digits and hyphens");
       return;
     }
@@ -776,7 +844,7 @@ export function createDoorRoutes(
     const delivery =
       options.files === undefined && fileIds.length > 0
         ? Promise.resolve<DoorOutcome>({ status: "unknown-file", truncated: false })
-        : options.deliverDoor(lineage, name, text, fileIds);
+        : options.deliverDoor(lineage, name, text, fileIds, lineId);
     const entry: { outcome: Promise<DoorOutcome>; deliveredAt: number | null } = {
       deliveredAt: null,
       outcome: delivery.then(
@@ -1054,7 +1122,7 @@ export function createDoorRoutes(
     }
   }
 
-  // The three every door serves, and each of the other seven whose callback or option this door
+  // The four every door serves, and each of the other seven whose callback or option this door
   // holds. A path with no handler here is not the door's, and its request is left for the hook
   // intake to answer as it answers any path it does not know.
   const { pending: waitingOn, status: statusOf, answerDoor, settleDoor, askDoor, files } = options;
@@ -1063,6 +1131,7 @@ export function createDoorRoutes(
   > = {
     "/door/lineages": (_request, response) => lineages(response),
     "/door/lines": (_request, response, query) => lines(response, query),
+    "/door/receipts": (_request, response, query) => receipts(response, query),
     "/door/line": line,
     ...(waitingOn === undefined
       ? {}

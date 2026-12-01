@@ -87,7 +87,8 @@ export type TalkLine = {
  * What a tap hands the ring; the ring stamps `seq` and `at`. `files` are the files the line carries,
  * none where it is absent. `tracked` is the thread message the receipt tracker stages this line
  * under, for a line it tracks; the view reads the line's `receipt` through it, and a line with none
- * reads null. `door` is true for a line the local door handed in. `mentions` are the names the line
+ * reads null. `door` is true for a line the local door handed in. `lineId` is the id the door's
+ * caller chose for a door line, absent on any other line. `mentions` are the names the line
  * carries, none where it is absent; the reply tap alone passes it.
  */
 export type TalkInput = {
@@ -99,6 +100,7 @@ export type TalkInput = {
   mentions?: readonly string[];
   tracked?: { threadId: string; messageId: string } | null;
   door?: boolean;
+  lineId?: string;
 };
 
 /** The seam the routers push through, so they import a type and never the ring. */
@@ -107,10 +109,15 @@ export type TalkTap = {
 };
 
 /**
- * A line as the ring holds it: the view's shape, with the key its receipt is read by and, on a line
- * the local door handed in and on no other, the door's mark.
+ * A line as the ring holds it: the view's shape, with the key its receipt is read by, on a line the
+ * local door handed in and on no other, the door's mark, and, where the door's caller gave one, the
+ * line's id.
  */
-export type HeldLine = TalkLine & { tracked: { threadId: string; messageId: string } | null; door?: true };
+export type HeldLine = TalkLine & {
+  tracked: { threadId: string; messageId: string } | null;
+  door?: true;
+  lineId?: string;
+};
 
 export type TalkRing = {
   /** Appends a line to the lineage's ring and returns it. */
@@ -157,6 +164,7 @@ export function createTalkRing(options: TalkRingOptions = {}): TalkRing {
         receipt: null,
         tracked: input.tracked ?? null,
         ...(input.door === true ? { door: true as const } : {}),
+        ...(input.lineId === undefined ? {} : { lineId: input.lineId }),
       };
       ring.lines.push(line);
       if (ring.lines.length > capacity) ring.lines.splice(0, ring.lines.length - capacity);
@@ -315,12 +323,12 @@ export function viewPermission(request: PendingPermission): TalkPermission {
 }
 
 /**
- * The line as the view carries it: the receipt read now from the tracker, the key and the door's
- * mark left out, and the text cut at `clip` code points where one is given and the text runs past
- * it.
+ * The line as the view carries it: the receipt read now from the tracker, the key, the door's mark
+ * and the line's id left out, and the text cut at `clip` code points where one is given and the
+ * text runs past it.
  */
 function viewLine(line: HeldLine, stageOf: TalkViewInput["stageOf"], clip: number | undefined): TalkLine {
-  const { tracked, door: _door, ...shown } = line;
+  const { tracked, door: _door, lineId: _lineId, ...shown } = line;
   const receipt = tracked === null || stageOf === undefined ? null : stageOf(tracked.threadId, tracked.messageId);
   if (clip === undefined) return { ...shown, receipt };
   // A cut text is always shorter, so an equal one was not cut.

@@ -1051,7 +1051,8 @@ export type HandlerOptions = {
   receipts?: { pickedUp: (sessionId: string, at: number) => void };
   /**
    * The open turn's two edges, for the typing keeper alone, so the broker wires it only where
-   * Discord is configured, as it does `receipts`.
+   * Discord is configured. `receipts` is wired there and in the local mode, where a tracker is
+   * built too.
    *
    * `opened` is told from the same credited `UserPromptSubmit` post as `receipts.pickedUp`, at the
    * same three call sites and under the same evidence gate. The credited-session-id read runs
@@ -1067,7 +1068,7 @@ export type HandlerOptions = {
    * credited post and under the same gate as `tail.learn`, and independent of it. The reader runs
    * for every session whose path it has been taught, mirror-on or mirror-off, and whether or not the
    * tailer exists on this host, so it needs its own seam rather than riding the tailer's. Optional
-   * for the reason every other seam here is: the broker wires it only where Discord is configured.
+   * for the reason the `turns` seam is: the broker wires it only where Discord is configured.
    */
   status?: { learn: (sessionId: string, path: string) => void };
 };

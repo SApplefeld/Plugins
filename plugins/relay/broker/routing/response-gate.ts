@@ -86,6 +86,13 @@ export type Quote = { kind: "message"; author: string; at: number; text: string 
 /** The most code points a quoted text contributes to its closing line or tag, the ellipsis included. */
 export const MAX_QUOTE_CODE_POINTS = 200;
 
+/**
+ * A door line's id: 1 to 64 letters, digits and hyphens. `POST /door/line` refuses a body whose id
+ * is not of this shape, and the buffers file's reader refuses an entry holding one that is not, so
+ * the two read one pattern.
+ */
+export const DOOR_LINE_ID = /^[A-Za-z0-9-]{1,64}$/;
+
 /** One admitted message as the buffer holds it: what its delivered line and the event read. */
 export type BufferedMessage = {
   /** The message's own Discord id: the key a journal row carries and a label is written against. */
@@ -123,6 +130,12 @@ export type BufferedMessage = {
    * never from anything in the text.
    */
   quote?: Quote;
+  /**
+   * The id the door's caller chose for a door line, by which the door reports the line's receipt.
+   * Absent on every other line, an answer to an ask the door hands in included, and on every message
+   * an older broker wrote. Never rendered into the event and never in a journal row.
+   */
+  lineId?: string;
 };
 
 /**

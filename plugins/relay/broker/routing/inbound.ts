@@ -65,6 +65,7 @@ import type { AdmittedLine, ExpiredHold, HeldLine, MessageHold, StoredHold, Stor
 import type { TalkFile, TalkTap } from "../web/talk.ts";
 import type { RelayEvent, RelayHub } from "./relays.ts";
 import {
+  DOOR_LINE_ID,
   HELD_BUFFERS_FORMAT_VERSION,
   bufferedEvent,
   createResponseGate,
@@ -474,7 +475,8 @@ function pagePosts(
 /**
  * What tells a page line from a door line on the one path that delivers both: who the line is
  * attributed to, the class it is delivered under, how its thread copy is rendered, whether its words
- * can make it a workers-board act, and the word a log line names its surface by.
+ * can make it a workers-board act, the word a log line names its surface by, and, for a door line
+ * whose caller gave one, the line's id.
  */
 type TypedLine = {
   name: string;
@@ -484,6 +486,7 @@ type TypedLine = {
   render: (name: string, text: string) => string[];
   boardActs: boolean;
   surface: "web" | "door";
+  lineId?: string;
 };
 
 /**
@@ -700,8 +703,8 @@ export type InboundRouterOptions = {
   /**
    * The receipt tracker's delivered stage, told once a message is actually handed to a session:
    * on the direct path, right after the pipe takes it, and on the response-gate path, once for
-   * each message a released buffer hands over. Optional so a Discord-less broker and every
-   * existing test keep working with no reactions painted at all.
+   * each message a released buffer hands over. Optional so a router built with no tracker, as on a
+   * host with neither Discord nor the local mode and in every test that wires none, tracks nothing.
    */
   receipts?: { delivered: (threadId: string, messageId: string, at: number) => void };
   /**
@@ -854,14 +857,18 @@ export type InboundRouter = {
    * judges its own: each must be an upload the web files store saved for the session the line
    * reaches, else nothing is posted or delivered and the status is `unknown-file`. `name` is
    * a display name the caller chose, bounded as the gateway bounds one. `truncated` is true where
-   * the text ran past the inbound ceiling and was cut. It does not read the router's `door` option:
-   * the door's routes, and so the calls to this, exist only while the door is on. Never throws.
+   * the text ran past the inbound ceiling and was cut. `lineId` is the id the caller chose for the
+   * line, which `POST /door/line` has already checked against `DOOR_LINE_ID`; the line keeps it
+   * through a held buffer, and its talk ring line carries it as `lineId`, absent where none was
+   * given. It does not read the router's `door` option: the door's routes, and so the calls to
+   * this, exist only while the door is on. Never throws.
    */
   deliverDoor: (
     lineage: string,
     name: string,
     text: string,
     fileIds?: readonly string[],
+    lineId?: string,
   ) => Promise<{ status: DoorDeliveryStatus; truncated: boolean }>;
   /**
    * Answers the question the live session carrying `lineage` is held on with a line the operator
@@ -990,10 +997,11 @@ function savedPath(file: string, root: string | null, sessionId: string): boolea
  *
  * A shape this broker never writes, a name that bounds to nothing, a text that bounds to nothing
  * on a message with no files, an `attachments` field that is not a non-empty list of strings, a
- * class that is not one of the two words, an empty list, or a list whose restored event is more
- * than the relay's pipe will carry, is null. A file path that is not one the intake writes under
- * `root` and the entry's own session folder is dropped, counted in `dropped`, and its message
- * kept, since the words beside it are still the operator's; a message of files alone keeps its
+ * `lineId` field that is not a door line's id, a class that is not one of the two words, an empty
+ * list, or a list whose restored event is more than the relay's pipe will carry, is null. A file
+ * path that is not one the intake writes under `root` and the entry's own session folder is
+ * dropped, counted in `dropped`, and its message kept, since the words beside it are still the
+ * operator's; a message of files alone keeps its
  * line even where every path was dropped. A `quote` field this broker would not have written is
  * dropped and counted the same way, its message kept: the quotation is context beside the words,
  * and the message reads as itself without it.
@@ -1055,6 +1063,10 @@ function heldBufferOf(
     // Absent on a message that replied to none, which is every message an older broker wrote.
     const quote = entry.quote === undefined ? undefined : heldQuoteOf(entry.quote);
     if (quote === null) dropped.quotes += 1;
+    // Absent on every line but a door line given one, and on every message an older broker wrote.
+    // Present, it holds the shape `POST /door/line` admits.
+    const lineId: unknown = entry.lineId;
+    if (lineId !== undefined && (typeof lineId !== "string" || !DOOR_LINE_ID.test(lineId))) return null;
     messages.push({
       id,
       senderId,
@@ -1064,6 +1076,7 @@ function heldBufferOf(
       truncated: entry.truncated,
       ...(kept.length === 0 ? {} : { attachments: kept }),
       ...(quote === undefined || quote === null ? {} : { quote }),
+      ...(lineId === undefined ? {} : { lineId }),
     });
   }
   // The gate's own budget check, restart line and paths included: an entry it would not have held
@@ -2142,6 +2155,8 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
             : { threadId, messageId: buffered.id },
         // The door's mark, so the door's reader can tell a line the door itself handed in.
         ...(buffered.senderId.startsWith(DOOR_SENDER_PREFIX) ? { door: true } : {}),
+        // The id the door's caller chose, by which the door reports this line's receipt.
+        ...(buffered.lineId === undefined ? {} : { lineId: buffered.lineId }),
       });
     } catch {
       log(`routing: the talk tap could not take a line for session ${record.sessionId}`);
@@ -3265,7 +3280,15 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
       unposted += 1;
       const id = copy ?? `${UNPOSTED_WEB_ID_PREFIX}${String(now())}-${String(unposted)}`;
       const buffered = withFiles(
-        { id, senderId, author, senderClass: line.senderClass, text: words, truncated },
+        {
+          id,
+          senderId,
+          author,
+          senderClass: line.senderClass,
+          text: words,
+          truncated,
+          ...(line.lineId === undefined ? {} : { lineId: line.lineId }),
+        },
         uploads.map((upload) => upload.path),
       );
       // The gateway's own shape with the flags a plain Discord line carries, so the response gate
@@ -3692,11 +3715,12 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
       return status;
     },
 
-    async deliverDoor(lineage, name, text, fileIds = []) {
+    async deliverDoor(lineage, name, text, fileIds = [], lineId) {
       // The caller's name for the writer, bounded as the gateway bounds a display name and whole
       // past an `@`. One the bound leaves nothing of reads as the door's own label.
       const person = boundedAuthor(name) || "portal";
       return deliverTyped(lineage, text, fileIds, {
+        ...(lineId === undefined ? {} : { lineId }),
         name: person,
         author: doorAuthorLabel(person),
         senderId: `${DOOR_SENDER_PREFIX}${person}`,

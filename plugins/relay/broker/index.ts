@@ -27,7 +27,7 @@ import { createRegistry, liveByLineage } from "./registry.ts";
 import type { ModelChange, Registry, SessionRecord } from "./registry.ts";
 import { loadSessions, saveSessions } from "./persistence.ts";
 import { DEFAULT_REFRESH_INTERVAL_MS, loadDiscordConfig } from "./discord/config.ts";
-import { createLocalSurface } from "./local-surface.ts";
+import { createLocalSurface, LOCAL_REACTIONS } from "./local-surface.ts";
 import { createDiscordTransport, createInteractionResponder } from "./discord/adapter.ts";
 import { createSurface } from "./discord/surface.ts";
 import { createPinKeeper } from "./discord/pins.ts";
@@ -1420,6 +1420,28 @@ export function rebindHandling(options: {
 }
 
 /**
+ * The registry mutate step that forgets each session the registry dropped. It keeps the session ids
+ * of the list it last saw, first `seed`'s, and each call compares the new list with them: every id
+ * the new list no longer carries is handed to the callback `forget` returns, in the order the ids
+ * were listed, after the kept ids become the new list's. A session that ended and is still listed
+ * is not dropped, so a reader of its receipts still finds them until the prune. `forget` is read at
+ * each call, so a callback assigned after this is built still runs, and a null one forgets nothing.
+ */
+export function createDroppedSessionForgetter(
+  seed: readonly SessionRecord[],
+  forget: () => ((sessionId: string) => void) | null,
+): (sessions: readonly SessionRecord[]) => void {
+  let listed = new Set(seed.map((record) => record.sessionId));
+  return (sessions) => {
+    const current = new Set(sessions.map((record) => record.sessionId));
+    const dropped = [...listed].filter((sessionId) => !current.has(sessionId));
+    listed = current;
+    const callback = forget();
+    if (callback !== null) for (const sessionId of dropped) callback(sessionId);
+  };
+}
+
+/**
  * The Jev key the response gate and the voice's ranking use, read once from the one file
  * `CHANNEL_JEV_KEY_FILE` names, or null where neither needs it or the file is unusable and only the
  * voice wanted it. The earlier name `CHANNEL_INBOX_JUDGE_KEY_FILE` names the same file, and a host
@@ -1649,6 +1671,13 @@ export async function startBroker(
   // the registry's mutate seam reaches it through this closure so a session's end drops the buffer
   // its thread was holding. Null on any other host, which leaves that seam a no-op.
   let inbound: InboundRouter | null = null;
+  // Forgets each session the registry dropped since its last mutate signal, mutable on the same
+  // terms: built once the registry exists, seeded from the records it restored, and null before.
+  let forgetDroppedSessions: ((sessions: readonly SessionRecord[]) => void) | null = null;
+  // Forgets a dropped session's receipts, mutable on the same terms: set by the local mode, which
+  // builds its tracker below, and null on any other host. A host with Discord forgets a thread's
+  // receipts when the thread surface retires it instead.
+  let forgetLocalReceipts: ((sessionId: string) => void) | null = null;
   const registry = createRegistry({
     host: config.host,
     staleAfterMs: config.staleAfterMs,
@@ -1695,8 +1724,21 @@ export async function startBroker(
         console.error(message);
         logger.error(message);
       }
+      // The mutate signal is also how a local conversation's receipts leave: once the registry no
+      // longer lists the session, never at its end, so the door and the talk page still read a
+      // line's last stage while the ended record is kept. Caught for the reason the write above is.
+      try {
+        forgetDroppedSessions?.(sessions);
+      } catch (error) {
+        const message = `broker: the receipt tracker could not forget the sessions the registry dropped: ${String(error)}`;
+        console.error(message);
+        logger.error(message);
+      }
     },
   });
+  // The records the state file restored are listed before any mutate signal, so a restored session
+  // the first sweep prunes is found dropped too.
+  forgetDroppedSessions = createDroppedSessionForgetter(registry.list(), () => forgetLocalReceipts);
 
   // The announcements the SessionStart hook spooled while no broker was listening, read beside
   // the state file under the /hook route's own body cap. The folder is named at start because the
@@ -1742,10 +1784,10 @@ export async function startBroker(
     },
   });
   let threadFor: (sessionId: string) => string | null = () => null;
-  // The receipt tracker, mutable for the reason `threadFor` is: it needs the Discord transport,
-  // built inside the Discord block below, and every seam that reaches it is wired before that
-  // block runs. A host with no Discord builds one nowhere, and every call through the closures
-  // below is a no-op, which is what a broker with no reactions to paint has always done.
+  // The receipt tracker, mutable for the reason `threadFor` is: it is built inside the Discord block
+  // below, over the transport it paints reactions through, or in the local mode, over the local
+  // reactions that paint nothing, and every seam that reaches it is wired before either runs. A host
+  // with neither builds none, and every call through the closures below is a no-op there.
   let receipts: ReceiptTracker | null = null;
   // The redraw of a held ask's Discord message, mutable for the reason `receipts` is: it needs the
   // thread writer built inside the Discord block. A pick from the talk page calls it so the thread's
@@ -1755,7 +1797,7 @@ export async function startBroker(
   // and the tailer's own `notePickup` seam resolve a session to its thread and reach the tracker
   // through one path rather than two closures that could drift. Reads `threadFor` and `receipts`
   // through the closure for the reason both are mutable: this is defined before the Discord block
-  // below builds either.
+  // or the local mode below builds either.
   function pickupFor(sessionId: string, at: number): void {
     const threadId = threadFor(sessionId);
     if (threadId !== null) receipts?.pickedUp(threadId, at);
@@ -1950,8 +1992,8 @@ export async function startBroker(
     // exists, and copied into the question desk's flag. In the local mode a reply's names ride its
     // ring line, matched against nobody, and none is reported unresolved.
     localMode: () => questionDeskLocalMode,
-    // Read through the closure for the reason `threadFor` is: the tracker is built inside the
-    // Discord block below, once the transport it paints reactions through exists.
+    // Read through the closure for the reason `threadFor` is: the tracker is built below, inside
+    // the Discord block once the transport it paints reactions through exists, or in the local mode.
     receipts: {
       pickedUp: (threadId, at) => receipts?.pickedUp(threadId, at),
       answered: (threadId, at) => receipts?.answered(threadId, at),
@@ -2258,10 +2300,15 @@ export async function startBroker(
           // The inbound router is built below, on a host with Discord and on one with no Discord
           // setting at all, so on a host whose Discord is half configured there is no router and no
           // session a line could reach, which `no-session` says.
-          deliverDoor: (lineage, name, text, fileIds) =>
+          deliverDoor: (lineage, name, text, fileIds, lineId) =>
             inbound === null
               ? Promise.resolve({ status: "no-session", truncated: false })
-              : inbound.deliverDoor(lineage, name, text, fileIds),
+              : inbound.deliverDoor(lineage, name, text, fileIds, lineId),
+          // The receipts read's stages, at either standing. Read through the closure for the reason
+          // the talk page's `stageOf` is: the tracker is built below, inside the Discord block or in
+          // the local mode, and a broker with neither, which builds no tracker, reads every line as
+          // having no receipt.
+          stageOf: (threadId, messageId) => receipts?.stageOf(threadId, messageId) ?? null,
           // The door's five other paths, which read what a session waits on and settle it, answer a
           // persona's open ask and read a session's status, are served only where the host gives
           // the door operator standing: the door serves a path only where it holds that path's
@@ -2319,9 +2366,10 @@ export async function startBroker(
         });
 
   // Read here, ahead of the intake handler below, so the handler can decide at construction
-  // whether the receipts seam is worth wiring at all: a broker this reads as unconfigured for
-  // never builds a tracker, and every pickup credit through it would otherwise read and parse a
-  // mirror-off prompt body for a seam that can never do anything with what it finds.
+  // whether the receipts seam is worth wiring at all: a broker this reads as unconfigured for, and
+  // that is not in the local mode, never builds a tracker, and every pickup credit through it would
+  // otherwise read and parse a mirror-off prompt body for a seam that can never do anything with
+  // what it finds.
   const discordSetup = loadDiscordConfig(process.env, {
     staleAfterMs: config.staleAfterMs,
     // A half-configured Discord is the one shape that looks identical to a working one from every
@@ -2469,16 +2517,17 @@ export async function startBroker(
       deliver: (processToken, kind, text, sessionId) =>
         outbound.mirror(processToken, kind, text, sessionId),
     },
-    // Wired only when Discord is actually configured: with no receipts tracker ever built on this
-    // host, `pickupFor` can only ever be a no-op, and wiring the seam anyway would have the
+    // Wired only where a receipt tracker is built, with Discord or in the local mode: on any other
+    // host `pickupFor` can only ever be a no-op, and wiring the seam anyway would have the
     // suppressed and broker-wide-off branches below read and parse every mirror-off prompt body
     // for a credit that can never land anywhere.
-    ...(discord === null ? {} : { receipts: { pickedUp: pickupFor } }),
-    // Behind the same gate as receipts and for the same reason: the open-turn stamp's one reader is
-    // the typing keeper, which exists only with Discord, so on any other host this seam would have
-    // the mirror-off branches read every prompt body for a stamp nothing reads. `closed` reaches
-    // the keeper through the mutable `typingKeeper` and `threadFor` closures, both filled in by the
-    // Discord block below before the listener binds, so no hook can arrive ahead of them.
+    ...(discord === null && !localMode ? {} : { receipts: { pickedUp: pickupFor } }),
+    // Behind the Discord gate alone, unlike the receipts seam above: the open-turn
+    // stamp's one reader is the typing keeper, which exists only with Discord, so on any other host
+    // this seam would have the mirror-off branches read every prompt body for a stamp nothing
+    // reads. `closed` reaches the keeper through the mutable `typingKeeper` and `threadFor`
+    // closures, both filled in by the Discord block below before the listener binds, so no hook can
+    // arrive ahead of them.
     ...(discord === null
       ? {}
       : {
@@ -2957,6 +3006,19 @@ export async function startBroker(
     const local = createLocalSurface({ now: Date.now });
     messenger = local;
     threadFor = (sessionId) => local.threadFor(sessionId);
+    // The receipt tracker, as the Discord block builds it but painting through the local reactions,
+    // which paint nothing: it keeps each line's stage for the talk page and the door to read. Each
+    // message it marks noted goes to the response gate's journal as the Discord block's does. It
+    // takes the tracker's own error description, which needs nothing from the Discord modules. Its
+    // conversations are forgotten through the registry's mutate seam once a session is dropped,
+    // since no thread surface retires them here.
+    receipts = createReceiptTracker({
+      reactions: LOCAL_REACTIONS,
+      log: note,
+      now: Date.now,
+      onNoted: (threadId, messageId) => inbound?.noteNoted(threadId, messageId),
+    });
+    forgetLocalReceipts = (sessionId) => receipts?.forget(local.threadFor(sessionId));
     const gate = createSenderGate([]);
     localGate = gate;
     // A prompt and a question are held only where a path exists that can answer them: the door at
@@ -3500,7 +3562,7 @@ export async function startBroker(
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : config.port;
   // Said once, where the listener that serves it is bound. The line names the paths the door
-  // serves, three at participant standing, and eight or ten at operator standing: ten where the
+  // serves, four at participant standing, and nine or eleven at operator standing: eleven where the
   // door is handed the files store, which switches its two file paths together. It names the
   // standing the host gives the door, as the token `participant` or `operator`, and neither the
   // key nor the file it was read from. It is where a host's operator reads the standing the door
@@ -3508,10 +3570,10 @@ export async function startBroker(
   if (doorRoutes !== null) {
     const doorPaths =
       config.doorStanding !== "operator"
-        ? "/door/lineages, /door/lines and /door/line"
+        ? "/door/lineages, /door/lines, /door/receipts and /door/line"
         : webFiles === null
-          ? "/door/lineages, /door/lines, /door/line, /door/pending, /door/status, /door/answer, /door/permission and /door/ask"
-          : "/door/lineages, /door/lines, /door/line, /door/pending, /door/status, /door/answer, /door/permission, /door/ask, /door/upload and /door/file";
+          ? "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/answer, /door/permission and /door/ask"
+          : "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/answer, /door/permission, /door/ask, /door/upload and /door/file";
     note(`broker: the local door is on, serving ${doorPaths} on the loopback listener, at ${config.doorStanding} standing`);
     // On an operator host alone, where the pending read lists asks: whether it has a roster to
     // list them from, and the setting to write where it has none.
@@ -3607,7 +3669,8 @@ export async function startBroker(
         threadFor: (sessionId) => threadFor(sessionId),
         guildId: () => (gateway === null ? null : gateway.guildId()),
         // Read through the closure for the reason `threadFor` is: the tracker is built inside the
-        // Discord block, and a broker with no tracker reads every line as having no receipt.
+        // Discord block or in the local mode, and a broker with neither, which builds no tracker,
+        // reads every line as having no receipt.
         stageOf: (threadId, messageId) => receipts?.stageOf(threadId, messageId) ?? null,
         questionsFor: (sessionId) => questionDesk.heldFor(sessionId),
         // Through the binding, since the Discord block replaces the stand-in desk.
