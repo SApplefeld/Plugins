@@ -20,6 +20,7 @@ import type { BrokerConfig } from "./config.ts";
 import { createAnnounceSpool } from "./announce-spool.ts";
 import { createDoorRoutes } from "./door.ts";
 import { createDoorAsks } from "./door-asks.ts";
+import { createDoorPlans } from "./door-plans.ts";
 import { announceSession, createHandler, createRefusalLog } from "./intake.ts";
 import { createLogger } from "./log.ts";
 import type { Logger } from "./log.ts";
@@ -61,6 +62,7 @@ import type { LoginRunner, LoginWatch } from "./usage/logins.ts";
 import { createBoardCard } from "./board/thread.ts";
 import type { BoardCard, BoardCardOptions } from "./board/thread.ts";
 import { loadBoardBinding, saveBoardBinding } from "./board/binding.ts";
+import { createQueueReader } from "./board/queues.ts";
 import { createRosterReader } from "./board/roster.ts";
 import { createLedgerReader } from "./decisions/ledger.ts";
 import { createSightings } from "./decisions/sightings.ts";
@@ -113,6 +115,7 @@ import {
 import type { WebServer } from "./web/server.ts";
 import { createSiblingPoller } from "./web/siblings.ts";
 import type { SiblingPoller } from "./web/siblings.ts";
+import { runGit } from "./web/git.ts";
 import { createTalkRing } from "./web/talk.ts";
 import type { TalkTap } from "./web/talk.ts";
 import { DEFAULT_THRESHOLDS, blockedReasons } from "./web/views.ts";
@@ -2285,6 +2288,21 @@ export async function startBroker(
           log: note,
           now,
         });
+  // The door's own reading of plans, at operator standing with a roster path set: a queue reader of
+  // its own, the open asks from the door's ask reading, and the broker's one git runner, which the
+  // reading calls only for a bounded local read inside a roster persona's workdir. Both readers keep
+  // their own wall clock, since the status words compare it with the times a store records.
+  const doorQueues = doorRoster === null ? null : createQueueReader({ log: note });
+  const doorPlans =
+    doorRoster === null || doorQueues === null || doorAsks === null
+      ? null
+      : createDoorPlans({
+          roster: () => doorRoster.reading(),
+          queues: (personas) => doorQueues.read(personas),
+          asks: (lineage) => doorAsks.openOf(lineage),
+          git: runGit,
+          log: note,
+        });
   // The local door's routes, which exist only where the door key was read. Whether these routes
   // exist is the door's one switch: the inbound router below is told the door is on by the same
   // test, so a door line is delivered and a held one restored on exactly the brokers that serve
@@ -2309,19 +2327,19 @@ export async function startBroker(
           // the local mode, and a broker with neither, which builds no tracker, reads every line as
           // having no receipt.
           stageOf: (threadId, messageId) => receipts?.stageOf(threadId, messageId) ?? null,
-          // The door's five other paths, which read what a session waits on and settle it, answer a
-          // persona's open ask and read a session's status, are served only where the host gives
-          // the door operator standing: the door serves a path only where it holds that path's
-          // callback, so on any other host a request to one is the hook intake's to answer. The
-          // desks are read through their bindings, since the Discord block and the local mode
-          // replace the stand-in permission desk, and with no router there is no session an answer
-          // or a verdict could reach, which `no-session` says. The status read derives a state by
-          // the signals and thresholds the web pass derives by, read through the same closures at
-          // each request, since the blocked desk's binding is set below. The pending read lists
-          // the open asks of the lineage's persona from the door's own reading, and `/door/ask`
-          // judges an answer against a new reading of it and hands it to the one copy of the ask
-          // checks. Both are built above at the same standing, so their tests here only narrow
-          // their types.
+          // The door's six other paths, which read what a session waits on and settle it, answer a
+          // persona's open ask, read a session's status and read the plans on the host, are served
+          // only where the host gives the door operator standing: the door serves a path only
+          // where it holds that path's callback, so on any other host a request to one is the hook
+          // intake's to answer. The desks are read through their bindings, since the Discord block
+          // and the local mode replace the stand-in permission desk, and with no router there is no
+          // session an answer or a verdict could reach, which `no-session` says. The status read
+          // derives a state by the signals and thresholds the web pass derives by, read through the
+          // same closures at each request, since the blocked desk's binding is set below. The
+          // pending read lists the open asks of the lineage's persona from the door's own reading,
+          // and `/door/ask` judges an answer against a new reading of it and hands it to the one
+          // copy of the ask checks. Both are built above at the same standing, so their tests here
+          // only narrow their types.
           ...(config.doorStanding !== "operator"
             ? {}
             : {
@@ -2330,6 +2348,10 @@ export async function startBroker(
                   permissions: permissions.pendingFor(sessionId),
                 }),
                 status: (record: SessionRecord) => ({ signals: surfaceSignals(record), thresholds: surfaceThresholds }),
+                // Served at operator standing with or without a roster: with none, the route
+                // answers an empty list rather than an error, so a host set up without one reads
+                // no plans.
+                plans: () => (doorPlans === null ? Promise.resolve({ plans: [], dropped: 0 }) : doorPlans.list()),
                 ...(doorAsks === null ? {} : { asks: (lineage: string) => doorAsks.list(lineage) }),
                 ...(doorAsks === null || askActs === null
                   ? {}
@@ -3562,7 +3584,7 @@ export async function startBroker(
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : config.port;
   // Said once, where the listener that serves it is bound. The line names the paths the door
-  // serves, four at participant standing, and nine or eleven at operator standing: eleven where the
+  // serves, four at participant standing, and ten or twelve at operator standing: twelve where the
   // door is handed the files store, which switches its two file paths together. It names the
   // standing the host gives the door, as the token `participant` or `operator`, and neither the
   // key nor the file it was read from. It is where a host's operator reads the standing the door
@@ -3572,8 +3594,8 @@ export async function startBroker(
       config.doorStanding !== "operator"
         ? "/door/lineages, /door/lines, /door/receipts and /door/line"
         : webFiles === null
-          ? "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/answer, /door/permission and /door/ask"
-          : "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/answer, /door/permission, /door/ask, /door/upload and /door/file";
+          ? "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/plans, /door/answer, /door/permission and /door/ask"
+          : "/door/lineages, /door/lines, /door/receipts, /door/line, /door/pending, /door/status, /door/plans, /door/answer, /door/permission, /door/ask, /door/upload and /door/file";
     note(`broker: the local door is on, serving ${doorPaths} on the loopback listener, at ${config.doorStanding} standing`);
     // On an operator host alone, where the pending read lists asks: whether it has a roster to
     // list them from, and the setting to write where it has none.

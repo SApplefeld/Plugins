@@ -1,10 +1,11 @@
 // The local door: loopback routes a program on the broker's own host uses to read the talk ring, to
 // hand a session a line a named person wrote and, on a host that gives the door operator standing,
-// to read what a session waits on and settle it, to read a persona's open asks and answer one, and
-// to read a session's status. They sit on the loopback listener between the relay routes and the
-// hook intake, and exist only while a door key is loaded. Four are served at either standing and
-// five more at operator standing alone, so the door serves nine paths at operator standing, and
-// two more, POST /door/upload and GET /door/file, where attachments are on too.
+// to read what a session waits on and settle it, to read a persona's open asks and answer one, to
+// read a session's status, and to read the plans on the host. They sit on the loopback listener
+// between the relay routes and the hook intake, and exist only while a door key is loaded. Four are
+// served at either standing and six more at operator standing alone, so the door serves ten paths
+// at operator standing, and two more, POST /door/upload and GET /door/file, where attachments are
+// on too.
 //
 //   Every request carries the header X-Channels-Door: the door key file's contents.
 //
@@ -70,7 +71,7 @@
 //        keeps its connection open reads; and on any other body past 64 KiB that ends within 256 KiB.
 //        Past 256 KiB that body's connection is dropped with no answer.
 //
-//   The five below are served only on a host whose door runs at operator standing. On any other
+//   The six below are served only on a host whose door runs at operator standing. On any other
 //   host a request to one is not the door's, and gets the answer any unknown path on the loopback
 //   listener gets.
 //
@@ -110,6 +111,22 @@
 //        as current.
 //     -> 400 on a missing or empty lineage
 //     -> 404 on a lineage no registry record carries
+//
+//   GET /door/plans
+//     -> 200 {"plans": [{"plan", "title", "column", "onHold", "summary", "stepsDone", "stepsTotal",
+//        "steps", "persona", "movedAt", "ask"}], "dropped": 0}
+//        These two keys and no other, and in each row these eleven keys and no other: a row for
+//        each plan a roster persona's queue names, as the door's own plan reading in
+//        `./door-plans.ts` lists it, with the column it works out from the fleet's records. The
+//        list keeps at most 40 rows whose column is not `done` and at most 20 whose column is.
+//        `column` is `needs-you`, `building`, `queued`, `designing` or `done`, and `onHold` is
+//        true for a plan stopped for a reason other than an open ask. `summary` is the brief's
+//        parts, each {"label", "text"}, `steps` the document's sections, each {"number", "name",
+//        "done"}, `movedAt` epoch milliseconds or null, and `ask` null or {"id", "title"}, the open
+//        ask the plan waits on. `dropped` counts the open rows the 40-row cap left out; the done
+//        rows past their cap are not counted.
+//        The text is model-written and screened, and a reader draws it as text. The route takes no
+//        lineage and reads no query. On a host with no roster the list is empty and `dropped` 0.
 //
 //   POST /door/answer
 //     Content-Type: application/json
@@ -175,7 +192,7 @@
 //     An answer to an ask carries no file.
 //
 //   The two below are served only on a host whose door runs at operator standing and whose
-//   attachments are on, CHANNEL_ATTACHMENTS not `off`, and are answered as the five above are on
+//   attachments are on, CHANNEL_ATTACHMENTS not `off`, and are answered as the six above are on
 //   any other host.
 //
 //   POST /door/upload?lineage=<l>
@@ -276,6 +293,7 @@ import { MAX_MODEL_NAME_LENGTH, plainLineField } from "./discord/render.ts";
 import { deriveSurfaceState, toView } from "./discord/state.ts";
 import type { StateThresholds, ViewSignals } from "./discord/state.ts";
 import type { DoorAsk } from "./door-asks.ts";
+import type { DoorPlanList } from "./door-plans.ts";
 import { isAllowedHost, isLoopback, readCappedBody } from "./intake.ts";
 import type { QuestionEntryView } from "./question-desk.ts";
 import { liveByLineage } from "./registry.ts";
@@ -417,6 +435,12 @@ export type DoorRoutesOptions = {
    */
   status?: (record: SessionRecord) => { signals: Required<ViewSignals>; thresholds: StateThresholds };
   /**
+   * The plans on the host, as the door's own plan reading lists them, read at each request. Present
+   * only on a host whose door runs at operator standing, and `/door/plans` is served only where it
+   * is. A host with no roster hands one that answers an empty list.
+   */
+  plans?: () => Promise<DoorPlanList>;
+  /**
    * What the door's files need: `sessionFor`, the id of the live session carrying a lineage or
    * null, as the inbound router finds it; the web files store's `saveUpload` and `open`; and
    * `maxBytes`, the cap one upload may carry, the one a Discord attachment takes. Present only on
@@ -443,6 +467,7 @@ type DoorRoute =
   | "/door/line"
   | "/door/pending"
   | "/door/status"
+  | "/door/plans"
   | "/door/answer"
   | "/door/permission"
   | "/door/ask"
@@ -457,6 +482,7 @@ const ROUTE_METHOD: Readonly<Record<DoorRoute, "GET" | "POST">> = {
   "/door/line": "POST",
   "/door/pending": "GET",
   "/door/status": "GET",
+  "/door/plans": "GET",
   "/door/answer": "POST",
   "/door/permission": "POST",
   "/door/ask": "POST",
@@ -560,9 +586,9 @@ function plainOrNull(value: string | null, limit: number): string | null {
  * Returns a handler that reports whether it took the request, so the caller can fall through to the
  * hook intake for everything else. It takes a request whose path before any `?` is exactly one of
  * the door paths it serves, compared as the raw string with no decoding, and no other: the four
- * every door serves, each of `/door/pending`, `/door/status`, `/door/answer`, `/door/permission`
- * and `/door/ask` whose callback the options hold, and `/door/upload` and `/door/file` where they
- * hold `files`.
+ * every door serves, each of `/door/pending`, `/door/status`, `/door/plans`, `/door/answer`,
+ * `/door/permission` and `/door/ask` whose callback the options hold, and `/door/upload` and
+ * `/door/file` where they hold `files`.
  */
 export function createDoorRoutes(
   options: DoorRoutesOptions,
@@ -748,6 +774,34 @@ export function createDoorRoutes(
       model: plainOrNull(live.model, MAX_MODEL_NAME_LENGTH),
       lastActivityAt: new Date(live.lastHookAt).toISOString(),
       goal: stopped ? null : plainOrNull(live.goal, MAX_STATUS_GOAL_LENGTH),
+    });
+  }
+
+  /**
+   * The plans on the host. The reading is asked at each request and reuses its own reading inside
+   * its window. A reading that throws past its own hold rejects here, and is answered as any failed
+   * route is.
+   */
+  async function plans(response: ServerResponse, listPlans: NonNullable<DoorRoutesOptions["plans"]>): Promise<void> {
+    const listing = await listPlans();
+    // A row's eleven keys and an ask's two are composed here, field by field, so a key added to the
+    // reading's rows or asks does not reach the door unless it is named here. The summary parts and
+    // the steps are passed as the reading builds them.
+    send(response, 200, {
+      plans: listing.plans.map((row) => ({
+        plan: row.plan,
+        title: row.title,
+        column: row.column,
+        onHold: row.onHold,
+        summary: row.summary,
+        stepsDone: row.stepsDone,
+        stepsTotal: row.stepsTotal,
+        steps: row.steps,
+        persona: row.persona,
+        movedAt: row.movedAt,
+        ask: row.ask === null ? null : { id: row.ask.id, title: row.ask.title },
+      })),
+      dropped: listing.dropped,
     });
   }
 
@@ -1122,10 +1176,10 @@ export function createDoorRoutes(
     }
   }
 
-  // The four every door serves, and each of the other seven whose callback or option this door
+  // The four every door serves, and each of the other eight whose callback or option this door
   // holds. A path with no handler here is not the door's, and its request is left for the hook
   // intake to answer as it answers any path it does not know.
-  const { pending: waitingOn, status: statusOf, answerDoor, settleDoor, askDoor, files } = options;
+  const { pending: waitingOn, status: statusOf, plans: listPlans, answerDoor, settleDoor, askDoor, files } = options;
   const handlers: Partial<
     Record<DoorRoute, (request: IncomingMessage, response: ServerResponse, query: URLSearchParams) => void | Promise<void>>
   > = {
@@ -1139,6 +1193,7 @@ export function createDoorRoutes(
     ...(statusOf === undefined
       ? {}
       : { "/door/status": (_request, response, query) => status(response, query, statusOf) }),
+    ...(listPlans === undefined ? {} : { "/door/plans": (_request, response) => plans(response, listPlans) }),
     ...(answerDoor === undefined
       ? {}
       : { "/door/answer": (request, response) => answer(request, response, answerDoor) }),

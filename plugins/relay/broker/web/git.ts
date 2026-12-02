@@ -1,13 +1,17 @@
-// The broker's one git runner: every git child process the web surface starts goes through `runGit`,
-// so the environment scrub and the spawn shape below are the guard at that boundary, not a property
-// of the caller that first needed them.
+// The broker's one git runner: every git child process the web surface and the local door start goes
+// through `runGit`, so the environment scrub and the spawn shape below are the guard at that
+// boundary, not a property of the caller that first needed them.
 //
-// The standard is that git runs only in a repository the broker owns: each repository group has one
-// bare repository under the broker's state root, where every fetch, read, tag and push runs, and a
-// worker's checkout is read by exactly two commands, `remote get-url origin` and `symbolic-ref HEAD`,
-// and never written. The reader in `./rollout.ts` holds that line. What this module adds is defense
-// in depth over the configuration of a repository the broker owns, under the task account's stored
-// credential.
+// The standard for fetches, tags, pushes and writes is that git runs them only in a repository the
+// broker owns: each repository group has one bare repository under the broker's state root, where
+// every fetch, read, tag and push for the group runs. Two readers are the read-only exceptions, each
+// reading a checkout the broker does not own and writing nothing into it. The rollout reader in
+// `./rollout.ts` reads a worker's checkout by exactly two commands, `remote get-url origin` and
+// `symbolic-ref HEAD`. The local door's plan reading in `../door-plans.ts` reads a persona's
+// checkout by three commands under `LOCAL_READ`: a top-level check, `rev-parse --show-toplevel`; a
+// ref resolution, `for-each-ref` on the plan branch; and `cat-file blob` reads at that commit. On
+// git 2.45 or later it fetches nothing, as the environment paragraph below states. What this module adds is defense in depth over the configuration of a repository
+// the broker owns, under the task account's stored credential.
 //
 // Nothing of the broker's own git environment reaches the child: every variable whose name opens
 // `GIT_`, and `SSH_ASKPASS`, is dropped, compared without regard to case because Windows reads
@@ -15,8 +19,10 @@
 // git at another repository. No hook runs, since `core.hooksPath` is an empty folder; no signature
 // program runs on a log read, since `log.showSignature` is off; and no credential prompt opens on the
 // task's desktop, since the terminal prompt, the askpass program and interactive credential helpers
-// are all off. A push carries only the ref it names, since `push.followTags` is off. A tag or push
-// signing setting in the task account's global config still applies. The command is an argument
+// are all off. On git 2.45 or later, which honors `GIT_NO_LAZY_FETCH`, a missing object in a
+// partial clone is never fetched on demand; an older git ignores the variable. A push carries only
+// the ref it names, since `push.followTags` is off. A tag or push signing setting in the task
+// account's global config still applies. The command is an argument
 // array with no shell, so a branch name or a path reaches git as one argument and nothing in it is
 // interpreted.
 //
@@ -88,7 +94,8 @@ function emptyFolder(): string {
 
 /**
  * The environment a git child runs under: `env` with every `GIT_*` variable and `SSH_ASKPASS`
- * dropped, then the prompt setting above set, and the config entries, which ride as
+ * dropped, then the prompt setting above set, lazy fetch turned off so a missing object in a partial
+ * clone is never fetched on demand, and the config entries, which ride as
  * `GIT_CONFIG_COUNT` and its keyed pairs, read after every config file. They turn the file system
  * monitor off, point hooks at the empty folder, refuse interactive credential helpers, keep a log
  * read from running a signature program, keep a push to the ref it names, hold certificate
@@ -103,6 +110,7 @@ export function gitChildEnv(helpers: readonly GitConfigEntry[], env: NodeJS.Proc
   }
   child.GIT_TERMINAL_PROMPT = "0";
   child.GIT_ASKPASS = "";
+  child.GIT_NO_LAZY_FETCH = "1";
   child.NoDefaultCurrentDirectoryInExePath = "1";
   const entries: GitConfigEntry[] = [
     { key: "core.fsmonitor", value: "false" },

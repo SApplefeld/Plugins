@@ -31,6 +31,7 @@
 // A brief is optional and model-written text on this host's disk, read and never written here. A
 // file that is absent, cannot be read, runs over its cap or is not a brief is no brief for its plan,
 // and none of those fails the plans source: the caller keeps the plan and draws its Goal instead.
+import path from "node:path";
 import { statPlanFile, bounded } from "../board/plans.ts";
 import { readCappedFile } from "../capped-read.ts";
 
@@ -45,6 +46,9 @@ export const MAX_BRIEF_LABEL = 40;
 
 /** The most code points of a part's text; a longer text is cut here. */
 export const MAX_BRIEF_TEXT = 4_000;
+
+/** The most code points of a brief's title; a longer title is cut here. */
+export const MAX_BRIEF_TITLE = 120;
 
 /** What the first line of every brief opens with. */
 const BRIEF_FIRST_LINE = "# Brief: ";
@@ -113,8 +117,12 @@ function partText(lines: readonly string[]): string {
 /** One part of a brief: its label without the closing period, and its text. */
 export type BriefPart = { label: string; text: string };
 
-/** A brief: its parts in file order, at least one. */
-export type Brief = { parts: BriefPart[] };
+/**
+ * A brief: its title, the text after `# Brief: ` on its first line, trimmed and cut at
+ * `MAX_BRIEF_TITLE` code points, empty where the line holds none; and its parts in file order, at
+ * least one.
+ */
+export type Brief = { title: string; parts: BriefPart[] };
 
 /**
  * The parts among `lines`, in order, at most `MAX_BRIEF_PARTS`, under the part rule at the head of
@@ -157,7 +165,26 @@ export function parseBrief(text: string): Brief | null {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   if (!(lines[0] ?? "").startsWith(BRIEF_FIRST_LINE)) return null;
   const parts = parseParts(lines.slice(1));
-  return parts.length === 0 ? null : { parts };
+  if (parts.length === 0) return null;
+  // A code point takes at most two UTF-16 units, so this prefix holds at least the bound of them.
+  // Cutting on code points keeps an astral character from being left as half of itself.
+  const title = (lines[0] ?? "").slice(BRIEF_FIRST_LINE.length).trim();
+  return { title: [...title.slice(0, MAX_BRIEF_TITLE * 2)].slice(0, MAX_BRIEF_TITLE).join(""), parts };
+}
+
+/** Which of a plan root's two brief folders a brief is looked for in. */
+export type BriefFolder = "live" | "archived";
+
+/**
+ * The path of the brief for the plan whose stem is `stem`, under `root`: `docs/briefs/<stem>.md` for
+ * a live plan and `docs/archive/briefs/<stem>.md` for an archived one, the two folders the head of
+ * this file names. The stem is joined as one name, so a caller hands one it has already held to the
+ * plan name pattern.
+ */
+export function briefPath(root: string, folder: BriefFolder, stem: string): string {
+  return folder === "live"
+    ? path.join(root, "docs", "briefs", `${stem}.md`)
+    : path.join(root, "docs", "archive", "briefs", `${stem}.md`);
 }
 
 /** A brief file as last read: the stat it was read under, and the brief it gave, null where it gave none. */

@@ -11,17 +11,21 @@
 // Git runs only in a repository the broker owns. Each group has one bare repository under the
 // broker's state root, at `<state root>/rollout/<repo folded to lower case>`, made on the group's
 // first sight with `init --bare` and an `origin` set to the URL read from the group's first root in
-// list order. Every fetch, read, tag and push for the group runs there. A worker's checkout is read
-// by exactly two commands, `remote get-url origin` to group it and `symbolic-ref HEAD` to learn its
-// branch, and nothing is ever written into one. A root whose origin read git itself refuses is
-// checked for a `.git` entry in it or any folder above it, and one with none is published as
-// `outside`, a folder holding no repository. Per group, no more often than `ROLLOUT_FETCH_MS`,
-// the reader asks the remote which branch its HEAD names with `ls-remote --symref`, then fetches
-// the client branches, the plan branches, that default branch and the rollout tags, then, in a
-// second fetch, every branch head into `refs/open/`, and nothing else; it reads the refs on every
-// cycle. Those are its outward acts on a read. Both fetches prune, so a tag the operator removes
-// from the remote leaves the rows on the next fetch, a branch deleted on the remote leaves
-// `refs/open/`, and a prune reaches only the broker's own refs.
+// list order. Every fetch, read, tag and push for the group runs there. The rollout reader reads a
+// worker's checkout by exactly two commands, `remote get-url origin` to group it and `symbolic-ref
+// HEAD` to learn its branch, and nothing is ever written into one. A root whose origin read git
+// itself refuses is checked for a `.git` entry in it or any folder above it, and one with none is
+// published as `outside`, a folder holding no repository. Per group, no more often than
+// `ROLLOUT_FETCH_MS`, the reader asks the remote which branch its HEAD names with `ls-remote
+// --symref`, then fetches the client branches, the plan branches, that default branch and the
+// rollout tags, then, in a second fetch, every branch head into `refs/open/`, and nothing else; it
+// reads the refs on every cycle. Those are its outward acts on a read. Both fetches prune, so a tag
+// the operator removes from the remote leaves the rows on the next fetch, a branch deleted on the
+// remote leaves `refs/open/`, and a prune reaches only the broker's own refs. The local door's plan
+// reading in `../door-plans.ts` reads a persona's checkout too, apart from this reader: a top-level
+// check, `rev-parse --show-toplevel`, a ref resolution, `for-each-ref` on the plan branch, and
+// `cat-file blob` reads at that commit, each local only under `LOCAL_READ`, with nothing fetched or
+// written.
 //
 // Each repository with a default branch also publishes its changelog: the entries under
 // `docs/changelog/` at the default branch's commit, read by `readChangelog` in `./changelog.ts`

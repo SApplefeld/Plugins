@@ -52,11 +52,23 @@ export type RosterReaderOptions = {
   log?: (message: string) => void;
 };
 
+/** One reading of the roster: its enabled personas, and the one among them the fleet names its
+ * architect, the design persona. */
+export type RosterReading = {
+  readonly personas: readonly RosterPersona[];
+  /** The design persona's name as `personas` spells it, or null where the roster names none. */
+  readonly designPersona: string | null;
+};
+
 export type RosterReader = {
   /** The enabled personas as of the most recent reading that both read and parsed to a JSON array,
    * in file order. A reading that read and parsed to something other than an array yields no
    * personas rather than the personas an earlier tick held. */
   read: () => readonly RosterPersona[];
+  /** The same reading as `read`, taken the same way, with the design persona beside the personas.
+   * Where `read` would hand back the held personas, this hands back the design persona held with
+   * them. */
+  reading: () => RosterReading;
 };
 
 /**
@@ -95,6 +107,26 @@ function entryPersona(entry: unknown): RosterPersona | null {
   return { name, workdir };
 }
 
+/**
+ * The design persona among `personas`, from the parsed roster `entries`: the `architectPersona` value
+ * of the first enabled entry carrying one as a string that is non-blank once trimmed, within
+ * `MAX_ROSTER_PERSONA_NAME_LENGTH` and not `default`, which reads as none. Null where no entry
+ * carries such a value, and null where the value equals no yielded persona's name compared without
+ * case. The name handed back is the yielded persona's own spelling, so a caller compares it exactly.
+ */
+function designPersonaOf(entries: readonly unknown[], personas: readonly RosterPersona[]): string | null {
+  for (const entry of entries) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const record = entry as Record<string, unknown>;
+    if (record.enabled !== true || typeof record.architectPersona !== "string") continue;
+    const named = record.architectPersona.trim();
+    if (named.length === 0 || named.length > MAX_ROSTER_PERSONA_NAME_LENGTH || named === "default") continue;
+    const folded = named.toLowerCase();
+    return personas.find((persona) => persona.name.toLowerCase() === folded)?.name ?? null;
+  }
+  return null;
+}
+
 /** The four ways a tick's reading can fail to update the held personas, or null on a tick that read
  * and parsed to an array. Never carries the file's text or path: only the class of failure is
  * logged, because the path and any `workdir` it would sit beside typically embed the operator's OS
@@ -113,7 +145,7 @@ type RosterFailureClass = "unreadable" | "oversized" | "unparseable" | "not an a
  */
 export function createRosterReader(path: string, options: RosterReaderOptions = {}): RosterReader {
   const log = options.log ?? ((): void => {});
-  let held: readonly RosterPersona[] = [];
+  let held: RosterReading = { personas: [], designPersona: null };
   let loggedDropped = 0;
   let loggedFailure: RosterFailureClass = null;
 
@@ -128,51 +160,54 @@ export function createRosterReader(path: string, options: RosterReaderOptions = 
     loggedFailure = cls;
   };
 
-  return {
-    read: () => {
-      const file = readRosterFile(path);
-      if ("failed" in file) {
-        noteFailure(file.failed, true);
-        return held;
-      }
-
-      let parsed: unknown;
-      try {
-        parsed = JSON.parse(file.text);
-      } catch {
-        noteFailure("unparseable", true);
-        return held;
-      }
-      if (!Array.isArray(parsed)) {
-        noteFailure("not an array", false);
-        held = [];
-        return held;
-      }
-      noteFailure(null, false);
-
-      const seen = new Set<string>();
-      const candidates: RosterPersona[] = [];
-      for (const entry of parsed) {
-        const persona = entryPersona(entry);
-        if (persona === null || seen.has(persona.name)) continue;
-        seen.add(persona.name);
-        candidates.push(persona);
-      }
-
-      const personas = candidates.slice(0, MAX_ROSTER_PERSONAS);
-      const dropped = Math.max(0, candidates.length - MAX_ROSTER_PERSONAS);
-      if (dropped !== loggedDropped) {
-        if (dropped > 0) {
-          log(
-            `fleet roster: dropped ${String(dropped)} persona(s) past the ` +
-              `${String(MAX_ROSTER_PERSONAS)} cap`,
-          );
-        }
-        loggedDropped = dropped;
-      }
-
-      held = personas;
+  const reading = (): RosterReading => {
+    const file = readRosterFile(path);
+    if ("failed" in file) {
+      noteFailure(file.failed, true);
       return held;
-    },
+    }
+
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(file.text);
+    } catch {
+      noteFailure("unparseable", true);
+      return held;
+    }
+    if (!Array.isArray(parsed)) {
+      noteFailure("not an array", false);
+      held = { personas: [], designPersona: null };
+      return held;
+    }
+    noteFailure(null, false);
+
+    const seen = new Set<string>();
+    const candidates: RosterPersona[] = [];
+    for (const entry of parsed) {
+      const persona = entryPersona(entry);
+      if (persona === null || seen.has(persona.name)) continue;
+      seen.add(persona.name);
+      candidates.push(persona);
+    }
+
+    const personas = candidates.slice(0, MAX_ROSTER_PERSONAS);
+    const dropped = Math.max(0, candidates.length - MAX_ROSTER_PERSONAS);
+    if (dropped !== loggedDropped) {
+      if (dropped > 0) {
+        log(
+          `fleet roster: dropped ${String(dropped)} persona(s) past the ` +
+            `${String(MAX_ROSTER_PERSONAS)} cap`,
+        );
+      }
+      loggedDropped = dropped;
+    }
+
+    held = { personas, designPersona: designPersonaOf(parsed, personas) };
+    return held;
+  };
+
+  return {
+    read: () => reading().personas,
+    reading,
   };
 }

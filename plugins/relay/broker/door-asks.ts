@@ -46,6 +46,20 @@ export type DoorAsk = {
   brief: string | null;
 };
 
+/**
+ * One open ask as the door's plan reading joins it to a plan: its `id` and `title` as the ledger
+ * holds them, the question as `drawnAsk` draws it, the goal entry and plan file the ledger ties it
+ * to, and when it was opened, in epoch milliseconds by the ledger, null where it holds none.
+ */
+export type DoorOpenAsk = {
+  id: string;
+  title: string | null;
+  question: string;
+  nodeId: string | null;
+  planPath: string | null;
+  openedAt: number | null;
+};
+
 export type DoorAsksOptions = {
   /** The roster's personas, read whole at each reading; a host with no roster answers none. */
   roster: () => readonly RosterPersona[];
@@ -82,6 +96,12 @@ export type DoorAsks = {
    * version a mark hides, after they have answered for an ask that is not open.
    */
   openAsk: (lineage: string, id: string) => Readonly<AskEntry> | null;
+  /**
+   * The open asks of the roster persona whose name is exactly `lineage`, from the reading `list`
+   * reuses and less the same handled marks applied at this call, in the ledger reading's order, each
+   * with the fields a plan is joined to it by. A lineage that names no roster persona has none.
+   */
+  openOf: (lineage: string) => readonly DoorOpenAsk[];
 };
 
 /** A reading: each roster persona's open asks under the persona's name. */
@@ -151,12 +171,27 @@ export function createDoorAsks(options: DoorAsksOptions): DoorAsks {
     return fresh(at);
   }
 
+  /** The open asks of `lineage` that no handled mark hides, by the marks as they stand now. */
+  function unhidden(lineage: string): readonly Readonly<AskEntry>[] {
+    const open = current()?.open.get(lineage);
+    if (open === undefined) return [];
+    const handled = marks.marks().handled;
+    return open.filter((ask) => !handledHides(handled.get(handledKey(lineage, ask.id)), ask));
+  }
+
   return {
     list(lineage) {
-      const open = current()?.open.get(lineage);
-      if (open === undefined) return [];
-      const handled = marks.marks().handled;
-      return open.filter((ask) => !handledHides(handled.get(handledKey(lineage, ask.id)), ask)).map(shown);
+      return unhidden(lineage).map(shown);
+    },
+    openOf(lineage) {
+      return unhidden(lineage).map((ask) => ({
+        id: ask.id,
+        title: ask.title,
+        question: drawnAsk(ask).question,
+        nodeId: ask.nodeId,
+        planPath: ask.planPath,
+        openedAt: ask.openedAt,
+      }));
     },
     openAsk(lineage, id) {
       return fresh(now())?.open.get(lineage)?.find((ask) => ask.id === id) ?? null;

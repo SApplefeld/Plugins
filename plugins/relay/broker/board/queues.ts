@@ -401,7 +401,7 @@ function branchField(value: unknown): string | undefined {
  * The reduction to a segment is belt to the pattern's braces: the pattern below refuses a separator
  * and a bare parent segment outright, so neither route can produce a name that leaves `workdir`.
  */
-function planNameFor(entry: QueueEntry): string | null {
+export function planNameFor(entry: QueueEntry): string | null {
   const segment = entry.planSegment;
   if (segment === null) return null;
   const candidate = segment === undefined ? entry.textPlanName : segment;

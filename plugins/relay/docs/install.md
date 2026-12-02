@@ -898,7 +898,7 @@ image or template exists. In order:
 ### The local door (optional)
 
 `CHANNEL_DOOR_KEY_FILE` turns on the local door: four routes on the broker's loopback listener,
-or nine at operator standing, and eleven where `CHANNEL_ATTACHMENTS` is not `off` too,
+or ten at operator standing, and twelve where `CHANNEL_ATTACHMENTS` is not `off` too,
 that a program on this host uses to read each persona's recent conversation lines and to hand in
 a line a named person wrote. It is off by default, and the installer never writes it. To turn it
 on, set it by hand in `broker.env` to the path of a key file inside the state root, protected as
@@ -907,8 +907,10 @@ the bot token file is and holding a key of at least 32 visible ASCII characters.
 never approves a tool call or answers a held question. With `CHANNEL_DOOR_STANDING=operator`, the
 door hands in lines with the operator's standing and can also answer held questions, allow or
 deny tool calls, and answer a persona's open ask with `POST /door/ask`, which takes the ask off
-the operator's page. It also lists those asks with `GET /door/pending`, and reads each live
-session's state, model, last activity time and goal with `GET /door/status`. So any process that reads
+the operator's page. It also lists those asks with `GET /door/pending`, reads each live
+session's state, model, last activity time and goal with `GET /door/status`, and lists the plans on
+the host with `GET /door/plans`, each with its title, brief, steps and the column that says where it
+stands. So any process that reads
 the key, a session on the host included, can take those four acts as the operator: a line, an
 answer to a held question, a verdict on a tool call and an answer to an ask, and a fifth where
 `CHANNEL_ATTACHMENTS` is not `off`, a file written for a line to name. Use the value
