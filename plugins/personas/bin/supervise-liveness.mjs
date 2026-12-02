@@ -44,6 +44,14 @@
 // Every fail-closed case reads alive, because killing a live session costs
 // two sessions in one tree and waiting on a dead one costs the bound.
 //
+// A child that keeps no transcript is read with transcriptExpected false: the
+// agy engine stand-in, which has no harness transcript and whose own process
+// acknowledges the probe while agy itself may be wedged. Steps 3 and 4 are
+// skipped for it, and step 6 reads only the stream and the heartbeat, so the
+// two of them decide. The stand-in stamps the heartbeat while no turn is open
+// and the engine runs, so an agy child that wedges between turns reads alive
+// until the next turn is handed to it.
+//
 // Pure apart from reading the transcript files it is handed. Every read is
 // wrapped, so a missing or unparsable file yields its fail-closed reading and
 // never a throw. The same rule is the kit's leash-takeover instrument in the
@@ -87,6 +95,7 @@ export const VERDICTS = Object.freeze(['alive', 'frozen', 'gone']);
  * @property {number} [silenceBoundMs] - supervisorSilenceBoundMs: the transcript and stream bound, and the startup grace.
  * @property {number} [staleAfterMs] - The heartbeat's bound.
  * @property {number} [launchedAt] - Epoch ms the child was launched.
+ * @property {boolean} [transcriptExpected] - False for a child that keeps no transcript: the transcript and the probe then take no part in the verdict. True where absent.
  * @property {number} now - The clock this reading is taken against.
  */
 
@@ -332,6 +341,7 @@ export function liveness(input) {
     silenceBoundMs = 900000,
     staleAfterMs = 90000,
     launchedAt = 0,
+    transcriptExpected = true,
     now,
   } = input || {};
 
@@ -362,10 +372,15 @@ export function liveness(input) {
 
   if (streamUsageLimit === true && walkResult === 'live') return out('alive', 'usage_limit');
   if (now - launchedAt < silenceBoundMs) return out('alive', 'startup_grace');
-  if (turn.ts === null) return out('alive', 'transcript_unreadable');
-  if (ahead) return out('alive', 'transcript_ahead');
+  if (transcriptExpected !== false) {
+    if (turn.ts === null) return out('alive', 'transcript_unreadable');
+    if (ahead) return out('alive', 'transcript_ahead');
+  }
   if (walkResult === 'failed') return out('alive', 'walk_incomplete');
-  if (!silent.transcript || !silent.stream || !silent.heartbeat || !silent.probe) return out('alive', 'signal');
+  const quiet = transcriptExpected === false
+    ? silent.stream && silent.heartbeat
+    : silent.transcript && silent.stream && silent.heartbeat && silent.probe;
+  if (!quiet) return out('alive', 'signal');
   return out(walkResult === 'live' ? 'frozen' : 'gone', 'all_silent');
 }
 

@@ -313,6 +313,38 @@ if [ -n "${EFFORT:-}" ]; then
       ;;
   esac
 fi
+# ENGINE names the program that runs the persona: claude-code, the default
+# where ENGINE is unset or empty, or agy, which is started through the engine
+# stand-in, plugins/personas/engine/run.mjs. The keeper sets it from the
+# roster's engine field and holds an agy entry to four rules, which are
+# checked here again on the launcher's own names, with the roster's reasons,
+# so a launch that reaches this script by another route meets them too.
+ENGINE="${ENGINE:-}"
+case "$ENGINE" in
+  ''|claude-code|agy) : ;;
+  *)
+    echo "ERROR: ENGINE '$ENGINE' is not one of claude-code, agy" >&2
+    exit 1
+    ;;
+esac
+if [ "$ENGINE" = "agy" ]; then
+  if [ -z "${MODEL:-}" ]; then
+    echo "ERROR: MODEL is required where ENGINE is agy, since the fleet's default model is a Claude model" >&2
+    exit 1
+  fi
+  if [ -n "${EFFORT:-}" ]; then
+    echo "ERROR: EFFORT is refused where ENGINE is agy, since an agy model name carries its own level" >&2
+    exit 1
+  fi
+  if [ "$PERMISSION_MODE" != "bypassPermissions" ]; then
+    echo "ERROR: the permission mode must be 'bypassPermissions' where ENGINE is agy, since a headless agy session stalls on its first permission prompt" >&2
+    exit 1
+  fi
+  if [ "$NO_CHANNEL" -ne 1 ]; then
+    echo "ERROR: the launch must carry --no-channel where ENGINE is agy, since an agy persona has no relay thread" >&2
+    exit 1
+  fi
+fi
 # The settings that end the run on a bad value, each checked against the one
 # rule positive_number states. A bad value here is always a typo in the
 # settings file or in an exported override, and the symptom it produces is
@@ -440,6 +472,68 @@ fi
 PLUGIN_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if [ -z "$RUNDIR" ]; then
   RUNDIR="$WORKDIR/run"
+fi
+# An agy launch keeps its run folder outside the working directory. The
+# stand-in trusts the saved state it finds in its child folder, which sits
+# under the run folder, so a run folder inside a checkout could carry a
+# committed state file that points the persona at a store of the
+# repository's own. The default run folder, <workdir>/run, is refused with
+# it. The comparison is the stand-in's own (realPathOf and
+# refuseInsideWorkdir in engine/run.mjs): each folder made absolute and
+# resolved through realpath from its nearest existing folder, with the part
+# that does not exist yet joined back on, so a junction or a symbolic link
+# cannot hide the run folder inside the working directory; case ignored on
+# Windows; and a folder equal to the working directory is inside it. A folder
+# that cannot be resolved (the script's exit 2), or a node that is missing or
+# fails, refuses the launch too, each with its own sentence. A Claude launch
+# takes no such check.
+if [ "$ENGINE" = "agy" ]; then
+  RUNDIR_CHECK=0
+  node -e '
+const fs = require("fs");
+const path = require("path");
+const realPathOf = (target) => {
+  let head = path.resolve(target);
+  const tail = [];
+  for (;;) {
+    try {
+      return path.join(fs.realpathSync.native(head), ...tail);
+    } catch (err) {
+      if (err?.code !== "ENOENT" && err?.code !== "ENOTDIR") throw err;
+      const parent = path.dirname(head);
+      if (parent === head) return path.join(head, ...tail);
+      tail.unshift(path.basename(head));
+      head = parent;
+    }
+  }
+};
+const fold = (p) => (process.platform === "win32" ? p.toLowerCase() : p);
+const [workdirArg, rundirArg] = process.argv.slice(1);
+let workdir, rundir;
+try {
+  workdir = fold(realPathOf(workdirArg));
+  rundir = fold(realPathOf(rundirArg));
+} catch (err) {
+  process.exit(2);
+}
+const within = workdir.endsWith(path.sep) ? workdir : workdir + path.sep;
+process.exit(rundir === workdir || rundir.startsWith(within) ? 1 : 0);
+' "$(cygpath -m -a "$WORKDIR" 2>/dev/null || echo "$WORKDIR")" "$(cygpath -m -a "$RUNDIR" 2>/dev/null || echo "$RUNDIR")" || RUNDIR_CHECK=$?
+  case "$RUNDIR_CHECK" in
+    0) : ;;
+    1)
+      echo "ERROR: the run folder $RUNDIR is the working directory $WORKDIR or sits inside it, and an agy launch keeps its run folder outside the working directory; pass --rundir a folder outside the working directory" >&2
+      exit 1
+      ;;
+    2)
+      echo "ERROR: the run folder $RUNDIR or the working directory $WORKDIR could not be resolved to a real path, so an agy launch cannot show its run folder sits outside the working directory" >&2
+      exit 1
+      ;;
+    *)
+      echo "ERROR: node, which checks that the run folder $RUNDIR sits outside the working directory $WORKDIR, is missing or failed with exit code $RUNDIR_CHECK, so an agy launch cannot go on" >&2
+      exit 1
+      ;;
+  esac
 fi
 if ! mkdir -p "$RUNDIR"; then
   echo "ERROR: cannot create rundir $RUNDIR" >&2
@@ -4601,6 +4695,7 @@ run_child_poll() {
       "$SUPERVISOR_FINAL_ASK_MS" "$FINAL_ASK_AT" "$SUPERVISOR_START_MS" \
       "$MAILBOX_FILE" "$MAILBOX_ACK_FILE" \
       "$SUPERVISOR_ASK_GRACE_MS" "$SHUTDOWN_ASK_ID" "$SHUTDOWN_ASK_AT" "$SUPERVISOR_SHUTDOWN_TEXT" \
+      "${ENGINE:-claude-code}" \
       2>> "$RUNDIR/supervisor.err")
     DECIDE_ERR=$?
     DECIDE_ACTION=""; DECIDE_REASON=""; POLL_RATE_LIMIT=""; POLL_SESSION_ID=""
@@ -5534,10 +5629,37 @@ while true; do
     # plus 1, 3, 7, 15, 31, 63 and 127, then every 64 polls; seeds five apart
     # never share a poll, so two PowerShell misses never spawn on one poll.
     CHILD_TICKS_RETRY_NEXT=1; CHILD_TICKS_RETRY_GAP=1; SELF_TICKS_RETRY_NEXT=6; SELF_TICKS_RETRY_GAP=1; HOLDER_TICKS_RETRY_NEXT=11; HOLDER_TICKS_RETRY_GAP=1
-    # The child stage is child_wrapper, so a TERM to `$!` reaches `claude` and
-    # the marker records the child's real exit code. GOAL_FILE goes beside the
-    # seat names, since the holder builds a goal persona's priming on whether
-    # it is set.
+    # An agy child is the engine stand-in, which reads the persona plugin's
+    # options from a file of their own: the one options object settings.json
+    # keeps under the plugin id this launch loads, written to the child's
+    # folder before the spawn. A settings file with no such object refuses the
+    # launch, as a settings file the launcher cannot complete does above.
+    ENGINE_OPTIONS_FILE=""
+    if [ "$ENGINE" = "agy" ]; then
+      ENGINE_OPTIONS_FILE="$CHILD_DIR/engine-options.json"
+      ENGINE_OPTIONS_ID="$AGENTIC_PLUGIN_INSTALLED_ID"
+      if [ "$DEV_MODE" -eq 1 ]; then
+        ENGINE_OPTIONS_ID="$AGENTIC_PLUGIN_DEV_ID"
+      fi
+      if ! node -e '
+const fs = require("fs");
+const [from, to, id] = process.argv.slice(1);
+const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+let s;
+try { s = JSON.parse(fs.readFileSync(from, "utf8").replace(/^\uFEFF/, "")); } catch (e) { console.error("ERROR: " + from + " is not valid JSON: " + e.message); process.exit(1); }
+const options = plain(s) && plain(s.pluginConfigs) && plain(s.pluginConfigs[id]) ? s.pluginConfigs[id].options : undefined;
+if (!plain(options)) { console.error("ERROR: " + from + " holds no options object under " + id); process.exit(1); }
+fs.writeFileSync(to, JSON.stringify(options));
+' "$SETTINGS_FILE" "$ENGINE_OPTIONS_FILE" "$ENGINE_OPTIONS_ID" 2>>"$LOG"; then
+        echo "ERROR: could not write $ENGINE_OPTIONS_FILE from $SETTINGS_FILE; see $LOG" | tee -a "$LOG" >&2
+        exit 1
+      fi
+    fi
+
+    # The child stage is child_wrapper, so a TERM to `$!` reaches the child,
+    # `claude` or the engine stand-in, and the marker records the child's real
+    # exit code. GOAL_FILE goes beside the seat names, since the holder builds
+    # a goal persona's priming on whether it is set.
     PERSONA="$PERSONA" NO_CHANNEL="$NO_CHANNEL" \
     COORDINATOR_PERSONA="${COORDINATOR_PERSONA:-}" ARCHITECT_PERSONA="${ARCHITECT_PERSONA:-}" \
     LIAISON_PERSONA="${LIAISON_PERSONA:-}" ROADMAP_PERSONA="${ROADMAP_PERSONA:-}" GOAL_FILE="${GOAL_FILE:-}" \
@@ -5545,7 +5667,19 @@ while true; do
       bash "$PLUGIN_DIR/bin/supervise-holder.sh" \
         "$HOLDER_PID_FILE" "$OUT" "$CHILD_PID_FILE" "$ASK_REQUEST_FILE" "${PROMPT_FILE:-}" "$INTERRUPT_REQUEST_FILE" \
         2>> "$RUNDIR/supervisor.err" \
-      | { child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" claude -p --input-format stream-json --output-format stream-json --verbose \
+      | { if [ "$ENGINE" = "agy" ]; then
+          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" node "$PLUGIN_DIR/engine/run.mjs" \
+            --engine agy \
+            --persona "$PERSONA" \
+            --workdir "$WORKDIR" \
+            --rundir "$RUNDIR" \
+            --child-dir "$CHILD_DIR" \
+            --store-file "$GLOBAL_STORE" \
+            --model "$MODEL" \
+            --options-file "$ENGINE_OPTIONS_FILE" \
+            > "$OUT" 2> "$ERR"
+        else
+          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" claude -p --input-format stream-json --output-format stream-json --verbose \
           "${PLUGIN_DIR_ARGS[@]}" \
           "${CHANNEL_ARGS[@]}" \
           --settings "$(cygpath -w "$SETTINGS_FILE")" \
@@ -5553,7 +5687,8 @@ while true; do
           --effort "${EFFORT:-$SUPERVISOR_EFFORT}" \
           --permission-mode "$PERMISSION_MODE" \
           --debug-file "$DEBUG" \
-          > "$OUT" 2> "$ERR"; } &
+          > "$OUT" 2> "$ERR"
+        fi; } &
     CHILD_LAUNCH_PID=$!
     # The child's own MSYS pid, for the holder to watch and exit when it dies.
     echo "$CHILD_LAUNCH_PID" > "$CHILD_PID_FILE"

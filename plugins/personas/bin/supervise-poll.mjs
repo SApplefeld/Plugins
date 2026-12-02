@@ -41,6 +41,10 @@
 //  30 when that ask was written, epoch ms ('' if none)
 //  31 the shutdown ask's text, which bin/supervise.sh holds as
 //     SUPERVISOR_SHUTDOWN_TEXT
+//  32 the engine, claude-code or agy (claude-code where absent). An agy child
+//     is the engine stand-in, which keeps no harness transcript and whose own
+//     process acknowledges the probe whatever agy does, so its liveness
+//     verdict is read with no transcript expected
 // A caller passing only the first fifteen gets a walk read as incomplete,
 // which reads alive: no liveness restart without the readings that earn it.
 // A caller passing no mailbox writes no record of either kind.
@@ -336,7 +340,7 @@ export function poll(argv) {
     crashCount, restartCount, crashLimit, runDir,
     workdirWindows, walk, streamSeenSize, streamSeenChangedAt,
     silenceBoundMs, probeMs, probeWindowMs, finalAskMs, finalAskAt, supervisorStartMs,
-    mailboxPath, ackPath, askGraceMs, shutdownAskId, shutdownAskAt, shutdownText] = argv;
+    mailboxPath, ackPath, askGraceMs, shutdownAskId, shutdownAskAt, shutdownText, engine] = argv;
 
   // Each reading fails on its own. One the reader cannot make reads as absent
   // and the rest still reach the decide unit, so a malformed store entry
@@ -392,6 +396,7 @@ export function poll(argv) {
     silenceBoundMs: silenceMs,
     staleAfterMs: staleMs,
     launchedAt: launched,
+    transcriptExpected: engine !== 'agy',
     now,
   }), { verdict: 'alive', reason: 'reading_failed', detail: 'the liveness reading failed' });
   const askAt = intOrNull(finalAskAt);

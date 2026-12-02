@@ -173,6 +173,7 @@ registerHooks({
 
 try {
   await import("./adapters/scripted.ts");
+  await import("./adapters/agy.ts");
   const { createHost } = await import("./host.ts");
   const bounds = boundsOf(args);
   await createHost({

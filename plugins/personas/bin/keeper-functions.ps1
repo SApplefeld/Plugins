@@ -338,13 +338,14 @@ them (<workdir> <persona> <permission-mode>), then --rundir and --channel-name w
 carries them, then the args field verbatim. workdir and rundir go through ConvertTo-BashPath,
 because bash is the consumer of these two and a Windows spelling of the rundir reads to it as a
 relative path. The args field is passed as written, since the keeper does not know what a flag it
-has no row for means. model, effort, controllerTickMs, nudgeFloorMs, nudgeIdleMs,
+has no row for means. model, effort, engine, controllerTickMs, nudgeFloorMs, nudgeIdleMs,
 memoryGateDiscardPercent, channelLogRetentionDays, journalRetentionDays, coordinatorPersona,
 architectPersona, liaisonPersona, roadmapPersona, fleetRoster, jevMode and checkpointRestart become
-the MODEL, EFFORT, controllerTickMs, nudgeFloorMs, nudgeIdleMs, memoryGateDiscardPercent,
+the MODEL, EFFORT, ENGINE, controllerTickMs, nudgeFloorMs, nudgeIdleMs, memoryGateDiscardPercent,
 channelLogRetentionDays, journalRetentionDays, COORDINATOR_PERSONA, ARCHITECT_PERSONA,
 LIAISON_PERSONA, ROADMAP_PERSONA, FLEET_ROSTER, JEV_MODE and CHECKPOINT_RESTART environment
-variables, each present only where the entry carries the field. SETTINGS_FROM_ROSTER is set to
+variables, each present only where the entry carries the field, save ENGINE, which is always set
+(see engine below). SETTINGS_FROM_ROSTER is set to
 1 on every invocation, so the supervisor rewrites its settings file from the roster at each start.
 jevLive is an array of question-set ids rather than a scalar, so it does not ride that same field
 map: a non-empty array becomes JEV_LIVE as its members joined with a comma, since the shell halves
@@ -364,6 +365,14 @@ block would otherwise be dropped. The block's own shape is the roster validator'
 written as the roster holds it. LIFETIME is set on every invocation, to the entry's lifetime or to
 standing where the entry has none; a lifetime present and not exactly standing or goal, null
 included, is a thrown error naming the field.
+
+engine names the program that runs the persona, claude-code or agy, and an entry without it runs on
+claude-code with ENGINE set to claude-code, so an ENGINE in the keeper's own environment never
+reaches the supervisor for that entry. An engine present and not exactly one of the
+two, null and the empty string included, is a thrown error, and so is an agy entry that carries no
+model, carries effort, runs on any permission mode but bypassPermissions, or holds no --no-channel
+in args. Each sentence is the one hooks/roster.ts refuses the entry with, after the roster path and
+the persona.
 
 Returns a hashtable: Arguments is a string array; Environment is an ordered hashtable.
 #>
@@ -398,11 +407,38 @@ function Build-SupervisorInvocation {
         }
         $arguments.Add($text)
     }
+    # engine is a closed set compared byte-exact, the roster validator's rule, so a value the
+    # validator would refuse never reaches ENGINE, and an agy entry is held to the validator's four
+    # agy rules with its sentences.
+    $engineProperty = $Entry.PSObject.Properties['engine']
+    if ($null -ne $engineProperty) {
+        $engine = $engineProperty.Value
+        if (-not ($engine -is [string] -and ($engine -ceq 'claude-code' -or $engine -ceq 'agy'))) {
+            throw "roster '$RosterPath' entry '$name' field 'engine' must be one of claude-code, agy"
+        }
+        if ($engine -ceq 'agy') {
+            # A null or blank model sets no MODEL in the loop below, so it reads as absent here.
+            if ([string]::IsNullOrWhiteSpace([string]$Entry.model)) {
+                throw "roster '$RosterPath' entry '$name' field 'model' is required where field 'engine' is agy, since the fleet's default model is a Claude model"
+            }
+            if ($null -ne $Entry.PSObject.Properties['effort']) {
+                throw "roster '$RosterPath' entry '$name' field 'effort' is refused where field 'engine' is agy, since an agy model name carries its own level"
+            }
+            if (-not ($Entry.permissionMode -is [string] -and $Entry.permissionMode -ceq 'bypassPermissions')) {
+                throw "roster '$RosterPath' entry '$name' field 'permissionMode' must be 'bypassPermissions' where field 'engine' is agy, since a headless agy session stalls on its first permission prompt"
+            }
+            $noChannel = @(@($Entry.args) | Where-Object { $_ -is [string] -and $_ -ceq '--no-channel' })
+            if ($noChannel.Count -eq 0) {
+                throw "roster '$RosterPath' entry '$name' field 'args' must hold --no-channel where field 'engine' is agy, since an agy persona has no relay thread"
+            }
+        }
+    }
 
     $environment = [ordered]@{}
     $map = [ordered]@{
         model = 'MODEL'
         effort = 'EFFORT'
+        engine = 'ENGINE'
         controllerTickMs = 'controllerTickMs'
         nudgeFloorMs = 'nudgeFloorMs'
         nudgeIdleMs = 'nudgeIdleMs'
@@ -422,6 +458,10 @@ function Build-SupervisorInvocation {
         if ($null -eq $value -or [string]::IsNullOrWhiteSpace([string]$value)) { continue }
         $environment[$map[$field]] = [string]$value
     }
+    # An entry with no engine field runs on claude-code, and ENGINE is set to say so, because the
+    # supervisor inherits the keeper's environment and an ENGINE set there would otherwise pick the
+    # program for a Claude entry.
+    if ($null -eq $engineProperty) { $environment['ENGINE'] = 'claude-code' }
     # jevLive is array-valued, so it cannot ride $map's loop above: a [string]
     # cast on an array joins with $OFS, a space by default, and both shell
     # halves split JEV_LIVE on commas, so a space-joined value would read back

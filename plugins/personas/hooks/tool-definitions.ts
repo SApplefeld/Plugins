@@ -781,6 +781,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         channelName: { type: "string", description: "The channelName, the relay thread name its supervisor attaches under." },
         model: { type: "string", description: "The model name, such as opus or opus[1m]." },
         effort: { type: "string", description: "The effort, one of low, medium, high, xhigh or max." },
+        engine: { type: "string", description: "The program that runs the persona, claude-code or agy, claude-code where omitted." },
         controllerTickMs: { type: "integer", description: "The controllerTickMs setting in milliseconds, at least 1." },
         nudgeFloorMs: { type: "integer", description: "The nudgeFloorMs setting in milliseconds, at least 1." },
         nudgeIdleMs: { type: "integer", description: "The nudgeIdleMs setting in milliseconds, at least 1." },
