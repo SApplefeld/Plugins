@@ -43,7 +43,7 @@ import type { PluginHost } from "./host";
 import { shownDoneStatement } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
-import { COORDINATOR_GROUND, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isQuietRecord, listInboxRecords, mayReachPersona, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord } from "./operator";
+import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isQuietRecord, listInboxRecords, mayReachPersona, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord } from "./operator";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
 import { CONTROLLER_DECISION, PLAN_SWITCH, PLAN_SWITCH_NO_MATCH, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
@@ -1921,13 +1921,18 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     // than as a quiet count of zero, the same split the window roll below
     // makes.
     if (sess.isOwner) {
-      const ttlMs = typeof cfg.operatorRecordTtlMs === "number" ? (cfg.operatorRecordTtlMs as number) : 86400000;
+      // A set operatorRecordTtlMs is the keep time for every record; with
+      // none set, closed records their sender has read or been sent take the
+      // shorter keep time, and open records, unread closed ones
+      // (awaitsSenderRead) and floors the longer one.
+      const setTtlMs = typeof cfg.operatorRecordTtlMs === "number" ? (cfg.operatorRecordTtlMs as number) : undefined;
       try {
         const swept = await sweepExpiredRecords(
           ctx.commonsStore(),
           sess.persona,
           async (lines) => { await ctx.appendToChannelLog(lines); },
-          ttlMs,
+          setTtlMs ?? CLOSED_RECORD_TTL_MS,
+          setTtlMs ?? OPEN_RECORD_TTL_MS,
         );
         if (swept > 0) {
           sess.state.decisions.push({

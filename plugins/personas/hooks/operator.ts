@@ -78,7 +78,14 @@ const ASK_PREFIX = "ask:";
 const READER_PREFIX = "reader:";
 const PERSONA_PREFIX = "persona:";
 const SEQ_PREFIX = "seq:";
-const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// The sweep's two keep times. A `resolved` or `skipped` record its sender has
+// read or been sent, or a `resolved` record holding no note, is closed and
+// leaves at the shorter one. A `delivered` or `answered` record is work its
+// receiver has not closed, an unread note or skip still waits on its sender
+// (see `awaitsSenderRead`), and a writer's floor restarts the writer's
+// numbers when lost, so all three keep the longer one.
+export const CLOSED_RECORD_TTL_MS = 8 * 60 * 60 * 1000; // 8 hours
+export const OPEN_RECORD_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 // The most records one enforceChannelWindow pass rolls. Each delete rewrites
 // the whole shared store file while every other session waits on it.
 const WINDOW_ROLL_MAX_PER_PASS = 50;
@@ -431,20 +438,54 @@ export class SweepDeleteError extends Error {
 }
 
 /**
- * Sweep records older than the TTL.
+ * Whether a closed inbox record still waits on its sender to read it: an
+ * unread note, a `resolved` record with neither `readAt` nor `noteSentAs`
+ * whose `note` is a string holding more than white space, so its note has
+ * reached its sender by no route but this record, or a `skipped` record with
+ * no `readAt`, whose refusal and note the sender has not read the same way.
+ * A resolution notice, one carrying `resolutionOf`, counts the same way,
+ * since agentic_resolve never pushes a note written on a notice. A resolved
+ * record whose note is empty, only white space or not a string holds nothing
+ * for its sender to read. `enforceChannelWindow` keeps such a record out of
+ * the window roll, and `sweepExpiredRecords` judges it against the open keep
+ * time.
+ */
+export function awaitsSenderRead(record: InboxRecord): boolean {
+  // A record comes from the JSON store, so `note` is type-checked rather
+  // than trusted to the declared shape.
+  if (record.status === "resolved") {
+    return record.readAt === undefined && record.noteSentAs === undefined
+      && typeof record.note === "string" && record.note.trim() !== "";
+  }
+  if (record.status === "skipped") return record.readAt === undefined;
+  return false;
+}
+
+/**
+ * Sweep records older than their keep time.
  * Returns the number of records swept.
+ *
+ * Two keep times apply. `ttlMs`, the closed keep time, judges a `resolved` or
+ * `skipped` inbox record its sender has read or been sent, or a `resolved`
+ * record holding no note (see `awaitsSenderRead`), an orphan reply and a
+ * closed ask. `openTtlMs`, the
+ * open keep time, judges a `delivered` or `answered` inbox record, which is
+ * work its receiver has not closed, a `resolved` or `skipped` record still
+ * waiting on its sender to read it, and a writer's floor key. `openTtlMs`
+ * defaults to `ttlMs`, so a caller passing one time applies it to every
+ * record.
  *
  * A `pending` record is never swept, whatever its age: a pending record whose
  * writer has no live claim leaves the queue through the drain's own route
  * (`skipped`), so one that is still pending is live work the owner has not
  * consumed yet. An inbox record's age is the latest of its write, delivery
- * and resolution times, so a record that waited pending past the TTL and was
- * then delivered is not swept on the next cadence. A reply is swept together
- * with its inbox record, expired when that record is, and on its own `at`
- * only when it is an orphan with no inbox record; the sender reads replies
- * by walking inbox records, so a reply outliving its record is unreachable
- * and a record outliving its reply reads as unanswered. Every record the
- * sweep removes (inbox, reply, ask) is appended
+ * and resolution times, so a record that waited pending past its keep time
+ * and was then delivered is not swept on the next cadence. A reply is swept
+ * together with its inbox record, expired when that record is, and on its
+ * own `at` only when it is an orphan with no inbox record; the sender reads
+ * replies by walking inbox records, so a reply outliving its record is
+ * unreachable and a record outliving its reply reads as unanswered. Every
+ * record the sweep removes (inbox, reply, ask) is appended
  * to the channel log first, one line per record in the shape `enforceChannelWindow`
  * writes with `sweptAt` in place of `rolledAt`, so a reader of the log can tell
  * the two routes apart. Append before delete, and never delete on a failed
@@ -454,23 +495,26 @@ export class SweepDeleteError extends Error {
  * of the keys were removed before it.
  *
  * A writer's floor key, `seq:<persona>:<writer>`, is deleted only when three
- * conditions all hold: the writer has no commons entry seen within `ttlMs` of
- * now, no `inbox:<persona>:<writer>:` key this sweep leaves in the store, and
- * the floor's own `at` is older than `ttlMs`. A floor key holds no text and is
- * not logged; it is deleted after the logged records and counts in the
+ * conditions all hold: the writer has no commons entry seen within `openTtlMs`
+ * of now, no `inbox:<persona>:<writer>:` key this sweep leaves in the store,
+ * and the floor's own `at` is older than `openTtlMs`. A floor key holds no
+ * text and is not logged; it is deleted after the logged records and counts in the
  * returned number.
  */
 export async function sweepExpiredRecords(
   store: CommonsStore,
   persona: string,
   appendLines: (lines: string[]) => Promise<void>,
-  ttlMs: number = DEFAULT_TTL_MS,
+  ttlMs: number = CLOSED_RECORD_TTL_MS,
+  openTtlMs: number = ttlMs,
 ): Promise<number> {
-  const cutoff = Date.now() - ttlMs;
+  const now = Date.now();
+  const cutoff = now - ttlMs;
+  const openCutoff = now - openTtlMs;
   let swept = 0;
 
-  // Collect every record past the TTL (inbox, reply, ask), log them all in
-  // one append, then delete.
+  // Collect every record past its keep time (inbox, reply, ask), log them all
+  // in one append, then delete.
   const expired: { key: string; kind: "inbox" | "reply" | "ask"; record: unknown }[] = [];
   const inboxRecords = await listInboxRecords(store, persona);
   // Inbox record ids present in the store, and those the sweep removes, so a
@@ -480,7 +524,8 @@ export async function sweepExpiredRecords(
   for (const record of inboxRecords) {
     inboxIds.add(record.id);
     const age = Math.max(record.at, record.deliveredAt ?? 0, record.resolvedAt ?? 0);
-    if (age < cutoff && record.status !== "pending" && record.key) {
+    const recordCutoff = record.status === "delivered" || record.status === "answered" || awaitsSenderRead(record) ? openCutoff : cutoff;
+    if (age < recordCutoff && record.status !== "pending" && record.key) {
       expired.push({ key: record.key, kind: "inbox", record });
       expiredInboxIds.add(record.id);
     }
@@ -502,34 +547,35 @@ export async function sweepExpiredRecords(
     // An open ask record is never swept, however old: the ledger keeps an ask
     // open for days, and an open record no ledger entry names is aged out by
     // the owner start's reconcile, which expires it. A closed record ages
-    // out here on its TTL as every other record does.
+    // out here on the closed keep time, by the ask's own write time.
     const ask = raw as AskRecord;
     if (ask.status !== "open" && ask.at < cutoff) expired.push({ key, kind, record: raw });
   }
   // Floor keys, scoped to this persona's own prefix as the inbox and reply
   // scans above are. A floor is kept while any of three things holds: its
-  // writer has a commons entry seen within the TTL, the writer has an inbox
-  // record this sweep leaves in the store, or the floor's own `at` is within
-  // the TTL. Every send raises the floor, so its `at` is the writer's last
-  // send, and a writer that is idle or paused keeps its floor for a full TTL
-  // after that send even once the commons has dropped its entry, which the
-  // commons does after about 90 seconds without a heartbeat. A floor whose
-  // value does not parse or carries no finite `at` is decided by the first
-  // two conditions alone. A writer silent for a full TTL with every record
-  // gone loses its floor and numbers again from 1.
+  // writer has a commons entry seen within the open keep time, the writer has
+  // an inbox record this sweep leaves in the store, or the floor's own `at`
+  // is within the open keep time. Every send raises the floor, so its `at` is
+  // the writer's last send, and a writer that is idle or paused keeps its
+  // floor for the full open keep time after that send even once the commons
+  // has dropped its entry, which the commons does after about 90 seconds
+  // without a heartbeat. A floor whose value does not parse or carries no
+  // finite `at` is decided by the first two conditions alone. A writer silent
+  // for the full open keep time with every record gone loses its floor and
+  // numbers again from 1.
   const seqPrefix = `${SEQ_PREFIX}${persona}:`;
   const floorKeys = keys.filter((key) => key.startsWith(seqPrefix));
   const deadFloorKeys: string[] = [];
   if (floorKeys.length > 0) {
     const expiredKeys = new Set(expired.map((e) => e.key));
-    const liveWriters = new Set((await readAllEntries(store)).filter((entry) => entry.lastSeen >= cutoff).map((entry) => entry.sessionId));
+    const liveWriters = new Set((await readAllEntries(store)).filter((entry) => entry.lastSeen >= openCutoff).map((entry) => entry.sessionId));
     for (const key of floorKeys) {
       const writer = key.slice(seqPrefix.length);
       if (liveWriters.has(writer)) continue;
       const writerInboxPrefix = `${INBOX_PREFIX}${persona}:${writer}:`;
       if (keys.some((k) => k.startsWith(writerInboxPrefix) && !expiredKeys.has(k))) continue;
       const floorAt = parseStoreRecord<SeqFloor>(await store.get(key))?.at;
-      if (typeof floorAt === "number" && Number.isFinite(floorAt) && floorAt >= cutoff) continue;
+      if (typeof floorAt === "number" && Number.isFinite(floorAt) && floorAt >= openCutoff) continue;
       deadFloorKeys.push(key);
     }
   }
@@ -573,18 +619,21 @@ export async function sweepExpiredRecords(
  * notice, one carrying `resolutionOf`, resolved with such a note is kept the
  * same way, since agentic_resolve never pushes a note written on a notice.
  * A `skipped` record with no `readAt` holds a refusal and its note the
- * sender has not read the same way. All of these stay in the
- * store whatever the window, and so does their reply; the TTL sweep is the
- * bound on those. A resolved record whose note is empty, only white space or
- * not a string holds nothing for its sender to read, whatever its
- * `resolutionOf`, so it enters the window on its age, as its reply does. The
- * sweep ages a record by the latest of `at`, `deliveredAt` and `resolvedAt`,
- * so a kept note leaves the store at the first sweep after one TTL from its
- * resolve, as an open steer leaves at the first sweep after one TTL from its
- * delivery, and a kept skipped record at the first sweep after one TTL from
- * its write. Every other reply, whether its record is `skipped` with
- * `readAt`, gone, or `resolved` and not an unread note, enters the window on
- * its own age, so it can roll on a different cadence from its record.
+ * sender has not read the same way; both tests are `awaitsSenderRead`. All
+ * of these stay in the store whatever the window, and so does their reply;
+ * the TTL sweep is the bound on those, at its open keep time. A resolved
+ * record whose note is empty, only white space or not a string holds nothing
+ * for its sender to read, whatever its `resolutionOf`, so it enters the
+ * window on its age, as its reply does. The sweep ages a record by the
+ * latest of `at`, `deliveredAt` and `resolvedAt`, so a kept note leaves the
+ * store at the first sweep after the open keep time from its resolve, as an
+ * open steer leaves at the first sweep after the open keep time from its
+ * delivery, and a kept skipped record at the first sweep after the open keep
+ * time from its write. The share of the store's 4 MiB ceiling these kept
+ * records take is not measured. Every other reply, whether its record is
+ * `skipped` with `readAt`, gone, or `resolved` and not an unread note,
+ * enters the window on its own age, so it can roll on a different cadence
+ * from its record.
  * A writer's floor key (`SEQ_PREFIX`) is never read or rolled here: it holds
  * the writer's highest sequence number, which must outlive the records it
  * numbered, and only `sweepExpiredRecords` deletes it.
@@ -597,13 +646,8 @@ export async function enforceChannelWindow(
   appendLines: (lines: string[]) => Promise<void>,
 ): Promise<number> {
   const allInbox = await listInboxRecords(store, persona);
-  // A record comes from the JSON store, so `note` is type-checked rather
-  // than trusted to the declared shape.
-  const unreadNote = (r: InboxRecord): boolean => r.status === "resolved" && r.readAt === undefined && r.noteSentAs === undefined
-    && typeof r.note === "string" && r.note.trim() !== "";
-  const unreadSkip = (r: InboxRecord): boolean => r.status === "skipped" && r.readAt === undefined;
-  const inbox = allInbox.filter((r) => (r.status === "skipped" && !unreadSkip(r)) || (r.status === "resolved" && !unreadNote(r)));
-  const keptIds = new Set(allInbox.filter((r) => r.status === "delivered" || r.status === "answered" || unreadNote(r) || unreadSkip(r)).map((r) => r.id));
+  const inbox = allInbox.filter((r) => (r.status === "skipped" || r.status === "resolved") && !awaitsSenderRead(r));
+  const keptIds = new Set(allInbox.filter((r) => r.status === "delivered" || r.status === "answered" || awaitsSenderRead(r)).map((r) => r.id));
   const keys = await store.keys();
   const replyPrefix = `${REPLY_PREFIX}${persona}:`;
   const combined: { key: string; at: number; kind: "inbox" | "reply"; record: unknown }[] = inbox.map((r) => ({
