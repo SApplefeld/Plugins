@@ -744,6 +744,8 @@ export type WebFilesOptions = {
   now?: () => number;
   /** Writes one file whole. Injectable so a test reaches a write that fails without a bad disk. */
   writeFile?: AttachmentWrite;
+  /** The most ids held at once, `WEB_FILES_HELD` where absent. Injectable so a test reaches the bound with a few files. */
+  held?: number;
 };
 
 export type WebFiles = {
@@ -797,7 +799,7 @@ export const WEB_FILES_HELD = 1000;
 /**
  * The store of the files the web page and the local door carry, one store with one id space for
  * both. The ids are random and held in memory alone, so after a broker restart a line keeps its
- * file's name and size and its link answers 404. At most `WEB_FILES_HELD` ids are held, the oldest
+ * file's name and size and its link answers 404. At most `WEB_FILES_HELD` ids are held, or `held`, the oldest
  * forgotten first, and an id whose file is found gone when it is read is forgotten then. Each file
  * is written through `writeWhole`, the writer a Discord attachment takes, under the session's
  * folder that `savedFilePath` forms, so the retention prune sweeps these files with the rest. `n`
@@ -808,6 +810,7 @@ export function createWebFiles(options: WebFilesOptions): WebFiles {
   const root = options.root;
   const now = options.now ?? Date.now;
   const write = options.writeFile ?? writeWhole;
+  const bound = options.held ?? WEB_FILES_HELD;
   const byId = new Map<string, WebFile>();
   const byPath = new Map<string, string>();
   /** Ids reserved for a reply's copy whose write has not landed yet. */
@@ -836,7 +839,7 @@ export function createWebFiles(options: WebFilesOptions): WebFiles {
     byId.set(id, file);
     byPath.set(file.path, id);
     for (const oldest of byId.keys()) {
-      if (byId.size <= WEB_FILES_HELD) break;
+      if (byId.size <= bound) break;
       forget(oldest);
     }
     return id;
