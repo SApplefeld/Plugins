@@ -104,6 +104,13 @@ export function on(event: string, handler: Handler, ...rest: unknown[]): { catch
   };
 }
 
+// The handlers registered for `event`, first registered first, without their
+// catch handlers. The host runs a held engine tool call's tool.call handlers
+// through these itself, so no registration's catch handler runs for it.
+export function handlersOf(event: string): readonly Handler[] {
+  return (registry.get(event) ?? []).map((registration) => registration.handler);
+}
+
 // The handle every dispatch hands its handlers.
 export function setHandle(value: object): void {
   handle = value;

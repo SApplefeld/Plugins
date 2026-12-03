@@ -17,8 +17,9 @@
 // otherwise the file itself; with no file, none. A pluginConfigs with no
 // options for the plugin gives none, and the log says so. SWITCHED_OFF is
 // laid over them, the five options the stand-in sets whatever the roster
-// does. The host does not read args.persona: the persona the module runs as
-// is the options' `persona`. args.script is handed to the adapter.
+// does, and ENGINE_GUARDS, which sets the guards live. The host does not
+// read args.persona: the persona the module runs as is the options'
+// `persona`. args.script is handed to the adapter.
 //
 // The start. session.start fires once, then classic.SessionStart, then the
 // persona tools pipe listens, then the adapter starts, handed the pipe's name
@@ -52,6 +53,15 @@
 // adapter; `restarted` ends a turn past turn.start as aborted and puts the
 // launcher's first line back at the head of the queue, leaving the loaded
 // module as it is; `exited` ends the host.
+//
+// Held tool calls. An adapter puts a tool call its engine is about to run
+// to the plugin through its context's beginToolCall, beginEngineToolCall
+// below, and an allow holds that run of the tool.call handler open until the
+// adapter hands back the tool's result. turnEnded, restarted and exited, and
+// the wind-down, abandon every call still held, and a call whose allow
+// arrives after one of them began is abandoned too. From the wind-down on,
+// every call is denied. The context's log writes the adapter's own lines to
+// engine.log.
 //
 // The launcher's pipes. The host starts where the launcher starts `claude`.
 // Its session id, `engine-<random UUID>`, is made at its start and handed to
@@ -134,16 +144,18 @@ import { createServer, type Socket } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { stampSupervisorFile } from "../hooks/beat.ts";
 import { createToolServer } from "../mcp/server.ts";
-import { adapterFactoryFor, type Adapter, type AdapterEvent } from "./adapter.ts";
-import { dispatchesSettled, fire, inToolCallScope, insideToolCall, on, setHandle, stopClock } from "./events.ts";
+import { adapterFactoryFor, type Adapter, type AdapterEvent, type EngineToolCall, type EngineToolResult, type ToolCallAnswer, type ToolCallDenySource, type ToolCallOptions } from "./adapter.ts";
+import { dispatchesSettled, fire, handlersOf, HOOK_BUDGET, inToolCallScope, insideToolCall, on, setHandle, stopClock, type Handler, type Terminal } from "./events.ts";
 import { createHandle, notServed, TIMER_MAX_MS, type EngineHandle, type HandleDeps } from "./handle.ts";
 import { claudeLineToTurn, recordsFor, streamStateOf, type StreamEvent } from "./stream.ts";
+import { boundRefusal, type BoundRefusal } from "./tool-bounds.ts";
 import { createTurns, type PromptOrigin, type Turns } from "./turns.ts";
 
 export { registerAdapter } from "./adapter.ts";
-export type { Adapter, AdapterContext, AdapterEvent, AdapterFactory } from "./adapter.ts";
+export type { Adapter, AdapterContext, AdapterEvent, AdapterFactory, EngineToolCall, EngineToolResult, ToolCallAnswer, ToolCallOptions } from "./adapter.ts";
 
 export interface HostArgs {
   engine: string;
@@ -167,6 +179,11 @@ export const SWITCHED_OFF: Readonly<Record<string, string>> = Object.freeze({
   restartRecap: "skill",
   supervisorHeartbeatPath: "",
 });
+
+// The guards option the stand-in sets over the roster's, beside
+// SWITCHED_OFF. An engine that runs its tools with no prompt has no other
+// check on them, so the option's off and shadow values are not offered.
+export const ENGINE_GUARDS: Readonly<Record<string, string>> = Object.freeze({ guards: "live" });
 
 // How long an open handler may run on once the host is ending.
 export const END_WAIT_MS = 10_000;
@@ -215,7 +232,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-// The options register is handed: the file's, with SWITCHED_OFF over them.
+// The options register is handed: the file's, with SWITCHED_OFF and
+// ENGINE_GUARDS over them.
 // `note` is told where the file's pluginConfigs holds no options for the
 // plugin.
 export function optionsOf(file: string | undefined, pluginName: string, note?: (text: string) => void): Record<string, unknown> {
@@ -238,7 +256,7 @@ export function optionsOf(file: string | undefined, pluginName: string, note?: (
       options = parsed;
     }
   }
-  return { ...options, ...SWITCHED_OFF };
+  return { ...options, ...SWITCHED_OFF, ...ENGINE_GUARDS };
 }
 
 // Opens a turn for a host caller: `body` under an envelope this host writes,
@@ -303,14 +321,342 @@ export async function dispatchEngineToolCall(e: { tool: string; tool_use_id: str
   });
 }
 
+// The name a persona tool carries as the engine sees it, before its bare name.
+const PERSONA_TOOL_PREFIX = "mcp__personas__";
+
 // Runs one persona tool the module registered, by its bare name, with the
 // arguments the engine's model gave, under a call id the host makes.
 export async function callPersonaTool(name: string, input: Record<string, unknown>): Promise<unknown> {
   if (!registeredTools.has(name)) throw notServed(`the persona tool ${name}`);
   const args: Record<string, unknown> = { ...input };
   for (const key of RESERVED_EVENT_KEYS) delete args[key];
-  const tool = `mcp__personas__${name}`;
+  const tool = `${PERSONA_TOOL_PREFIX}${name}`;
   return await dispatchEngineToolCall({ ...args, tool, tool_use_id: `toolu_${randomUUID().replace(/-/g, "")}` });
+}
+
+// How long a held call's handlers have to finish once the tool's result is
+// handed to them: the engine's dispatch budget for a hook.
+const AFTER_FINISH_MS = HOOK_BUDGET.ms;
+// How long a call may be held before the host abandons it, the adapter's
+// own stop for one tool.
+export const HELD_CALL_MAX_MS = 3_600_000;
+// The origin a held call's `next` carries: events.ts's for every dispatch it
+// fires, so the plugin counts the call as one the engine made.
+const ENGINE_TOOL_ORIGIN = Object.freeze({ plugin: "engine", tier: "core" });
+
+// What a held call reads from the running host: the function that fires an
+// event, the tool.call handlers in their order, the handle the handlers are
+// given, the working directory the bounds keep to, and engine.log.
+export interface HeldCallDeps {
+  fire: (event: string, e: unknown, terminal: Terminal) => Promise<unknown>;
+  handlers: () => readonly Handler[];
+  handle: () => unknown;
+  workdir: string;
+  log: (text: string) => void;
+}
+
+// The context lines `answer` carries that `result`, the tool's own, does not.
+function linesBeyond(answer: unknown, result: EngineToolResult): string[] {
+  const all = isRecord(answer) && Array.isArray(answer.context) ? answer.context.filter((line): line is string => typeof line === "string") : [];
+  const own = Array.isArray(result.context) ? [...result.context] : [];
+  return all.filter((line) => {
+    const at = own.indexOf(line);
+    if (at < 0) return true;
+    own.splice(at, 1);
+    return false;
+  });
+}
+
+// A rejected promise whose rejection is marked as handled, so a handler that
+// drops it does not end the process; a caller that awaits it still reads it.
+function rejected(reason: string): Promise<never> {
+  const out = Promise.reject(new Error(reason));
+  out.catch(() => undefined);
+  return out;
+}
+
+// A deny as beginToolCallWith gives it, and its allow, which carries beside
+// the adapter's members the run of the handler it holds, so the host can wait
+// on a run it abandoned.
+type DenyAnswer = Extract<ToolCallAnswer, { deny: string }>;
+type HeldAllow = Extract<ToolCallAnswer, { allow: true }> & { handlerRun: () => Promise<unknown> };
+
+// The body of beginEngineToolCall over `deps`, which a suite can hand
+// handlers of its own. A persona tool is refused at once, since the plugin
+// decides it when the call arrives over MCP and its handler performs the
+// tool's act itself. The time limit starts next, then the call's three
+// bounds run, then tool.check through deps.fire, then the tool.call
+// handlers, first outermost, each given a `next` that runs the one beneath
+// it; the innermost one's `next` is held here. The handlers run inside the
+// tool-call scope, and no registration's catch handler runs, on any path.
+// Resolves at the first of:
+// - a bound refuses: its sentence, source `bound` or `protected`;
+// - tool.check answers deny or ask, or the handler answers a deny without
+//   calling `next`: the plugin's own reason;
+// - the handler throws, or answers anything else, before it calls `next`;
+// - the held `next` is called with an input not deeply equal to a copy of
+//   the call taken before any handler ran: that `next` rejects, since the
+//   engine runs its tools with the arguments it gave;
+// - the held `next` is called with an equal input or none: the allow;
+// - options.boundMs runs out first, the bounds' own disk reads included:
+//   `next.signal` aborts, and a `next` called later rejects.
+// Every deny but a bound's has source `plugin`. Until `next` is called the
+// budget it carries is the bound; once finish hands the result over, it is
+// what is left of AFTER_FINISH_MS, and a handler still running when that is
+// spent is left to end with its lines dropped.
+export async function beginToolCallWith(deps: HeldCallDeps, e: EngineToolCall, options: ToolCallOptions): Promise<DenyAnswer | HeldAllow> {
+  const deny = (reason: string, source: ToolCallDenySource = "plugin"): DenyAnswer => ({ deny: reason, source });
+  if (!isRecord(e) || typeof e.tool !== "string" || e.tool === "" || typeof e.tool_use_id !== "string" || e.tool_use_id === "") return deny("the tool call names no tool or no call id");
+  const tool = e.tool;
+  if (tool.startsWith(PERSONA_TOOL_PREFIX)) return deny(`${tool} is a persona tool, which the plugin decides when the call arrives over MCP, so it is not put to the tool.call handler here`);
+  const call: Record<string, unknown> = { ...e };
+  delete call.consent;
+  delete call.requestMeta;
+  let copy: unknown;
+  try {
+    copy = structuredClone(call);
+  } catch {
+    return deny(`the arguments of ${tool} could not be copied, so the plugin cannot be shown them`);
+  }
+  const list = [...deps.handlers()];
+  const handle = deps.handle();
+  return await inToolCallScope(() => new Promise<DenyAnswer | HeldAllow>((answer) => {
+    const startedAt = Date.now();
+    let decided = false;
+    let boundTimer: ReturnType<typeof setTimeout> | undefined;
+    const decide = (value: DenyAnswer | HeldAllow) => {
+      if (decided) return;
+      decided = true;
+      clearTimeout(boundTimer);
+      answer(value);
+    };
+    const controller = new AbortController();
+    // The budget the held `next` reads: the bound until `next` is called,
+    // standing still while the tool runs, and AFTER_FINISH_MS from finish.
+    let heldRemaining: number | null = null;
+    let finishedAt: number | null = null;
+    const budget = Object.freeze({
+      get ms() { return finishedAt === null ? options.boundMs : AFTER_FINISH_MS; },
+      get remainingMs() {
+        if (finishedAt !== null) return Math.max(0, AFTER_FINISH_MS - (Date.now() - finishedAt));
+        if (heldRemaining !== null) return heldRemaining;
+        return Math.max(0, options.boundMs - (Date.now() - startedAt));
+      },
+    });
+    let held: { promise: Promise<unknown>; resolve: (value: unknown) => void; reject: (err: Error) => void } | null = null;
+    let abandoned = false;
+    let finishing: Promise<string[]> | null = null;
+    let ran: Promise<unknown> = Promise.resolve();
+
+    const finish = (result: EngineToolResult): Promise<string[]> => finishing ??= (async () => {
+      if (abandoned) {
+        deps.log(`${tool} was finished after it was abandoned, call ${e.tool_use_id}, so its result reached no handler`);
+        return [];
+      }
+      if (held === null) return [];
+      finishedAt = Date.now();
+      held.resolve(result);
+      let spentTimer: ReturnType<typeof setTimeout> | undefined;
+      const spent = new Promise<"spent">((done) => { spentTimer = setTimeout(() => done("spent"), AFTER_FINISH_MS); });
+      try {
+        const out = await Promise.race([ran.then((value) => ({ value }), () => "threw" as const), spent]);
+        if (out === "spent") return [];
+        if (out === "threw") {
+          deps.log(`the tool.call handler threw after ${tool} ran, call ${e.tool_use_id}, so the lines it would add were dropped`);
+          return [];
+        }
+        return linesBeyond(out.value, result);
+      } catch {
+        return [];
+      } finally {
+        clearTimeout(spentTimer);
+      }
+    })();
+    const abandon = (reason: string) => {
+      if (abandoned || finishedAt !== null) return;
+      abandoned = true;
+      held?.reject(new Error(reason));
+      try {
+        options.onAbandon?.();
+      } catch {
+        // The caller's own drop failed; the call is abandoned all the same.
+      }
+    };
+
+    // The innermost `next`: the held call, or a refusal.
+    const terminal = (down: unknown): Promise<unknown> => {
+      if (decided) return rejected(`${tool} was already answered when the tool.call handler passed it on, call ${e.tool_use_id}`);
+      if (!isDeepStrictEqual(down, copy)) {
+        decide(deny(`the plugin changed the arguments of ${tool} before passing it on, as it does to put a hidden value back, and a hidden value cannot be passed to this engine's own tools`));
+        return rejected(`the arguments of ${tool} were changed, and this engine runs its tools with the arguments it gave`);
+      }
+      heldRemaining = budget.remainingMs;
+      let resolve!: (value: unknown) => void;
+      let reject!: (err: Error) => void;
+      const promise = new Promise<unknown>((ok, fail) => { resolve = ok; reject = fail; });
+      promise.catch(() => undefined);
+      held = { promise, resolve, reject };
+      decide({ allow: true, finish, abandon, handlerRun: () => ran });
+      return promise;
+    };
+    const nextFor = (index: number, received: unknown) => {
+      const next = function (...args: unknown[]) {
+        const down = args.length === 0 ? received : args[0];
+        return index >= list.length ? terminal(down) : runLevel(index, down);
+      };
+      Object.defineProperties(next, {
+        budget: { value: budget, enumerable: true },
+        signal: { value: controller.signal, enumerable: true },
+        origin: { value: ENGINE_TOOL_ORIGIN, enumerable: true },
+        event: { value: "tool.call", enumerable: true },
+      });
+      return Object.freeze(next);
+    };
+    const runLevel = (index: number, down: unknown): Promise<unknown> => Promise.resolve().then(() => list[index](handle, down, nextFor(index + 1, down)));
+
+    boundTimer = setTimeout(() => {
+      if (decided) return;
+      controller.abort(new Error(`the guards did not finish within ${options.boundMs} ms`));
+      decide(deny(`the guards did not finish within ${options.boundMs} ms, so ${tool} is refused`));
+    }, Math.min(Math.max(1, options.boundMs), TIMER_MAX_MS));
+
+    void (async () => {
+      let refusal: BoundRefusal | undefined;
+      try {
+        refusal = await boundRefusal(call, { workdir: deps.workdir, protect: options.protect, shellCwd: options.shellCwd });
+      } catch {
+        decide(deny(`the bounds could not be applied to ${tool}`, "bound"));
+        return;
+      }
+      if (decided) return;
+      if (refusal !== undefined) {
+        decide(deny(refusal.sentence, refusal.source));
+        return;
+      }
+      if (list.length === 0) {
+        decide(deny(`no tool.call handler is registered, so nothing of the plugin's would see ${tool}`));
+        return;
+      }
+      let check: unknown;
+      try {
+        const input: Record<string, unknown> = { ...call };
+        for (const key of RESERVED_EVENT_KEYS) delete input[key];
+        check = await deps.fire("tool.check", { tool, input, tool_use_id: e.tool_use_id, ...(e.agentId !== undefined ? { agentId: e.agentId } : {}) }, () => ({ decision: "allow" }));
+      } catch {
+        decide(deny(`the tool check failed for ${tool}`));
+        return;
+      }
+      const decision = isRecord(check) ? check.decision : undefined;
+      if (decision === "deny" || decision === "ask") {
+        decide(deny(isRecord(check) && typeof check.reason === "string" && check.reason !== "" ? check.reason : `the tool check answered ${decision} for ${tool}`));
+        return;
+      }
+      if (decided) return;
+      ran = runLevel(0, call);
+      ran.then((value) => {
+        if (isRecord(value) && typeof value.deny === "string") decide(deny(value.deny !== "" ? value.deny : `the plugin refused ${tool}`));
+        else decide(deny(`the plugin answered ${tool} without passing it on, and this engine runs its own tools, so the call is refused`));
+      }, (err: unknown) => {
+        decide(deny(`the tool.call handler threw before it passed ${tool} on, so the call is refused`));
+        try {
+          const text = String(err instanceof Error ? err.message : err).replace(/[\p{Cc}\u2028\u2029]+/gu, " ").slice(0, 500);
+          deps.log(`the tool.call handler threw before it passed ${tool} on, call ${e.tool_use_id}: ${text}`);
+        } catch {
+          // The error could not be written; the call is refused all the same.
+        }
+      });
+    })();
+  }));
+}
+
+// The calls an adapter holds between their allow and their finish, each by
+// the function that abandons it, and what a held call reads from the host,
+// set once the hooks module has registered.
+const heldCalls = new Set<(reason: string) => void>();
+let heldCallDeps: HeldCallDeps | null = null;
+// How many times the host has abandoned every held call, and the reason the
+// latest time gave, so a call whose allow arrives after a sweep that began
+// while its handler ran is abandoned too.
+let heldSweeps = 0;
+let lastSweepReason = "";
+// Set once the host winds down: from then on every call is denied with no
+// handler run.
+let heldCallsClosed = false;
+// The handler runs of every call abandoned through abandonBegun that have
+// not yet ended, which the wind-down waits on. No other handler run is held
+// here.
+const abandonedRuns = new Set<Promise<void>>();
+
+// Abandons `begun` with `reason` and keeps its handler's run until it ends.
+function abandonBegun(begun: HeldAllow, reason: string): void {
+  begun.abandon(reason);
+  const ended = begun.handlerRun().then(() => undefined, () => undefined);
+  abandonedRuns.add(ended);
+  void ended.then(() => abandonedRuns.delete(ended));
+}
+
+// Puts a tool call the engine is about to run to the plugin's own tool.call
+// handler, and holds that run of the handler open across the call, so a
+// guard's deny refuses it and the after-call steps read its result. `e` is
+// in the tool.call event's shape with a call id the caller gives; the host
+// discards its `consent` and `requestMeta`. The answer is beginToolCallWith's
+// over the running host. An allow carries `finish`, which hands the
+// handler the tool's result and resolves with the lines it adds, and
+// `abandon`, which rejects the held `next`, swallows what the handler then
+// throws and calls options.onAbandon. The host abandons every call still
+// held when a turn ends, when the engine restarts or exits, when the host
+// winds down, and when a call has been held for HELD_CALL_MAX_MS. A call
+// whose allow arrives after such a sweep began is abandoned at once and
+// denied. Before the host has loaded the module, and once it winds down,
+// every call is denied with no handler run.
+export async function beginEngineToolCall(e: EngineToolCall, options: ToolCallOptions): Promise<ToolCallAnswer> {
+  if (heldCallDeps === null) return { deny: "the engine stand-in has not loaded the plugin, so no tool call can be put to it", source: "plugin" };
+  if (heldCallsClosed) return { deny: "the engine stand-in is ending, so no tool call can be put to the plugin", source: "plugin" };
+  const sweepsAtBegin = heldSweeps;
+  const begun = await beginToolCallWith(heldCallDeps, e, options);
+  if (!("allow" in begun)) return begun;
+  if (heldSweeps !== sweepsAtBegin) {
+    const reason = lastSweepReason;
+    abandonBegun(begun, reason);
+    return { deny: `${e.tool} was passed on after every held call was abandoned, as ${reason}, so the call is refused`, source: "plugin" };
+  }
+  let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  const drop = () => {
+    clearTimeout(holdTimer);
+    heldCalls.delete(stop);
+  };
+  const stop = (reason: string) => {
+    drop();
+    abandonBegun(begun, reason);
+  };
+  heldCalls.add(stop);
+  holdTimer = setTimeout(() => stop(`the call was held for ${HELD_CALL_MAX_MS} ms`), HELD_CALL_MAX_MS);
+  return {
+    allow: true,
+    finish: (result) => {
+      drop();
+      return begun.finish(result);
+    },
+    abandon: stop,
+  };
+}
+
+// Abandons every call still held, each with `reason`, and counts the sweep.
+function abandonHeldCalls(reason: string): void {
+  heldSweeps++;
+  lastSweepReason = reason;
+  for (const stop of [...heldCalls]) stop(reason);
+}
+
+// Abandons every call still held and denies every call from now on.
+function closeHeldCalls(reason: string): void {
+  heldCallsClosed = true;
+  abandonHeldCalls(reason);
+}
+
+// Settles once the handler of every abandoned call has ended.
+async function abandonedRunsSettled(): Promise<void> {
+  while (abandonedRuns.size > 0) await Promise.all([...abandonedRuns]);
 }
 
 // The pipe's name: a Windows named pipe, or elsewhere a socket file in the
@@ -692,6 +1038,7 @@ export async function createHost(args: HostArgs): Promise<void> {
   const mod = await import("../hooks/index.ts") as { register: Register };
   await mod.register(on as unknown as On, options as PluginOptions);
   turns = queue;
+  heldCallDeps = { fire, handlers: () => handlersOf("tool.call"), handle: () => handle, workdir: args.workdir, log: (text) => log("tool call", text) };
 
   // Set once the host winds down; the adapter's events are ignored from then.
   let ending = false;
@@ -758,9 +1105,10 @@ export async function createHost(args: HostArgs): Promise<void> {
   // The one wind-down every exit takes, run once: the clock and the
   // heartbeat stop, the stream ends a turn it holds open as aborted, the
   // queue ends and aborts a turn past turn.start, and the persona tools
-  // calls in flight, the dispatches events.ts counts, a heartbeat stamp
-  // under way and the records handed to stdout finish, for up to
-  // END_WAIT_MS in all.
+  // calls in flight, the dispatches events.ts counts, the handlers of
+  // abandoned tool calls, a heartbeat stamp under way and the records handed
+  // to stdout finish, for up to END_WAIT_MS in all. From its start every
+  // tool call put to the plugin is denied.
   let wound: Promise<void> | null = null;
   // Closes the persona tools pipe, once it listens.
   let closePipe: (() => void) | null = null;
@@ -769,12 +1117,14 @@ export async function createHost(args: HostArgs): Promise<void> {
       ending = true;
       stopClock();
       clearInterval(heartbeatTimer);
+      closeHeldCalls("the stand-in is ending");
       closePipe?.();
       closeStreamTurn();
       const settled = (async () => {
         await queue.abortOpen();
         for (let calls = pipeCalls.settled(); calls !== null; calls = pipeCalls.settled()) await calls;
         await dispatchesSettled();
+        await abandonedRunsSettled();
         await stamping;
         await written;
       })();
@@ -879,6 +1229,7 @@ export async function createHost(args: HostArgs): Promise<void> {
       case "turnEnded":
         turnHanded = false;
         handedAt = null;
+        abandonHeldCalls("the turn ended while the call was held");
         writeRecords({ kind: "turnEnded", answer: event.answer, reason: event.reason, ...(event.usage !== undefined ? { usage: event.usage } : {}) });
         clearInterruptWait();
         if (event.usage !== undefined) {
@@ -890,6 +1241,7 @@ export async function createHost(args: HostArgs): Promise<void> {
       case "restarted":
         turnHanded = false;
         handedAt = null;
+        abandonHeldCalls("the engine restarted while the call was held");
         closeStreamTurn();
         clearInterruptWait();
         void queue.restarted();
@@ -898,6 +1250,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         turnHanded = false;
         handedAt = null;
         engineRunning = false;
+        abandonHeldCalls("the engine exited while the call was held");
         closeStreamTurn();
         clearInterruptWait();
         exitCode = event.code;
@@ -919,7 +1272,14 @@ export async function createHost(args: HostArgs): Promise<void> {
     const listening = await listenPipe(pipeName, tools, pipeCalls);
     const pipe = { name: pipeName, get token() { return listening.token(); } };
     closePipe = listening.close;
-    const made = factory({ workdir: args.workdir, rundir: args.rundir, childDir: args.childDir, model: args.model, ...(args.script !== undefined ? { script: args.script } : {}), pipe, closePipeConnection: listening.closeConnection, emit });
+    const adapterLog = (text: string) => {
+      try {
+        handle?.ui.log(`engine adapter: ${text}`);
+      } catch {
+        // A line the log could not take is lost; the adapter goes on.
+      }
+    };
+    const made = factory({ workdir: args.workdir, rundir: args.rundir, childDir: args.childDir, model: args.model, ...(args.script !== undefined ? { script: args.script } : {}), pipe, closePipeConnection: listening.closeConnection, emit, beginToolCall: beginEngineToolCall, log: adapterLog });
     if (made.toolRunner !== "engine") throw new Error(`the adapter for the engine ${JSON.stringify(args.engine)} declares that the stand-in runs its tools, a mode this stand-in does not build`);
     adapter = made;
     const timedOut = Symbol("timed out");

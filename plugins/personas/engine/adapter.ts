@@ -50,7 +50,54 @@ export interface AdapterContext {
   // engine with the token the call returned. The host never calls it itself.
   closePipeConnection: () => string;
   emit: (event: AdapterEvent) => void;
+  // Puts a tool call the engine is about to run to the plugin's own tool.call
+  // handler, and holds that handler open until the tool's result is handed
+  // back through the answer's finish. host.ts's beginEngineToolCall states
+  // each answer. An adapter names only the folder to protect and the
+  // directory a shell call named; the bounds themselves are the stand-in's.
+  // The adapter calls finish before it emits turnEnded, since the host
+  // abandons every call still held when the turn ends.
+  beginToolCall: (e: EngineToolCall, options: ToolCallOptions) => Promise<ToolCallAnswer>;
+  // Appends one line to engine.log, as the handle's ui.log does.
+  log: (text: string) => void;
 }
+
+// A tool call the engine is about to run, in the tool.call event's shape:
+// the Claude Code tool name the plugin reads, the call id the adapter gives,
+// and the tool's arguments.
+export type EngineToolCall = { tool: string; tool_use_id: string; agentId?: string; [argument: string]: unknown };
+
+// What beginToolCall is told beside the call.
+export interface ToolCallOptions {
+  // How long tool.check and the tool.call handlers may take to pass the call
+  // on, in milliseconds.
+  boundMs: number;
+  // A folder no Write or Edit may reach, such as the engine's own settings
+  // folder inside the working directory.
+  protect?: string;
+  // The directory a shell call named to start in, where it named one.
+  shellCwd?: string;
+  // Called once where the call is abandoned, so the adapter drops it. A call
+  // whose allow arrives after a sweep is abandoned and then denied, so this
+  // can fire for a call whose answer is a deny.
+  onAbandon?: () => void;
+}
+
+// The tool's result as the engine reports it, which the held handler's next
+// resolves to.
+export type EngineToolResult = { result: unknown; isError?: boolean; text?: string; context?: readonly string[] };
+
+// Who refused a call: one of the stand-in's bounds, the protected folder, or
+// the plugin, its time limit included.
+export type ToolCallDenySource = "bound" | "protected" | "plugin";
+
+// A deny, which the engine gives the model in place of the tool's run; or an
+// allow, after which the engine runs the tool and hands its result to
+// `finish`, which resolves with the lines the plugin adds after the result
+// and never rejects. `abandon` drops a call the engine will not finish.
+export type ToolCallAnswer =
+  | { deny: string; source: ToolCallDenySource }
+  | { allow: true; finish(result: EngineToolResult): Promise<string[]>; abandon(reason: string): void };
 
 // An adapter keeps its engine's stdout off the host's stdout, which carries
 // only the records the launcher reads. An engine child the adapter starts has

@@ -4,10 +4,11 @@
 //   run.mjs --engine agy ...
 //
 // The parsing is agy-events.ts's: a turn's text goes to agy as turnToAgy's
-// line, each line agy writes goes through agyEventToAdapter, and each line
-// of the gate's tool log through toolLineToAdapter. This file holds the
+// line, and each line agy writes goes through agyEventToAdapter. The hook
+// pipe that answers agy's hooks is agy-hooks.ts's. This file holds the
 // process: which program starts, with which flags, in which folder and with
-// which environment, and the checks that keep agy behind the workspace gate.
+// which environment, the hook registration agy loads, and the checks that
+// keep agy behind the kit's guards.
 //
 // start. It refuses, each time with one sentence and before any agy process
 // starts: a run folder whose real path is the working directory's real path
@@ -15,15 +16,18 @@
 // count files must sit outside what agy's tools write; while
 // <rundir>/agy-gate-failed exists, the file this adapter
 // writes when it ends agy on the gate (below), which a person deletes, with
-// the count file, after reading it; a model the parser's model rule does not take; a working
-// directory with no .agents/hooks.json file; an entry under <workdir>/.agents
+// the count file, after reading it; a model the parser's model rule does not
+// take; an entry under <workdir>/.agents
 // that lstat reports as a symbolic link, or a folder there whose real path
 // (realpathSync.native) is not its own path under the real path of the
 // folder that holds it, .agents itself among them, since lstat does not
 // report every junction as a link (one whose target is a volume path reads
-// as its target folder); a persona's own attach files (below); and an agy
-// found on no PATH entry. Before it reads .agents for the compare it writes
-// the persona tools attach, so the compare holds the attach. It then reads
+// as its target folder); a persona's own attach files (below); a hooks.json
+// that is not the adapter's own (The registration, below); and an agy
+// found on no PATH entry. It makes .agents where it is absent. It starts
+// the hook pipe (agy-hooks.ts). Before it reads .agents for the compare it
+// writes the persona tools attach and the registration, so the compare
+// holds both. It then reads
 // every file under <workdir>/.agents, by relative path and bytes, and keeps
 // what it read. A link or such a folder that appears there later, .agents
 // itself among them, is a change, which the turn's compare finds.
@@ -70,8 +74,41 @@
 // stand-in that ends any other way leaves them, naming a pipe that is gone
 // and holding no secret, and the next start writes over them under the
 // rule above.
+//
+// The registration. agy runs the kit's guards only through hooks it loads
+// from <workdir>/.agents/hooks.json, so the adapter writes there one group,
+// agentic-guards, holding a PreInvocation entry and a PreToolUse and a
+// PostToolUse entry matching every tool. Each runs agy-hook.mjs on the node
+// this stand-in runs on, both by absolute path, with its event, the hook
+// pipe's name and HOOK_BOUND_MS. Every path in a command is written with
+// forward slashes, since agy drops each backslash before cmd.exe runs the
+// command. No timeout field is set, and no file holds the token: the client
+// reads it from the environment agy hands it. Beside it the adapter writes
+// the mark hooks.json.written-by-stand-in, holding the registration's
+// SHA-256: the old registration is deleted, then the mark is written, then
+// the registration. A failure can leave a registration with no mark: a
+// partial write whose delete fails, and a registration that fails its
+// read-back, are each left so once removeRegistration has removed the mark. A mark
+// naming other bytes stays beside it only where the mark's own delete fails
+// too, or .agents is no longer its own place. Each fails closed, since the
+// next start refuses it. A hooks.json with no mark, or whose mark holds
+// another hash, is someone else's, and start refuses it and writes nothing;
+// either name as anything but a file, or on Windows in another case, is
+// refused too. Each file is deleted and made anew in a .agents that is its
+// own place, and the registration is read back and compared. It is written
+// at start and again before agy starts again after an interrupt, with the
+// one hook pipe name, so its bytes do not change. While agy runs, the hook
+// pipe compares the file with those bytes every REGISTRATION_CHECK_MS;
+// where it differs or cannot be read, agy is ended as Ending agy on a
+// changed registration says. When agy has ended, at stop, at an exit and
+// at an end on the gate, the hook pipe closes and the registration is
+// removed where it still holds the adapter's bytes, then its mark, which
+// stays only where the registration is left holding those bytes. A
+// registration left holding other bytes stays with no mark, so the next
+// start refuses it.
+//
 // It then makes a new folder under the child folder, writes there a
-// plugin.json holding only a name and the hooks.json bytes it read, and
+// plugin.json holding only a name and the registration's bytes, and
 // runs `agy plugin validate <that folder>` in that folder with agy's
 // environment less PERSONAS_PIPE_TOKEN: exit code 0 goes on, any other code
 // refuses. Once the validator has exited, the two files are deleted and the
@@ -82,21 +119,21 @@
 // Then it starts agy, as LAUNCH_FLAGS shows, in the working directory, with:
 //   - <child-dir>/agy-settings.json, written at each start, holding the
 //     working directory as the one trusted folder (trustedWorkspaces);
-//   - <child-dir>/agy.log as agy's log file, and <child-dir>/agy-tools.log
-//     as the gate's tool log, each renamed over the same name with `.1`
-//     added where it exists, so two of each exist at most, and the tool log
-//     then made empty;
+//   - <child-dir>/agy.log as agy's log file, renamed over the same name
+//     with `.1` added where it exists, so two exist at most;
 //   - an environment built new from ENVIRONMENT and nothing else: the
 //     system names agy needs with the stand-in's own value, PATH less any
 //     entry that is not an absolute folder, HOME,
 //     USERPROFILE and APPDATA set to <child-dir>/agy-home, a folder of
-//     agy's own, and four names of the adapter's: AGY_CLI_DISABLE_AUTO_UPDATE
-//     and NoDefaultCurrentDirectoryInExePath each `1`, PERSONAS_PIPE_TOKEN
-//     with the pipe token, which the validator is not given, and
-//     PERSONAS_ENGINE_TOOL_LOG naming the tool log.
+//     agy's own, and three names of the adapter's: AGY_CLI_DISABLE_AUTO_UPDATE
+//     and NoDefaultCurrentDirectoryInExePath each `1`, and
+//     PERSONAS_PIPE_TOKEN with the pipe token, which the validator is not
+//     given.
 //     So no token, key or password of the stand-in's environment reaches agy
 //     or a program agy starts. The token is never an argument or a file.
-// start resolves once agy's process is running with its input open. agy
+// start resolves once agy's process is running with its input open, and
+// starts the registration compare. A start that fails once the hook pipe is
+// open closes the pipe and removes the registration before it rejects. agy
 // writes its init line before any input, and the parser's ready follows it.
 //
 // Finding agy. agy is looked for in the absolute entries of the stand-in's
@@ -114,25 +151,27 @@
 //
 // turn. Before each turn the files under .agents are read again. Where a
 // file was added, removed or changed since start, the turn is not written
-// and agy is ended on the gate. Otherwise the tool log is read to its end;
-// the parser state's count of running tools and their start time are reset
-// and the keepalive stops, since a tool with no `finished` line belongs to a
-// turn that has ended; the count of proof lines the log held and its length
-// in bytes are noted; and turnToAgy's line is written. The stand-in hands
-// one turn at a time, so no queue is held here.
+// and agy is ended on the gate. Otherwise the hook pipe's count of running
+// tools is set to zero and the keepalive stops, since a tool with no
+// PostToolUse belongs to a turn that has ended; the hook pipe's two counts,
+// of proofs and of authenticated connections, are noted; and turnToAgy's
+// line is written. The stand-in hands one turn at a time, so no queue is
+// held here.
 //
-// The proof. At the first line agy writes after a turn is written that is
+// The proof. A proof is one PreInvocation hook that reached the hook pipe
+// with the token, which agy runs before each model call where it loaded the
+// registration. At the first line agy writes after a turn is written that is
 // not a prompt line (isPromptLine below: an init line, or a step_update
 // whose step_type is user_input or system_message), the adapter needs a
-// proof line in the tool log past the count it noted. That line is the
+// proof past the count it noted. That line is the
 // turn's check point. A turn that awaits its check point can also end
 // before it: agy exits on its own, the turn is interrupted, or the stand-in
 // stops agy. The check point and every such end but a stop go to one
 // function, settleUnproved, the one place that raises the count in
 // <rundir>/agy-gate-errors or writes the hold file <rundir>/agy-gate-failed
-// for an unproved end. It reads the tool log past the length noted at the
-// turn's write, since the tool log's watcher can lag, and then:
-//   - a proof line past the noted count deletes the count file, so the count
+// for an unproved end. It reads the hook pipe's counts against those noted
+// at the turn's write, and then:
+//   - a proof past the noted count deletes the count file, so the count
 //     is of unproved ends in a row; the check point's line goes on to the
 //     stand-in, an exit is reported with agy's code, and an interrupt starts
 //     agy again;
@@ -140,11 +179,10 @@
 //     error_message step_update, or a result line whose status is not
 //     SUCCESS), a SUCCESS result and a line of a kind the adapter does not
 //     know among them, the turn may have run ungated: the hold file;
-//   - at an error line, an exit or an interrupt, a tool log that holds any
-//     byte past the noted length, that is shorter than the noted length,
-//     that is not a file, or that cannot be opened and read to its size:
-//     the hold file;
-//   - otherwise, with a quiet tool log, the count is raised. Below
+//   - at an error line, an exit or an interrupt, an authenticated hook
+//     connection of any event past the noted count, which shows agy loaded
+//     the registration and ran a hook with no proof: the hold file;
+//   - otherwise, with no such connection, the count is raised. Below
 //     ERROR_EXIT_LIMIT, 3, no hold file is written: at an error line agy is
 //     ended with exit 2 and a stderr sentence that says agy reported an
 //     error before any model step and names agy's log in the child folder
@@ -168,27 +206,26 @@
 // What "before any model step" means here. agy-events.ts counts an
 // error_message step among the text steps, the steps that come from the
 // model, and emits it as a step. This check sets that one step type apart:
-// "model step" in the sentence above means a step that needs the proof line
-// as this adapter reads it, not a step agy-events.ts would call a model's.
+// "model step" in the sentence above means a step that needs the proof as
+// this adapter reads it, not a step agy-events.ts would call a model's.
 //
-// The bound. A quiet tool log shows that no tool the gate saw ran. It cannot
-// show that no tool ran: where agy's loader drops the gate file whole, the
-// gate writes no line at all. On that route an end with no hold file rests
-// on agy printing a line before a tool runs, which one run of real agy
-// measured (run A). Where that order fails, one or more tools that no gate
-// checked can start during each counted end, so the bound is at most three
-// unproved ends in a row, while the unchecked tools write neither the run
-// folder nor the tool log and do not end the stand-in. Two ends of an
+// The bound. No hook connection past the noted count shows that no hook
+// reached the pipe. It cannot show that no tool ran: where agy fails to load
+// the registration, no hook runs at all. On that route an end with no hold
+// file rests on agy printing a line before a tool runs, which one run of
+// real agy measured (run A). Where that order fails, one or more tools that
+// no guard checked can start during each counted end, so the bound is at
+// most three unproved ends in a row, while the unchecked tools write neither
+// the run folder nor the pipe and do not end the stand-in. Two ends of an
 // awaiting turn are not counted: a stand-in ended outright, which runs none
 // of the adapter's code, and a deliberate stop(), the stand-in ending agy.
-// A tool outside the gate is outside it whole: it can write anywhere agy's
-// account can, so no file this account can write bounds a tool steered to
-// evade it. The gated route's gap, a process a gated tool starts that
-// outlives its call, is open until the guards plan (PR 1543) states it as a
-// requirement on the real persona gate; the architect persona carries it
-// there. The dropped-gate route is open until a measured run of each tool
-// class with the gate file dropped. Three
-// unproved ends in a row with a quiet tool log, of any of the three counted
+// A tool outside the guards is outside them whole: it can write anywhere
+// agy's account can. Every command the model runs inherits agy's
+// environment, the pipe token among it, so a forged proof or a deleted hold
+// file holds against an agy that fails to load the registration, not
+// against a model that sets out to forge them. A process a guarded tool
+// starts can outlive its call. Three
+// unproved ends in a row with no hook connection, of any of the three counted
 // kinds (an error line, agy exiting on its own, an interrupt), stop the
 // persona for a person, who deletes the hold file and the count file; three
 // quota or sign-in errors in a row are one such run. The bound does not
@@ -202,7 +239,8 @@
 // Ending agy on the gate. The adapter writes <rundir>/agy-gate-failed
 // holding the sentence, stops reading agy, closes the pipe's connection so
 // nothing agy's tools server sends is read, ends agy's process tree and
-// waits on its exit, writes one line `engine stand-in: <sentence>.` to
+// waits on its exit, closes the hook pipe and removes the registration,
+// writes one line `engine stand-in: <sentence>.` to
 // stderr and emits exited with code 2. It starts nothing again. The run
 // folder outlives a child restart, so the file holds agy down across the
 // launcher's restarts until a person deletes it. Where the file cannot be
@@ -210,20 +248,32 @@
 // file could not be written, since nothing then holds agy down. Ending agy
 // on an error before any model step takes the same steps less the file.
 //
-// The events. Each line agy writes, and each new line of the tool log, read
-// as node's file watcher reports the file changed, is handed on as the
-// parser's events. A line of either longer than LAUNCHER_LINE_MAX_CHARS
-// (../stream.ts) is not held: it is dropped up to its next newline and
-// handed on once as an empty line, which the parser counts as not JSON, or
-// under TOOL_LOG_OTHER for the tool log. On agy's output, where the turn
-// awaits its check point, that empty line is the check point, so a dropped
-// line fails closed as an unknown line does. While the parser's state reads
-// a tool running, a step with no text is emitted every TOOL_STEP_MS, until
-// the first running tool has run TOOL_STEP_CAP_MS, so a tool wedged for
-// good still meets the
-// stand-in's silence bound. That interval is this adapter's one timer: every
-// other wait here waits on a process's exit, and the stand-in holds every
-// timing rule. Each name the parser counts as unknown is written the first
+// Ending agy on a changed registration. Where the registration compare
+// finds the file changed or unreadable, the adapter stops reading agy,
+// closes the pipe's connection, ends agy's process tree and waits on its
+// exit. Only then does it read .agents again and compare it with what start
+// read, the registration and its mark left out, so the compare reads
+// .agents as agy's ended process tree left it. Where anything else was added,
+// removed or changed, or .agents cannot be read, it writes the hold file and
+// ends as on the gate, as a turn's compare ends it. Otherwise it closes the
+// hook pipe and removes the registration where it still holds the adapter's
+// bytes, writes one line `engine stand-in: <sentence>.` to stderr naming the
+// file, and emits exited with ABNORMAL_EXIT, so the launcher counts a crash.
+// That route writes no hold file.
+//
+// The events. Each line agy writes is handed on as the parser's events. A
+// line longer than LAUNCHER_LINE_MAX_CHARS (../stream.ts) is not held: it is
+// dropped up to its next newline and handed on once as an empty line, which
+// the parser counts as not JSON. Where the turn awaits its check point, that
+// empty line is the check point, so a dropped line fails closed as an
+// unknown line does. A line that holds a turn's end sets the hook pipe's
+// count of running tools to zero before the end reaches the stand-in. While
+// the hook pipe counts a tool running, a step with no text is emitted every
+// TOOL_STEP_MS, until the first running tool has run TOOL_STEP_CAP_MS, so a
+// tool wedged for good still meets the stand-in's silence bound. That
+// interval and the hook pipe's registration compare are this adapter's
+// timers: every other wait here waits on a process's exit, and the stand-in
+// holds every timing rule. Each name the parser counts as unknown is written the first
 // time the state holds it to <child-dir>/agy-adapter.log, one line of the
 // time and the name as the parser bounded it, never the line agy wrote. A
 // name is written once in the stand-in's life, across agy's restarts, and a
@@ -232,9 +282,12 @@
 // interrupt. agy is never kept across an interrupt. The adapter stops
 // reading agy, calls closePipeConnection, ends agy's process tree and waits
 // on its exit, compares the files under .agents as a turn does and on a
-// change ends agy on the gate, writes the attach again, starts agy again as
-// start does with the token the call returned, and emits restarted. Where
-// writing the attach or starting agy again fails, it writes one line
+// change ends agy on the gate, writes the attach and the registration again,
+// starts agy again as start does with the token the call returned, and
+// emits restarted. The hook pipe stays open across the restart, and the
+// token it admits is the new one, so a hook of the old agy is refused.
+// Where writing the attach or the registration or starting agy again
+// fails, it closes the hook pipe, removes the registration, writes one line
 // `engine stand-in: <sentence>.` to stderr, naming the failure by its error
 // code and never by its message, and emits exited with ABNORMAL_EXIT. An
 // interrupt of a turn that awaits its
@@ -245,7 +298,8 @@
 // turn.
 //
 // stop closes agy's input and waits for agy to exit, emits no exited for
-// that exit, and removes the attach as the attach paragraph above says.
+// that exit, removes the attach as the attach paragraph above says, closes
+// the hook pipe and removes the registration as The registration says.
 // While an agy process the adapter started runs, the session or the
 // validator, a synchronous listener on the stand-in's own exit event
 // ends that process's tree, waiting on taskkill for at most
@@ -262,7 +316,9 @@
 // agy's exit code; a code outside 0 to 255, or none, as for a process a
 // signal ended, is carried as ABNORMAL_EXIT. Where the turn awaited its
 // check point, the exit is settled first, as The proof says, and on a hold
-// agy's exit is reported as an end on the gate. agy's stdout is read
+// agy's exit is reported as an end on the gate. Before exited is emitted the
+// hook pipe closes and the registration is removed, since the stand-in calls
+// no stop after an exit. agy's stdout is read
 // by the adapter and its stderr is read and dropped, so neither reaches the
 // stand-in's own.
 //
@@ -270,13 +326,14 @@
 // result each call site has for a call that failed.
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFileSync, closeSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, watch, writeFileSync, type FSWatcher } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, delimiter, dirname, join, sep } from "node:path";
-import { StringDecoder } from "node:string_decoder";
 import { fileURLToPath } from "node:url";
 import { registerAdapter, type Adapter, type AdapterContext, type AdapterEvent } from "../adapter.ts";
 import { LAUNCHER_LINE_MAX_CHARS } from "../stream.ts";
-import { agyEventToAdapter, agyStateOf, toolLineToAdapter, turnToAgy, type AgyState } from "./agy-events.ts";
+import { agyEventToAdapter, agyStateOf, turnToAgy, type AgyState } from "./agy-events.ts";
+import { HOOK_BOUND_MS, forwardSlashed, startHookPipe, type HookPipe } from "./agy-hooks.ts";
 
 export const AGY_ENGINE = "agy";
 // The file in the run folder that holds agy down once the gate failed.
@@ -287,7 +344,6 @@ export const GATE_ERRORS_FILE = "agy-gate-errors";
 export const ERROR_EXIT_LIMIT = 3;
 export const SETTINGS_FILE = "agy-settings.json";
 export const LOG_FILE = "agy.log";
-export const TOOL_LOG_FILE = "agy-tools.log";
 export const HOME_FOLDER = "agy-home";
 // The adapter's own log in the child folder: each unknown name, once.
 export const ADAPTER_LOG_FILE = "agy-adapter.log";
@@ -307,6 +363,14 @@ const PLUGIN_LIST = `${JSON.stringify({ entries: [{ path: ".agents/plugins" }] }
 // The persona tools server's entry, found from this file's own place.
 const TOOLS_SERVER = fileURLToPath(new URL("../../mcp/run.mjs", import.meta.url).href);
 
+// The hook registration under <workdir>/.agents, the mark beside it holding
+// the SHA-256 of the bytes the adapter wrote there, the one group it holds,
+// and the client each of its commands runs, found from this file's own place.
+export const REGISTRATION_FILE = "hooks.json";
+export const REGISTRATION_MARK = "hooks.json.written-by-stand-in";
+const HOOK_GROUP = "agentic-guards";
+const HOOK_CLIENT = fileURLToPath(new URL("./agy-hook.mjs", import.meta.url).href);
+
 // The long-tool keepalive's period, under the contract's 300,000 ms, and
 // how long one tool keeps it going.
 const TOOL_STEP_MS = 240_000;
@@ -324,10 +388,9 @@ const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format", "strea
 
 // agy's environment, the whole list. `stand-in` copies the stand-in's own
 // value where it is set; `home` is <child-dir>/agy-home; `one` is "1";
-// `token` the pipe token; `tool-log` the tool log's path. HOMEDRIVE,
-// HOMEPATH, LANG and TZ are not on it, since agy signed in and answered
-// without them.
-export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token" | "tool-log"])[] = [
+// `token` the pipe token. HOMEDRIVE, HOMEPATH, LANG and TZ are not on it,
+// since agy signed in and answered without them.
+export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token"])[] = [
   ["SystemRoot", "stand-in"], ["SystemDrive", "stand-in"], ["windir", "stand-in"], ["ComSpec", "stand-in"],
   ["PATHEXT", "stand-in"], ["PATH", "stand-in"], ["TEMP", "stand-in"], ["TMP", "stand-in"],
   ["USERNAME", "stand-in"], ["USERDOMAIN", "stand-in"], ["COMPUTERNAME", "stand-in"], ["LOCALAPPDATA", "stand-in"],
@@ -335,7 +398,7 @@ export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one
   ["OS", "stand-in"], ["NUMBER_OF_PROCESSORS", "stand-in"], ["PROCESSOR_ARCHITECTURE", "stand-in"],
   ["HOME", "home"], ["USERPROFILE", "home"], ["APPDATA", "home"],
   ["AGY_CLI_DISABLE_AUTO_UPDATE", "one"], ["NoDefaultCurrentDirectoryInExePath", "one"],
-  ["PERSONAS_PIPE_TOKEN", "token"], ["PERSONAS_ENGINE_TOOL_LOG", "tool-log"],
+  ["PERSONAS_PIPE_TOKEN", "token"],
 ];
 
 // The names libuv adds on Windows to a child's environment from the
@@ -517,12 +580,12 @@ interface Agy {
 
 export function createAgyAdapter(ctx: AdapterContext): Adapter {
   const agentsFolder = join(ctx.workdir, ".agents");
-  const hooksFile = join(agentsFolder, "hooks.json");
+  const hooksFile = join(agentsFolder, REGISTRATION_FILE);
+  const hooksMark = join(agentsFolder, REGISTRATION_MARK);
   const gateFailed = join(ctx.rundir, GATE_FAILED_FILE);
   const gateErrors = join(ctx.rundir, GATE_ERRORS_FILE);
   const settingsFile = join(ctx.childDir, SETTINGS_FILE);
   const logFile = join(ctx.childDir, LOG_FILE);
-  const toolLog = join(ctx.childDir, TOOL_LOG_FILE);
   const home = join(ctx.childDir, HOME_FOLDER);
   const adapterLog = join(ctx.childDir, ADAPTER_LOG_FILE);
 
@@ -531,20 +594,13 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
   let state: AgyState = agyStateOf(ctx.model);
   let current: Agy | null = null;
   let validator: Agy | null = null;
-  // The proof lines the tool log had held when the open turn was written,
-  // until that turn's check point.
-  let awaitingProof: number | null = null;
-  // The tool log's length in bytes, as read when the open turn was written.
-  let toolBytesAtTurn = 0;
+  // The hook pipe, from start until it is closed.
+  let hooks: HookPipe | null = null;
+  // The hook pipe's counts when the open turn was written, until that turn's
+  // check point.
+  let awaitingProof: { proofs: number; connections: number } | null = null;
   // The unknown names already in the adapter's log, for the stand-in's life.
   const loggedNames = new Set<string>();
-  let toolWatcher: FSWatcher | null = null;
-  let toolOffset = 0;
-  let toolDecoder = new StringDecoder("utf8");
-  let toolPartial = "";
-  // Whether the tool log's line being read passed LAUNCHER_LINE_MAX_CHARS,
-  // so it is dropped up to its next newline.
-  let toolDropping = false;
   let toolTimer: NodeJS.Timeout | null = null;
   let stopped = false;
   let stopping: Promise<void> | null = null;
@@ -559,9 +615,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
         if (value !== undefined) env[name] = name === "PATH" ? absolutePath(value) : value;
       } else if (from === "home") env[name] = home;
       else if (from === "one") env[name] = "1";
-      else if (from === "token") {
-        if (token !== null) env[name] = token;
-      } else env[name] = toolLog;
+      else if (token !== null) env[name] = token;
     }
     return env;
   };
@@ -659,12 +713,15 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     return proc;
   };
 
+  // Starts the keepalive while the hook pipe counts a tool running and agy's
+  // lines reach the stand-in, and stops it otherwise.
   const syncToolStep = () => {
-    const running = state.toolsRunning > 0 && current !== null && current.reading && !stopped && !failing;
+    const running = hooks !== null && hooks.toolsRunning() > 0 && current !== null && current.reading && !stopped && !failing;
     if (running && toolTimer === null) {
       const proc = current as Agy;
       toolTimer = setInterval(() => {
-        if (state.toolSince === null || Date.now() - state.toolSince >= TOOL_STEP_CAP_MS) {
+        const since = hooks?.toolSince() ?? null;
+        if (since === null || Date.now() - since >= TOOL_STEP_CAP_MS) {
           clearToolStep();
           return;
         }
@@ -677,62 +734,8 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     toolTimer = null;
   };
 
-  // Reads the tool log from where the last read stopped to its end, and
-  // hands each whole line to the parser. Returns whether the log was opened
-  // and read to its size; false where no agy runs, the open or a read
-  // fails, or a read returns fewer bytes than the size asked for.
-  const readToolLog = (): boolean => {
-    const proc = current;
-    if (proc === null) return false;
-    let fd: number;
-    try {
-      fd = openSync(toolLog, "r");
-    } catch {
-      return false;
-    }
-    let whole = true;
-    try {
-      const size = fstatSync(fd).size;
-      if (size <= toolOffset) return true;
-      const bytes = Buffer.alloc(size - toolOffset);
-      const read = readSync(fd, bytes, 0, bytes.length, toolOffset);
-      toolOffset += read;
-      toolPartial += toolDecoder.write(bytes.subarray(0, read));
-      whole = read === bytes.length;
-    } catch {
-      return false;
-    } finally {
-      closeSync(fd);
-    }
-    if (toolDropping) {
-      const end = toolPartial.indexOf("\n");
-      toolPartial = end < 0 ? "" : toolPartial.slice(end + 1);
-      toolDropping = end < 0;
-    }
-    // A line past the bound is handed on as an empty line, which the parser
-    // counts under TOOL_LOG_OTHER.
-    for (let at = toolPartial.indexOf("\n"); at >= 0; at = toolPartial.indexOf("\n")) {
-      const line = toolPartial.slice(0, at).replace(/\r$/, "");
-      toolPartial = toolPartial.slice(at + 1);
-      const step = toolLineToAdapter(line.length > LAUNCHER_LINE_MAX_CHARS ? "" : line, state, Date.now());
-      state = step.state;
-      for (const event of step.events) emitFrom(proc, event);
-    }
-    if (toolPartial.length > LAUNCHER_LINE_MAX_CHARS) {
-      toolPartial = "";
-      toolDropping = true;
-      state = toolLineToAdapter("", state, Date.now()).state;
-    }
-    logUnknown();
-    syncToolStep();
-    return whole;
-  };
-
-  const closeToolWatch = () => {
-    toolWatcher?.close();
-    toolWatcher = null;
-    clearToolStep();
-  };
+  // The hook pipe's counts, or zeros before it starts.
+  const hookCounts = () => hooks?.counts() ?? { proofs: 0, connections: 0 };
 
   // Writes `sentence` to the hold file and returns the sentence for the
   // stderr line, which also names the hold file where it could not be
@@ -747,20 +750,59 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     }
   };
 
+  // Stops reading agy, closes the persona pipe's connection and ends agy's
+  // process tree, waiting on its exit. The caller has checked that agy is
+  // not already being ended or stopped.
+  const endAgy = async () => {
+    failing = true;
+    awaitingProof = null;
+    const proc = current;
+    current = null;
+    clearToolStep();
+    ctx.closePipeConnection();
+    if (proc !== null) await endTree(proc);
+  };
+
   // Ends agy, as the header says, once. `hold` writes the hold file first,
   // for a changed .agents file; settleUnproved writes it for an unproved end.
   const endOnGate = async (sentence: string, hold: boolean) => {
     if (failing || stopped) return;
     failing = true;
-    awaitingProof = null;
     const said = hold ? writeHold(sentence) : sentence;
-    const proc = current;
-    current = null;
-    closeToolWatch();
-    ctx.closePipeConnection();
-    if (proc !== null) await endTree(proc);
+    await endAgy();
+    retire();
     process.stderr.write(`engine stand-in: ${said}.\n`);
     ctx.emit({ kind: "exited", code: REFUSED_EXIT });
+  };
+
+  // Ends agy where the registration file no longer holds the bytes the
+  // adapter wrote, as the header says. agy's tree is ended first, and .agents
+  // is then compared with its start, the registration and its mark left out,
+  // so the compare reads .agents as agy's ended process tree left it. Where
+  // nothing else changed: no hold file, exited with ABNORMAL_EXIT, so the launcher
+  // counts a crash. Where anything else changed, or .agents cannot be read:
+  // the hold file and exited with REFUSED_EXIT, as a turn's compare ends it.
+  // A stop that lands while agy's tree is ended owns the end: it removes the
+  // attach files, which the compare would read as removed, so here nothing
+  // is compared, written or emitted.
+  const endOnRegistration = async () => {
+    if (failing || stopped) return;
+    await endAgy();
+    if (stopped) return;
+    const others = (found: Map<string, AgentsEntry>) => new Map([...found].filter(([key]) => key !== REGISTRATION_FILE && key !== REGISTRATION_MARK));
+    let now: Map<string, AgentsEntry> | null;
+    try {
+      now = readAgents(agentsFolder);
+    } catch {
+      now = null;
+    }
+    const changed = now === null || !sameAgents(others(agents), others(now));
+    const said = changed
+      ? writeHold(agentsChanged("when its hook registration was found changed"))
+      : `${hooksFile} no longer holds the hook registration the stand-in wrote, so agy was ended`;
+    retire();
+    process.stderr.write(`engine stand-in: ${said}.\n`);
+    ctx.emit({ kind: "exited", code: changed ? REFUSED_EXIT : ABNORMAL_EXIT });
   };
 
   // The attach's three content files under .agents, by relative path; and
@@ -953,6 +995,144 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     }
   };
 
+  // The bytes this adapter last wrote to the registration, until it removes
+  // the registration; null before it writes one.
+  let registration: Buffer | null = null;
+  const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
+
+  // The registration's bytes: one group holding a PreInvocation entry and a
+  // PreToolUse and a PostToolUse entry matching every tool, each running the
+  // hook client on the node this stand-in runs on, by absolute path, with
+  // the event, the hook pipe's name and the bound. Every path is written with
+  // forward slashes, since agy drops each backslash in a command before
+  // cmd.exe runs it. No timeout is set, so agy waits its own default, which
+  // is longer than the client's. No token is in it. Throws where a path
+  // holds a character cmd.exe reads as more than text inside double quotes.
+  const registrationOf = (pipeName: string): Buffer => {
+    const node = forwardSlashed(process.execPath);
+    const client = forwardSlashed(HOOK_CLIENT);
+    for (const part of [node, client]) {
+      if (CMD_UNSAFE.test(part)) throw new Error(`${part} holds a character cmd.exe reads as more than text, so the stand-in cannot register its hooks and starts no agy`);
+    }
+    const entry = (event: string) => ({ type: "command", command: `"${node}" "${client}" ${event} --connect ${forwardSlashed(pipeName)} --bound-ms ${HOOK_BOUND_MS}` });
+    const body = {
+      [HOOK_GROUP]: {
+        PreInvocation: [entry("PreInvocation")],
+        PreToolUse: [{ matcher: "*", hooks: [entry("PreToolUse")] }],
+        PostToolUse: [{ matcher: "*", hooks: [entry("PostToolUse")] }],
+      },
+    };
+    return Buffer.from(`${JSON.stringify(body, null, 2)}\n`, "utf8");
+  };
+
+  // Throws where the registration's places, as `found` read .agents, are not
+  // this adapter's to write: the registration or its mark as anything but a
+  // file; on Windows, where the default volume ignores case, either name in
+  // another case, which the adapter neither writes nor removes; and a
+  // registration with no mark, or whose mark does not hold its SHA-256, which
+  // is someone else's.
+  const checkRegistration = (found: Map<string, AgentsEntry>) => {
+    const fold = (key: string) => (WINDOWS ? key.toLowerCase() : key);
+    const variant = [...found.keys()].find((key) => [REGISTRATION_FILE, REGISTRATION_MARK].some((name) => fold(key) === fold(name) && key !== name));
+    if (variant !== undefined) throw new Error(`${agentsPath(variant)} has a name that differs in case from ${REGISTRATION_FILE} or its mark, so the stand-in overwrites nothing and starts no agy`);
+    const file = found.get(REGISTRATION_FILE);
+    const mark = found.get(REGISTRATION_MARK);
+    if ((file !== undefined && file.kind !== "file") || (mark !== undefined && mark.kind !== "file")) {
+      throw new Error(`${hooksFile} or ${hooksMark} is not a file, so the stand-in cannot write its hook registration there, overwrites nothing and starts no agy`);
+    }
+    if (file === undefined || file.kind !== "file") return;
+    const named = mark !== undefined && mark.kind === "file" ? mark.bytes.toString("utf8").trim() : null;
+    if (named !== sha256(file.bytes)) throw new Error(`${hooksFile} is not a hook registration the stand-in wrote, so it overwrites nothing and starts no agy`);
+  };
+
+  // Writes the registration for the hook pipe. The registration on disk is
+  // deleted first, so a delete that fails leaves it beside the mark that
+  // names it; then the mark is written, and then the registration. A
+  // registration that was made and then failed to write whole is deleted,
+  // and where that fails too, removeRegistration leaves it with no mark. A
+  // registration that reads back as other bytes fails start, and
+  // removeRegistration leaves it with no mark too. Where the mark's own
+  // delete fails as well, or .agents is no longer its own place, the mark
+  // stays naming other bytes. The next start refuses each. .agents must be its own place (ownPlace), and each file
+  // is deleted and made anew, so no link is written through. The
+  // registration is read back and compared with what was written. Once the
+  // old registration is gone, removeRegistration owns the new one, so a
+  // start that fails past that point removes the mark.
+  const writeRegistration = () => {
+    if (hooks === null) throw new Error("the hook pipe is not open, so the stand-in registers no hook and starts no agy");
+    if (!ownPlace(agentsFolder) || !statSync(agentsFolder).isDirectory()) throw new Error(`${agentsFolder} is a symbolic link, a junction or not a folder, which the stand-in does not write through`);
+    const bytes = registrationOf(hooks.name);
+    const remove = (path: string) => {
+      try {
+        unlinkSync(path);
+      } catch (err) {
+        if ((err as { code?: unknown } | null)?.code !== "ENOENT") throw err;
+      }
+    };
+    remove(hooksFile);
+    registration = bytes;
+    remove(hooksMark);
+    writeFileSync(hooksMark, `${sha256(bytes)}\n`, { flag: "wx" });
+    try {
+      writeFileSync(hooksFile, bytes, { flag: "wx" });
+    } catch (err) {
+      // A file that already stood there is not this adapter's to delete.
+      if ((err as { code?: unknown } | null)?.code !== "EEXIST") {
+        try {
+          remove(hooksFile);
+        } catch {
+          // Held; the next start refuses it, as above.
+        }
+      }
+      throw err;
+    }
+    if (!readFileSync(hooksFile).equals(bytes)) throw new Error(`${hooksFile} did not read back as the bytes the stand-in wrote, so it starts no agy`);
+  };
+
+  // Removes the registration where it is a file that still holds the bytes
+  // this adapter wrote, then its mark, which stays only where the
+  // registration is left holding those bytes, as one whose delete failed
+  // does, so the next start writes over it. A registration left holding
+  // other bytes, or one that cannot be read, stays with no mark, and the
+  // next start refuses it. Nothing is touched where .agents is not its own
+  // place.
+  const removeRegistration = () => {
+    const bytes = registration;
+    if (bytes === null) return;
+    registration = null;
+    try {
+      if (!ownPlace(agentsFolder)) return;
+    } catch {
+      return;
+    }
+    const holds = () => {
+      try {
+        return lstatSync(hooksFile).isFile() && readFileSync(hooksFile).equals(bytes);
+      } catch {
+        return false;
+      }
+    };
+    if (holds()) {
+      try {
+        unlinkSync(hooksFile);
+      } catch {
+        // Held; it stays, with its mark.
+      }
+    }
+    if (holds()) return;
+    try {
+      unlinkSync(hooksMark);
+    } catch {
+      // Gone already, or held; it stays.
+    }
+  };
+
+  // Closes the hook pipe and removes the registration, once agy has ended.
+  const retire = () => {
+    hooks?.close();
+    removeRegistration();
+  };
+
   // The sentence for an .agents file added, removed or changed since start.
   const agentsChanged = (when: string) => `a file under ${agentsFolder} was added, removed or changed since agy started, so agy was ended ${when}; a person deletes both ${gateFailed} and ${gateErrors} to start agy again`;
 
@@ -979,23 +1159,22 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
   // proof and count sections say; the one place that raises the count of
   // unproved ends in a row or writes the hold file for one. `what` names the
   // end; `countable` is false for a check point line that is not an error
-  // line, which holds wherever no proof line arrived. Reads the tool log past
-  // the length noted at the turn's write, then:
-  //   - a proof line past the noted count deletes the count file: proved;
-  //   - for a countable end, a tool log that is not a file, that cannot be
-  //     opened and read to its size, or whose length is not the noted
-  //     length, writes the hold file: hold;
-  //   - for a countable end, a quiet tool log raises the count, and where it
-  //     reaches ERROR_EXIT_LIMIT, or the count file cannot be read, parsed or
-  //     written, writes ERROR_EXIT_LIMIT to it and writes the hold file: hold;
-  //     below the limit: counted.
+  // line, which holds wherever no proof arrived. Reads the hook pipe's counts
+  // against those noted at the turn's write, then:
+  //   - a proof past the noted count deletes the count file: proved;
+  //   - for a countable end, an authenticated hook connection of any event
+  //     past the noted count writes the hold file: hold;
+  //   - for a countable end with no such connection, the count is raised, and
+  //     where it reaches ERROR_EXIT_LIMIT, or the count file cannot be read,
+  //     parsed or written, ERROR_EXIT_LIMIT is written to it and the hold
+  //     file is written: hold; below the limit: counted.
   // A hold's sentence is the one for the stderr line, naming the hold file
   // where it could not be written.
   const settleUnproved = (what: string, countable: boolean): { kind: "proved" | "counted" } | { kind: "hold"; sentence: string } => {
-    const noted = awaitingProof ?? state.proofLines;
+    const now = hookCounts();
+    const noted = awaitingProof ?? now;
     awaitingProof = null;
-    const readWhole = state.proofLines > noted || readToolLog();
-    if (state.proofLines > noted) {
+    if (now.proofs > noted.proofs) {
       try {
         unlinkSync(gateErrors);
       } catch {
@@ -1006,16 +1185,8 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     }
     const deleteBoth = `so agy was ended; a person deletes both ${gateFailed} and ${gateErrors} to start agy again; agy's log is in ${ctx.childDir}`;
     const hold = (sentence: string): { kind: "hold"; sentence: string } => ({ kind: "hold", sentence: writeHold(sentence) });
-    if (!countable) return hold(`no PreInvocation proof line arrived by agy's first line that was not a prompt line, ${deleteBoth}`);
-    // A tool log that could not be opened and read to its size is not quiet.
-    let quiet = readWhole;
-    try {
-      const found = statSync(toolLog);
-      quiet &&= found.isFile() && found.size === toolBytesAtTurn && toolOffset === toolBytesAtTurn;
-    } catch {
-      quiet = false;
-    }
-    if (!quiet) return hold(`${what} while the turn awaited its PreInvocation proof line, and ${toolLog} held a byte past the turn's write with no proof line, was shorter than at that write, or could not be opened and read as a file, ${deleteBoth}`);
+    if (!countable) return hold(`no PreInvocation hook reached the stand-in's hook pipe by agy's first line that was not a prompt line, ${deleteBoth}`);
+    if (now.connections > noted.connections) return hold(`${what} while the turn awaited its PreInvocation proof, and a hook of another event reached the stand-in's hook pipe after the turn was written, ${deleteBoth}`);
     let count = 0;
     let damaged = false;
     try {
@@ -1034,7 +1205,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       // A count that cannot be written is the limit reached.
     }
     if (!damaged && written && count < ERROR_EXIT_LIMIT) return { kind: "counted" };
-    return hold(`${what} while the turn awaited its PreInvocation proof line, and ${gateErrors}, the count of such ends in a row, reached ${ERROR_EXIT_LIMIT} or could not be read or written, ${deleteBoth}`);
+    return hold(`${what} while the turn awaited its PreInvocation proof, and ${gateErrors}, the count of such ends in a row, reached ${ERROR_EXIT_LIMIT} or could not be read or written, ${deleteBoth}`);
   };
 
   const onLine = (proc: Agy, line: string) => {
@@ -1053,18 +1224,16 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     const step = agyEventToAdapter(line, state);
     state = step.state;
     logUnknown();
+    // A tool still counted running at the turn's end belongs to a turn that
+    // has ended, so the count and the keepalive end before the turn's end
+    // reaches the stand-in.
+    if (step.events.some((event) => event.kind === "turnEnded")) hooks?.endTurn();
     for (const event of step.events) emitFrom(proc, event);
   };
 
   // Starts the stream session on `token`, resolving once agy is running.
   const launch = (token: string): Promise<void> => {
     rotate(logFile);
-    rotate(toolLog);
-    writeFileSync(toolLog, "");
-    toolOffset = 0;
-    toolDecoder = new StringDecoder("utf8");
-    toolPartial = "";
-    toolDropping = false;
     writeFileSync(settingsFile, `${JSON.stringify({ trustedWorkspaces: [ctx.workdir] })}\n`);
     state = agyStateOf(ctx.model);
     awaitingProof = null;
@@ -1110,33 +1279,25 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       }
       if (proc === current) {
         current = null;
-        closeToolWatch();
+        clearToolStep();
+        retire();
       }
       ctx.emit({ kind: "exited", code: typeof code === "number" && Number.isInteger(code) && code >= 0 && code <= 255 ? code : ABNORMAL_EXIT });
     });
-    try {
-      toolWatcher = watch(toolLog, () => readToolLog());
-      toolWatcher.on("error", () => {
-        // A watcher that fails leaves the direct reads at each turn and
-        // each check point.
-      });
-    } catch {
-      toolWatcher = null;
-    }
     return new Promise<void>((resolve, reject) => {
       proc.child.once("spawn", () => resolve());
       proc.child.once("error", (err) => {
         proc.endedByAdapter = true;
         if (proc === current) current = null;
-        closeToolWatch();
+        clearToolStep();
         reject(new Error(`agy at ${program} could not be started (${(err as { code?: unknown }).code ?? "error"})`));
       });
     });
   };
 
-  // Runs `agy plugin validate` on a copy of the hooks file, with no pipe
-  // token, resolving with its exit code, or null where it could not start.
-  // The copy's folder is removed once the validator has exited.
+  // Runs `agy plugin validate` on a copy of the registration's bytes, with no
+  // pipe token, resolving with its exit code, or null where it could not
+  // start. The copy's folder is removed once the validator has exited.
   const validate = async (hooks: Buffer): Promise<number | null> => {
     const folder = mkdtempSync(join(ctx.childDir, VALIDATE_PREFIX));
     try {
@@ -1175,25 +1336,44 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       if (insideWorkdir()) throw new Error(`the run folder ${ctx.rundir} is the working directory ${ctx.workdir} or inside it, and the hold and count files must sit outside what agy's tools write`);
       if (existsSync(gateFailed)) throw new Error(`agy is not started while ${gateFailed} exists, which says why the gate failed; a person deletes both it and ${gateErrors} after reading it, to start agy again`);
       if (agyStateOf(ctx.model).model !== ctx.model) throw new Error(`the model ${JSON.stringify(ctx.model)} is not a model name agy is started with`);
-      if (!existsSync(hooksFile) || !statSync(hooksFile).isFile()) throw new Error(`the working directory ${ctx.workdir} holds no .agents/hooks.json, the gate agy runs behind`);
-      // The attach is checked and written before .agents is read for the
-      // compare, so the compare holds it and the attach never trips it.
+      try {
+        mkdirSync(agentsFolder);
+      } catch (err) {
+        if ((err as { code?: unknown } | null)?.code !== "EEXIST") throw err;
+      }
+      // The attach and the registration are checked and written before
+      // .agents is read for the compare, so the compare holds them and their
+      // writes never trip it.
       const found = readAgents(agentsFolder);
       refuseLinks(found);
       checkAttach(found);
-      writeAttach();
-      agents = readAgents(agentsFolder);
-      const hooks = agents.get("hooks.json");
-      if (hooks === undefined || hooks.kind !== "file") throw new Error(`the working directory ${ctx.workdir} holds no .agents/hooks.json, the gate agy runs behind`);
-      refuseLinks(agents);
-      program = findAgy(process.env.PATH ?? "", process.env.PATHEXT);
-      if (program === null) throw new Error("agy is on no PATH entry");
-      mkdirSync(home, { recursive: true });
-      const code = await validate(hooks.bytes);
-      if (stopped) throw new Error("the stand-in stopped while agy plugin validate ran");
-      if (code !== 0) throw new Error(`agy plugin validate refused ${hooksFile}, with exit code ${code ?? "none"}`);
-      rotate(adapterLog);
-      await launch(ctx.pipe.token);
+      checkRegistration(found);
+      const pipe = await startHookPipe(ctx, { protect: agentsFolder, onToolsChanged: syncToolStep });
+      hooks = pipe;
+      // From here a start that fails closes the hook pipe and removes the
+      // registration itself, since a stop that ran while the pipe started
+      // found no pipe to close and runs once.
+      try {
+        if (stopped) throw new Error("the stand-in stopped while the hook pipe started");
+        writeAttach();
+        writeRegistration();
+        agents = readAgents(agentsFolder);
+        refuseLinks(agents);
+        program = findAgy(process.env.PATH ?? "", process.env.PATHEXT);
+        if (program === null) throw new Error("agy is on no PATH entry");
+        mkdirSync(home, { recursive: true });
+        const bytes = registration;
+        if (bytes === null) throw new Error(`${hooksFile} was not written, so the stand-in starts no agy`);
+        const code = await validate(bytes);
+        if (stopped) throw new Error("the stand-in stopped while agy plugin validate ran");
+        if (code !== 0) throw new Error(`agy plugin validate refused the hook registration written to ${hooksFile}, with exit code ${code ?? "none"}`);
+        rotate(adapterLog);
+        await launch(ctx.pipe.token);
+        pipe.watchRegistration(hooksFile, bytes, () => void endOnRegistration());
+      } catch (err) {
+        retire();
+        throw err;
+      }
     },
     async turn(text: string) {
       const proc = current;
@@ -1208,13 +1388,11 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
         await endOnGate(agentsChanged("before the turn was written"), true);
         return;
       }
-      readToolLog();
-      // A tool the gate reported started and never finished belongs to a
-      // turn that has ended, so the keepalive and its start time end here.
-      state = { ...state, toolsRunning: 0, toolSince: null };
+      // A tool the hook pipe counts running belongs to a turn that has ended,
+      // so the count and the keepalive end here.
+      hooks?.endTurn();
       clearToolStep();
-      awaitingProof = state.proofLines;
-      toolBytesAtTurn = toolOffset;
+      awaitingProof = hookCounts();
       proc.child.stdin.write(`${turnToAgy(text)}\n`);
     },
     async interrupt() {
@@ -1232,12 +1410,14 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       old.reading = false;
       current = null;
       awaitingProof = null;
-      closeToolWatch();
+      hooks?.endTurn();
+      clearToolStep();
       const token = ctx.closePipeConnection();
       await endTree(old);
       if (stopped || failing) return;
-      // The attach is written again before agy starts again, and the compare
-      // runs first, so a file agy's tools changed is never written over.
+      // The attach and the registration are written again before agy starts
+      // again, and the compare runs first, so a file agy's tools changed is
+      // never written over.
       let now: Map<string, AgentsEntry> | null;
       try {
         now = readAgents(agentsFolder);
@@ -1250,9 +1430,11 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       }
       try {
         writeAttach();
+        writeRegistration();
         await launch(token);
       } catch (err) {
         if (stopped || failing) return;
+        retire();
         // The error's code alone, never its message, which can quote a value
         // handed to the process.
         process.stderr.write(`engine stand-in: agy could not be started again after the interrupt (${(err as { code?: unknown } | null)?.code ?? "error"}).\n`);
@@ -1266,7 +1448,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       stopping ??= (async () => {
         stopped = true;
         awaitingProof = null;
-        closeToolWatch();
+        clearToolStep();
         if (validator !== null) await endTree(validator);
         const proc = current;
         if (proc !== null) {
@@ -1276,6 +1458,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
           await proc.closed;
         }
         removeAttach();
+        retire();
       })();
       return stopping;
     },

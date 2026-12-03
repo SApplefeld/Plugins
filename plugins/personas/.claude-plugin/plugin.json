@@ -164,7 +164,7 @@
       "type": "string",
       "default": "live",
       "title": "Before-tool guards",
-      "description": "off, shadow or live, and live is the default. shadow has the module's tool.call hook run every registered before-tool guard on each call, write each verdict to the decision journal as a guard_verdict line and a guard_shadow line, and let the call run. The guard_shadow line's command verdict reads deny only on a refusal phrase no command hook in the current kit writes. live returns a guard's deny as the call's result and refuses a call whose guard failed, naming the guards the call matched. off runs no guard. The after-call hooks run whatever the value. Any other value is read as live, so a misspelt value disarms nothing and keeps the memq grant answering, with one decision saying so."
+      "description": "off, shadow or live, and live is the default. shadow has the module's tool.call hook run every registered before-tool guard on each call, write each verdict to the decision journal as a guard_verdict line and a guard_shadow line, and let the call run. The guard_shadow line's command verdict reads deny only on a refusal phrase no command hook in the current kit writes. live returns a guard's deny as the call's result and refuses a call whose guard failed, naming the guards the call matched. off runs no guard. The after-call hooks run whatever the value. Any other value is read as live, so a misspelt value disarms nothing and keeps the memq grant answering, with one decision saying so. On the engine stand-in the value is always live."
     },
     "jevLive": {
       "type": "string",

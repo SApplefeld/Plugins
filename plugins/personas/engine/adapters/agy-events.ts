@@ -1,10 +1,10 @@
 // agy-events.ts: the agy adapter's parsing, kept apart from its process code.
 //
-// Three pure functions turn a turn's text into agy's input line, and agy's
-// output and the workspace gate's tool log into the contract's events
-// (adapter.ts, AdapterEvent). The two that read agy's output and the tool log
-// take a state and return the events and the next state, agyStateOf gives the
-// state a process starts from, and the module holds no state of its own. It
+// Two pure functions turn a turn's text into agy's input line, and agy's
+// output into the contract's events (adapter.ts, AdapterEvent). The one that
+// reads agy's output takes a state and returns the events and the next
+// state, agyStateOf gives the state a process starts from, and the module
+// holds no state of its own. It
 // imports no value, only types, so the adapter can load it in any order.
 //
 // agy 1.5.18 on Windows writes three event names (docs/engine-portability.md,
@@ -85,29 +85,16 @@
 // with a count below the one held cannot yield a turn's own use, so that
 // turn carries no usage and the new total is held. agy reports no share of
 // the context window, so contextShare is never set.
-//
-// The tool log. The workspace gate appends `<tool name> started` before a
-// tool it allows runs and `<tool name> finished` after it, with a name in
-// the gate's alphabet or `unnamed-tool`, and `PreInvocation proof` before
-// each model call (test-personas/fixtures/agy-gate/gate.js). A tool line
-// yields one `step` with no text, the long-tool keepalive's tick, and the
-// state counts the tools running and holds since when the first of them
-// ran. A proof line yields nothing and is counted, for the adapter's check
-// that the gate ran at the turn. Any other line yields nothing and is
-// counted under TOOL_LOG_OTHER.
 
 import type { AdapterEvent } from "../adapter.ts";
 
 // The keys the state's unknown counts use for a line that names nothing.
 export const NOT_JSON = "(not JSON)";
 export const NO_EVENT_NAME = "(no event name)";
-export const TOOL_LOG_OTHER = "(tool log line)";
 // The key every name past the first MAX_NAMES distinct ones is counted under.
 export const OTHER_NAMES = "(other names)";
-// The gate's proof line, written before each model call.
-export const PROOF_LINE = "PreInvocation proof";
-// The name a tool call takes where agy's name for it is outside the gate's
-// alphabet, the gate's own word for such a call.
+// The name a tool step takes where agy's name for it is outside TOOL_NAME's
+// alphabet.
 export const UNNAMED_TOOL = "unnamed-tool";
 // The key a line is counted under where agy's id is outside SESSION_ID's
 // shape.
@@ -118,7 +105,7 @@ export const MODEL_REFUSED = "(model refused)";
 const NO_STEP_TYPE = "step_update";
 // The keys the module counts under by its own name, outside the MAX_NAMES
 // bound on foreign names.
-const OWN_KEYS: readonly string[] = [NOT_JSON, NO_EVENT_NAME, TOOL_LOG_OTHER, OTHER_NAMES, SESSION_ID_REFUSED, MODEL_REFUSED, NO_STEP_TYPE];
+const OWN_KEYS: readonly string[] = [NOT_JSON, NO_EVENT_NAME, OTHER_NAMES, SESSION_ID_REFUSED, MODEL_REFUSED, NO_STEP_TYPE];
 
 // An event or step type name is counted under at most this many characters
 // of it, and at most this many distinct names are counted apart, so names a
@@ -133,10 +120,8 @@ export const MAX_NAMES = 32;
 // 4 * 1024 * 1024 characters. The bound is written here, not imported, since
 // this module imports no value.
 export const HELD_TEXT_MAX_CHARS = 512 * 1024;
-// The gate's alphabet for a tool name, and its tool line: a name and one of
-// two words.
+// The alphabet a tool step's name is taken in.
 const TOOL_NAME = /^[A-Za-z0-9_.-]{1,128}$/;
-const TOOL_LINE = /^[A-Za-z0-9_.-]{1,128} (started|finished)$/;
 // agy's session id: letters, digits and `-`, opening with no `-`.
 const SESSION_ID = /^[A-Za-z0-9][A-Za-z0-9-]{0,63}$/;
 // Each character outside printable ASCII, written `?` in a counted name.
@@ -178,12 +163,6 @@ export interface AgyState {
   readonly total: AgyTotals | null;
   // The text step being streamed; null while none is.
   readonly held: AgyHeldStep | null;
-  // How many tools the gate reported started and not yet finished, and the
-  // caller's clock when the first of them started; null while none runs.
-  readonly toolsRunning: number;
-  readonly toolSince: number | null;
-  // How many proof lines the tool log has held.
-  readonly proofLines: number;
   // The lines that yielded nothing, counted by event or step type name.
   readonly unknown: Readonly<Record<string, number>>;
 }
@@ -206,9 +185,6 @@ export function agyStateOf(model?: string): AgyState {
     model: null,
     total: null,
     held: null,
-    toolsRunning: 0,
-    toolSince: null,
-    proofLines: 0,
     unknown: {},
   };
   return model === undefined ? state : withModel(model, state);
@@ -337,16 +313,4 @@ export function agyEventToAdapter(line: string, state: AgyState): AgyStep {
     default:
       return counted(state, parsed.event);
   }
-}
-
-// The contract's events for one line of the gate's tool log, and the next
-// state. `now` is the caller's clock in milliseconds, kept as toolSince when
-// a tool starts with none running.
-export function toolLineToAdapter(line: string, state: AgyState, now: number): AgyStep {
-  if (line === PROOF_LINE) return { events: [], state: { ...state, proofLines: state.proofLines + 1 } };
-  const match = TOOL_LINE.exec(line);
-  if (match === null) return counted(state, TOOL_LOG_OTHER);
-  const running = match[1] === "started" ? state.toolsRunning + 1 : Math.max(0, state.toolsRunning - 1);
-  const since = running === 0 ? null : state.toolsRunning === 0 ? now : state.toolSince;
-  return { events: [{ kind: "step" }], state: { ...state, toolsRunning: running, toolSince: since } };
 }
