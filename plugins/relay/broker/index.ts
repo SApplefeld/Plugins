@@ -160,6 +160,9 @@ import type { ReplyFileSystem } from "./routing/reply-file.ts";
 import { createReceiptTracker } from "./routing/receipts.ts";
 import type { ReceiptTracker } from "./routing/receipts.ts";
 import { createRelayRoutes } from "./routing/http.ts";
+import { createQuoteReader, QUOTE_READ_REQUEST } from "./routing/quote.ts";
+import type { QuoteReaderOptions } from "./routing/quote.ts";
+import { createQuoteRoute } from "./routing/quote-route.ts";
 import { createThreadWriter } from "./routing/writer.ts";
 import type { ThreadWriter } from "./routing/writer.ts";
 import type { MessageSource } from "./routing/gateway.ts";
@@ -2574,11 +2577,17 @@ export async function startBroker(
           },
         }),
   });
+  // The quote lookup's route, built with the quote reader once the Discord block and the sender
+  // gate below exist. Both are built before the listener binds, so no request reaches the server
+  // while this is null.
+  let quoteRoutes: ReturnType<typeof createQuoteRoute> | null = null;
   const server = createServer((request, response) => {
-    // The relay routes answer first and report whether they took the request, then the door's
-    // routes where the door is on; everything else, including every route that does not exist and
-    // the door's paths on a broker with the door off, stays the hook intake's to answer.
+    // The relay routes answer first and report whether they took the request, then the quote
+    // lookup, then the door's routes where the door is on; everything else, including every route
+    // that does not exist and the door's paths on a broker with the door off, stays the hook
+    // intake's to answer.
     if (relayRoutes(request, response)) return;
+    if (quoteRoutes !== null && quoteRoutes(request, response)) return;
     if (doorRoutes !== null && doorRoutes(request, response)) return;
     hooks(request, response);
   });
@@ -2628,6 +2637,9 @@ export async function startBroker(
   let blockedTimer: NodeJS.Timeout | null = null;
   let blockedInFlight: Promise<void> = Promise.resolve();
   let gateway: MessageSource | null = null;
+  // The quote reader's one Discord read, set by the Discord block over a request of its own built
+  // with no retry. Null on a host with no Discord, where the reader answers from its page map alone.
+  let quoteRead: QuoteReaderOptions["readMessage"] = null;
   // The sender gate as the outbound router's roster seam reads it: null until the Discord block
   // below loads it, which is the one place it is loaded, so a broker without Discord resolves no
   // reply mention.
@@ -2783,6 +2795,13 @@ export async function startBroker(
     const request = createRestRequest(discord.token);
     const transport = createDiscordTransport({ channelId: discord.channelId, request });
     messenger = transport;
+    // The quote reader's read rides a client and a transport of its own, built with no retry and
+    // cancelled once it has been out to Discord for the reader's bound, so one lookup sends one
+    // request. The writes keep theirs.
+    quoteRead = createDiscordTransport({
+      channelId: discord.channelId,
+      request: createRestRequest(discord.token, QUOTE_READ_REQUEST),
+    }).readMessage;
     // The receipt tracker, built once the transport it paints reactions through exists. Every seam
     // wired above this point reaches it through the mutable `receipts` closure, which starts
     // answering as soon as this assignment runs. Each message it marks noted goes to the response
@@ -3133,6 +3152,29 @@ export async function startBroker(
   // The sender gate the inbound router classes an author by: the Discord block's allowlist, or the
   // local mode's empty one. Null on any other host, which builds no router.
   const inboundGate = discordLink?.gate ?? localGate;
+  // The quote reader, built once on every host, so a page line verifies on a host with no Discord
+  // too. A lineage's thread is its live session's, the roster is the gate the router classes an
+  // author by, read at each lookup, and a host with neither Discord nor the local mode, which has
+  // no gate, classes no account. The bot's id is read through the gateway, which starts below.
+  const quoteReader = createQuoteReader({
+    liveSession: (lineage) => {
+      const live = liveByLineage(registry.list(), lineage);
+      return live === null ? null : { threadId: threadFor(live.sessionId) };
+    },
+    readMessage: quoteRead,
+    gate: inboundGate ?? createSenderGate([]),
+    selfId: () => gateway?.selfId() ?? null,
+    // Lower-cased at configuration load. With no web surface no login is an operator's.
+    webOperators: () => web?.operators ?? [],
+    now: Date.now,
+    log: note,
+  });
+  quoteRoutes = createQuoteRoute({
+    registry,
+    lookup: (lineage, messageId) => quoteReader.lookup(lineage, messageId),
+    now,
+    log: note,
+  });
   // Beside the registry snapshot and the card bindings: one row per
   // gate decision, written only where the mode is `shadow` or `live`.
   const responseGateJournalFile = path.join(path.dirname(config.stateFile), "response-gate.jsonl");
@@ -3237,6 +3279,8 @@ export async function startBroker(
           // The web listener's login list, so a page line held across the restart is the operator's
           // again only where its login is still admitted. With no web surface, none is.
           ...(web === null ? {} : { webOperators: web.operators }),
+          // The quote reader's page map, told each page line handed to a session as the operator's.
+          notePageLine: quoteReader.notePageLine,
           receipts: { delivered: (threadId, messageId, at) => receipts?.delivered(threadId, messageId, at) },
           ...(talkRing === null ? {} : { talkTap: talkRing }),
           // On exactly where the door's routes exist, so a door line held across the restart is
@@ -3583,6 +3627,8 @@ export async function startBroker(
 
   const address = server.address();
   const port = typeof address === "object" && address !== null ? address.port : config.port;
+  // Said once, where the listener that serves it is bound, as the door's paths are below.
+  note("broker: the quote lookup is on, serving POST /quote/lookup on the loopback listener");
   // Said once, where the listener that serves it is bound. The line names the paths the door
   // serves, four at participant standing, and ten or twelve at operator standing: twelve where the
   // door is handed the files store, which switches its two file paths together. It names the

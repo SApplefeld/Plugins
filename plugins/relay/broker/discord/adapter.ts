@@ -8,8 +8,11 @@ import type {
   ChannelPins,
   DiscordTransport,
   InteractionResponder,
+  MessageFacts,
   MessageReactions,
+  MessageReader,
   RateLimitObservation,
+  ThreadMessage,
   ThreadMessenger,
   ThreadTyping,
 } from "./transport.ts";
@@ -169,6 +172,69 @@ function readPinPage(body: unknown): { messageIds: string[]; hasMore: boolean } 
   return { messageIds, hasMore: page.has_more === true };
 }
 
+/** Discord's message type for a reply, and its reference type for a forward. */
+const REPLY_MESSAGE_TYPE = 19;
+const FORWARD_REFERENCE_TYPE = 1;
+
+/** An ISO 8601 time as epoch milliseconds, or null for anything that is not a readable time. */
+function readTime(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const at = Date.parse(value);
+  return Number.isFinite(at) ? at : null;
+}
+
+/**
+ * One message object's facts, each field's type checked before it is read, or null where any the
+ * answer needs is missing or of another type. The body is untrusted JSON: a field read without its
+ * check would carry whatever Discord, or anything between it and this process, put there.
+ */
+function readFacts(body: unknown): MessageFacts | null {
+  if (typeof body !== "object" || body === null) return null;
+  const message = body as Record<string, unknown>;
+  const author = message.author;
+  if (typeof author !== "object" || author === null) return null;
+  const { id, username, global_name: globalName, bot } = author as Record<string, unknown>;
+  if (typeof id !== "string" || typeof username !== "string") return null;
+  if (globalName !== undefined && globalName !== null && typeof globalName !== "string") return null;
+  if (typeof message.content !== "string") return null;
+  const createdAt = readTime(message.timestamp);
+  if (createdAt === null) return null;
+  const edited = message.edited_timestamp;
+  const editedAt = edited === undefined || edited === null ? null : readTime(edited);
+  if (editedAt === null && edited !== undefined && edited !== null) return null;
+  const listed = (value: unknown): number => (Array.isArray(value) ? value.length : 0);
+  return {
+    authorId: id,
+    authorName: typeof globalName === "string" && globalName !== "" ? globalName : username,
+    authorBot: bot === true,
+    createdAt,
+    editedAt,
+    content: message.content,
+    files: listed(message.attachments) + listed(message.embeds),
+  };
+}
+
+/**
+ * A message read by id, with the message it replies to. A reply is a message of the reply type
+ * whose reference names a message and is not a forward. Discord sends the replied-to message inline
+ * as `referenced_message`, and null there where it is deleted; an inline object that does not read
+ * as a message is taken as absent, so the caller reads it on its own.
+ */
+function readThreadMessage(body: unknown): ThreadMessage | null {
+  const facts = readFacts(body);
+  if (facts === null) return null;
+  const message = body as Record<string, unknown>;
+  const reference = message.message_reference;
+  if (message.type !== REPLY_MESSAGE_TYPE || typeof reference !== "object" || reference === null) {
+    return { ...facts, reply: null };
+  }
+  const { message_id: messageId, type } = reference as Record<string, unknown>;
+  if (typeof messageId !== "string" || type === FORWARD_REFERENCE_TYPE) return { ...facts, reply: null };
+  const inline = message.referenced_message;
+  const referenced = inline === null ? "deleted" : readFacts(inline);
+  return { ...facts, reply: { messageId, referenced } };
+}
+
 /** How much of Discord's own refusal message rides in an outcome, past which a log line is noise. */
 const MAX_REASON_CHARS = 120;
 
@@ -302,7 +368,7 @@ export type AdapterOptions = {
 
 export function createDiscordTransport(
   options: AdapterOptions,
-): DiscordTransport & ThreadMessenger & ChannelPins & MessageReactions & ThreadTyping {
+): DiscordTransport & ThreadMessenger & ChannelPins & MessageReactions & ThreadTyping & MessageReader {
   const { channelId, request } = options;
 
   async function write(
@@ -500,6 +566,20 @@ export function createDiscordTransport(
     sendTyping: async ({ threadId }): Promise<CallOutcome<null>> => {
       const sent = await write(`/channels/${threadId}/typing`, "POST");
       return sent.status === "ok" ? { status: "ok", value: null, rate: sent.rate } : sent;
+    },
+
+    // One message read by id, in the thread named, with no body. A 404 reaches the caller as a
+    // missing message, and an answer that is not a readable message as a permanent refusal: the
+    // same read would answer it the same way, and a guess at its fields would vouch for a message
+    // nobody read.
+    readMessage: async ({ threadId, messageId }): Promise<CallOutcome<ThreadMessage>> => {
+      const read = await write(`/channels/${threadId}/messages/${messageId}`, "GET");
+      if (read.status !== "ok") return read;
+      const message = readThreadMessage(read.value);
+      if (message === null) {
+        return { status: "failed", error: "the message was not readable", rate: read.rate, permanent: true };
+      }
+      return { status: "ok", value: message, rate: read.rate };
     },
 
     // The message route rather than the pin one: this removes the message itself, and the only

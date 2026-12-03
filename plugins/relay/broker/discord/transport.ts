@@ -202,6 +202,44 @@ export type ThreadTyping = {
 };
 
 /**
+ * One message's facts as a read of it by id answers them. Every string is Discord's, unscreened:
+ * the reader that answers a caller bounds the name and the text before either leaves the broker.
+ */
+export type MessageFacts = {
+  authorId: string;
+  /** The author's global name, or the user name where none is set. Never a server nickname. */
+  authorName: string;
+  /** True for any bot's message, this bot's own included. */
+  authorBot: boolean;
+  /** Epoch milliseconds, read from Discord's ISO 8601 times. */
+  createdAt: number;
+  /** Null for a message never edited. */
+  editedAt: number | null;
+  content: string;
+  /** The count of attachments and embeds the message carries. */
+  files: number;
+};
+
+/**
+ * One message in a thread, read by id. `reply` is null for a message that replies to nothing, a
+ * forward included. For a reply, `referenced` holds the replied-to message where Discord sent it
+ * inline, `"deleted"` where Discord says it is gone, and null where the answer held neither.
+ */
+export type ThreadMessage = MessageFacts & {
+  reply: { messageId: string; referenced: MessageFacts | "deleted" | null } | null;
+};
+
+/**
+ * The one read of a single message by id, on its own surface because `GET
+ * /channels/{id}/messages/{id}` is a route no write here uses. A message the thread does not hold
+ * answers `failed` with `missing` set, and an answer that is not a readable message answers `failed`
+ * and permanent.
+ */
+export type MessageReader = {
+  readMessage: (input: { threadId: string; messageId: string }) => Promise<CallOutcome<ThreadMessage>>;
+};
+
+/**
  * The interaction callback: how a component press is answered.
  *
  * Its own surface beside `ThreadMessenger`, and its own rate bucket at every caller, because

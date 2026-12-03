@@ -22,13 +22,27 @@ import type { SessionFileRead } from "./session-file.ts";
  * accept, such as the wrong type, a count below one or a relative path. The class
  * alone differs: it is absent only when the event carried no class at all, and it reads
  * `participant` where the broker sent a value that is not one of the roster's two classes.
+ *
+ * `messageIds` holds one entry per message the text gathers, in message order: the id of a message
+ * the operator wrote, or null for any other message. It is absent where no entry holds an id.
  */
 export type Attribution = {
   author?: string;
   senderClass?: string;
   buffered?: number;
   attachments?: readonly string[];
+  messageIds?: readonly (string | null)[];
 };
+
+/**
+ * A message id the relay carries: 1 to 64 letters, digits and hyphens. Every id the broker
+ * generates fits it: a Discord message id, a page line's copy id in the thread, and an unposted page
+ * line's `web-` id. It is the same pattern as `DOOR_LINE_ID` in broker/routing/response-gate.ts,
+ * copied since relay code does not import the broker's routing. Any other entry, an id read back
+ * from the buffers file past this shape among them, is read as null, so no text the relay cannot
+ * vouch for reaches an envelope attribute.
+ */
+export const MESSAGE_ID_SHAPE = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
  * The most paths one event may carry. It matches the broker's own ceiling per event, so a list the
@@ -549,6 +563,18 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
       attachments.every((entry) => isSavedPath(entry))
     ) {
       attribution.attachments = attachments as string[];
+    }
+    // A list of exactly one entry per message the event carries, its count where it carries one and
+    // one where it does not. A list of another length is left out whole, since the attributes number
+    // the ids by message and a list that does not line up would put an id on another message. Each
+    // entry of an id's shape is kept and any other entry read as null, and a list with no id left in
+    // it is left out.
+    const messageIds = fields.messageIds;
+    if (Array.isArray(messageIds) && messageIds.length === (attribution.buffered ?? 1)) {
+      const ids = messageIds.map((entry: unknown) =>
+        typeof entry === "string" && MESSAGE_ID_SHAPE.test(entry) ? entry : null,
+      );
+      if (ids.some((entry) => entry !== null)) attribution.messageIds = ids;
     }
     options.onMessage(fields.text, fields.chatId, attribution);
   }

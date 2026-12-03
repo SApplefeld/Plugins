@@ -37,6 +37,13 @@ export type ChannelNotification = {
  * Saved files ride as `attachments`, holding the count, and `attachment_1`, `attachment_2` and so
  * on, each holding one path unchanged and numbered across the whole event. They are left out for an
  * event with none, so a session that never sees a file sees the envelope it always did.
+ *
+ * The id of each message the operator wrote rides as `message_id` on an event with no buffered
+ * count, and as `message_id_1`, `message_id_2` and so on on an event with one, numbered by the
+ * message's place in the event as `attachment_N` numbers files. An event with no buffered count
+ * renders an id only where its list holds exactly one entry, since the relay's reader admits no
+ * other length there. A message with no id takes no attribute, and its number is skipped rather
+ * than given to the next one.
  */
 export function channelNotification(
   text: string,
@@ -46,6 +53,7 @@ export function channelNotification(
     senderClass?: string;
     buffered?: number;
     attachments?: readonly string[];
+    messageIds?: readonly (string | null)[];
   } = {},
 ): ChannelNotification {
   const meta: Record<string, string> = { chat_id: chatId };
@@ -56,6 +64,14 @@ export function channelNotification(
     meta.attachments = String(attribution.attachments.length);
     attribution.attachments.forEach((file, index) => {
       meta[`attachment_${String(index + 1)}`] = file;
+    });
+  }
+  const ids = attribution.messageIds ?? [];
+  if (attribution.buffered === undefined) {
+    if (ids.length === 1 && ids[0] !== null) meta.message_id = ids[0];
+  } else {
+    ids.forEach((id, index) => {
+      if (id !== null) meta[`message_id_${String(index + 1)}`] = id;
     });
   }
   return {

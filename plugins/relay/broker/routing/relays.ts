@@ -60,6 +60,16 @@ export type RelayEvent =
        * anything there and a path the session trusts must come from a field no typist reaches.
        */
       attachments?: readonly string[];
+      /**
+       * One entry per message this event carries, in message order: for a message the operator
+       * wrote, a Discord line's own id, or a page line's id, which is the id its copy took in the
+       * thread or its `web-` id where no copy posted; and null for any other message, a
+       * participant's, a door line, a reaction line and a voice line among them. Absent where every
+       * entry is null, so an event with no operator line is the event this broker always wrote. The
+       * relay renders each id as `message_id`, or `message_id_<n>` on an event with a count, and no id
+       * ever rides in `text`, for the reason no path does.
+       */
+      messageIds?: readonly (string | null)[];
     }
   /**
    * The operator's answer to one tool permission prompt. It travels the pipe rather than any

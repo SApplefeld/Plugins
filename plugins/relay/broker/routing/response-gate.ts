@@ -93,6 +93,30 @@ export const MAX_QUOTE_CODE_POINTS = 200;
  */
 export const DOOR_LINE_ID = /^[A-Za-z0-9-]{1,64}$/;
 
+/**
+ * The prefix of the id a reaction's line carries. A line under one names no message of its own in
+ * the thread, so the receipt tracker is never told of it and the talk ring is given no receipt key.
+ */
+export const REACTION_ID_PREFIX = "reaction-";
+
+/**
+ * The prefix of the id a spoken voice turn's line carries, as `broker/voice/bridge.ts` builds it. A
+ * line under one names no message of its own in the thread.
+ */
+export const VOICE_ID_PREFIX = "voice-";
+
+/**
+ * The sender id a page line carries: this prefix and the tailnet login the listener's gate
+ * admitted. No Discord account's id takes this shape, so a held line's origin is read off its id.
+ */
+export const WEB_SENDER_PREFIX = "web:";
+
+/**
+ * The sender id a door line carries: this prefix and the bounded name its caller gave. No Discord
+ * account's id takes this shape, so a held line's origin and a ring line's are read off the id.
+ */
+export const DOOR_SENDER_PREFIX = "portal:";
+
 /** One admitted message as the buffer holds it: what its delivered line and the event read. */
 export type BufferedMessage = {
   /** The message's own Discord id: the key a journal row carries and a label is written against. */
@@ -375,6 +399,21 @@ export function lowestClass(messages: readonly BufferedMessage[]): SenderClass {
 }
 
 /**
+ * Whether a message is an operator line, one the operator wrote whose id the event carries: of
+ * operator class, not a door line, and neither a reaction's line nor a voice turn's, whose ids name
+ * no message of their own. A page line is one, under the id its copy took in the thread, or under
+ * its `web-` id where no copy posted, which names no Discord message.
+ */
+function isOperatorLine(message: BufferedMessage): boolean {
+  return (
+    message.senderClass === "operator" &&
+    !message.senderId.startsWith(DOOR_SENDER_PREFIX) &&
+    !message.id.startsWith(REACTION_ID_PREFIX) &&
+    !message.id.startsWith(VOICE_ID_PREFIX)
+  );
+}
+
+/**
  * The line a restored delivery opens with: the broker's own, saying the lines under it were held
  * across a restart and naming when the oldest was admitted, in UTC to the second. The envelope
  * carries no trigger, so this line is how the session learns the lines are late. It is not a
@@ -455,6 +494,12 @@ export function closingLine(count: number): string {
  * with `quoteLine`, on the line after the files line where both come, and the attributed shape ends
  * the line with `quoteTag`, after the attachments tag where both come.
  *
+ * The id of each operator line rides the `messageIds` field, one entry per message in message
+ * order and null for a message that is not one, in both shapes. The restart line and the hold line
+ * are no message and take no entry. The field is absent where every entry is null, so an event with
+ * no operator line is the event this broker always wrote. No id ever rides in `text`, for the reason
+ * no path does.
+ *
  * `heldAt` is present on the message hold's hand-over alone: the time the oldest of the lines was
  * held. With it the event takes the attributed shape whatever its count, under `holdLine` first in
  * place of the restart line, since the session must be told the lines waited for it.
@@ -468,6 +513,8 @@ export function bufferedEvent(
   const newest = messages[messages.length - 1];
   const paths = messages.flatMap((message) => message.attachments ?? []);
   const files = paths.length === 0 ? {} : { attachments: paths };
+  const ids = messages.map((message) => (isOperatorLine(message) ? message.id : null));
+  const named = ids.every((id) => id === null) ? {} : { messageIds: ids };
   if (messages.length === 1 && restoredAt === undefined && heldAt === undefined) {
     const closings: string[] = [];
     if (paths.length > 0) closings.push(closingLine(paths.length));
@@ -484,6 +531,7 @@ export function bufferedEvent(
       author: newest.author,
       senderClass: newest.senderClass,
       ...files,
+      ...named,
     };
   }
   let numbered = 0;
@@ -510,6 +558,7 @@ export function bufferedEvent(
     senderClass: lowestClass(messages),
     buffered: messages.length,
     ...files,
+    ...named,
   };
 }
 
@@ -519,8 +568,9 @@ export function bufferedEvent(
  * length, plus the newline that ends the line. Measured as a restored delivery whether or not the
  * buffer is one. The restart line is a fixed width, and reserving it on every buffer is what lets a
  * buffer held under the cap be persisted, restored and delivered under it with the line in front.
- * The measure is the whole event, its `attachments` list and every quote tag included, and a list past
- * `MAX_EVENT_ATTACHMENTS` is over the budget too, since the relay would drop it. Exported for the
+ * The measure is the whole event, its `attachments` and `messageIds` lists and every quote tag
+ * included, and a list of paths past `MAX_EVENT_ATTACHMENTS` is over the budget too, since the
+ * relay would drop it. Exported for the
  * buffers file's reader, which bounds an entry by this and by nothing else, and for the router,
  * which delivers a paste inline only where the message carrying it passes.
  *

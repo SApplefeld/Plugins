@@ -49,6 +49,8 @@ export type MessageSource = {
    * and nothing looser: the name the session saw on that member's events.
    */
   memberName: (userId: string) => Promise<string | null>;
+  /** This bot's own account id, or null until the connection has identified. */
+  selfId: () => string | null;
   /** What the voice module reads off this connection, or null while `CHANNEL_VOICE` is off. */
   voice: VoiceGateway | null;
 };
@@ -959,6 +961,7 @@ export function createGatewayMessageSource(options: GatewayOptions): MessageSour
     },
     guildId,
     memberName,
+    selfId: () => client.user?.id ?? null,
     voice,
   };
 }

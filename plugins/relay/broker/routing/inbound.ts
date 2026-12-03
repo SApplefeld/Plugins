@@ -63,10 +63,14 @@ import {
 } from "./message-hold.ts";
 import type { AdmittedLine, ExpiredHold, HeldLine, MessageHold, StoredHold, StoredLine } from "./message-hold.ts";
 import type { TalkFile, TalkTap } from "../web/talk.ts";
+import type { PageLine } from "./quote.ts";
 import type { RelayEvent, RelayHub } from "./relays.ts";
 import {
   DOOR_LINE_ID,
+  DOOR_SENDER_PREFIX,
   HELD_BUFFERS_FORMAT_VERSION,
+  REACTION_ID_PREFIX,
+  WEB_SENDER_PREFIX,
   bufferedEvent,
   createResponseGate,
   overBudget,
@@ -195,12 +199,6 @@ export const REACTION_HOLD_MS = 30_000;
  * burst of reactions in one thread holds a bounded list in memory.
  */
 export const MAX_HELD_REACTIONS = 50;
-
-/**
- * The prefix of the id a reaction's line carries. A line under one names no message of its own in
- * the thread, so the receipt tracker is never told of it and the talk ring is given no receipt key.
- */
-export const REACTION_ID_PREFIX = "reaction-";
 
 /**
  * Whether an emoji is Discord's thumbs-up, in any of its skin tones. A custom emoji is never one,
@@ -347,16 +345,11 @@ export type DoorVerdictStatus = "resolved" | "closed" | "no-session" | "ended" |
 export const UNPOSTED_WEB_ID_PREFIX = "web-";
 
 /**
- * The sender id a page line carries: this prefix and the tailnet login the listener's gate
- * admitted. No Discord account's id takes this shape, so a held line's origin is read off its id.
+ * The prefixes a reaction line's id, a page line's sender id and a door line's sender id carry. They
+ * are declared in `response-gate.ts`, which reads them to tell an operator line from the rest and
+ * which this module imports, and exported here too for this module's readers.
  */
-export const WEB_SENDER_PREFIX = "web:";
-
-/**
- * The sender id a door line carries: this prefix and the bounded name its caller gave. No Discord
- * account's id takes this shape, so a held line's origin and a ring line's are read off the id.
- */
-export const DOOR_SENDER_PREFIX = "portal:";
+export { DOOR_SENDER_PREFIX, REACTION_ID_PREFIX, WEB_SENDER_PREFIX };
 
 /**
  * The label a door line's author rides under on its event, in the held buffer and in the talk ring:
@@ -526,8 +519,11 @@ function withFiles(message: BufferedMessage, files: readonly string[]): Buffered
  * Whether the cut fired rides along with the text, because announcing it is not this function's
  * call: the notice belongs only to a message that was actually delivered, and only the caller
  * knows whether one was.
+ *
+ * Exported for the quote reader, which screens a message it reads back from Discord exactly as a
+ * delivered message's text is screened here.
  */
-function bounded(text: string): { text: string; truncated: boolean } {
+export function bounded(text: string): { text: string; truncated: boolean } {
   const visible = visibleText(text);
   const characters = [...visible];
   const truncated = characters.length > MAX_INBOUND_TEXT_LENGTH;
@@ -792,6 +788,16 @@ export type InboundRouterOptions = {
    * armed. Absent, nothing is read.
    */
   messageHold?: { hold: MessageHold; holdMs: number; restore?: { file: string; graceMs: number } };
+  /**
+   * The quote reader's page map, told each page line `deliverTyped` hands to a session at operator
+   * class, with the id the event carries, its screened words and its file count. Only that live
+   * hand-over tells it: a line held for a session that cannot take it is not noted at the hold or at
+   * its later hand-over, since that hand-over reads the line back from the hold's file, and a line
+   * restored from the buffers file is never noted, since a session can write either file. Required,
+   * so a broker that stops handing the router its reader's map fails the typecheck. Null where no
+   * reader is wired, and then nothing is noted.
+   */
+  notePageLine: ((line: PageLine) => void) | null;
 };
 
 export type InboundRouter = {
@@ -3262,6 +3268,10 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
     // Whether the pipe took the line, read off the write itself: `attached` can answer true
     // inside the turn and the pipe still refuse the write that follows the thread post.
     let written = true;
+    // The id the event carries and when it was built, for the page map below.
+    // Declared through `as` so the check after the turn is not narrowed to the initial null: the
+    // assignment happens inside the turn's callback, which control-flow narrowing does not follow.
+    let handed = null as { id: string; at: number } | null;
     const { after } = await inTurn(threadId, async () => {
       // Read again here, since the turn can wait on an earlier message's download and the pipe
       // can go while it does. A line read as deliverable above but with no pipe now is neither
@@ -3279,6 +3289,7 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
       // hold two failed posts.
       unposted += 1;
       const id = copy ?? `${UNPOSTED_WEB_ID_PREFIX}${String(now())}-${String(unposted)}`;
+      handed = { id, at: now() };
       const buffered = withFiles(
         {
           id,
@@ -3326,7 +3337,30 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
       };
     });
     await after;
-    return { status: channel && written ? "delivered" : "no-channel", truncated };
+    const delivered = channel && written;
+    // A page line handed on at operator class is noted under the id its event carries, so the quote
+    // reader can vouch for it from this process's memory. Handed on means the pipe write took it, or,
+    // with the response gate live, the gate's buffer accepted it and delivers it on its own trigger.
+    // This is the one call: the hold's hand-over and a restored buffer reach the session on other
+    // paths and are never noted.
+    if (
+      options.notePageLine !== null &&
+      delivered &&
+      handed !== null &&
+      line.surface === "web" &&
+      line.senderClass === "operator"
+    ) {
+      const { id, at } = handed;
+      options.notePageLine({
+        id,
+        lineage,
+        login: senderId.slice(WEB_SENDER_PREFIX.length),
+        at,
+        text: words,
+        files: uploads.length,
+      });
+    }
+    return { status: delivered ? "delivered" : "no-channel", truncated };
   }
 
   /**

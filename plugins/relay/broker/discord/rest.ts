@@ -88,8 +88,19 @@ export function queueInputOf(input: Parameters<RawRequest>[0]) {
   };
 }
 
-export function createRestRequest(token: string): RawRequest {
-  const rest = new REST({ version: "10", rejectOnRateLimit: () => true }).setToken(token);
+/**
+ * `retries` is how many times the client sends a request again after a 5xx answer or a timeout,
+ * the library's own default where absent. A caller that waits on one answer within a bound of its
+ * own builds its request with 0, so one call sends one request. `timeout` is how many milliseconds
+ * the client lets one request run before it cancels it, the library's own default where absent.
+ */
+export function createRestRequest(token: string, options: { retries?: number; timeout?: number } = {}): RawRequest {
+  const rest = new REST({
+    version: "10",
+    rejectOnRateLimit: () => true,
+    ...(options.retries === undefined ? {} : { retries: options.retries }),
+    ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
+  }).setToken(token);
 
   return async ({ route, method, body, files }) => {
     try {
