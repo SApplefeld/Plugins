@@ -79,12 +79,15 @@ const READER_PREFIX = "reader:";
 const PERSONA_PREFIX = "persona:";
 const SEQ_PREFIX = "seq:";
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+// The most records one enforceChannelWindow pass rolls. Each delete rewrites
+// the whole shared store file while every other session waits on it.
+const WINDOW_ROLL_MAX_PER_PASS = 50;
 
 // --- Store interface ---
 
 import type { CommonsStore, CommonsMeta, UnionedClaim } from "./commons";
 import { claimResource, releaseResource, readAllClaims, readAllEntries, commonsWinner } from "./commons";
-import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR } from "./agent-state";
+import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, headItems } from "./agent-state";
 import type { AskEntryStatus } from "./agent-state";
 
 // --- Key helpers ---
@@ -557,25 +560,31 @@ export async function sweepExpiredRecords(
  * entry names, while a closed ask record ages out on its TTL through
  * `sweepExpiredRecords` above); it
  * covers `inbox:` records that are `"skipped"` and carrying `readAt`, or
- * `"resolved"` and carrying `readAt` or `noteSentAs`, and every `reply:`
- * record except one whose inbox record is kept, combined and ordered
- * oldest-first, keeping the newest `windowSize` and rolling the rest. A
+ * `"resolved"` and not kept as an unread note, and every `reply:` record
+ * except one whose inbox record is kept, combined and ordered oldest-first,
+ * keeping the newest `windowSize` and rolling the rest. One pass rolls at
+ * most `WINDOW_ROLL_MAX_PER_PASS` records, the oldest first, and leaves the
+ * rest for the next pass, since each delete rewrites the whole store file. A
  * `pending` record is live work the drain has not consumed yet, and a
  * `delivered` or `answered` record is an open steer whose state the sender
- * still reads. A `resolved` record with neither `readAt` nor `noteSentAs`
- * holds a resolution its sender has not read through agentic_inbox and that
- * no pushed record carried to it, and a `skipped` record with no `readAt`
- * holds a refusal and its note the sender has not read the same way. All
- * four stay in the store whatever the window, and so does their reply; the
- * TTL sweep is the bound on those. The sweep ages a record by the latest of
- * `at`, `deliveredAt` and `resolvedAt`, so a kept resolution leaves the store
- * at the first sweep after one TTL from its resolve, as an open steer leaves
- * at the first sweep after one TTL from its delivery, and a kept skipped
- * record at the first sweep after one TTL from its write. The share of the
- * store's 4 MiB ceiling these kept records take is not measured. Every other
- * reply, whether its record is `skipped` with `readAt`, gone, or `resolved`
- * with `readAt` or `noteSentAs`, enters the window on its own age, so it can
- * roll on a different cadence from its record.
+ * still reads. An unread note is a `resolved` record with neither `readAt`
+ * nor `noteSentAs` whose `note` is a string holding more than white space:
+ * its note has reached its sender by no route but this record. A resolution
+ * notice, one carrying `resolutionOf`, resolved with such a note is kept the
+ * same way, since agentic_resolve never pushes a note written on a notice.
+ * A `skipped` record with no `readAt` holds a refusal and its note the
+ * sender has not read the same way. All of these stay in the
+ * store whatever the window, and so does their reply; the TTL sweep is the
+ * bound on those. A resolved record whose note is empty, only white space or
+ * not a string holds nothing for its sender to read, whatever its
+ * `resolutionOf`, so it enters the window on its age, as its reply does. The
+ * sweep ages a record by the latest of `at`, `deliveredAt` and `resolvedAt`,
+ * so a kept note leaves the store at the first sweep after one TTL from its
+ * resolve, as an open steer leaves at the first sweep after one TTL from its
+ * delivery, and a kept skipped record at the first sweep after one TTL from
+ * its write. Every other reply, whether its record is `skipped` with
+ * `readAt`, gone, or `resolved` and not an unread note, enters the window on
+ * its own age, so it can roll on a different cadence from its record.
  * A writer's floor key (`SEQ_PREFIX`) is never read or rolled here: it holds
  * the writer's highest sequence number, which must outlive the records it
  * numbered, and only `sweepExpiredRecords` deletes it.
@@ -588,10 +597,13 @@ export async function enforceChannelWindow(
   appendLines: (lines: string[]) => Promise<void>,
 ): Promise<number> {
   const allInbox = await listInboxRecords(store, persona);
-  const unreadResolution = (r: InboxRecord): boolean => r.status === "resolved" && r.readAt === undefined && r.noteSentAs === undefined;
+  // A record comes from the JSON store, so `note` is type-checked rather
+  // than trusted to the declared shape.
+  const unreadNote = (r: InboxRecord): boolean => r.status === "resolved" && r.readAt === undefined && r.noteSentAs === undefined
+    && typeof r.note === "string" && r.note.trim() !== "";
   const unreadSkip = (r: InboxRecord): boolean => r.status === "skipped" && r.readAt === undefined;
-  const inbox = allInbox.filter((r) => (r.status === "skipped" && !unreadSkip(r)) || (r.status === "resolved" && !unreadResolution(r)));
-  const keptIds = new Set(allInbox.filter((r) => r.status === "delivered" || r.status === "answered" || unreadResolution(r) || unreadSkip(r)).map((r) => r.id));
+  const inbox = allInbox.filter((r) => (r.status === "skipped" && !unreadSkip(r)) || (r.status === "resolved" && !unreadNote(r)));
+  const keptIds = new Set(allInbox.filter((r) => r.status === "delivered" || r.status === "answered" || unreadNote(r) || unreadSkip(r)).map((r) => r.id));
   const keys = await store.keys();
   const replyPrefix = `${REPLY_PREFIX}${persona}:`;
   const combined: { key: string; at: number; kind: "inbox" | "reply"; record: unknown }[] = inbox.map((r) => ({
@@ -610,7 +622,7 @@ export async function enforceChannelWindow(
   combined.sort((a, b) => a.at - b.at);
 
   if (combined.length <= windowSize) return 0;
-  const overflow = combined.slice(0, combined.length - windowSize);
+  const overflow = headItems(combined.slice(0, combined.length - windowSize), WINDOW_ROLL_MAX_PER_PASS);
   // Round 47 (BG5): the store key rides at the top level of the log line,
   // not only inside `record` - a reply record carries no key field of its
   // own, so a consumer correlating a missing store key back to this log

@@ -33,7 +33,7 @@ import { stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } fr
 import { cacheTick, type CacheClockState } from "./cache-clock";
 import { checkpointRestartUntaken, withdrawCheckpointRequest, type CheckpointMemory } from "./checkpoint-restart";
 import type { ExpectedTurn, SubmitOutcome } from "./channel-text";
-import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsWinner, readAllClaims, readAllEntries, type CommonsStore } from "./commons";
+import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsWinner, readAllClaims, readAllEntries, type CommonsStore, type StoreRetryState } from "./commons";
 import { compactionPassStep, type CompactionPassDeps, type CompactionPassOption } from "./compaction-pass";
 import { backoffFactor, bumpWindow, effectiveWindowCount, estimateTokens, fnv1aHash, shouldRunClassify } from "./cost-ledger";
 import { splitOf } from "./decision-journal";
@@ -185,6 +185,9 @@ export interface TickContext extends SharedHandlerState {
   recordFailedDelivery: (rec: InboxRecord, outcome: { how: string; reason: string }, fate?: string) => void;
   cacheClock: CacheClockState;
   cacheWatch: { warmSeen: boolean };
+  // The store retry's counts, as hooks/index.ts keeps them for every store
+  // call it makes, which cost_summary reads and zeroes.
+  storeRetry: StoreRetryState;
   PROPOSAL_EVERY_MS: number;
   PLAN_RECORD_MAX_RESENDS: number;
   turnIsOpen: () => boolean;
@@ -1898,11 +1901,16 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     const cost = sess.state.monitor.cost;
     const totalEstTokens = cost.classify.estTokens + cost.reason.estTokens + cost.selfReview.estTokens + cost.planner.estTokens;
     const totalCalls = cost.classify.count + cost.reason.count + cost.selfReview.count + cost.planner.count + cost.nudge.count;
+    // The store calls served on a retry and the store calls that failed
+    // since the last summary, zeroed as they are read.
+    const { retried: storeRetried, failed: storeFailed } = ctx.storeRetry;
+    ctx.storeRetry.retried = 0;
+    ctx.storeRetry.failed = 0;
     sess.state.decisions.push({
       timestamp: Date.now(),
       loop: "monitor",
       action: "cost_summary",
-      detail: `classify:${cost.classify.count} reason:${cost.reason.count} selfReview:${cost.selfReview.count} planner:${cost.planner.count} nudge:${cost.nudge.count} estTokens:${totalEstTokens} totalCalls:${totalCalls}`,
+      detail: `classify:${cost.classify.count} reason:${cost.reason.count} selfReview:${cost.selfReview.count} planner:${cost.planner.count} nudge:${cost.nudge.count} estTokens:${totalEstTokens} totalCalls:${totalCalls} storeRetried:${storeRetried} storeFailed:${storeFailed}`,
     });
     await ctx.persist();
 

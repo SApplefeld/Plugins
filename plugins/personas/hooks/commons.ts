@@ -69,6 +69,80 @@ export interface CommonsStore {
 const COMMONS_PREFIX = "commons:";
 const DEFAULT_STALE_AFTER_MS = 90_000; // 90s, aligned with the plugin's heartbeat model
 
+// --- Store retry ---
+
+// The waits before the second, third and fourth try of a refused store
+// call, each lengthened by up to STORE_RETRY_JITTER_MS so two sessions that
+// collided do not try again in step. One call waits under 750 ms in all,
+// since a clock wait spends the calling hook's own 10,000 ms budget.
+const STORE_RETRY_WAITS_MS = [50, 150, 400];
+const STORE_RETRY_JITTER_MS = 50;
+// How long after a call fails every store call is tried once and a refusal
+// is passed on at once, so a lasting fault costs a hook one call's waits and
+// not one set of waits per store call it makes.
+const STORE_RETRY_OFF_MS = 5_000;
+
+/**
+ * What the retrying store counts, shared by every store it wraps in one
+ * session: calls served after at least one retry, calls that failed, and
+ * when a call last failed, null before the first failure. The caller owns
+ * the object and reads and zeroes the counts.
+ */
+export interface StoreRetryState {
+  retried: number;
+  failed: number;
+  failedAt: number | null;
+}
+
+/**
+ * Wrap a store so each of its four verbs is tried up to four times. Every
+ * rejection is retried, since the engine gives a store rejection no code to
+ * tell a passing fault from a lasting one, and each verb is safe to repeat:
+ * a set writes the whole value under its key, and a delete of an absent key
+ * changes nothing. A call refused on every try, or whose wait rejects,
+ * rejects with the store's own last error, unchanged. For STORE_RETRY_OFF_MS
+ * after a call fails, a call is tried once and its refusal counts as a
+ * failure too. A clock read earlier than the last failure leaves the retry
+ * on. This module keeps no state of its own, so `state` carries all of it.
+ */
+export function retryingStoreOf(
+  store: CommonsStore,
+  sleep: (ms: number) => Promise<unknown>,
+  random: () => number,
+  now: () => number,
+  state: StoreRetryState,
+): CommonsStore {
+  async function attempt<T>(call: () => Promise<T>): Promise<T> {
+    const sinceFailure = state.failedAt === null ? null : now() - state.failedAt;
+    const retryOff = sinceFailure !== null && sinceFailure >= 0 && sinceFailure < STORE_RETRY_OFF_MS;
+    let lastError: unknown;
+    for (let tried = 0; ; tried++) {
+      try {
+        const value = await call();
+        if (tried > 0) state.retried += 1;
+        return value;
+      } catch (err) {
+        lastError = err;
+      }
+      if (retryOff || tried >= STORE_RETRY_WAITS_MS.length) break;
+      try {
+        await sleep(STORE_RETRY_WAITS_MS[tried] + random() * STORE_RETRY_JITTER_MS);
+      } catch {
+        break;
+      }
+    }
+    state.failed += 1;
+    state.failedAt = now();
+    throw lastError;
+  }
+  return {
+    get: (key: string) => attempt(() => store.get(key)),
+    set: (key: string, value: unknown) => attempt(() => store.set(key, value)),
+    delete: (key: string) => attempt(() => store.delete(key)),
+    keys: () => attempt(() => store.keys()),
+  };
+}
+
 // --- Core primitives ---
 
 /**

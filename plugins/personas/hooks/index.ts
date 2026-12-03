@@ -97,8 +97,9 @@ import {
   commonsKey,
   readHolderMeta,
   readAllEntries,
+  retryingStoreOf,
 } from "./commons";
-import type { CommonsStore } from "./commons";
+import type { CommonsStore, StoreRetryState } from "./commons";
 import type { InboxRecord } from "./operator";
 import { DONE_HOLD_REASON, holdsForGoalDone, readGoalFile, retireRecordText, rosterDifference, seedDecision, seedRootFrom, storedObjectiveOf } from "./goal-persona";
 import {
@@ -281,18 +282,25 @@ export const JEV_LIVE_DEFAULT = JEV_LIVE_DEFAULTFromModule;
 // `$.noun.verb(...)` at the site. Passing `$` itself to a function is allowed
 // only when that function is declared at the top level of the same file.
 
+// The store retry's counts and last failure time, shared by every store
+// call this module makes in the session, so the retry stays off for every
+// call after any one fails. The controller tick's cost_summary reads the two
+// counts and zeroes them. A plugin reload starts them afresh.
+const storeRetry: StoreRetryState = { retried: 0, failed: 0, failedAt: null };
+
 /**
  * Adapter: wrap a hook- or persist-bound `$` into the `CommonsStore` interface
- * that `commons.ts` expects. Each arrow is a full `dp.store.verb(...)` call
- * at its site, which is what the validator accepts.
+ * that `commons.ts` expects, each verb retried by retryingStoreOf. Each arrow
+ * is a full `dp.store.verb(...)` or `dp.clock.sleep(...)` call at its site,
+ * which is what the validator accepts.
  */
 function commonsStoreOf(dp: any): CommonsStore {
-  return {
+  return retryingStoreOf({
     get: (k: string) => dp.store.get(k),
     set: (k: string, v: unknown) => dp.store.set(k, v),
     delete: (k: string) => dp.store.delete(k),
     keys: () => dp.store.keys(),
-  };
+  }, (ms: number) => dp.clock.sleep(ms), () => Math.random(), () => Date.now(), storeRetry);
 }
 
 /**
@@ -301,10 +309,13 @@ function commonsStoreOf(dp: any): CommonsStore {
  * a Pick, since `$` itself is refused across an import. Each arrow is a full
  * `dp.noun.verb(...)` call at its site, and each `dp.env.get` spells its
  * variable name as a literal, which is what the validator reads off the
- * source. Built at each call site, never cached: `$` is rebuilt on a plugin
- * reload and a cached closure set would hold the old one.
+ * source. The three store members call commonsStoreOf's retrying store, so
+ * every store call this module makes runs inside the one retry. Built at
+ * each call site, never cached: `$` is rebuilt on a plugin reload and a
+ * cached closure set would hold the old one.
  */
 function hostOf(dp: any): PluginHost {
+  const store = commonsStoreOf(dp);
   return {
     getApiKey: () => dp.env.get("TYPESAFE_API_KEY"),
     getHome: () => dp.env.get("USERPROFILE").then((profile: string | undefined) => profile || dp.env.get("HOME")),
@@ -316,9 +327,9 @@ function hostOf(dp: any): PluginHost {
     sleep: (ms: number, signal?: AbortSignal) => dp.clock.sleep(ms, { signal }),
     getCompactionVerdicts: () => dp.state.get({ plugin: "personas", key: "compactionVerdicts" }),
     setCompactionVerdicts: (value: StateValue<"personas", "compactionVerdicts">) => dp.state.set({ plugin: "personas", key: "compactionVerdicts" }, value),
-    getStore: (key: string) => dp.store.get(key),
-    setStore: (key: string, value: unknown) => dp.store.set(key, value),
-    deleteStore: (key: string) => dp.store.delete(key),
+    getStore: (key: string) => store.get(key),
+    setStore: (key: string, value: unknown) => store.set(key, value),
+    deleteStore: (key: string) => store.delete(key),
     sessionUsage: (args?: SessionUsageArgs) => dp.session.usage(args),
     sessionMessages: (args?: { as: "api" }) => dp.session.messages(args),
     runCommand: (args: CommandRunArgs) => dp.command.run(args),
@@ -6323,6 +6334,7 @@ export const register: Register = async (on, options) => {
       recordFailedDelivery,
       cacheClock,
       cacheWatch,
+      storeRetry,
       PROPOSAL_EVERY_MS,
       PLAN_RECORD_MAX_RESENDS,
       sess,
