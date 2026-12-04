@@ -2,18 +2,26 @@
 //
 //   node run.mjs --engine <name> --persona <name> --workdir <dir> --rundir <dir>
 //     --child-dir <dir> --store-file <file> --model <name>
-//     [--options-file <file>] [--script <file>]
+//     [--options-file <file>] [--script <file>] [--channel]
+//
+// --channel takes no value, the one argument that does not. It is the part of
+// the thread's switch no process inherits: with it, the host starts the
+// Channels relay where its token and the relay's registration are usable too,
+// as engine/relay-client.ts states. Without it the host starts no relay
+// whatever its environment holds.
 //
 // --persona is required and --script is optional, and each is passed to the
 // host. The host does not read --persona: the persona the module runs as is
 // the options file's `persona`. It hands --script to the adapter, and the
 // adapter `scripted` plays that file.
 //
-// Five more arguments are for tests alone, and shorten the host's timing
-// bounds, its bound on a model call that names no time limit and its
-// heartbeat's period so a suite can meet each rule in milliseconds:
+// Seven more arguments are for tests alone, and shorten the host's timing
+// bounds, its bound on a model call that names no time limit, its
+// heartbeat's period, its wait for the relay's first answers and the relay's
+// restart delay so a suite can meet each rule in milliseconds:
 // --test-start-bound-ms, --test-silence-bound-ms, --test-interrupt-wait-ms,
-// --test-heartbeat-ms and --test-complete-bound-ms. Each takes a whole
+// --test-heartbeat-ms, --test-complete-bound-ms, --test-relay-wait-ms and
+// --test-restart-delay-ms. Each takes a whole
 // number of milliseconds from 1 to 2147483647 and is refused otherwise. No
 // engine, model, tool input or options file reaches them.
 //
@@ -45,8 +53,10 @@ const NODE_FLOOR = [23, 6];
 
 const REQUIRED = ["engine", "persona", "workdir", "rundir", "child-dir", "store-file", "model"];
 const OPTIONAL = ["options-file", "script"];
+// The arguments that take no value.
+const FLAGS = ["channel"];
 // The test-only bounds, by argument and the host's name for each.
-const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs" };
+const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs", "test-relay-wait-ms": "relayWaitMs", "test-restart-delay-ms": "restartDelayMs" };
 const TIMER_MAX_MS = 2_147_483_647;
 
 // The store read's busy retry, mcp/file-store.ts's BUSY_CODES, BUSY_RETRIES
@@ -66,13 +76,18 @@ function nodeTooOld(version) {
 }
 
 function parseArgs(argv) {
-  const known = new Set([...REQUIRED, ...OPTIONAL, ...Object.keys(TEST_BOUNDS)]);
+  const known = new Set([...REQUIRED, ...OPTIONAL, ...FLAGS, ...Object.keys(TEST_BOUNDS)]);
   const args = {};
   for (let i = 0; i < argv.length; i += 2) {
     const flag = argv[i];
     const name = flag.startsWith("--") ? flag.slice(2) : "";
     if (!known.has(name)) refuse(`${JSON.stringify(flag)} is not an argument this entry takes.`);
     if (Object.hasOwn(args, name)) refuse(`--${name} is given more than once.`);
+    if (FLAGS.includes(name)) {
+      args[name] = true;
+      i -= 1;
+      continue;
+    }
     const value = argv[i + 1];
     if (value === undefined || value === "") refuse(`--${name} is given no value.`);
     args[name] = value;
@@ -187,6 +202,7 @@ try {
     ...(args["options-file"] !== undefined ? { optionsFile: path.resolve(args["options-file"]) } : {}),
     ...(args.script !== undefined ? { script: path.resolve(args.script) } : {}),
     ...(bounds !== undefined ? { bounds } : {}),
+    ...(args.channel === true ? { channel: true } : {}),
   });
 } catch (err) {
   refuse(`the host did not start: ${err instanceof Error ? err.message : String(err)}`);

@@ -70,13 +70,11 @@
     "workdir": "D:/personas/gemini",
     "permissionMode": "bypassPermissions",
     "rundir": "D:/personas/gemini-run",
+    "channelName": "gemini",
     "model": "gemini-4-neon-low",
     "engine": "agy",
     "coordinatorPersona": "steward",
     "architectPersona": "architect",
-    "args": [
-      "--no-channel"
-    ],
     "enabled": false
   }
 ]

@@ -5,8 +5,9 @@
 // handler is called with the handle, the event and a `next` that runs the
 // handlers beneath it and then the caller's terminal, the engine's own part.
 // `next` carries `budget`, `signal`, `origin` and `event`, as the engine's
-// does, and the origin of every dispatch this file fires is the engine's,
-// `{ plugin: "engine", tier: "core" }`.
+// does. The origin is the one the caller of `fire` names, and the engine's,
+// `{ plugin: "engine", tier: "core" }`, where it names none, as for every
+// streamed dispatch.
 //
 // The budget. A handler has HOOK_BUDGET.ms of its own time. The clock stands
 // still while a `next` call or a handle call of the handler's is in flight,
@@ -59,7 +60,13 @@ type Registration = { event: string; handler: Handler; catchHandler: Handler | n
 // The engine declaration's HookBudget.
 export const HOOK_BUDGET = Object.freeze({ ms: 10_000, catchMs: 1_000, lingerMs: 5_000 });
 
-const ENGINE_ORIGIN = Object.freeze({ plugin: "engine", tier: "core" });
+// Who made the call a dispatch runs, as `next.origin` names it.
+export type Origin = { readonly plugin: string; readonly tier: string };
+
+// The engine's own origin, one frozen object. fire carries it unchanged
+// where its caller names none or names this same object, and a held call's
+// `next` in host.ts carries it too.
+export const ENGINE_ORIGIN: Origin = Object.freeze({ plugin: "engine", tier: "core" });
 const UNMETERED = Object.freeze({ ms: 0, remainingMs: Infinity });
 
 const registry = new Map<string, Registration[]>();
@@ -280,7 +287,7 @@ function handleFor(meter: Meter | null): unknown {
 }
 
 // A `next` function with the members the engine's carries.
-function nextOf(event: string, call: (e: unknown) => unknown, members: { budget: object; signal: AbortSignal; error?: object; called?: boolean }) {
+function nextOf(event: string, call: (e: unknown) => unknown, members: { budget: object; signal: AbortSignal; origin: Origin; error?: object; called?: boolean }) {
   const next = function (this: unknown, ...args: unknown[]) {
     if (args.length === 0) return Promise.reject(new TypeError(`next() was called with no event in a ${event} handler`));
     return call(args[0]);
@@ -288,7 +295,7 @@ function nextOf(event: string, call: (e: unknown) => unknown, members: { budget:
   Object.defineProperties(next, {
     budget: { value: members.budget, enumerable: true },
     signal: { value: members.signal, enumerable: true },
-    origin: { value: ENGINE_ORIGIN, enumerable: true },
+    origin: { value: members.origin, enumerable: true },
     event: { value: event, enumerable: true },
   });
   if (members.error !== undefined) {
@@ -300,8 +307,9 @@ function nextOf(event: string, call: (e: unknown) => unknown, members: { budget:
   return Object.freeze(next);
 }
 
-// Runs one handler, under its budget, and its catch handler where it fails.
-async function runHandler(registration: Registration, e: unknown, beneath: (e: unknown) => Promise<unknown>): Promise<unknown> {
+// Runs one handler, under its budget, and its catch handler where it fails,
+// each `next` carrying `origin`.
+async function runHandler(registration: Registration, e: unknown, beneath: (e: unknown) => Promise<unknown>, origin: Origin): Promise<unknown> {
   const controller = new AbortController();
   let overran!: () => void;
   const overrun = new Promise<"overrun">((done) => { overran = () => done("overrun"); });
@@ -329,7 +337,7 @@ async function runHandler(registration: Registration, e: unknown, beneath: (e: u
     last = call;
     call.then(() => meter.resume(), () => meter.resume());
     return call;
-  }, { budget: meter.budget(), signal: controller.signal });
+  }, { budget: meter.budget(), signal: controller.signal, origin });
 
   const ran = Promise.resolve().then(() => registration.handler(handleFor(meter), e, next));
   // A handler left to run past its budget settles unseen.
@@ -362,6 +370,7 @@ async function runHandler(registration: Registration, e: unknown, beneath: (e: u
     }, {
       budget: catchMeter.budget(),
       signal: catchController.signal,
+      origin,
       error: Object.freeze({ ...failure, budget: HOOK_BUDGET.catchMs }),
       called,
     });
@@ -376,10 +385,13 @@ async function runHandler(registration: Registration, e: unknown, beneath: (e: u
 
 // Fires `event` through its handlers, first registered outermost, with
 // `terminal` beneath them all, and resolves to what the outermost returns.
-export async function fire(event: string, e: unknown, terminal: Terminal): Promise<unknown> {
+// Every `next` of the dispatch carries `origin`, a frozen copy, and the
+// engine's where the caller names none.
+export async function fire(event: string, e: unknown, terminal: Terminal, origin: Origin = ENGINE_ORIGIN): Promise<unknown> {
   const list = [...(registry.get(event) ?? [])];
+  const carried: Origin = origin === ENGINE_ORIGIN ? ENGINE_ORIGIN : Object.freeze({ plugin: origin.plugin, tier: origin.tier });
   const run = (index: number, down: unknown): Promise<unknown> =>
-    index >= list.length ? Promise.resolve().then(() => terminal(down)) : runHandler(list[index], down, (below) => run(index + 1, below));
+    index >= list.length ? Promise.resolve().then(() => terminal(down)) : runHandler(list[index], down, (below) => run(index + 1, below), carried);
   dispatchStarted();
   try {
     return await (event === "tool.call" ? toolCallScope.run(true, () => run(0, e)) : run(0, e));
@@ -417,7 +429,7 @@ async function* runStreamHandler(registration: Registration, e: unknown, beneath
     if (failed) return replayed(down);
     below = recorded(beneath(down));
     return below.stream;
-  }, { budget: UNMETERED, signal: controller.signal });
+  }, { budget: UNMETERED, signal: controller.signal, origin: ENGINE_ORIGIN });
   let failure: { kind: "throw"; message: string };
   try {
     return yield* registration.handler(handleFor(null), e, next) as AsyncGenerator<unknown, unknown, unknown>;
@@ -430,6 +442,7 @@ async function* runStreamHandler(registration: Registration, e: unknown, beneath
     const caughtNext = nextOf(registration.event, (down) => replayed(down), {
       budget: UNMETERED,
       signal: controller.signal,
+      origin: ENGINE_ORIGIN,
       error: Object.freeze({ ...failure, budget: HOOK_BUDGET.catchMs }),
       called,
     });

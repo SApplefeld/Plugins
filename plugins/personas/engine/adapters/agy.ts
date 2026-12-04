@@ -45,7 +45,11 @@
 // on by absolute path, with an empty env; and the empty mark file
 // plugins/agentic-personas/.written-by-stand-in. agy names that server
 // agentic-personas_tools. No file holds the pipe token: run.mjs reads it
-// from the environment agy hands it, which is agy's own. Ownership, checked
+// from the environment agy hands it, which is agy's own. agy hands that
+// environment to every program its shell starts too, so the adapter declares
+// oneConnectionPerToken: the server agy starts once for each agy process is
+// the one connection its token admits, and a program holding the same token
+// is closed and served nothing. Ownership, checked
 // at start on the read of .agents the link refusal takes, before anything
 // is written: any entry under .agents/plugins but the folder
 // agentic-personas, and any entry in that folder but plugin.json,
@@ -1336,6 +1340,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
 
   return {
     toolRunner: "engine",
+    oneConnectionPerToken: true,
     async start() {
       if (insideWorkdir()) throw new Error(`the run folder ${ctx.rundir} is the working directory ${ctx.workdir} or inside it, and the hold and count files must sit outside what agy's tools write`);
       if (existsSync(gateFailed)) throw new Error(`agy is not started while ${gateFailed} exists, which says why the gate failed; a person deletes both it and ${gateErrors} after reading it, to start agy again`);

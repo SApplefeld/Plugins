@@ -5,8 +5,8 @@
 //   fromLauncher  a line on the stand-in's stdin, origin `sdk`
 //   fromPlugin    the hooks module's own prompt.submit, origin `plugin` under
 //                 the plugin's name
-//   fromExternal  a host caller's body and sender class, origin `channel`,
-//                 with the envelope written here
+//   fromExternal  a host caller's body, sender class and envelope
+//                 attributes, origin `channel`, with the envelope written here
 // The replay after an engine restart is the launcher's own first line put
 // back at the head of the queue with the origin it had, and no fourth path.
 //
@@ -17,6 +17,16 @@
 //   handed     the text is with the adapter
 //   closing    the turn ends; turn.complete's chain runs
 // The next turn is taken when the slot is empty and the adapter is ready.
+// The thread's preamble. The host sets it with setThreadPreamble, from the
+// relay's instructions, and no path from a thread message's body reaches it.
+// It is owed to the first `channel` turn handed after each start of the
+// engine: the queue's start, and each restart. It rides that turn's item as
+// its own field and is joined only at the hand-off, after the added context
+// and directly ahead of the envelope, so the text prompt.submit and
+// turn.start read stays the envelope alone. It counts as placed once the
+// hand-off has returned; a turn dropped, refused or failed before then leaves
+// it owed to the next `channel` turn.
+//
 // A turn's life, in the engine's order:
 //   1. Once no persona tools call is in flight, prompt.submit with the
 //      origin; a drop ends the turn here.
@@ -122,8 +132,9 @@ export interface TurnsDeps {
   model: string;
   sessionId: string;
   cwd: string;
-  // Hands a turn's text to the adapter.
-  handTurn: (text: string) => Promise<void>;
+  // Hands a turn's text to the adapter, with the origin the turn was queued
+  // under.
+  handTurn: (text: string, origin: PromptOrigin) => Promise<void>;
   // Null where no persona tools call is in flight; otherwise settles once
   // none is.
   callsSettled: () => Promise<void> | null;
@@ -138,7 +149,8 @@ export interface Turns {
   setReady(ready: boolean): void;
   fromLauncher(text: string): void;
   fromPlugin(text: string, origin: PromptOrigin, attachments?: readonly unknown[]): Promise<SubmitResult>;
-  fromExternal(body: string, senderClass: unknown): boolean;
+  fromExternal(body: string, senderClass: unknown, attributes?: readonly (readonly [string, unknown])[]): boolean;
+  setThreadPreamble(text: string | null): void;
   step(report: StepReport): void;
   ended(end: TurnEnd): Promise<void>;
   restarted(): Promise<void>;
@@ -177,6 +189,9 @@ type Queued = {
   replay?: true;
   // Set on a turn that waits behind a replay after its pre-open events fired.
   prepared?: Prepared;
+  // The thread's preamble, set on a `channel` turn as it is handed while the
+  // preamble is owed.
+  preamble?: string;
 };
 
 // The drop a plugin submit whose turn.start never fires settles with once
@@ -196,9 +211,40 @@ type Phase = "preparing" | "starting" | "handed" | "closing";
 // thrown, to the error it threw or null, and never rejects.
 type Slot = { item: Queued; phase: Phase; turn: OpenTurn | null; started: Promise<unknown> | null };
 
-// The envelope a host caller's turn carries: one class, written here.
-export function envelopeOf(body: string, senderClass: SenderClass): string {
-  return `<channel source="${EXTERNAL_TURN_SERVER}" sender_class="${senderClass}">\n${body}\n</channel>`;
+// An attribute name the envelope takes: letters, digits and underscores,
+// opening with a letter.
+const ATTRIBUTE_NAME = /^[A-Za-z][A-Za-z0-9_]*$/;
+// The names only this writer sets, in any mix of case.
+const RESERVED_ATTRIBUTES = new Set(["source", "sender_class"]);
+
+// An attribute value as the envelope writes it: every control character
+// removed, line breaks and U+2028 and U+2029 among them, then &, <, > and "
+// escaped, so the value stays inside its quotes on the tag's one line.
+function attributeValueOf(value: string | number): string {
+  return String(value).replace(/[\p{Cc}\u2028\u2029]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+// The body as the envelope writes it, under the XML text escape: every `&`
+// as `&amp;` first, then every `<` as `&lt;`, so no body text can close the
+// envelope or open a tag of any spelling under a class the writer did not
+// give. Nothing else in the body changes.
+function envelopeBodyOf(body: string): string {
+  return body.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+}
+
+// The envelope a host caller's turn carries: one source and one class,
+// written here, then each of `attributes` in the order given whose name
+// ATTRIBUTE_NAME takes and RESERVED_ATTRIBUTES does not hold in any case, and
+// whose value is a string or a number. Any other pair is left out. The body
+// goes on the lines below as envelopeBodyOf writes it.
+export function envelopeOf(body: string, senderClass: SenderClass, attributes: readonly (readonly [string, unknown])[] = []): string {
+  let tag = `<channel source="${EXTERNAL_TURN_SERVER}" sender_class="${senderClass}"`;
+  for (const [name, value] of attributes) {
+    if (typeof name !== "string" || !ATTRIBUTE_NAME.test(name) || RESERVED_ATTRIBUTES.has(name.toLowerCase())) continue;
+    if (typeof value !== "string" && typeof value !== "number") continue;
+    tag += ` ${name}="${attributeValueOf(value)}"`;
+  }
+  return `${tag}>\n${envelopeBodyOf(body)}\n</channel>`;
 }
 
 function messageOf(err: unknown): string {
@@ -226,6 +272,12 @@ export function createTurns(deps: TurnsDeps): Turns {
   let ending = false;
   let stepsOpened = 0;
   let stepsDone = 0;
+  // The thread's preamble, and the engine start it was last placed for: the
+  // count of engine starts, 0 for the queue's start and one more at each
+  // restart, against the count when a hand-off that carried it returned.
+  let threadPreamble: string | null = null;
+  let engineStarts = 0;
+  let preamblePlacedFor = -1;
 
   const take = (): void => {
     if (current !== null || !ready || ending) return;
@@ -432,8 +484,12 @@ export function createTurns(deps: TurnsDeps): Turns {
     }
     slot.phase = "handed";
     turn.step = openStep(turn, 0);
+    const startsAtHand = engineStarts;
+    if (item.origin.kind === "channel" && threadPreamble !== null && preamblePlacedFor !== startsAtHand) item.preamble = threadPreamble;
+    else delete item.preamble;
     try {
-      await deps.handTurn([...added, entered.text].join("\n\n"));
+      await deps.handTurn([...added, ...(item.preamble !== undefined ? [item.preamble] : []), entered.text].join("\n\n"), item.origin);
+      if (item.preamble !== undefined) preamblePlacedFor = startsAtHand;
     } catch (err) {
       deps.log("turn", `the adapter refused turn ${turn.id}: ${messageOf(err)}`);
       await finish(slot, { answer: "", reason: "error" }, false);
@@ -532,13 +588,13 @@ export function createTurns(deps: TurnsDeps): Turns {
       });
     },
 
-    fromExternal(body, senderClass) {
+    fromExternal(body, senderClass, attributes) {
       if (ending) {
         deps.log("turn", "an external turn was not opened: the host is ending");
         return false;
       }
       const cls: SenderClass = senderClass === "operator" ? "operator" : "participant";
-      const text = envelopeOf(String(body), cls);
+      const text = envelopeOf(String(body), cls, Array.isArray(attributes) ? attributes : []);
       const readBack = channelSenderOf(text).senderClass;
       if (readBack !== cls) {
         deps.log("turn", `an external turn was not opened: its envelope was written as ${cls} and reads back as ${readBack}`);
@@ -546,6 +602,12 @@ export function createTurns(deps: TurnsDeps): Turns {
       }
       enqueue({ text, origin: { kind: "channel", server: EXTERNAL_TURN_SERVER } });
       return true;
+    },
+
+    // Sets the thread's preamble, or clears it with null; the host alone
+    // calls this.
+    setThreadPreamble(text) {
+      threadPreamble = text;
     },
 
     step(report) {
@@ -579,8 +641,10 @@ export function createTurns(deps: TurnsDeps): Turns {
     // Puts the launcher's first line at the head of the queue, unless it is
     // already on its way, and ends a turn past turn.start as aborted. A
     // plugin's turn preparing goes back behind the replay at its next read of
-    // the queue, and any other once its pre-open events have fired.
+    // the queue, and any other once its pre-open events have fired. The
+    // thread's preamble is owed again, to the restarted engine.
     async restarted() {
+      engineStarts += 1;
       if (firstLauncherLine !== null && !firstLineAhead()) {
         queue.unshift({ text: firstLauncherLine.text, origin: firstLauncherLine.origin, replay: true });
       }

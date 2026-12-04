@@ -316,7 +316,7 @@ fi
 # ENGINE names the program that runs the persona: claude-code, the default
 # where ENGINE is unset or empty, or agy, which is started through the engine
 # stand-in, plugins/personas/engine/run.mjs. The keeper sets it from the
-# roster's engine field and holds an agy entry to four rules, which are
+# roster's engine field and holds an agy entry to three rules, which are
 # checked here again on the launcher's own names, with the roster's reasons,
 # so a launch that reaches this script by another route meets them too.
 ENGINE="${ENGINE:-}"
@@ -338,10 +338,6 @@ if [ "$ENGINE" = "agy" ]; then
   fi
   if [ "$PERMISSION_MODE" != "bypassPermissions" ]; then
     echo "ERROR: the permission mode must be 'bypassPermissions' where ENGINE is agy, since a headless agy session stalls on its first permission prompt" >&2
-    exit 1
-  fi
-  if [ "$NO_CHANNEL" -ne 1 ]; then
-    echo "ERROR: the launch must carry --no-channel where ENGINE is agy, since an agy persona has no relay thread" >&2
     exit 1
   fi
 fi
@@ -5613,11 +5609,16 @@ while true; do
     # CHANNEL_SESSION is the stable thread key; CHANNEL_PROCESS_TOKEN is minted
     # fresh for this one child. CHANNEL_LINEAGE carries the same stable
     # $CHANNEL_NAME across every child this supervisor launches, restarts
-    # included, so the registry rebinds to the one thread.
+    # included, so the registry rebinds to the one thread. An agy child, the
+    # engine stand-in, takes the same CHANNEL_ENV and, in place of --name and
+    # --channels, its own --channel, which with the token is what starts its
+    # relay.
     CHANNEL_ARGS=()
+    ENGINE_CHANNEL_ARGS=()
     CHANNEL_ENV=(CHANNEL_LINEAGE="$CHANNEL_NAME")
     if [ "$NO_CHANNEL" -ne 1 ]; then
       CHANNEL_ARGS=(--name "$CHANNEL_NAME" --channels "plugin:relay@$AGENTIC_MARKETPLACE")
+      ENGINE_CHANNEL_ARGS=(--channel)
       CHILD_PROCESS_TOKEN=$(node -e "console.log(require('crypto').randomUUID())")
       CHANNEL_ENV+=(CHANNEL_SESSION="$CHANNEL_NAME" CHANNEL_PROCESS_TOKEN="$CHILD_PROCESS_TOKEN" CHANNEL_SESSION_MIRROR=off)
     fi
@@ -5659,8 +5660,9 @@ fs.writeFileSync(to, JSON.stringify(options));
     # The child stage is child_wrapper, so a TERM to `$!` reaches the child,
     # `claude` or the engine stand-in, and the marker records the child's real
     # exit code. GOAL_FILE goes beside the seat names, since the holder builds
-    # a goal persona's priming on whether it is set.
-    PERSONA="$PERSONA" NO_CHANNEL="$NO_CHANNEL" \
+    # a goal persona's priming on whether it is set. ENGINE goes with
+    # NO_CHANNEL, since the holder's channel sentences differ by engine.
+    PERSONA="$PERSONA" NO_CHANNEL="$NO_CHANNEL" ENGINE="$ENGINE" \
     COORDINATOR_PERSONA="${COORDINATOR_PERSONA:-}" ARCHITECT_PERSONA="${ARCHITECT_PERSONA:-}" \
     LIAISON_PERSONA="${LIAISON_PERSONA:-}" ROADMAP_PERSONA="${ROADMAP_PERSONA:-}" GOAL_FILE="${GOAL_FILE:-}" \
     CHILD_INDEX="$CHILD_INDEX" SUPERVISOR_HOLDER_POLL_S="${SUPERVISOR_HOLDER_POLL_S:-2}" \
@@ -5677,6 +5679,7 @@ fs.writeFileSync(to, JSON.stringify(options));
             --store-file "$GLOBAL_STORE" \
             --model "$MODEL" \
             --options-file "$ENGINE_OPTIONS_FILE" \
+            "${ENGINE_CHANNEL_ARGS[@]}" \
             > "$OUT" 2> "$ERR"
         else
           child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" claude -p --input-format stream-json --output-format stream-json --verbose \

@@ -43,11 +43,13 @@ export interface AdapterContext {
   // pipe token with a new one of 32 random bytes and returns the new token.
   // From then on a connection whose first line is any earlier token is
   // closed and served nothing, whether it opened before the call or after
-  // it. Calls already counted still run, under no turn, behind the wait
-  // before the next turn.start. The duty is the adapter's: before the
-  // adapter ends an engine it will start again, it calls this function, so
-  // no line the ended engine wrote is served afterwards. It starts the next
-  // engine with the token the call returned. The host never calls it itself.
+  // it. Where the adapter declares oneConnectionPerToken, the new token
+  // admits one connection again. Calls already counted still run, under no
+  // turn, behind the wait before the next turn.start. The duty is the
+  // adapter's: before the adapter ends an engine it will start again, it
+  // calls this function, so no line the ended engine wrote is served
+  // afterwards. It starts the next engine with the token the call returned.
+  // The host never calls it itself.
   closePipeConnection: () => string;
   emit: (event: AdapterEvent) => void;
   // Puts a tool call the engine is about to run to the plugin's own tool.call
@@ -106,6 +108,12 @@ export interface Adapter {
   // Who runs the tools. The host builds only the `engine` mode and refuses
   // to start an adapter that declares `stand-in`.
   toolRunner: "engine" | "stand-in";
+  // True where the persona tools pipe admits one connection for each token:
+  // the first connection that sends the current token is admitted, and a
+  // later one that sends it is closed and served nothing, while the admitted
+  // one keeps its place. Left out, a newly admitted connection takes the
+  // place. The pipe reads it each time it judges a connection.
+  readonly oneConnectionPerToken?: boolean;
   // Resolves once the engine can take a turn; a rejection says why the
   // engine was refused.
   start(): Promise<void>;

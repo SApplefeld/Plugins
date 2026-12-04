@@ -30,7 +30,9 @@
 // mcp/server.ts to an engine that runs its own tools, through mcp/run.mjs.
 // The pipe lasts the host's life, an adapter restart included, and the
 // wind-down closes it. The token lasts until the adapter's next call to its
-// context's closePipeConnection, which replaces it. The rule is by arrival
+// context's closePipeConnection, which replaces it. An adapter that declares
+// oneConnectionPerToken has a pipe that admits one connection for each
+// token, as listenPipe states. The rule is by arrival
 // time: each turn not already prepared waits before its pre-open events, and
 // every turn waits again before turn.start, until every call whose line
 // reached the pipe before that wait ended has been served, so a call left
@@ -93,8 +95,9 @@
 // wind-down fires the open turn's aborted turn.complete, the adapter is
 // stopped, waited on for up to INTERRUPT_WAIT_MS, and the host logs why and
 // exits with code 4. That holds for an interrupt the launcher asks for too.
-// The three bounds, the bound on a model call below, and the heartbeat's
-// period are shorter only where run.mjs's test-only arguments pass them.
+// The three bounds, the bound on a model call below, the heartbeat's period,
+// the wait for the relay's first answers and the relay's restart delay are
+// shorter only where run.mjs's test-only arguments pass them.
 //
 // Model calls. model.complete and model.classify go to the adapter's
 // complete, and where the adapter has none, each rejects with the not-served
@@ -127,6 +130,54 @@
 // with the persona's claim what a Claude session does: nothing, so the claim
 // goes stale.
 //
+// The thread. At its start the host reads the switch relay-client.ts states
+// from --channel, its own environment and the relay's registration, and
+// writes one line to engine.log saying whether the argument was given,
+// which channel names are set and whether a registration was found, with no
+// value of any. Where the switch is off the host starts no relay and runs as
+// it does with no thread. Where it is on, the relay starts once the persona
+// tools pipe listens, and the adapter's start waits for the relay's answers
+// to initialize and tools/list for up to RELAY_WAIT_MS, or the test-only
+// bound in its place; a relay that has not answered by then leaves the
+// engine to start without it, and the log says so. Each thread message the relay sends opens a turn through
+// openExternalTurn, with the class its notification's meta carries and the
+// meta's other fields as the envelope's attributes. The relay's instructions
+// are placed ahead of the first thread turn's envelope after each start of
+// the engine, as turns.ts's setThreadPreamble states. The relay lives for the
+// host's life and ends after the engine: a listener on the process's exit,
+// which also runs on an error nothing caught, ends its process tree, and each
+// way out the host acts on moves that listener behind every other exit
+// listener first, so an adapter's listener that ends its engine runs before
+// it. SIGINT and SIGTERM exit with 128 plus the signal's number. A host ended
+// from outside with no chance to act leaves the relay running.
+//
+// The broker posts. While the switch is on, the host puts session events on
+// the relay client's broker post chain, which relay-client.ts states, as a
+// Claude Code session's relay adapter posts them: UserPromptSubmit, with no
+// prompt text, as a thread turn is handed to the adapter, and never for a
+// launcher's or the plugin's turn; Stop each time a handed turn ends, by
+// turnEnded, restarted, exited or a hand-over the adapter refused;
+// PostToolUse, with the tool's name and an empty input, once for each call
+// the persona tools pipe serves, under the name the pipe serves it by, where
+// the call returns, so a call that throws posts nothing; and once for each
+// tool the engine runs itself, each time the adapter calls its held call's
+// finish, so a denied call posts nothing; the agy adapter never finishes a
+// call it was told was abandoned.
+// The relay client posts SessionStart itself. No turn waits on a post.
+//
+// The reply tool. Of the relay's tools the pipe serves one, `reply`, with the
+// relay's own description and schema, from the first tools/list after the
+// relay answered its own, and it stays listed while the relay restarts; no
+// list-changed notice is sent. Any other relay tool is unknown to the pipe.
+// The model's reply call runs through dispatchEngineToolCall named
+// REPLY_TOOL_NAME, under the engine's origin. The plugin's call through the
+// handle's tool.call, while the switch is on, fires the same tool.call
+// handlers through the same dispatch, their catch handlers and budgets
+// included, under the plugin's own origin. Either way the innermost handler's
+// `next` hands the call, unjudged, to the relay's tools/call and returns its
+// answer with its error mark; with no relay running it answers as an error,
+// RELAY_NOT_RUNNING.
+//
 // Three events the module registers are never fired here: agent.spawn,
 // session.compact and classic.PostModelSwitch.
 //
@@ -134,7 +185,8 @@
 // is the turn queue, tool.register records each definition but the four in
 // REFUSED_TOOL_NAMES, agent.list is
 // an empty list and model.fork resolves the engine's not-answered result,
-// never asking the adapter's complete.
+// never asking the adapter's complete. tool.call's body, for the reply tool
+// alone and only while the switch is on, is dispatchPluginToolCall here.
 
 import type { ModelCompleteRequest, ModelCompleteResult, On, PluginOptions, PromptSubmitResult, Register, SessionUsage } from "claude-code";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
@@ -148,8 +200,9 @@ import { isDeepStrictEqual } from "node:util";
 import { stampSupervisorFile } from "../hooks/beat.ts";
 import { createToolServer } from "../mcp/server.ts";
 import { adapterFactoryFor, type Adapter, type AdapterEvent, type EngineToolCall, type EngineToolResult, type ToolCallAnswer, type ToolCallDenySource, type ToolCallOptions } from "./adapter.ts";
-import { dispatchesSettled, fire, handlersOf, HOOK_BUDGET, inToolCallScope, insideToolCall, on, setHandle, stopClock, type Handler, type Terminal } from "./events.ts";
+import { dispatchesSettled, ENGINE_ORIGIN, fire, handlersOf, HOOK_BUDGET, inToolCallScope, insideToolCall, on, setHandle, stopClock, type Handler, type Origin, type Terminal } from "./events.ts";
 import { createHandle, notServed, TIMER_MAX_MS, type EngineHandle, type HandleDeps } from "./handle.ts";
+import { channelSwitchOf, preambleOf, RELAY_NOT_RUNNING, RELAY_REPLY_TOOL, REPLY_TOOL_NAME, RESTART_DELAY_MS, startRelayClient, type RelayClient } from "./relay-client.ts";
 import { claudeLineToTurn, recordsFor, streamStateOf, type StreamEvent } from "./stream.ts";
 import { boundRefusal, type BoundRefusal } from "./tool-bounds.ts";
 import { createTurns, type PromptOrigin, type Turns } from "./turns.ts";
@@ -167,8 +220,10 @@ export interface HostArgs {
   model: string;
   optionsFile?: string;
   script?: string;
+  // Whether run.mjs was given --channel, one part of the thread's switch.
+  channel?: boolean;
   // Shorter timing bounds, from run.mjs's test-only arguments alone.
-  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number };
+  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number; relayWaitMs?: number; restartDelayMs?: number };
 }
 
 // The five options under the plan's What Is Switched Off.
@@ -195,6 +250,8 @@ export const END_WAIT_MS = 10_000;
 export const START_BOUND_MS = 120_000;
 export const SILENCE_BOUND_MS = 900_000;
 export const INTERRUPT_WAIT_MS = 10_000;
+// How long the adapter's start waits for the relay's first answers.
+export const RELAY_WAIT_MS = 10_000;
 
 // The host's limit on the adapter's complete for a request that names no
 // positive timeoutMs. It is long enough for a 1,500-token reply on a slow
@@ -261,11 +318,13 @@ export function optionsOf(file: string | undefined, pluginName: string, note?: (
 
 // Opens a turn for a host caller: `body` under an envelope this host writes,
 // naming `senderClass` where it is "operator" and "participant" for any other
-// value. Returns false, and opens nothing, where the host is not running or
-// is ending, or the envelope reads back as another class.
-export function openExternalTurn(body: string, senderClass?: unknown): boolean {
+// value. `attributes`, name and value pairs, follow the class on the
+// envelope's opening line as turns.ts's envelopeOf filters them, so none can
+// name a source or a class. Returns false, and opens nothing, where the host
+// is not running or is ending, or the envelope reads back as another class.
+export function openExternalTurn(body: string, senderClass?: unknown, attributes?: readonly (readonly [string, unknown])[]): boolean {
   if (turns === null) return false;
-  return turns.fromExternal(body, senderClass);
+  return turns.fromExternal(body, senderClass, attributes);
 }
 
 // How many turn.step generators the host opened, and how many reported done,
@@ -302,9 +361,11 @@ export function servedTools(): { name: string; description: string; inputSchema:
 // dispatches, here at the boundary every caller shares, before either event
 // fires; `agentId` stays where the caller set it. A check that answers deny
 // or ask ends the call with a deny, since no person is at the stand-in's
-// prompt to answer an ask. Resolves to what the outermost tool.call handler returns; a tool
-// no handler serves is denied as not served.
-export async function dispatchEngineToolCall(e: { tool: string; tool_use_id: string; agentId?: string; [argument: string]: unknown }): Promise<unknown> {
+// prompt to answer an ask. Resolves to what the outermost tool.call handler
+// returns. `terminal` is what the innermost handler's `next` runs, handed the
+// call as that handler passed it on; with none, a tool no handler serves is
+// denied as not served.
+export async function dispatchEngineToolCall(e: { tool: string; tool_use_id: string; agentId?: string; [argument: string]: unknown }, terminal?: Terminal): Promise<unknown> {
   return await inToolCallScope(async () => {
     const call: Record<string, unknown> = { ...e };
     delete call.consent;
@@ -317,8 +378,23 @@ export async function dispatchEngineToolCall(e: { tool: string; tool_use_id: str
       const reason = isRecord(check) && typeof check.reason === "string" && check.reason !== "" ? check.reason : `the tool check answered ${decision} for ${e.tool}`;
       return { deny: reason };
     }
-    return await fire("tool.call", call, () => ({ deny: notServed(e.tool).message }));
+    return await fire("tool.call", call, terminal ?? (() => ({ deny: notServed(e.tool).message })));
   });
+}
+
+// Fires tool.call, and no tool.check, for a call the plugin makes through
+// the handle's tool.call, through events.ts's fire as for any call the
+// engine's model makes: each handler under its budget and abort signal, its
+// catch handler where it fails, and the dispatch counted until it settles.
+// Each `next` carries `origin`, the plugin's own, so the plugin tells its own
+// call from one the engine's model made, and the innermost one's runs
+// `terminal` with the call as passed on. The host discards `consent` and
+// `requestMeta` and gives the call a call id of its own.
+async function dispatchPluginToolCall(input: Record<string, unknown>, terminal: Terminal, origin: Origin): Promise<unknown> {
+  const call: Record<string, unknown> = { ...input, tool_use_id: `toolu_${randomUUID().replace(/-/g, "")}` };
+  delete call.consent;
+  delete call.requestMeta;
+  return await fire("tool.call", call, terminal, origin);
 }
 
 // The name a persona tool carries as the engine sees it, before its bare name.
@@ -340,9 +416,6 @@ const AFTER_FINISH_MS = HOOK_BUDGET.ms;
 // How long a call may be held before the host abandons it, the adapter's
 // own stop for one tool.
 export const HELD_CALL_MAX_MS = 3_600_000;
-// The origin a held call's `next` carries: events.ts's for every dispatch it
-// fires, so the plugin counts the call as one the engine made.
-const ENGINE_TOOL_ORIGIN = Object.freeze({ plugin: "engine", tier: "core" });
 
 // What a held call reads from the running host: the function that fires an
 // event, the tool.call handlers in their order, the handle the handlers are
@@ -507,7 +580,9 @@ export async function beginToolCallWith(deps: HeldCallDeps, e: EngineToolCall, o
       Object.defineProperties(next, {
         budget: { value: budget, enumerable: true },
         signal: { value: controller.signal, enumerable: true },
-        origin: { value: ENGINE_TOOL_ORIGIN, enumerable: true },
+        // events.ts's ENGINE_ORIGIN, the object fire gives where its caller
+        // names none, so the plugin counts the call as one the engine made.
+        origin: { value: ENGINE_ORIGIN, enumerable: true },
         event: { value: "tool.call", enumerable: true },
       });
       return Object.freeze(next);
@@ -574,6 +649,8 @@ export async function beginToolCallWith(deps: HeldCallDeps, e: EngineToolCall, o
 // set once the hooks module has registered.
 const heldCalls = new Set<(reason: string) => void>();
 let heldCallDeps: HeldCallDeps | null = null;
+// Told the tool's name each time a held call finishes, once the host runs.
+let engineToolRan: ((tool: string) => void) | null = null;
 // How many times the host has abandoned every held call, and the reason the
 // latest time gave, so a call whose allow arrives after a sweep that began
 // while its handler ran is abandoned too.
@@ -608,7 +685,10 @@ function abandonBegun(begun: HeldAllow, reason: string): void {
 // winds down, and when a call has been held for HELD_CALL_MAX_MS. A call
 // whose allow arrives after such a sweep began is abandoned at once and
 // denied. Before the host has loaded the module, and once it winds down,
-// every call is denied with no handler run.
+// every call is denied with no handler run. PostToolUse goes to the broker
+// each time an adapter calls `finish`, whether or not the call was abandoned
+// first, so a denied call posts nothing and an adapter that finishes no
+// abandoned call, as the agy adapter does, posts none for one.
 export async function beginEngineToolCall(e: EngineToolCall, options: ToolCallOptions): Promise<ToolCallAnswer> {
   if (heldCallDeps === null) return { deny: "the engine stand-in has not loaded the plugin, so no tool call can be put to it", source: "plugin" };
   if (heldCallsClosed) return { deny: "the engine stand-in is ending, so no tool call can be put to the plugin", source: "plugin" };
@@ -635,6 +715,7 @@ export async function beginEngineToolCall(e: EngineToolCall, options: ToolCallOp
     allow: true,
     finish: (result) => {
       drop();
+      engineToolRan?.(e.tool);
       return begun.finish(result);
     },
     abandon: stop,
@@ -712,14 +793,15 @@ function createPipeCalls(): PipeCalls {
 // `token` when that line arrives and compared in constant time, or the
 // connection is closed with nothing served, so an earlier token admits no
 // connection whenever it opened. Once the token is accepted, `admit` is
-// called. Each later line goes to `serve` in
+// called, and where it answers false the connection is closed with nothing
+// served. Each later line goes to `serve` in
 // arrival order, counted in `calls` from its arrival, and each reply is
 // written as one line. A first line longer than the token, or a later one
 // past PIPE_LINE_MAX_BYTES, closes the connection. Once the client ends its
 // side, the replies still owed are written and the connection is ended. Once
 // the connection is closed, from either side, nothing more is read from it:
 // bytes held without a line end, and any that arrive later, are never served.
-function serveConnection(socket: Socket, token: () => Buffer, serve: (line: string) => Promise<string | null>, calls: PipeCalls, admit: () => void): void {
+function serveConnection(socket: Socket, token: () => Buffer, serve: (line: string) => Promise<string | null>, calls: PipeCalls, admit: () => boolean): void {
   let buffered = Buffer.alloc(0);
   let admitted = false;
   let queue: Promise<void> = Promise.resolve();
@@ -743,8 +825,11 @@ function serveConnection(socket: Socket, token: () => Buffer, serve: (line: stri
           socket.destroy();
           return;
         }
+        if (!admit()) {
+          socket.destroy();
+          return;
+        }
         admitted = true;
-        admit();
         continue;
       }
       const text = line.toString("utf8");
@@ -765,20 +850,47 @@ function serveConnection(socket: Socket, token: () => Buffer, serve: (line: stri
   });
 }
 
+// How many refused connections are logged under one token on a pipe that
+// admits one connection for each token.
+const PIPE_REFUSALS_LOGGED = 5;
+
+// How the pipe admits: `onePerToken` reads the adapter's declaration, false
+// until the adapter exists, and `log` writes one engine.log line.
+interface PipeRule {
+  onePerToken: () => boolean;
+  log: (verb: string, text: string) => void;
+}
+
 // Listens on `name`, with one place for an admitted connection. A connection
-// takes the place only once its token line is accepted, and one newly
-// admitted replaces the connection holding it, which is closed; a connection
-// that has not sent the token holds no place. The pipe makes its token of
-// PIPE_TOKEN_BYTES random bytes, written as hex, when it starts to listen.
-// Resolves once listening, to `token`, which reads the current token;
-// `close`, which closes the listener and every connection; and
-// `closeConnection`, which closes the connection holding the place, where
-// one does, replaces the token with a new one and returns it, and leaves the
-// listener and every other connection open.
-async function listenPipe(name: string, serve: (line: string) => Promise<string | null>, calls: PipeCalls): Promise<{ token: () => string; close: () => void; closeConnection: () => string }> {
+// takes the place only once its token line is accepted; a connection that
+// has not sent the token holds no place. The token is spent once a
+// connection is admitted under it, whether or not that connection is still
+// open. Where `rule.onePerToken` reads true as a connection is judged, a
+// connection that sends a spent token is closed and served nothing, and the
+// admitted one keeps its place; otherwise one newly admitted replaces the
+// connection holding the place, which is closed. The declaration is read at
+// each judgment, never at the pipe's start, since the pipe listens before
+// the adapter exists. Only where it reads true, engine.log takes one line for
+// each admission, with the count of tokens made so far beside the time every
+// engine.log line carries; one for each connection refused under a spent
+// token, with the count refused under it, for the first
+// PIPE_REFUSALS_LOGGED under each token; and one where the admitted
+// connection closes while its token is current, since the engine then has
+// no route to the persona tools until its next start. No line holds a byte
+// of a token. The pipe makes its token of PIPE_TOKEN_BYTES random bytes,
+// written as hex, when it starts to listen. Resolves once listening, to
+// `token`, which reads the current token; `close`, which closes the listener
+// and every connection; and `closeConnection`, which closes the connection
+// holding the place, where one does, replaces the token with a new one that
+// is not spent and returns it, and leaves the listener and every other
+// connection open.
+async function listenPipe(name: string, serve: (line: string) => Promise<string | null>, calls: PipeCalls, rule: PipeRule): Promise<{ token: () => string; close: () => void; closeConnection: () => string }> {
   const newToken = () => randomBytes(PIPE_TOKEN_BYTES).toString("hex");
   let token = newToken();
   let tokenBytes = Buffer.from(token);
+  let tokensMade = 1;
+  let spent = false;
+  let refused = 0;
   let open: Socket | null = null;
   const connections = new Set<Socket>();
   const server = createServer({ allowHalfOpen: true }, (socket) => {
@@ -788,12 +900,25 @@ async function listenPipe(name: string, serve: (line: string) => Promise<string 
     });
     socket.on("close", () => {
       connections.delete(socket);
-      if (open === socket) open = null;
+      if (open !== socket) return;
+      open = null;
+      if (rule.onePerToken()) rule.log("pipe closed", "the admitted connection closed while its token is current, so the persona tools are out of the engine's reach until its next start");
     });
+    // Called once the connection's token line matched the current token, in
+    // the same turn of the event loop, so `spent` is the current token's.
     serveConnection(socket, () => tokenBytes, serve, calls, () => {
+      const one = rule.onePerToken();
+      if (one && spent) {
+        refused++;
+        if (refused <= PIPE_REFUSALS_LOGGED) rule.log("pipe refused", `a connection that sent the spent token was closed and served nothing, refusal ${refused} under this token`);
+        return false;
+      }
+      spent = true;
       const replaced = open;
       open = socket;
       replaced?.destroy();
+      if (one) rule.log("pipe admitted", `a connection was admitted, with ${tokensMade} tokens made so far`);
+      return true;
     });
   });
   await new Promise<void>((done, fail) => {
@@ -808,6 +933,7 @@ async function listenPipe(name: string, serve: (line: string) => Promise<string 
     // host goes on.
   });
   const close = () => {
+    open = null;
     server.close();
     for (const socket of connections) socket.destroy();
     if (process.platform !== "win32") {
@@ -824,6 +950,9 @@ async function listenPipe(name: string, serve: (line: string) => Promise<string 
     holding?.destroy();
     token = newToken();
     tokenBytes = Buffer.from(token);
+    tokensMade++;
+    spent = false;
+    refused = 0;
     return token;
   };
   return { token: () => token, close, closeConnection };
@@ -913,6 +1042,8 @@ export async function createHost(args: HostArgs): Promise<void> {
     interruptWaitMs: args.bounds?.interruptWaitMs ?? INTERRUPT_WAIT_MS,
     heartbeatMs: args.bounds?.heartbeatMs ?? HEARTBEAT_MS,
     completeMs: args.bounds?.completeMs ?? COMPLETE_BOUND_MS,
+    relayWaitMs: args.bounds?.relayWaitMs ?? RELAY_WAIT_MS,
+    restartDelayMs: args.bounds?.restartDelayMs ?? RESTART_DELAY_MS,
   };
   const startedAt = Date.now();
   const sessionId = `engine-${randomUUID()}`;
@@ -952,17 +1083,20 @@ export async function createHost(args: HostArgs): Promise<void> {
     // an interrupt that neither turnEnded nor restarted answers in the wait
     // ends the host with code 4.
     // The stream's user record is written as the turn is handed, and a
-    // refused turn's end as an error.
-    handTurn: async (text) => {
+    // refused turn's end as an error. A thread turn's hand-over posts
+    // UserPromptSubmit to the broker, and a refused turn's end posts Stop.
+    handTurn: async (text, origin) => {
       if (adapter === null) throw new Error("no adapter");
       turnHanded = true;
       handedAt = Date.now();
       handedSinceStamp = true;
       writeRecords({ kind: "handed" });
+      if (origin.kind === "channel") relay?.post("UserPromptSubmit");
       armSilence();
       try {
         await adapter.turn(text);
       } catch (err) {
+        if (turnHanded) relay?.post("Stop");
         turnHanded = false;
         handedAt = null;
         clearSilence();
@@ -1030,15 +1164,40 @@ export async function createHost(args: HostArgs): Promise<void> {
     }
   };
   const bodies = hostBodies({ pluginName: () => pluginName, queue, model: args.model, startedAt, lastUsage: () => lastUsage, completeThrough });
-  handle = createHandle({ pluginRoot: PLUGIN_ROOT, cwd: args.workdir, sessionId, childFolder: args.childDir, storeFile: args.storeFile, bodies });
+  // The thread's switch, read once at the start.
+  const channel = channelSwitchOf(args.channel === true, process.env);
+  // The relay client while the thread is on; null until it starts.
+  let relay: RelayClient | null = null;
+  // The reply call as the innermost tool.call handler passed it on, less the
+  // event's own keys, goes to the relay as its arguments, unjudged; the
+  // relay's answer comes back with its error mark. With no relay running the
+  // call answers as an error.
+  const relayTerminal: Terminal = async (down: unknown) => {
+    const replyArgs: Record<string, unknown> = isRecord(down) ? { ...down } : {};
+    for (const key of RESERVED_EVENT_KEYS) delete replyArgs[key];
+    const answer = relay === null ? { text: RELAY_NOT_RUNNING, isError: true } : await relay.callReply(replyArgs);
+    return { result: answer.text, text: answer.text, ...(answer.isError ? { isError: true } : {}) };
+  };
+  handle = createHandle({
+    pluginRoot: PLUGIN_ROOT,
+    cwd: args.workdir,
+    sessionId,
+    childFolder: args.childDir,
+    storeFile: args.storeFile,
+    bodies,
+    ...(channel.on ? { toolCallServed: { tool: REPLY_TOOL_NAME, call: (input: Record<string, unknown>) => dispatchPluginToolCall(input, relayTerminal, { plugin: pluginName, tier: "user" }) } } : {}),
+  });
   pluginName = handle.plugin.name;
   setHandle(handle);
   const options = optionsOf(args.optionsFile, pluginName, (text) => log("options", text));
+  log("channel", channel.line);
+  if (channel.sentence !== undefined) log("channel", `${channel.sentence}, so the stand-in has no thread`);
 
   const mod = await import("../hooks/index.ts") as { register: Register };
   await mod.register(on as unknown as On, options as PluginOptions);
   turns = queue;
   heldCallDeps = { fire, handlers: () => handlersOf("tool.call"), handle: () => handle, workdir: args.workdir, log: (text) => log("tool call", text) };
+  engineToolRan = (tool) => relay?.post("PostToolUse", { tool_name: tool, tool_input: {} });
 
   // Set once the host winds down; the adapter's events are ignored from then.
   let ending = false;
@@ -1132,9 +1291,21 @@ export async function createHost(args: HostArgs): Promise<void> {
     })();
     return wound;
   };
+  // The relay's exit listener, set once the relay starts. relayLast moves it
+  // behind every other exit listener, an adapter's that ends its engine
+  // among them, so on the exit that follows the relay ends after the engine.
+  // Each way out calls it just before the exit: end, failEngine, a start
+  // that fails, SIGINT and SIGTERM, and an error nothing caught.
+  let relayExit: (() => void) | null = null;
+  const relayLast = () => {
+    if (relayExit === null) return;
+    process.off("exit", relayExit);
+    process.on("exit", relayExit);
+  };
   const end = async (code: number) => {
     if (ending) return;
     await windDown();
+    relayLast();
     process.exit(code);
   };
 
@@ -1160,6 +1331,7 @@ export async function createHost(args: HostArgs): Promise<void> {
     await Promise.race([stopping, new Promise((done) => setTimeout(done, bounds.interruptWaitMs))]);
     log("ending", why);
     process.stderr.write(`engine stand-in: ${why}.\n`);
+    relayLast();
     process.exit(code);
   };
 
@@ -1227,6 +1399,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         queue.step(event);
         break;
       case "turnEnded":
+        if (turnHanded) relay?.post("Stop");
         turnHanded = false;
         handedAt = null;
         abandonHeldCalls("the turn ended while the call was held");
@@ -1239,6 +1412,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         void queue.ended({ answer: event.answer, reason: event.reason, ...(event.usage !== undefined ? { usage: event.usage } : {}) });
         break;
       case "restarted":
+        if (turnHanded) relay?.post("Stop");
         turnHanded = false;
         handedAt = null;
         abandonHeldCalls("the engine restarted while the call was held");
@@ -1247,6 +1421,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         void queue.restarted();
         break;
       case "exited":
+        if (turnHanded) relay?.post("Stop");
         turnHanded = false;
         handedAt = null;
         engineRunning = false;
@@ -1267,11 +1442,67 @@ export async function createHost(args: HostArgs): Promise<void> {
   try {
     await fire("session.start", { cwd: args.workdir, surface: null, isInteractive: false }, (e: { cwd: string }) => ({ cwd: e.cwd }));
     await fire("classic.SessionStart", { hook_event_name: "SessionStart", session_id: sessionId, cwd: args.workdir, source: "startup" }, () => ({}));
-    const tools = createToolServer({ call: callPersonaTool, tools: servedTools(), info: { name: pluginName, version: SERVER_VERSION } });
+    // The persona's tools, and the relay's reply tool once the relay has
+    // answered its tools/list; the reply stays listed while the relay
+    // restarts. A reply call runs through the tool.call handlers under the
+    // engine's origin, as any tool the engine's model calls does.
+    const personaTools = servedTools();
+    const tools = createToolServer({
+      // Each call served posts PostToolUse under the name served once it
+      // returns; a call that throws posts nothing.
+      call: async (name, input) => {
+        let answer: unknown;
+        if (name !== RELAY_REPLY_TOOL || relay?.replyTool() == null) answer = await callPersonaTool(name, input);
+        else {
+          const replyInput: Record<string, unknown> = { ...input };
+          for (const key of RESERVED_EVENT_KEYS) delete replyInput[key];
+          answer = await dispatchEngineToolCall({ ...replyInput, tool: REPLY_TOOL_NAME, tool_use_id: `toolu_${randomUUID().replace(/-/g, "")}` }, relayTerminal);
+        }
+        relay?.post("PostToolUse", { tool_name: name, tool_input: {} });
+        return answer;
+      },
+      tools: () => {
+        const reply = relay?.replyTool();
+        return reply == null ? personaTools : [...personaTools, reply];
+      },
+      info: { name: pluginName, version: SERVER_VERSION },
+    });
     const pipeName = pipeNameOf(args.childDir);
-    const listening = await listenPipe(pipeName, tools, pipeCalls);
+    // The pipe listens before the adapter exists, so it reads the adapter's
+    // declaration through `adapter` as it judges each connection.
+    const listening = await listenPipe(pipeName, tools, pipeCalls, { onePerToken: () => adapter?.oneConnectionPerToken === true, log });
     const pipe = { name: pipeName, get token() { return listening.token(); } };
     closePipe = listening.close;
+    const registration = channel.registration;
+    if (channel.on && registration !== undefined) {
+      relay = startRelayClient({
+        channel: { ...channel, registration },
+        sessionId,
+        workdir: args.workdir,
+        childDir: args.childDir,
+        restartDelayMs: bounds.restartDelayMs,
+        log: (text) => log("relay", text),
+        onThreadMessage: (message) => {
+          openExternalTurn(message.body, message.senderClass, message.attributes);
+        },
+        onInstructions: (text) => queue.setThreadPreamble(text === null ? null : preambleOf(text)),
+      });
+      relayExit = relay.stopNow;
+      process.on("exit", relayExit);
+      process.on("uncaughtExceptionMonitor", relayLast);
+      for (const [signal, number] of [["SIGINT", 2], ["SIGTERM", 15]] as const) {
+        process.on(signal, () => {
+          relayLast();
+          process.exit(128 + number);
+        });
+      }
+      let relayTimer: ReturnType<typeof setTimeout> | undefined;
+      const answered = await Promise.race([
+        relay.ready.then(() => true),
+        new Promise<boolean>((done) => { relayTimer = setTimeout(() => done(false), bounds.relayWaitMs); }),
+      ]).finally(() => clearTimeout(relayTimer));
+      if (!answered) log("relay", `the relay did not answer in ${bounds.relayWaitMs} ms, so the engine starts without the relay's tools`);
+    }
     const adapterLog = (text: string) => {
       try {
         handle?.ui.log(`engine adapter: ${text}`);
@@ -1305,6 +1536,7 @@ export async function createHost(args: HostArgs): Promise<void> {
       await Promise.race([stopping, new Promise((done) => { stopTimer = setTimeout(done, bounds.interruptWaitMs); })]);
       clearTimeout(stopTimer);
     }
+    relayLast();
     throw err;
   }
   starting = false;

@@ -74,7 +74,7 @@ const ROWS: PolicyRow[] = [
   { kind: "call", name: "store.get", answer: "node" },
   { kind: "call", name: "store.keys", answer: "node" },
   { kind: "call", name: "store.set", answer: "node" },
-  { kind: "call", name: "tool.call", answer: "refused", loses: "The run lines at a plan's open, Chapter and close, the hour line, the stall line and the reply backstop cannot post to the operator's thread: each owed line is counted unsent in the persona's decision journal, and the reply backstop falls back to one re-prompt." },
+  { kind: "call", name: "tool.call", answer: "stand-in", loses: "One tool is answered, the relay's reply tool, and only while the persona has a thread; every other tool is refused. With no thread, the run lines at a plan's open, Chapter and close, the hour line, the stall line and the reply backstop cannot post to the operator's thread: each owed line is counted unsent in the persona's decision journal, and the reply backstop falls back to one re-prompt." },
   { kind: "call", name: "tool.register", answer: "stand-in" },
   { kind: "call", name: "ui.log", answer: "stand-in" },
   { kind: "call", name: "ui.notice", answer: "stand-in" },

@@ -1,11 +1,13 @@
 // server.ts: the persona tools server's message handling, one JSON-RPC line
 // at a time, for an engine that runs its own tools.
 //
-// createToolServer takes the host's call entry and the served definitions
-// and returns a handler of one line. The handler answers with the reply line
-// to write, or null where the line wants none: a notification, or a reply
-// the client sent. The host owns the pipe the lines come over; this file
-// opens nothing.
+// createToolServer takes the host's call entry and a function that gives the
+// served definitions, read afresh at each tools/list and tools/call, so a
+// tool the host adds later is served from the next request on with no
+// notice sent. It returns a handler of one line. The handler answers with
+// the reply line to write, or null where the line wants none: a
+// notification, or a reply the client sent. The host owns the pipe the
+// lines come over; this file opens nothing.
 //
 // It answers initialize with the protocol version the client asked for
 // where it knows it, and the newest it knows otherwise; accepts
@@ -34,7 +36,8 @@ export interface ServedTool {
 export interface ToolServerOptions {
   // Runs one served tool and resolves to what the module's handler returns.
   call: (name: string, input: Record<string, unknown>) => Promise<unknown>;
-  tools: readonly ServedTool[];
+  // The served definitions as they stand now.
+  tools: () => readonly ServedTool[];
   info: { name: string; version: string };
 }
 
@@ -106,12 +109,11 @@ function toolResult(name: string, outcome: unknown): Record<string, unknown> {
 }
 
 export function createToolServer(options: ToolServerOptions): (line: string) => Promise<string | null> {
-  const served = new Map(options.tools.map((tool) => [tool.name, tool]));
-  const listed = options.tools.map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
+  const listed = () => options.tools().map((tool) => ({ name: tool.name, description: tool.description, inputSchema: tool.inputSchema }));
 
   const callTool = async (id: Id, params: Record<string, unknown>): Promise<string> => {
     const name = params.name;
-    if (typeof name !== "string" || !served.has(name)) return failure(id, INVALID_PARAMS, `unknown tool: ${typeof name === "string" ? name : String(name)}`);
+    if (typeof name !== "string" || !options.tools().some((tool) => tool.name === name)) return failure(id, INVALID_PARAMS, `unknown tool: ${typeof name === "string" ? name : String(name)}`);
     const input = params.arguments ?? {};
     if (!isRecord(input)) return failure(id, INVALID_PARAMS, `the arguments of ${name} are not an object`);
     try {
@@ -150,7 +152,7 @@ export function createToolServer(options: ToolServerOptions): (line: string) => 
       case "ping":
         return reply(requestId, {});
       case "tools/list":
-        return reply(requestId, { tools: listed });
+        return reply(requestId, { tools: listed() });
       case "tools/call":
         return await callTool(requestId, params);
       default:

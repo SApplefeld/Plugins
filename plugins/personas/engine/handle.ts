@@ -4,8 +4,8 @@
 // Each call row of the table becomes one member, by its answer:
 //   refused   a function that rejects with `not served on this engine: <name>`
 //   node      a body in this file, under the rules below
-//   stand-in  state.* and ui.* have their bodies here; every other stand-in
-//             member, and every adapter member, takes its body from
+//   stand-in  state.*, ui.* and tool.call have their bodies here; every other
+//             stand-in member, and every adapter member, takes its body from
 //             `deps.bodies`, and until a body is given rejects with the same
 //             sentence; an adapter member whose body rejects with that
 //             sentence, where the adapter does not answer, is logged as
@@ -16,6 +16,11 @@
 // takes is still seen. A refused tool.call is named once for each tool asked
 // for, so an expected call to one tool never uses up the line that would show
 // a call to another.
+//
+// tool.call answers one tool, the one `deps.toolCallServed` names, which the
+// host gives only where the stand-in has a thread, by handing the whole input
+// to its `call`. A call naming any other tool, or any tool where no tool is
+// given, is refused as a refused row's member is, with its log line.
 //
 // The rules the node members hold:
 // - Files. fs.* are node's calls with the engine's result shapes, a relative
@@ -103,6 +108,9 @@ export interface HandleDeps {
   // The store file, an absolute path.
   storeFile: string;
   bodies?: Partial<Pick<Members, BodyName>>;
+  // The one tool tool.call answers, by its name, and the call that answers
+  // it; absent where the stand-in has no thread.
+  toolCallServed?: { tool: string; call: (input: Record<string, unknown>) => Promise<unknown> };
 }
 
 const NOT_SERVED = "not served on this engine";
@@ -699,7 +707,17 @@ export function createHandle(deps: HandleDeps): EngineHandle {
     },
   };
 
+  const refuseToolCall = refusedMember("tool.call");
+  const served = deps.toolCallServed;
+  // The declaration's overloads type the result by the tool named, which a
+  // call answered for whatever tool the input names cannot follow.
+  const toolCall = (async (input: unknown) => {
+    if (served !== undefined && isRecord(input) && input.tool === served.tool) return await served.call(input);
+    return await refuseToolCall(input);
+  }) as Members["tool.call"];
+
   const own: Partial<Members> = {
+    "tool.call": toolCall,
     "state.get": state.get,
     "state.set": state.set,
     "ui.log": (text) => log("log", String(text)),
@@ -724,7 +742,7 @@ export function createHandle(deps: HandleDeps): EngineHandle {
   }
   const handle: Record<string, unknown> = {};
   for (const [noun, members] of Object.entries(nouns)) handle[noun] = logAbsent(Object.freeze(members), noun, logOnce);
-  // The one cast left: the handle's nouns are placed by the policy rows at run
+  // The cast here: the handle's nouns are placed by the policy rows at run
   // time, which the type system cannot follow. Every member placed came from
   // a map typed Partial<Members> or is a refusal that only rejects, so a
   // signature change in the declaration still fails the check at those maps.

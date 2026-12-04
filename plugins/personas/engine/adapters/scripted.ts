@@ -26,6 +26,10 @@
 //   { "start": "hang" }                 in the first entry only: `start`
 //   { "start": "reject",                never resolves, or rejects with the
 //     "sentence": text }                sentence
+//   { "oneConnectionPerToken": true }   in the first entry only: the adapter
+//                                       declares that the pipe admits one
+//                                       connection for each token, from the
+//                                       script's read at `start` on
 // A turn's acts run in order until one of end, silent, restart or exit. A
 // turn whose entry runs out with none of those, that has no entry, or that
 // is handed after an exit act or the adapter's stop, ends with reason error.
@@ -77,7 +81,8 @@ type Act =
   | { complete: string }
   | { completeHangs: true }
   | { start: "hang" }
-  | { start: "reject"; sentence: string };
+  | { start: "reject"; sentence: string }
+  | { oneConnectionPerToken: true };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -94,6 +99,7 @@ const ACT_KEYS: Readonly<Record<string, readonly string[]>> = {
   complete: ["complete"],
   completeHangs: ["completeHangs"],
   start: ["start", "sentence"],
+  oneConnectionPerToken: ["oneConnectionPerToken"],
 };
 
 function actOf(value: unknown, where: string, first: boolean): Act {
@@ -140,6 +146,10 @@ function actOf(value: unknown, where: string, first: boolean): Act {
     }
     case "complete":
       return { complete: text("complete") };
+    case "oneConnectionPerToken":
+      if (!first) throw new Error(`${where}: oneConnectionPerToken is taken in the first entry only`);
+      if (value.oneConnectionPerToken !== true) throw new Error(`${where}: oneConnectionPerToken is not true`);
+      return { oneConnectionPerToken: true };
     default: {
       if (!first) throw new Error(`${where}: start is taken in the first entry only`);
       if (value.start === "hang") {
@@ -201,6 +211,9 @@ export function createScriptedAdapter(ctx: AdapterContext): Adapter {
   let handed = 0;
   let running: { index: number; silent: boolean } | null = null;
   let stopped = false;
+  // Whether the script declares one pipe connection for each token, read
+  // with the script at start.
+  let onePerToken = false;
 
   // Every waiting call takes `reply` as its answer, and the connection's
   // later lines are not read.
@@ -353,7 +366,8 @@ export function createScriptedAdapter(ctx: AdapterContext): Adapter {
         ctx.emit({ kind: "exited", code: act.exit });
         return;
       }
-      // complete, completeHangs and start acts are no step of the turn.
+      // complete, completeHangs, start and oneConnectionPerToken acts are no
+      // step of the turn.
     }
     if (isCurrent(index)) {
       record({ turn: index, act: "ran-out" });
@@ -363,9 +377,13 @@ export function createScriptedAdapter(ctx: AdapterContext): Adapter {
 
   return {
     toolRunner: "engine",
+    get oneConnectionPerToken() {
+      return onePerToken;
+    },
     async start() {
       if (ctx.script === undefined) throw new Error("the scripted engine is started with no --script file");
       entries = readScript(ctx.script);
+      onePerToken = entries[0]?.some((act) => "oneConnectionPerToken" in act) === true;
       const how = entries[0]?.find((act): act is Extract<Act, { start: string }> => "start" in act);
       record({ act: "start", entries: entries.length, ...(how !== undefined ? { start: how.start } : {}) });
       if (how?.start === "reject") throw new Error(how.sentence);

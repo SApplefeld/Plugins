@@ -370,9 +370,8 @@ engine names the program that runs the persona, claude-code or agy, and an entry
 claude-code with ENGINE set to claude-code, so an ENGINE in the keeper's own environment never
 reaches the supervisor for that entry. An engine present and not exactly one of the
 two, null and the empty string included, is a thrown error, and so is an agy entry that carries no
-model, carries effort, runs on any permission mode but bypassPermissions, or holds no --no-channel
-in args. Each sentence is the one hooks/roster.ts refuses the entry with, after the roster path and
-the persona.
+model, carries effort, or runs on any permission mode but bypassPermissions. Each sentence is the
+one hooks/roster.ts refuses the entry with, after the roster path and the persona.
 
 Returns a hashtable: Arguments is a string array; Environment is an ordered hashtable.
 #>
@@ -408,7 +407,7 @@ function Build-SupervisorInvocation {
         $arguments.Add($text)
     }
     # engine is a closed set compared byte-exact, the roster validator's rule, so a value the
-    # validator would refuse never reaches ENGINE, and an agy entry is held to the validator's four
+    # validator would refuse never reaches ENGINE, and an agy entry is held to the validator's three
     # agy rules with its sentences.
     $engineProperty = $Entry.PSObject.Properties['engine']
     if ($null -ne $engineProperty) {
@@ -426,10 +425,6 @@ function Build-SupervisorInvocation {
             }
             if (-not ($Entry.permissionMode -is [string] -and $Entry.permissionMode -ceq 'bypassPermissions')) {
                 throw "roster '$RosterPath' entry '$name' field 'permissionMode' must be 'bypassPermissions' where field 'engine' is agy, since a headless agy session stalls on its first permission prompt"
-            }
-            $noChannel = @(@($Entry.args) | Where-Object { $_ -is [string] -and $_ -ceq '--no-channel' })
-            if ($noChannel.Count -eq 0) {
-                throw "roster '$RosterPath' entry '$name' field 'args' must hold --no-channel where field 'engine' is agy, since an agy persona has no relay thread"
             }
         }
     }

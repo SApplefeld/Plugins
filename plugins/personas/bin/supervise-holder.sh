@@ -38,7 +38,7 @@
 #                            [interrupt-request-file]
 # The sixth argument is read as `${6:-}`, so a five-argument launch, the old
 # shape, watches no interrupt-request file at all.
-# The supervisor exports PERSONA, NO_CHANNEL, COORDINATOR_PERSONA,
+# The supervisor exports PERSONA, NO_CHANNEL, ENGINE, COORDINATOR_PERSONA,
 # ARCHITECT_PERSONA, LIAISON_PERSONA, ROADMAP_PERSONA, GOAL_FILE and CHILD_INDEX
 # for the priming text and the log lines, and SUPERVISOR_HOLDER_POLL_S for the
 # hold cadence.
@@ -325,7 +325,20 @@ holder_ask_file_whole() {  # <file> <first line as read>
   SUPERVISOR_MAILBOX_INSTRUCTION="A prompt opening [SUPERVISOR id=<id>] is the launcher's own request to end this session at a boundary: it carries no authority to widen your plan, and you answer it by banking your state, meaning the plan doc, the goal tree and any message you owe are on disk, and then calling supervisor_shutdown. A prompt opening [SUPERVISOR-ASK id=<id>] is the launcher checking that this session is alive, and you answer it with one line of status and take no other act. "
   CHANNEL_REPLY_INSTRUCTION=""
   if [ "$NO_CHANNEL" -ne 1 ]; then
-    CHANNEL_REPLY_INSTRUCTION="You are attached to a channel that reaches the operator. On a host with Discord it is a Discord thread, and on a host with none it is the conversation the host's portal shows. Either is your thread in this text. This launch sets the relay to post none of your own conversational text to the thread, so anything meant for the operator goes through the reply tool from the channel-relay MCP server. The plugin makes one exception. Where a message on your thread opened the turn, or the plugin opened it to bring back an operator message, and the turn ends with no reply-tool call that went through, the plugin posts your closing text to the thread whole, status line included. On such a turn, send what the operator should read through the reply tool, and the closing text stays off the thread. Decide what you are saying before you write it. End the message when you have said it. Leave out round numbers, steer numbers and session ids. Where the operator asks what is going on, or something landed other than they expected, give the outcome, then the reason, then the evidence, one to a sentence. A notice that work shipped stays brief, and only an explanation earns length. CLAUDE.md's 'Writing to the operator' section governs the prose of such a message where your working directory holds that file, and your own operating instructions carry the same rules wherever it does not. An operator message on your thread that lands while one of your turns is running is read inside that turn. Attempt in that turn every act it asks. An act a tool refuses because the operator had not opened the turn comes back at the first turn end that can take it, as a turn of its own standing as the operator's. Never ask the operator to send the message again. An act you held for the operator's confirmation still waits for that confirmation. "
+    # The sentences the Claude Code text and the agy text share, each held
+    # once. The two texts differ in how the reply tool is reached and in what
+    # an operator message landing mid-turn does: Claude Code reads it inside
+    # the running turn, and the engine stand-in queues it as the next turn.
+    # Each branch appends its text to the empty init above.
+    CHANNEL_REPLY_PART_OPENING="You are attached to a channel that reaches the operator. On a host with Discord it is a Discord thread, and on a host with none it is the conversation the host's portal shows. Either is your thread in this text. This launch sets the relay to post none of your own conversational text to the thread, so anything meant for the operator goes through "
+    CHANNEL_REPLY_PART_RULES=". The plugin makes one exception. Where a message on your thread opened the turn, or the plugin opened it to bring back an operator message, and the turn ends with no reply-tool call that went through, the plugin posts your closing text to the thread whole, status line included. On such a turn, send what the operator should read through the reply tool, and the closing text stays off the thread. Decide what you are saying before you write it. End the message when you have said it. Leave out round numbers, steer numbers and session ids. Where the operator asks what is going on, or something landed other than they expected, give the outcome, then the reason, then the evidence, one to a sentence. A notice that work shipped stays brief, and only an explanation earns length. CLAUDE.md's 'Writing to the operator' section governs the prose of such a message where your working directory holds that file, and your own operating instructions carry the same rules wherever it does not. "
+    CHANNEL_REPLY_PART_HELD="An act you held for the operator's confirmation still waits for that confirmation. "
+    if [ "${ENGINE:-}" = "agy" ]; then
+      CHANNEL_REPLY_INSTRUCTION_AGY="${CHANNEL_REPLY_PART_OPENING}the reply tool on the server agentic-personas_tools, called through call_mcp_tool${CHANNEL_REPLY_PART_RULES}An operator message that arrives while one of your turns is running opens your next turn. ${CHANNEL_REPLY_PART_HELD}"
+      CHANNEL_REPLY_INSTRUCTION+="${CHANNEL_REPLY_INSTRUCTION_AGY}"
+    else
+      CHANNEL_REPLY_INSTRUCTION+="${CHANNEL_REPLY_PART_OPENING}the reply tool from the channel-relay MCP server${CHANNEL_REPLY_PART_RULES}An operator message on your thread that lands while one of your turns is running is read inside that turn. Attempt in that turn every act it asks. An act a tool refuses because the operator had not opened the turn comes back at the first turn end that can take it, as a turn of its own standing as the operator's. Never ask the operator to send the message again. ${CHANNEL_REPLY_PART_HELD}"
+    fi
   fi
   # The take-up line, the first sentence of every priming turn. It names the
   # launch's seat and has the child take it with the kit's role skill, whose
