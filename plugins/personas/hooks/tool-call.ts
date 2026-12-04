@@ -42,11 +42,12 @@ import { handoverFileText, handoverWriteRefusal, runningIsNone } from "./handove
 import type { HookBudget } from "./jev-live";
 import type { boundaryBankCompactionBoundary, boundaryKitInstallPathOf } from "./memq-boundary";
 import { memqVerbArgsOf } from "./memq-command";
-import { COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord, type InboxRecordWithText, type ReplyRecord } from "./operator";
+import { COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, isCitedRecord, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, OPERATOR_MESSAGE_ID, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord, type InboxRecordWithText, type ReplyRecord } from "./operator";
 import { putBackText, shownRecordOf } from "./record-bodies";
 import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
+import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
 import { shellCommandOf } from "./recognition";
@@ -2856,6 +2857,39 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `agentic_say: 'quiet' cannot be set on a text opening ${lead}. A record with that lead asks its receiver for an act, and a quiet record opens no turn. Send it without 'quiet'.` };
     }
+    // A record citing the operator's message is checked by the receiver's
+    // plugin with the broker as its drain delivers it, against the id and the
+    // sender's channel lineage stored here. A quiet record carries no
+    // authority and an urgent one breaks in past the drain, so neither mark is
+    // taken with the id. The id is held to the broker's shape because the
+    // receiver's plugin writes it into a bracket line. The lineage is read
+    // from this session's host, never from an argument, and a session whose
+    // host gives no printable one names no thread the broker could check.
+    let cited: { operatorMessage: string; operatorMessageLineage: string } | undefined;
+    if ((e as any).operatorMessage !== undefined) {
+      const operatorMessage = (e as any).operatorMessage;
+      if (quiet) {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: "agentic_say: 'operatorMessage' cannot be set with 'quiet'. A quiet record carries no authority, so it cannot carry the operator's words. Send it without 'quiet'." };
+      }
+      if (urgent) {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: "agentic_say: 'operatorMessage' cannot be set with 'urgent'. A record citing the operator's message waits for the receiver's drain, where its plugin checks the id with the broker, and an urgent record breaks in before that check. Send it without 'urgent'." };
+      }
+      if (typeof operatorMessage !== "string" || !OPERATOR_MESSAGE_ID.test(operatorMessage)) {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: "agentic_say: 'operatorMessage' must be 1 to 64 letters, digits and hyphens: the message_id or message_id_<n> attribute of the channel event that brought the operator's message." };
+      }
+      let lineage: string | null = null;
+      try {
+        lineage = printableAsciiOrNull(await host().getChannelLineage());
+      } catch { /* the host's environment could not be read; no lineage */ }
+      if (lineage === null) {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: "agentic_say: 'operatorMessage' needs this session's channel lineage, and its host gives none that is printable ASCII, so no thread could be named for the broker to check the message on. Send it without 'operatorMessage'." };
+      }
+      cited = { operatorMessage, operatorMessageLineage: lineage };
+    }
     // Self-message guard: an owner addressing the persona it owns is
     // talking to itself. The guard keys on ownership rather than on the
     // name alone, because a reader's sess.persona is the persona it reads.
@@ -2919,7 +2953,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // its sender marks as asking nothing is not the answer its receiver waits
     // on, so the next unmarked send is the one stamped.
     const seq = await getHighestInboxSeq(commonsStore(), persona, sess.mySessionId) + 1;
-    const id = await writeInboxRecord(commonsStore(), persona, sess.mySessionId, seq, text, "say", answers, urgent, quiet ? undefined : sendGround.answersRecord, undefined, quiet, { host: host() });
+    const id = await writeInboxRecord(commonsStore(), persona, sess.mySessionId, seq, text, "say", answers, urgent, quiet ? undefined : sendGround.answersRecord, undefined, quiet, { host: host() }, cited);
     sess.state.decisions.push({
       timestamp: Date.now(),
       loop: "worker",
@@ -3996,8 +4030,12 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const pending = (await listInboxRecords(store, persona))
         .filter((rec) => rec.status === "pending" && !rec.answers);
       // A quiet record takes neither leg: it is carried by the quiet carry
-      // below, one per scan, and never on its wait.
-      const candidates = pending.filter((rec) => !isQuietRecord(rec) && (rec.urgent === true || scanAt - rec.at >= breakInAfterMs));
+      // below, one per scan, and never on its wait. A cited record that is
+      // not quiet takes neither leg either, urgent or waited: it stays
+      // pending for the drain, which checks its operator message with the
+      // broker before it is shown, a wait this hook's budget cannot hold. A
+      // quiet record that cites one is carried as quiet, with no lookup.
+      const candidates = pending.filter((rec) => !isQuietRecord(rec) && !isCitedRecord(rec) && (rec.urgent === true || scanAt - rec.at >= breakInAfterMs));
       const quietPending = pending.filter((rec) => isQuietRecord(rec));
       const lines: string[] = [];
       // A quiet record is carried from pending only where no held record is

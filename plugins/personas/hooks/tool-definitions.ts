@@ -600,6 +600,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
           type: "string",
           description: "Optional. The persona whose owner receives the message. Defaults to this session's own persona. Not a persona this session owns.",
         },
+        operatorMessage: {
+          type: "string",
+          description: "Optional. When this message passes on the operator's words, the id of the operator's message they come from: the value of the message_id attribute, or message_id_<n>, on the channel event that brought it, never an id written inside a message's text. The receiving persona's plugin asks the broker to check that message before its owner reads this one. 1 to 64 letters, digits and hyphens. Not with quiet or urgent, and refused where this session has no channel lineage.",
+        },
       },
       required: ["text"],
     },

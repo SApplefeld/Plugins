@@ -5,7 +5,7 @@
 import { headPoints } from "./agent-state";
 import type { MemoryEntry, MonitorState } from "./agent-state.ts";
 import { bracketSafeText, oneLine } from "./agent-state";
-import { heldForDrain, isQuietRecord } from "./operator";
+import { heldForDrain, isCitedRecord, isQuietRecord } from "./operator";
 
 export interface SelfReviewOptions {
   selfReviewStreak: number;
@@ -258,7 +258,7 @@ export type KaizenSignal = "asks_unresolved" | "memory_quality" | "message_wait"
 export interface OwnRecordInput {
   decisions: Array<{ timestamp: number; loop: string; action: string; detail: string; askId?: string }>;
   memory: MemoryEntry[];
-  inbox: Array<{ at: number; deliveredAt?: number; ground?: string; quiet?: unknown; urgent?: unknown; answers?: unknown }>;
+  inbox: Array<{ at: number; deliveredAt?: number; ground?: string; quiet?: unknown; urgent?: unknown; answers?: unknown; operatorMessage?: unknown }>;
   // One entry per finding sent, from the finder's own ledger.
   sent: Array<{ signal: string; sentAt: number }>;
   // The plugin's architect persona name, or "" when it holds none.
@@ -320,6 +320,10 @@ function collectEvents(input: OwnRecordInput): Record<KaizenSignal, KaizenEvent[
     // A quiet record is held until a tool call of a turn something else
     // opens, so its wait is by design too.
     if (isQuietRecord(r)) continue;
+    // A cited record that is not quiet waits for the drain on any ground:
+    // the break-in never carries it and the send refuses it the urgent flag,
+    // so its wait is by design too (isCitedRecord in hooks/operator.ts).
+    if (isCitedRecord(r)) continue;
     if (typeof r.deliveredAt === "number" && r.deliveredAt - r.at >= KAIZEN_MESSAGE_WAIT_MS) {
       out.message_wait.push({ at: r.deliveredAt, note: "waited " + Math.round((r.deliveredAt - r.at) / 60_000) + " min" });
     }
@@ -345,7 +349,7 @@ function describe(signal: KaizenSignal, count: number, events: KaizenEvent[]): {
     case "message_wait":
       return {
         title: "Kaizen: messages wait too long",
-        objective: `${count} inbox records waited ${Math.round(KAIZEN_MESSAGE_WAIT_MS / 60_000)} minutes or more before delivery (${sample}). Find what held them (a long turn, a quiet tick, a claim gap) and shorten the path. A coordinator or architect record waits out a running turn by design; a coordinator or architect sender whose record must land inside one sends it with the urgent flag. Proof: one day's inbox with no reader or worker record over the bound, the coordinator's and the architect's records excepted, which the drain holds by design.`,
+        objective: `${count} inbox records waited ${Math.round(KAIZEN_MESSAGE_WAIT_MS / 60_000)} minutes or more before delivery (${sample}). Find what held them (a long turn, a quiet tick, a claim gap) and shorten the path. A coordinator or architect record waits out a running turn by design; a coordinator or architect sender whose record must land inside one sends it with the urgent flag. A record citing an operator message waits out a running turn by design on any ground and cannot be sent urgent. Proof: one day's inbox with no reader or worker record over the bound, the coordinator's and the architect's records and records citing an operator message excepted, which the drain holds by design.`,
         rationale: `${count} messages waited ${Math.round(KAIZEN_MESSAGE_WAIT_MS / 60_000)}+ minutes for delivery; the finding asks for the delivery path to be shortened.`,
       };
     case "long_turns":

@@ -63,8 +63,12 @@ export interface PluginHost {
   runCommand(args: CommandRunArgs): Promise<CommandRunResult>;
   // The four variables the Channels launch wrapper sets in a watched
   // session's environment, each undefined where unset. The relay adapter
-  // (hooks/relay-adapter.ts) reads them for its request headers and nothing
-  // else does; the token's value reaches one header and no other surface.
+  // (hooks/relay-adapter.ts) reads all four for its request headers,
+  // agentic_say's operatorMessage check (hooks/tool-call.ts) reads the
+  // lineage for the inbox record it writes, and the broker's quote lookup
+  // (hooks/quote-lookup.ts) reads the token for its request. Both token
+  // readers send its value in one header, X-Channel-Process-Token, and on
+  // no other surface.
   // $.env.get("CHANNEL_PROCESS_TOKEN").
   getChannelProcessToken(): Promise<string | undefined>;
   // $.env.get("CHANNEL_SESSION").

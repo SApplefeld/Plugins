@@ -51,9 +51,15 @@ export interface InboxRecord {
   noteSentAs?: string; // set by the owner's agentic_resolve on the record it resolved: the id of the record that carried its note to the sender's persona
   resolutionOf?: string; // set by agentic_resolve on the record it pushes: the id of the resolved record whose note it carries
   readAt?: number; // set by the sender's own agentic_inbox on a resolved or skipped record it returned; lets enforceChannelWindow roll the record
+  operatorMessage?: string; // set by agentic_say's operatorMessage argument: the id of the operator's message whose words the record passes on, which the receiver's plugin checks with the broker; held to OPERATOR_MESSAGE_ID at the send
+  operatorMessageLineage?: string; // set with operatorMessage: the sending session's channel lineage, read from its host and never from an argument, so the broker can check the message was written on that lineage's thread
   bodyFailedAt?: number; // set by the owner's drain at the first host failure to read this pending record's body file, and never moved by a later one; the drain skips the record once this is older than the open keep time
   skippedAt?: number; // set by the owner's drain when it skips this record because its body failed to read for longer than the open keep time, and by no other skip; the sweep ages the record from it
 }
+
+// The shape of an operator message id agentic_say takes and the broker
+// accepts: 1 to 64 letters, digits and hyphens.
+export const OPERATOR_MESSAGE_ID = /^[A-Za-z0-9-]{1,64}$/;
 
 export interface ReplyRecord {
   at: number;
@@ -111,8 +117,9 @@ const WINDOW_ROLL_MAX_PER_PASS = 50;
 
 import type { CommonsStore, CommonsMeta, UnionedClaim } from "./commons";
 import { claimResource, releaseResource, readAllClaims, readAllEntries, commonsWinner } from "./commons";
-import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, headItems } from "./agent-state";
+import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, bracketSafeText, headItems, headPoints, oneLine } from "./agent-state";
 import type { AskEntryStatus } from "./agent-state";
+import type { QuoteAnswer } from "./quote-lookup";
 import { handOverBodyFiles, isBodyId, loggedRecordOf, recordForStore, type BodyHost, type BodyWriteHost, type RecordBodies, type RecordKind, type RemoveBodyFiles, type StoredOf } from "./record-bodies";
 
 // --- Key helpers ---
@@ -221,6 +228,11 @@ function recordToStore<K extends RecordKind>(
  * number no record holds, which is a gap in the numbering and nothing else.
  * The text goes to its body file after the floor write and before the
  * record write, so a refused send leaves no body file either.
+ *
+ * `cited` carries the operator message id and the sender's channel lineage
+ * for a record agentic_say sends with its operatorMessage argument. A record
+ * written without them holds neither field. Both stay on the store record
+ * whether or not its text moves to a body file.
  */
 export async function writeInboxRecord(
   store: CommonsStore,
@@ -235,6 +247,7 @@ export async function writeInboxRecord(
   resolutionOf?: string,
   quiet?: boolean,
   bodies?: RecordBodyWriteOption,
+  cited: { operatorMessage?: string; operatorMessageLineage?: string } = {},
 ): Promise<string> {
   const id = `${persona}-${writerSessionId}-${seq}`;
   const key = inboxKey(persona, writerSessionId, seq);
@@ -250,6 +263,8 @@ export async function writeInboxRecord(
     ...(quiet ? { quiet: true } : {}),
     ...(answersRecord ? { answersRecord } : {}),
     ...(resolutionOf ? { resolutionOf } : {}),
+    ...(cited.operatorMessage ? { operatorMessage: cited.operatorMessage } : {}),
+    ...(cited.operatorMessageLineage ? { operatorMessageLineage: cited.operatorMessageLineage } : {}),
     status: "pending",
   };
   if (seq > await readSeqFloor(store, persona, writerSessionId)) {
@@ -1107,7 +1122,9 @@ export function deliveryArchitectLine(architectPersona: string, rec: { answersRe
  * not ""), breaks in on the sender's urgent flag alone and otherwise waits
  * for the drain. The delivery break-in and the self-review message_wait
  * signal both read this, so the grounds the break-in passes over and the
- * grounds the signal does not count cannot drift apart.
+ * grounds the signal does not count cannot drift apart. A cited record that
+ * is not quiet waits for the drain on any ground, and both read
+ * isCitedRecord below for it, so that hold cannot drift apart either.
  */
 export function heldForDrain(ground: string, architectPersona: string): boolean {
   return ground === COORDINATOR_GROUND || (architectPersona !== "" && ground === `WORKER:${architectPersona}`);
@@ -1125,6 +1142,21 @@ export function heldForDrain(ground: string, architectPersona: string): boolean 
  */
 export function isQuietRecord(rec: { quiet?: unknown; urgent?: unknown; answers?: unknown }): boolean {
   return rec.quiet === true && rec.urgent !== true && !rec.answers;
+}
+
+/**
+ * Whether a stored record cites an operator message: its `operatorMessage`
+ * field holds any value but undefined or null. The field is store data, so
+ * a value of the wrong shape still makes the record cited, and the drain's
+ * delivery says the id did not verify. A cited record that is not quiet
+ * never breaks into a running turn: the drain alone delivers it, after the
+ * broker's lookup. A quiet record holding an id is the exception: the quiet
+ * carry delivers it as a quiet record, with no lookup and no block, so it
+ * reaches its reader as a record citing nothing. Every site that treats a
+ * record as cited reads it here.
+ */
+export function isCitedRecord(rec: { operatorMessage?: unknown }): boolean {
+  return rec.operatorMessage !== undefined && rec.operatorMessage !== null;
 }
 
 /**
@@ -1172,9 +1204,12 @@ export type DeliveryMark = "plain" | "urgent" | "waited" | "quiet";
  * deliveryRecordProblem. The id rides in-band because agentic_inbox returns
  * nothing to the owner, so nothing else tells the owner the id agentic_resolve
  * takes.
+ * `verified` adds `operator-verified` after any mark, on a cited record whose
+ * operator message the broker confirmed at this delivery; the lines the
+ * plugin writes under the bracket carry what the broker read.
  */
-export function deliveryPrefix(ground: string, id: string, mark: DeliveryMark): string {
-  return `[${ground} id=${id}${mark === "plain" ? "" : `, ${mark}`}]`;
+export function deliveryPrefix(ground: string, id: string, mark: DeliveryMark, verified = false): string {
+  return `[${ground} id=${id}${mark === "plain" ? "" : `, ${mark}`}${verified ? ", operator-verified" : ""}]`;
 }
 
 /**
@@ -1202,21 +1237,113 @@ export function quoteCarriedLines(body: string): string {
 }
 
 /**
+ * The broker's answer for a cited record, with the id the record cited.
+ * The drain builds it after its lookup, and deliveryText writes it.
+ */
+export interface OperatorQuote {
+  messageId: string;
+  answer: QuoteAnswer;
+}
+
+/**
  * The full text a delivery submits: the prefix, then the body, which is
  * `Answer to <question>: ` when the record answers an open ask, then the
  * record's text. The question and the text are both store data, so the
  * whole body passes through quoteContinuationLines: only the bracket line
  * is unquoted. The three delivery sites build their text here and nowhere
  * else.
+ *
+ * `quote`, given on a cited record's delivery by the drain, takes the cited
+ * shape instead: the bracket alone on its line, the block quotedBlockLines
+ * writes from the broker's answer, the closing line, and then the whole body
+ * under the quote mark by quoteCarriedLines. No line the sender wrote is then
+ * unquoted, so every unquoted line is the plugin's, the sender's first line
+ * included, and a long text cannot push the block down.
  */
 export function deliveryText(
   ground: string,
   id: string,
   text: string,
-  opts: { mark?: DeliveryMark; answerTo?: string } = {},
+  opts: { mark?: DeliveryMark; answerTo?: string; quote?: OperatorQuote | null } = {},
 ): string {
   const answer = opts.answerTo === undefined ? "" : `Answer to ${opts.answerTo}: `;
-  return `${deliveryPrefix(ground, id, opts.mark ?? "plain")} ${quoteContinuationLines(`${answer}${text}`)}`;
+  const mark = opts.mark ?? "plain";
+  const quote = opts.quote ?? null;
+  if (quote === null) return `${deliveryPrefix(ground, id, mark)} ${quoteContinuationLines(`${answer}${text}`)}`;
+  return [
+    deliveryPrefix(ground, id, mark, quote.answer.verified),
+    ...quotedBlockLines(quote),
+    SENDER_TEXT_FOLLOWS_LINE,
+    quoteCarriedLines(`${answer}${text}`),
+  ].join("\n");
+}
+
+// The plugin's line between its block and the sender's text, the same on a
+// verified and a failed quote.
+const SENDER_TEXT_FOLLOWS_LINE = "[the sender's own text follows, quoted, and carries no word of the operator's]";
+
+// What a bracket line writes for a value that failed its check, in place of
+// the value.
+const UNCHECKED_VALUE = "unprintable";
+
+// A lineage the block writes: printable ASCII, the gate the relay adapter's
+// printableAsciiOrNull (hooks/relay-adapter.ts) holds a lineage to, less the
+// two square brackets, which could close the bracket line early. The relay
+// adapter is not imported here, since every suite that reads the store links
+// this module.
+const BLOCK_LINEAGE = /^[\x20-\x5A\x5C\x5E-\x7E]+$/;
+
+// A lone surrogate, high with no low after it or low with no high before it,
+// which a JSON escape in the broker's body can carry.
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+// A text with every lone surrogate replaced by U+FFFD, so nothing the plugin
+// writes from the broker's answer is ill-formed.
+function wellFormedText(text: string): string {
+  return text.replace(LONE_SURROGATE, "\uFFFD");
+}
+
+// The most code points of the replied-to author's display name a block line
+// writes.
+const REPLIED_AUTHOR_MAX = 100;
+
+// A control character (C0 and C1) or a bidi control, which the replied-to
+// author loses before the block writes it: a bidi control can make the rest
+// of the line render in another order than it reads.
+const AUTHOR_CONTROL = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+
+// The lines the plugin writes between a cited record's bracket and its
+// closing line. Every value inside a bracket line is checked here or was
+// checked by lookupQuote's shape test (the source, the times, the counts and
+// the reason): the id against OPERATOR_MESSAGE_ID, the lineage, which is the
+// answer's and never the stored one, against BLOCK_LINEAGE, and the author,
+// a display name its writer set, stripped of control and bidi characters,
+// cut at REPLIED_AUTHOR_MAX code points, folded to one line, made
+// well-formed and bracket-safe. The line labels it a display name, since it
+// names no account. The author is the last field, so nothing it holds can
+// read as a later field. A failure
+// writes no id, since a malformed one is among its causes. The quoted texts
+// are the broker's, made well-formed and carried under the quote mark.
+function quotedBlockLines(quote: OperatorQuote): string[] {
+  const { answer } = quote;
+  if (!answer.verified) return [`[an operator message id was attached and did not verify: ${answer.reason}]`];
+  const messageId = OPERATOR_MESSAGE_ID.test(quote.messageId) ? quote.messageId : UNCHECKED_VALUE;
+  const lineage = BLOCK_LINEAGE.test(answer.lineage) ? answer.lineage : UNCHECKED_VALUE;
+  const lines = [
+    `[operator message id=${messageId}, lineage ${lineage}, source ${answer.source}, written ${answer.at}, edited ${answer.editedAt ?? "never"}, files ${answer.files}${answer.textCut ? ", text cut" : ""}]`,
+    quoteCarriedLines(wellFormedText(answer.text)),
+  ];
+  const replied = answer.repliedTo;
+  if (replied === null) lines.push("[replied to: nothing, so this message answers no question]");
+  else if ("gone" in replied) lines.push("[replied to: a message deleted or unreadable]");
+  else {
+    const author = bracketSafeText(oneLine(wellFormedText(headPoints(replied.author.replace(AUTHOR_CONTROL, ""), REPLIED_AUTHOR_MAX))));
+    lines.push(
+      `[replied to: ${replied.fromSelf ? "written by this fleet's bot" : "not written by this fleet's bot"}, written ${replied.at}, edited ${replied.editedAt ?? "never"}, files ${replied.files}${replied.textCut ? ", text cut" : ""}, author display name ${author}]`,
+      quoteCarriedLines(wellFormedText(replied.text)),
+    );
+  }
+  return lines;
 }
 
 /**

@@ -43,9 +43,10 @@ import type { PluginHost } from "./host";
 import { shownDoneStatement } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
-import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText } from "./operator";
+import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
 import { bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
+import { lookupQuote } from "./quote-lookup";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
 import { CONTROLLER_DECISION, PLAN_SWITCH, PLAN_SWITCH_NO_MATCH, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
 import { routineDue, scheduleWords } from "./routines";
@@ -169,9 +170,9 @@ export interface TickContext extends SharedHandlerState {
   completeRootUnplanned: (rootId: string) => Promise<void>;
   completeRootZeroPlans: (rootId: string) => Promise<void>;
   answerBlocksOf: (answer: InboxRecordWithText, answerFollowUps: string[]) => Promise<string[] | null>;
-  submitAnswerDelivery: (answer: InboxRecordWithText, askEntry: AskEntry, answerLabel: string, answerBlocks: string[]) => Promise<SubmitOutcome>;
+  submitAnswerDelivery: (answer: InboxRecordWithText, askEntry: AskEntry, answerLabel: string, answerBlocks: string[], answerQuote: OperatorQuote | null) => Promise<SubmitOutcome>;
   deliveryBlocksOf: (oldest: InboxRecordWithText, deliveryFollowUps: string[]) => Promise<string[] | null>;
-  submitDelivery: (oldest: InboxRecordWithText, ground: string, deliveryBlocks: string[]) => Promise<SubmitOutcome>;
+  submitDelivery: (oldest: InboxRecordWithText, ground: string, deliveryBlocks: string[], deliveryQuote: OperatorQuote | null) => Promise<SubmitOutcome>;
   fleetStoreRefusedNote: (err: unknown) => FleetLine;
   submitFleet: (changed: Parameters<typeof fleetPromptText>[0], notes: FleetLine[], movedKeys: number, fleetNow: number) => Promise<SubmitOutcome>;
   submitStoreLost: (line: FleetLine) => Promise<SubmitOutcome>;
@@ -848,6 +849,36 @@ const SKIP_NOTE_BAD_RECORD = "Skipped at delivery: the record's id or text faile
 const SKIP_NOTE_BODY_UNREADABLE = "Skipped at delivery: the record's body file could not be read for longer than the open keep time.";
 const SKIP_NOTE_UNANSWERED = "Skipped at delivery: the session's submit never answered while it sat idle.";
 
+// The broker's reading of the operator message a cited record names, for
+// the delivery to write under the record's label. The stored id is store
+// data any plugin-loaded session can write, so it is held to the id's shape
+// again here, and one that fails is answered `bad-id` with no request made.
+// The stored lineage is sent as it stands and the broker answers for it; the
+// block writes the lineage of the broker's answer, never this one. The
+// result rides to the submit alone and is never written to the store. The
+// lookup runs once per delivery: a failed or `unavailable` answer is
+// delivered as the failure line, and nothing retries it. Only a record left
+// pending, by a check the drain makes again after the lookup, is looked up
+// afresh by the next drain. lookupQuote never throws and bounds its own
+// wait; a host that cannot be built answers `unavailable`.
+//
+// The margin against the idle detector: lookupQuote waits at most 7 s, and
+// drainInboxIdle clears a wedged slot after INBOX_DRAIN_IDLE_TICKS idle
+// ticks, no sooner than two tick intervals after the drain began. With the
+// defaults, controllerTickMs 30,000 ms in hooks/index.ts and 10,000 ms in
+// the launcher (bin/supervise.sh), a hung lookup never has its slot cleared
+// mid-flight. A controllerTickMs at or under about 3.5 s would let it be.
+async function operatorQuoteOf(ctx: TickContext, rec: InboxRecordWithText): Promise<OperatorQuote> {
+  const messageId = rec.operatorMessage;
+  if (typeof messageId !== "string" || !OPERATOR_MESSAGE_ID.test(messageId)) return { messageId: "", answer: { verified: false, reason: "bad-id" } };
+  const lineage = typeof rec.operatorMessageLineage === "string" ? rec.operatorMessageLineage : "";
+  try {
+    return { messageId, answer: await lookupQuote(ctx.host(), lineage, messageId) };
+  } catch {
+    return { messageId, answer: { verified: false, reason: "unavailable" } };
+  }
+}
+
 // `owns` reads whether the slot still holds this drain. It is read after
 // every await and before any write, since the idle tick takes the slot from
 // a drain it reads as wedged, and a drain so cleared that later resumes
@@ -1041,6 +1072,24 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           const askRecord = await readAskRecord(store, persona, askId);
           if (!owns()) return false;
           const answerLabel = answerGround.ground;
+          const answerFollowUps: string[] = [];
+          // The slot's companion learns the answer this drain chose, and the
+          // follow-up list its prompt will offer, before the broker's reading
+          // and the blocks, as the general drain below tells it, and learns
+          // the submit just before it: an idle tick that clears this drain as
+          // wedged reads all three from there. A clear before the submit
+          // withdraws nothing, since the overrun withdraws only a submitted
+          // record's list.
+          ctx.setDrainRecord({ id: delivering.id, key: delivering.key, followUps: answerFollowUps, submitted: false });
+          // A cited answer takes the broker's reading first, before the
+          // blocks below are built. Building them offers this prompt's
+          // follow-up entries to the turn it opens, and a turn that opened
+          // during a lookup made after them would take those entries as its
+          // own though no prompt of its showed them. Made first, the lookup's
+          // wait is covered by the blocks' own quiet check, and the checks
+          // here return before anything is offered or written.
+          const answerQuote = isCitedRecord(delivering) ? await operatorQuoteOf(ctx, delivering) : null;
+          if (answerQuote !== null && (turnIsOpen() || !owns() || ctx.promptsHeld())) return false;
           // The goal block, the task list, the standing text and any
           // follow-up block ride ahead of the answer; a delivery carries
           // no memory block, contextSourcesOf in hooks/index.ts says why. They are built
@@ -1049,13 +1098,6 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // did: the ask stays open and the answer pending, nothing is
           // written, and the next quiet tick delivers it with the
           // blocks as they stand then.
-          const answerFollowUps: string[] = [];
-          // The slot's companion learns the answer this drain chose, and the
-          // follow-up list its prompt will offer, before the blocks read, as
-          // the general drain below tells it, and learns the submit just
-          // before it: an idle tick that clears this drain as wedged reads
-          // all three from there.
-          ctx.setDrainRecord({ id: delivering.id, key: delivering.key, followUps: answerFollowUps, submitted: false });
           const answerBlocks = await ctx.answerBlocksOf(delivering, answerFollowUps);
           if (answerBlocks === null || !owns() || ctx.promptsHeld()) return false;
           // Close the ask on the ledger and, where its record is still
@@ -1112,7 +1154,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
             detail: `ask ${askId} closed by record ${delivering.id}`,
           });
           ctx.setDrainRecord({ id: delivering.id, key: delivering.key, followUps: answerFollowUps, submitted: true });
-          const answerOutcome = await ctx.submitAnswerDelivery(delivering, askEntry, answerLabel, answerBlocks);
+          const answerOutcome = await ctx.submitAnswerDelivery(delivering, askEntry, answerLabel, answerBlocks, answerQuote);
           if (!owns()) return false;
           if (!answerOutcome.ok) {
             // A refused submit opens no turn, so the follow-up entries
@@ -1323,18 +1365,28 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     }
     if (picked !== null) {
       const { rec: oldest, ground } = picked;
+      const deliveryFollowUps: string[] = [];
+      // The slot's companion learns the record this drain chose, and the
+      // follow-up list its prompt will offer, before the broker's reading
+      // and the blocks, and learns the submit just before it: an idle tick
+      // that clears this drain as wedged reads all three from there. A
+      // clear before the submit withdraws nothing, since the overrun
+      // withdraws only a submitted record's list.
+      ctx.setDrainRecord({ id: oldest.id, key: oldest.key, followUps: deliveryFollowUps, submitted: false });
+      // A cited record takes the broker's reading first, before the blocks
+      // below are built, as at the answer above: a turn that opened during
+      // a lookup made after them would take the follow-up entries they
+      // offer as its own. Made first, the lookup's wait is covered by the
+      // blocks' own quiet check, and the checks here return before anything
+      // is offered or written.
+      const deliveryQuote = isCitedRecord(oldest) ? await operatorQuoteOf(ctx, oldest) : null;
+      if (deliveryQuote !== null && (turnIsOpen() || !owns() || ctx.promptsHeld())) return false;
       // The goal block, the task list, the standing text and any
       // follow-up block ride ahead of the record; a delivery carries no
       // memory block, contextSourcesOf in hooks/index.ts says why. They are built before
       // the delivered stamp, as at the answer above: null means a turn
       // opened while the sources read, so the record stays pending with
       // nothing written and the next quiet tick delivers it.
-      const deliveryFollowUps: string[] = [];
-      // The slot's companion learns the record this drain chose, and the
-      // follow-up list its prompt will offer, before the blocks read, and
-      // learns the submit just before it: an idle tick that clears this
-      // drain as wedged reads all three from there.
-      ctx.setDrainRecord({ id: oldest.id, key: oldest.key, followUps: deliveryFollowUps, submitted: false });
       const deliveryBlocks = await ctx.deliveryBlocksOf(oldest, deliveryFollowUps);
       if (deliveryBlocks === null || !owns() || ctx.promptsHeld()) return false;
       oldest.status = "delivered";
@@ -1359,7 +1411,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         detail: `record ${oldest.id} submitted as ${deliveryPrefix(ground, oldest.id, "plain")}`,
       });
       ctx.setDrainRecord({ id: oldest.id, key: oldest.key, followUps: deliveryFollowUps, submitted: true });
-      const deliveryOutcome = await ctx.submitDelivery(oldest, ground, deliveryBlocks);
+      const deliveryOutcome = await ctx.submitDelivery(oldest, ground, deliveryBlocks, deliveryQuote);
       if (!owns()) return false;
       if (!deliveryOutcome.ok) {
         // A refused submit opens no turn, so the follow-up entries its

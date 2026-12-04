@@ -6136,8 +6136,8 @@ export const register: Register = async (on, options) => {
         const answerBlocks = await assembleContext({ kind: "delivery", stillQuiet: () => !turnIsOpen() }, answer.text, contextSourcesOf($, undefined, answerFollowUps));
         return answerBlocks;
       },
-      submitAnswerDelivery: async (answer, askEntry, answerLabel, answerBlocks) => {
-        const answerText = deliveryText(answerLabel, answer.id, answer.text, { answerTo: askEntry.question });
+      submitAnswerDelivery: async (answer, askEntry, answerLabel, answerBlocks, answerQuote) => {
+        const answerText = deliveryText(answerLabel, answer.id, answer.text, { answerTo: askEntry.question, quote: answerQuote });
         const framedAnswerText = deliveryWithContext(answerBlocks, answerText);
         const expectedAnswerTurn = expectTurn({ kind: "delivery", recordId: answer.id, ground: answerLabel, seatLead: opensWithSeatLead(answer.text), startedLead: opensWithStartedLead(answer.text), queueLead: opensWithQueueLead(answer.text), deliveredTo: sess.persona, answersAsk: true, text: framedAnswerText });
         const answerOutcome = await submitExpectedTurn($, expectedTurns, expectedAnswerTurn);
@@ -6147,8 +6147,8 @@ export const register: Register = async (on, options) => {
         const deliveryBlocks = await assembleContext({ kind: "delivery", stillQuiet: () => !turnIsOpen() }, oldest.text, contextSourcesOf($, undefined, deliveryFollowUps));
         return deliveryBlocks;
       },
-      submitDelivery: async (oldest, ground, deliveryBlocks) => {
-        const submittedText = deliveryText(ground, oldest.id, oldest.text);
+      submitDelivery: async (oldest, ground, deliveryBlocks, deliveryQuote) => {
+        const submittedText = deliveryText(ground, oldest.id, oldest.text, { quote: deliveryQuote });
         const framedSubmittedText = deliveryWithContext(deliveryBlocks, submittedText);
         const expectedDeliveryTurn = expectTurn({ kind: "delivery", recordId: oldest.id, ground, seatLead: opensWithSeatLead(oldest.text), startedLead: opensWithStartedLead(oldest.text), queueLead: opensWithQueueLead(oldest.text), deliveredTo: sess.persona, text: framedSubmittedText });
         const deliveryOutcome = await submitExpectedTurn($, expectedTurns, expectedDeliveryTurn);
