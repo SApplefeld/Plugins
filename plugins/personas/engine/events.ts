@@ -40,6 +40,12 @@
 // caller runs more than tool.call inside it through inToolCallScope, as the
 // host does for a whole engine tool call, its tool.check included.
 //
+// Every dispatch fire and fireStream make runs inside a second scope, which
+// insideHook reads as open until that dispatch has settled, so the host can
+// tell the adapter's complete that a call came from a fired handler's chain.
+// A clock.every run leaves that scope, so it reads outside a hook even while
+// the dispatch that set it is open.
+//
 // One process holds one registry, since the hooks module keeps its own state
 // at module scope and is loaded once per process.
 
@@ -72,6 +78,8 @@ const UNMETERED = Object.freeze({ ms: 0, remainingMs: Infinity });
 const registry = new Map<string, Registration[]>();
 let handle: object | null = null;
 const toolCallScope = new AsyncLocalStorage<true>();
+// The dispatch the calling code runs inside, open until it settles.
+const hookScope = new AsyncLocalStorage<{ open: boolean }>();
 const timers: { cancel: () => void }[] = [];
 let clockStopped = false;
 let openDispatches = 0;
@@ -126,6 +134,18 @@ export function setHandle(value: object): void {
 // Whether the code calling is running inside a tool.call handler.
 export function insideToolCall(): boolean {
   return toolCallScope.getStore() === true;
+}
+
+// Whether the code calling runs in the chain of a dispatch fire or
+// fireStream made that has not yet settled: a handler, the work it awaits,
+// and a timer it set that runs before the dispatch ends. A clock.every run
+// reads false, even while the dispatch that set it is open, since each run
+// leaves the hook scope, so a controller tick reads false. Where the chain
+// is lost, as for work queued through something that does not carry node's
+// async context, the call reads false, and the adapter then gives it the
+// limit of a call made outside any hook.
+export function insideHook(): boolean {
+  return hookScope.getStore()?.open === true;
 }
 
 // Runs `body` inside the tool-call scope insideToolCall reads.
@@ -249,7 +269,10 @@ function handleFor(meter: Meter | null): unknown {
             dispatchStarted();
             let out: unknown;
             try {
-              out = (fn as (...b: unknown[]) => unknown)(...a);
+              // A run leaves the hook scope of the dispatch that set the
+              // interval, so a tick reads outside a hook even while that
+              // dispatch is still open.
+              out = hookScope.exit(() => (fn as (...b: unknown[]) => unknown)(...a));
             } catch (err) {
               dispatchEnded();
               throw err;
@@ -392,12 +415,28 @@ export async function fire(event: string, e: unknown, terminal: Terminal, origin
   const carried: Origin = origin === ENGINE_ORIGIN ? ENGINE_ORIGIN : Object.freeze({ plugin: origin.plugin, tier: origin.tier });
   const run = (index: number, down: unknown): Promise<unknown> =>
     index >= list.length ? Promise.resolve().then(() => terminal(down)) : runHandler(list[index], down, (below) => run(index + 1, below), carried);
+  const scope = { open: true };
   dispatchStarted();
   try {
-    return await (event === "tool.call" ? toolCallScope.run(true, () => run(0, e)) : run(0, e));
+    return await hookScope.run(scope, () => (event === "tool.call" ? toolCallScope.run(true, () => run(0, e)) : run(0, e)));
   } finally {
+    scope.open = false;
     dispatchEnded();
   }
+}
+
+// `stream` with each pull run inside `scope`, so the handlers' code reads
+// the dispatch's scope whoever pulls; a generator's body otherwise runs in
+// the context of the code that pulls it.
+function pulledInScope(scope: { open: boolean }, stream: AsyncGenerator<unknown, unknown, unknown>): AsyncIterableIterator<unknown> & AsyncIterator<unknown, unknown, unknown> {
+  return {
+    next: (value?: unknown) => hookScope.run(scope, () => stream.next(value)),
+    return: (value?: unknown) => hookScope.run(scope, () => stream.return(value)),
+    throw: (err?: unknown) => hookScope.run(scope, () => stream.throw(err)),
+    [Symbol.asyncIterator]() {
+      return this;
+    },
+  };
 }
 
 // A stream that keeps what the stream it reads returned.
@@ -460,10 +499,12 @@ export function fireStream(event: string, e: unknown, terminal: StreamTerminal):
   const run = (index: number, down: unknown): AsyncGenerator<unknown, unknown, unknown> =>
     index >= list.length ? terminal(down) : runStreamHandler(list[index], down, (below) => run(index + 1, below));
   return (async function* () {
+    const scope = { open: true };
     dispatchStarted();
     try {
-      return yield* run(0, e);
+      return yield* pulledInScope(scope, run(0, e));
     } finally {
+      scope.open = false;
       dispatchEnded();
     }
   })();

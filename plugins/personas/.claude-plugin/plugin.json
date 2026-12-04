@@ -176,7 +176,19 @@
       "type": "string",
       "default": "auto",
       "title": "Automatic restart recap",
-      "description": "auto or skill, and auto is the default. auto runs bin/restart-recap.mjs at the supervisor's priming turn and injects its digest as a [RESTART RECAP] block, only where the previous session's last record is under 24 hours old and either the persona has an active goal or the operator wrote within 6 hours, and never on a turn that delivers a hand-over note. skill runs nothing at launch, leaving the recap to the restart-recap skill. Any other value reads as auto at the plugin's own read. A supervisor launch given RESTART_RECAP outside that pair stops rather than writing it."
+      "description": "auto or skill, and auto is the default. auto runs bin/restart-recap.mjs at the supervisor's priming turn and injects its digest as a [RESTART RECAP] block, only where the previous session's last record is under 24 hours old and either the persona has an active goal or the operator wrote within 6 hours, and never on a turn that delivers a hand-over note. skill runs nothing at launch, leaving the recap to the restart-recap skill. Any other value reads as auto at the plugin's own read. A supervisor launch given RESTART_RECAP outside that pair stops rather than writing it. The engine stand-in sets it to auto whatever the roster says."
+    },
+    "restartRecapProjectsDir": {
+      "type": "string",
+      "default": "",
+      "title": "Restart recap record folder",
+      "description": "The folder bin/restart-recap.mjs reads session records under, passed to it as --projects. The engine stand-in sets it to the conversation folder under the persona's run folder, and Claude Code leaves it empty. The script is handed it only where restartRecapStoreFile is set too, and where either is empty and neither is refused, the script runs as it runs with neither. A value that is not an absolute path opening with a drive letter, a relative path, one spelled as a \\\\server or //server share, or one holding a parent-folder segment among them, is refused: the priming turn then runs no recap and logs one restart_recap_skipped decision naming the option and never its value. The check reads the spelling alone, so a drive letter mapped to a share is handed on."
+    },
+    "restartRecapStoreFile": {
+      "type": "string",
+      "default": "",
+      "title": "Restart recap store file",
+      "description": "The persona store bin/restart-recap.mjs reads the session list and goal from, passed to it as --store. The engine stand-in sets it to .agentic-personas.json in the persona's working folder, and Claude Code leaves it empty. The script is handed it only where restartRecapProjectsDir is set too, and where either is empty and neither is refused, the script runs as it runs with neither. A value that is not an absolute path opening with a drive letter, a relative path, one spelled as a \\\\server or //server share, or one holding a parent-folder segment among them, is refused: the priming turn then runs no recap and logs one restart_recap_skipped decision naming the option and never its value. The check reads the spelling alone, so a drive letter mapped to a share is handed on."
     },
     "reconcileEveryMs": {
       "type": "number",

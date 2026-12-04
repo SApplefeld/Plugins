@@ -23,6 +23,13 @@
 //                                       entry is the script's place
 //   { "completeHangs": true }           `complete` never answers while this
 //                                       entry is the script's place
+//   { "completeRefusing": text }        `complete` rejects a call whose prompt
+//                                       is a string holding the text, which
+//                                       is not empty; a prompt of content
+//                                       blocks is never refused. It answers
+//                                       every other call with the entry's
+//                                       complete act, which an entry
+//                                       holding this act must hold
 //   { "start": "hang" }                 in the first entry only: `start`
 //   { "start": "reject",                never resolves, or rejects with the
 //     "sentence": text }                sentence
@@ -45,7 +52,8 @@
 // What each act did is appended, one JSON line each, to scripted-record.jsonl
 // in the child's own folder, the tool's reply included: SCRIPT_RECORD_FILE.
 // So are the start, each turn's text as handed, each complete call and
-// whether the script answered it or left it hanging, the abort of a hanging
+// whether the script answered it, left it hanging or refused it by its
+// prompt's text under completeRefusing, the abort of a hanging
 // complete's signal, each interrupt, the stop, and the process id of each
 // connect child started.
 //
@@ -80,6 +88,7 @@ type Act =
   | { exit: number }
   | { complete: string }
   | { completeHangs: true }
+  | { completeRefusing: string }
   | { start: "hang" }
   | { start: "reject"; sentence: string }
   | { oneConnectionPerToken: true };
@@ -98,6 +107,7 @@ const ACT_KEYS: Readonly<Record<string, readonly string[]>> = {
   exit: ["exit"],
   complete: ["complete"],
   completeHangs: ["completeHangs"],
+  completeRefusing: ["completeRefusing"],
   start: ["start", "sentence"],
   oneConnectionPerToken: ["oneConnectionPerToken"],
 };
@@ -146,6 +156,11 @@ function actOf(value: unknown, where: string, first: boolean): Act {
     }
     case "complete":
       return { complete: text("complete") };
+    case "completeRefusing": {
+      const refusing = text("completeRefusing");
+      if (refusing === "") throw new Error(`${where}: completeRefusing is empty`);
+      return { completeRefusing: refusing };
+    }
     case "oneConnectionPerToken":
       if (!first) throw new Error(`${where}: oneConnectionPerToken is taken in the first entry only`);
       if (value.oneConnectionPerToken !== true) throw new Error(`${where}: oneConnectionPerToken is not true`);
@@ -179,6 +194,9 @@ export function readScript(file: string): Act[][] {
     if (!Array.isArray(entry)) throw new Error(`the script ${file}: entry ${at} is not a list of acts`);
     const acts = entry.map((act, index) => actOf(act, `the script ${file}: entry ${at}, act ${index}`, at === 0));
     if (acts.filter((act) => "complete" in act || "completeHangs" in act).length > 1) throw new Error(`the script ${file}: entry ${at} holds more than one complete or completeHangs act`);
+    const refusing = acts.filter((act) => "completeRefusing" in act).length;
+    if (refusing > 1) throw new Error(`the script ${file}: entry ${at} holds more than one completeRefusing act`);
+    if (refusing === 1 && !acts.some((act) => "complete" in act)) throw new Error(`the script ${file}: entry ${at} holds a completeRefusing act and no complete act`);
     if (acts.filter((act) => "start" in act).length > 1) throw new Error(`the script ${file}: entry ${at} holds more than one start act`);
     return acts;
   });
@@ -366,8 +384,8 @@ export function createScriptedAdapter(ctx: AdapterContext): Adapter {
         ctx.emit({ kind: "exited", code: act.exit });
         return;
       }
-      // complete, completeHangs, start and oneConnectionPerToken acts are no
-      // step of the turn.
+      // complete, completeHangs, completeRefusing, start and
+      // oneConnectionPerToken acts are no step of the turn.
     }
     if (isCurrent(index)) {
       record({ turn: index, act: "ran-out" });
@@ -423,8 +441,13 @@ export function createScriptedAdapter(ctx: AdapterContext): Adapter {
       }
       record({ act: "stop" });
     },
-    async complete(_request: ModelCompleteRequest, signal?: AbortSignal): Promise<ModelCompleteResult> {
+    async complete(request: ModelCompleteRequest, signal?: AbortSignal): Promise<ModelCompleteResult> {
       const place = running !== null ? running.index : handed;
+      const refusing = entries[place]?.find((act): act is { completeRefusing: string } => "completeRefusing" in act)?.completeRefusing;
+      if (refusing !== undefined && typeof request?.prompt === "string" && request.prompt.includes(refusing)) {
+        record({ act: "complete", entry: place, answered: false, refused: true });
+        throw new Error(`the script refuses this complete at entry ${place} by its prompt's text`);
+      }
       const answer = entries[place]?.find((act): act is { complete: string } => "complete" in act)?.complete;
       const hangs = entries[place]?.some((act) => "completeHangs" in act) === true;
       record({ act: "complete", entry: place, answered: answer !== undefined, ...(hangs ? { hangs: true } : {}) });

@@ -1177,6 +1177,29 @@ function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Pr
 // plugin.json's `redactor` switch, read at register; off, no hook here scrubs.
 let redactorOn = true;
 
+// The recap script's record folder and store, from restartRecapProjectsDir
+// and restartRecapStoreFile, read at register. "usable" carries both paths.
+// "refused" names each option set to a value recapPathOf refuses, and
+// restartRecapBlock then runs no script and logs the names. null, where
+// neither is refused and either is empty, as Claude Code leaves both, runs
+// the script with neither argument.
+let recapPaths: { kind: "usable"; projects: string; store: string } | { kind: "refused"; names: string[] } | null = null;
+
+// A recap path option read: `path` is the value where it is an absolute path
+// opening with a drive letter and a separator, which a relative path and a
+// \\server, //server or \\?\ spelling all fail, and holds no parent-folder
+// segment, and "" otherwise. `refused` is true where a value was set and is
+// not such a path. The check reads the value's spelling alone: a drive letter
+// mapped to a share, or a link under a drive path whose target is a share, is
+// handed on and points the script at another machine's files.
+function recapPathOf(value: unknown): { path: string; refused: boolean } {
+  if (value === undefined || value === null || (typeof value === "string" && value.trim() === "")) return { path: "", refused: false };
+  if (typeof value !== "string") return { path: "", refused: true };
+  const path = value.trim();
+  const usable = /^[A-Za-z]:[\\/]/.test(path) && !path.split(/[\\/]/).includes("..");
+  return usable ? { path, refused: false } : { path: "", refused: true };
+}
+
 // Where a completed root sends the [RETIRE] record, set at register for a
 // session whose lifetime option reads goal and null for a standing one,
 // which sends nothing. completeRoot sits at module level and reads it here.
@@ -2641,17 +2664,28 @@ async function restartRecapBlock(dp: any): Promise<string | null> {
     });
     return null;
   };
+  // A recap path option set to a value recapPathOf refuses runs no script,
+  // since the script would then read Claude Code's own transcript store,
+  // which on an engine persona is not its own. The decision names the options
+  // alone and never a value, since a path can name an account's home.
+  if (recapPaths?.kind === "refused") {
+    return skipped(`${recapPaths.names.join(" and ")} not a usable absolute local path, so no recap script was run`);
+  }
   // An id session.start could not read stays "pending", which names no
   // transcript, so the script is left to exclude the session its own
   // environment names rather than handed a value that excludes nothing.
   const exclude = sess.mySessionId === "pending" ? [] : ["--exclude", sess.mySessionId];
+  // Where both recap path options hold a usable path, the script reads the
+  // record folder and the store they name, and no transcript under the home.
+  const places = recapPaths?.kind === "usable" ? ["--projects", recapPaths.projects, "--store", recapPaths.store] : [];
   let res: any;
-  // The script resolves its store and transcript folders from the directory it
-  // is spawned in, so it gets the launch directory the host keys them on.
+  // Where neither path option is handed on, the script resolves its store and
+  // transcript folders from the directory it is spawned in, so it gets the
+  // launch directory the host keys them on.
   try {
     res = await runChild(
       dp,
-      ["node", `${dp.plugin.root}/bin/restart-recap.mjs`, "--persona", sess.persona, ...exclude],
+      ["node", `${dp.plugin.root}/bin/restart-recap.mjs`, "--persona", sess.persona, ...exclude, ...places],
       { cwd: launchDirOf(sess), timeoutMs: RECAP_TIMEOUT_MS },
     );
   } catch (err) {
@@ -5312,6 +5346,18 @@ export const register: Register = async (on, options) => {
   // does: that the engine fills a userConfig default into this object is not
   // established.
   const restartRecap: "auto" | "skill" = cfg.restartRecap === "skill" ? "skill" : "auto";
+  // The recap script's record folder and store, which the engine stand-in
+  // sets and Claude Code leaves empty: any refused, both usable, or neither
+  // handed to the script. A refusal is logged where restartRecapBlock skips.
+  const recapProjectsRead = recapPathOf(cfg.restartRecapProjectsDir);
+  const recapStoreRead = recapPathOf(cfg.restartRecapStoreFile);
+  const recapRefused = [
+    ...(recapProjectsRead.refused ? ["restartRecapProjectsDir"] : []),
+    ...(recapStoreRead.refused ? ["restartRecapStoreFile"] : []),
+  ];
+  recapPaths = recapRefused.length > 0 ? { kind: "refused", names: recapRefused }
+    : recapProjectsRead.path !== "" && recapStoreRead.path !== "" ? { kind: "usable", projects: recapProjectsRead.path, store: recapStoreRead.path }
+    : null;
   // The checkpoint restart rule's switch (hooks/checkpoint-restart.ts):
   // "shadow" and "live" read as themselves and any other value, an absent
   // one included, reads "off", for restartRecap's reason above. An "off"

@@ -143,6 +143,11 @@ export interface TurnsDeps {
   callCounts: () => { inFlight: number; arrived: number };
   // One line to the stand-in's log.
   log: (verb: string, text: string) => void;
+  // Told once for each turn as it is handed, just before handTurn, with the
+  // text and origin the turn was queued with, before the plugin's submit
+  // chain and additions; never for a replay. One that throws is logged and
+  // the turn goes on.
+  opened?: (text: string, origin: PromptOrigin) => void;
 }
 
 export interface Turns {
@@ -487,6 +492,13 @@ export function createTurns(deps: TurnsDeps): Turns {
     const startsAtHand = engineStarts;
     if (item.origin.kind === "channel" && threadPreamble !== null && preamblePlacedFor !== startsAtHand) item.preamble = threadPreamble;
     else delete item.preamble;
+    if (item.replay !== true && deps.opened !== undefined) {
+      try {
+        deps.opened(item.text, item.origin);
+      } catch (err) {
+        deps.log("turn", `the opening of turn ${turn.id} could not be told: ${messageOf(err)}`);
+      }
+    }
     try {
       await deps.handTurn([...added, ...(item.preamble !== undefined ? [item.preamble] : []), entered.text].join("\n\n"), item.origin);
       if (item.preamble !== undefined) preamblePlacedFor = startsAtHand;

@@ -15,9 +15,10 @@
 //   adapter   answered through the engine's adapter
 //   stand-in  answered from the stand-in's own state, such as the turn queue
 //   refused   rejected, for a call; never fired, for an event
-// A `refused` row, and a row answered with a fixed empty value, carries
-// `loses`: what a persona on the stand-in loses by it. docs/engine-contract.md
-// lists each of those under What a Persona Loses.
+// A `refused` row, a row answered with a fixed empty value, and a row whose
+// answer reads less than the engine's own, carries `loses`: what a persona on
+// the stand-in loses by it. docs/engine-contract.md lists each of those under
+// What a Persona Loses.
 //
 // An event is answered `stand-in` where the stand-in's host fires it. Five
 // classic events have rows. Four of them, SessionStart, UserPromptSubmit,
@@ -58,7 +59,7 @@ const ROWS: PolicyRow[] = [
   { kind: "call", name: "http.fetch", answer: "node" },
   { kind: "call", name: "model.classify", answer: "adapter" },
   { kind: "call", name: "model.complete", answer: "adapter" },
-  { kind: "call", name: "model.fork", answer: "stand-in", loses: "A fork resolves not answered, reason nothing-to-fork, so no caller gets the fork's reading of the whole conversation: the memory writer distills from the turn's opening and answer text alone, and only where the adapter answers model.complete, so with none nothing is distilled, an open ask gets no brief, the memory decay scan's pairs of like records get no drafted disposition, and the stretch distillation, which runs only at a compaction this engine never reports, does not run." },
+  { kind: "call", name: "model.fork", answer: "adapter", loses: "A fork reads the stand-in's record of the conversation through the adapter's complete, and the record holds no tool result and no block the plugin added to a turn, so the memory writer cannot see which memories the session was shown and may write one the store already holds. With no complete a fork still resolves not answered, reason nothing-to-fork: the memory writer falls to its short form, which needs complete too, so nothing is distilled, an open ask gets no brief and the memory decay scan's pairs of like records get no drafted disposition. The stretch distillation runs only at a compaction this engine never reports, so it does not run." },
   { kind: "call", name: "plugin.name", answer: "node" },
   { kind: "call", name: "plugin.root", answer: "node" },
   { kind: "call", name: "process.run", answer: "node" },

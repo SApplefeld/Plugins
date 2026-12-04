@@ -121,8 +121,11 @@
 // refuses. Once the validator has exited, the two files are deleted and the
 // folder removed, without recursion, so a folder holding anything else
 // stays. The validator never runs in, or on, the working directory, and
-// `--strict` is never passed. It renames <child-dir>/agy-adapter.log, the
-// adapter's own log, over the same name with `.1` added where it exists.
+// `--strict` is never passed. Then it prepares the answerer, which serves
+// complete, as agy-complete.ts says; an answerer that cannot be prepared
+// refuses every call and never fails start. It renames
+// <child-dir>/agy-adapter.log, the adapter's own log, over the same name
+// with `.1` added where it exists.
 // Then it starts agy, as LAUNCH_FLAGS shows, in the working directory, with:
 //   - <child-dir>/agy-settings.json, written at each start, holding the
 //     working directory as the one trusted folder (trustedWorkspaces);
@@ -329,8 +332,12 @@
 // by the adapter and its stderr is read and dropped, so neither reaches the
 // stand-in's own.
 //
-// The adapter has no complete, so the plugin's own model calls take the
-// result each call site has for a call that failed.
+// complete is the answerer's (agy-complete.ts): one contained agy run for each
+// of the plugin's own model calls, started through startProcess with no pipe
+// token and with the one name its proof value travels in, ended through
+// endTree and its folder's registration checked through the validator, as
+// the session's are. stop refuses every call that waits and ends the one
+// that runs.
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -338,6 +345,7 @@ import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFile
 import { basename, delimiter, dirname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAdapter, type Adapter, type AdapterContext, type AdapterEvent } from "../adapter.ts";
+import { createAnswerer, type AnswererOptions } from "./agy-complete.ts";
 import { LAUNCHER_LINE_MAX_CHARS } from "../stream.ts";
 import { agyEventToAdapter, agyStateOf, turnToAgy, type AgyState } from "./agy-events.ts";
 import { HOOK_BOUND_MS, forwardSlashed, startHookPipe, type HookPipe } from "./agy-hooks.ts";
@@ -392,12 +400,14 @@ const REFUSED_EXIT = 2;
 const TASKKILL_WAIT_MS = 5_000;
 
 // agy's flags for a stream session; the model, settings and log file follow.
-const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format", "stream-json"];
+export const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format", "stream-json"];
 
-// agy's environment, the whole list. `stand-in` copies the stand-in's own
-// value where it is set; `home` is <child-dir>/agy-home; `one` is "1";
-// `token` the pipe token. HOMEDRIVE, HOMEPATH, LANG and TZ are not on it,
-// since agy signed in and answered without them.
+// agy's environment, the whole list for the persona's session. `stand-in`
+// copies the stand-in's own value where it is set; `home` is
+// <child-dir>/agy-home; `one` is "1"; `token` the pipe token. HOMEDRIVE,
+// HOMEPATH, LANG and TZ are not on it, since agy signed in and answered
+// without them. The answerer's agy takes the list less the token, with
+// AGY_ANSWERER_PROOF added for each call (agy-complete.ts).
 export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token"])[] = [
   ["SystemRoot", "stand-in"], ["SystemDrive", "stand-in"], ["windir", "stand-in"], ["ComSpec", "stand-in"],
   ["PATHEXT", "stand-in"], ["PATH", "stand-in"], ["TEMP", "stand-in"], ["TMP", "stand-in"],
@@ -419,7 +429,7 @@ const DIRECT_KINDS = [".com", ".exe"];
 const CMD_KINDS = [".bat", ".cmd"];
 // What cmd.exe or a program's argument reader reads as more than text inside
 // double quotes, and a trailing backslash, which escapes the closing quote.
-const CMD_UNSAFE = /["%!^\u0000-\u001f\u007f]|\\$/u;
+export const CMD_UNSAFE = /["%!^\u0000-\u001f\u007f]|\\$/u;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -428,7 +438,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 // Whether `line` is one of the lines agy prints on taking a prompt, before
 // any model call: an init line, or a step_update of step type user_input or
 // system_message. The list is closed, so any other line is a check point.
-function isPromptLine(line: string): boolean {
+// agy-complete.ts reads the same list for the answerer's check point.
+export function isPromptLine(line: string): boolean {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
@@ -442,8 +453,9 @@ function isPromptLine(line: string): boolean {
 }
 
 // Whether `line` is agy reporting an error: a step_update of step type
-// error_message, or a result whose status is not SUCCESS.
-function isErrorLine(line: string): boolean {
+// error_message, or a result whose status is not SUCCESS. agy-complete.ts
+// reads it at the answerer's check point too.
+export function isErrorLine(line: string): boolean {
   let parsed: unknown;
   try {
     parsed = JSON.parse(line);
@@ -586,7 +598,10 @@ interface Agy {
   closed: Promise<number | null>;
 }
 
-export function createAgyAdapter(ctx: AdapterContext): Adapter {
+// `answerer` sets the answerer's clock and whether it serves a classify
+// asked inside a hook; left out, it takes the system clock and
+// AGY_ANSWERER_SERVES_CLASSIFY.
+export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions = {}): Adapter {
   const agentsFolder = join(ctx.workdir, ".agents");
   const hooksFile = join(agentsFolder, REGISTRATION_FILE);
   const hooksMark = join(agentsFolder, REGISTRATION_MARK);
@@ -614,8 +629,9 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
   let stopping: Promise<void> | null = null;
   let failing = false;
 
-  // agy's environment; a null token leaves PERSONAS_PIPE_TOKEN out.
-  const envOf = (token: string | null): Record<string, string> => {
+  // agy's environment; a null token leaves PERSONAS_PIPE_TOKEN out, and
+  // `extra` adds its names last.
+  const envOf = (token: string | null, extra: Readonly<Record<string, string>>): Record<string, string> => {
     const env: Record<string, string> = {};
     for (const [name, from] of ENVIRONMENT) {
       if (from === "stand-in") {
@@ -625,7 +641,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       else if (from === "one") env[name] = "1";
       else if (token !== null) env[name] = token;
     }
-    return env;
+    return { ...env, ...extra };
   };
 
   const emitFrom = (proc: Agy, event: AdapterEvent) => {
@@ -685,20 +701,22 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     }
   };
 
-  // Starts `program` with `args` in `cwd`, its three pipes to the adapter.
-  // Until it closes, the stand-in's exit event ends its process tree.
-  const startProcess = (args: readonly string[], cwd: string, token: string | null): Agy => {
+  // Starts `program` with `args` in `cwd`, its three pipes to the adapter,
+  // with `extra` added to its environment. Until it closes, the stand-in's
+  // exit event ends its process tree.
+  const startProcess = (args: readonly string[], cwd: string, token: string | null, extra: Readonly<Record<string, string>> = {}): Agy => {
     if (program === null) throw new Error("agy is on no PATH entry");
     const how = launchOf(program, args);
     // libuv on Windows copies each of a fixed set of names a child's
     // environment lacks from this process's own. Those not on ENVIRONMENT are
     // unset here for the one synchronous spawn call and set back after it, so
-    // agy's environment is ENVIRONMENT's alone.
+    // agy's environment is ENVIRONMENT's alone, with the answerer's
+    // AGY_ANSWERER_PROOF where `extra` holds it.
     const held = INHERITED_ON_WINDOWS.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name] as string] as const);
     for (const [name] of held) delete process.env[name];
     let child: ChildProcessWithoutNullStreams;
     try {
-      child = spawn(how.file, how.args, { cwd, env: envOf(token), stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true, windowsVerbatimArguments: how.verbatim });
+      child = spawn(how.file, how.args, { cwd, env: envOf(token, extra), stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true, windowsVerbatimArguments: how.verbatim });
     } finally {
       for (const [name, value] of held) process.env[name] = value;
     }
@@ -1338,6 +1356,8 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
     }
   };
 
+  const answers = createAnswerer({ childDir: ctx.childDir, start: (args, cwd, extra) => startProcess(args, cwd, null, extra), end: (proc) => endTree(proc), validate, log: ctx.log }, answerer);
+
   return {
     toolRunner: "engine",
     oneConnectionPerToken: true,
@@ -1377,6 +1397,8 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
         const code = await validate(bytes);
         if (stopped) throw new Error("the stand-in stopped while agy plugin validate ran");
         if (code !== 0) throw new Error(`agy plugin validate refused the hook registration written to ${hooksFile}, with exit code ${code ?? "none"}`);
+        await answers.prepare();
+        if (stopped) throw new Error("the stand-in stopped while the answerer was prepared");
         rotate(adapterLog);
         await launch(ctx.pipe.token);
         pipe.watchRegistration(hooksFile, bytes, () => void endOnRegistration());
@@ -1459,6 +1481,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
         stopped = true;
         awaitingProof = null;
         clearToolStep();
+        answers.close();
         if (validator !== null) await endTree(validator);
         const proc = current;
         if (proc !== null) {
@@ -1471,6 +1494,9 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
         retire();
       })();
       return stopping;
+    },
+    complete(request, signal, call) {
+      return answers.complete(request, signal, call);
     },
   };
 }

@@ -127,8 +127,21 @@ export interface Adapter {
   // Answers one question outside the conversation, for the plugin's own
   // model calls, in the shape the engine's model.complete resolves. The
   // request's timeoutMs is the host's deadline for it, and the adapter ends
-  // its work for that request when `signal` aborts.
-  complete?(request: ModelCompleteRequest, signal?: AbortSignal): Promise<ModelCompleteResult>;
+  // its work for that request when `signal` aborts. `call` says what the
+  // request is for; an adapter may ignore it.
+  complete?(request: ModelCompleteRequest, signal?: AbortSignal, call?: CompleteCall): Promise<ModelCompleteResult>;
+}
+
+// What the host tells an adapter's complete about the call it serves: the
+// handle member it serves, the labels where that is model.classify, which
+// puts them in the request's system alone, and whether the call arrived
+// inside a tool call or in the async chain of a handler the host fired that
+// had not yet settled (events.ts, insideHook), where its caller holds it for
+// a short time. A clock run, such as a controller tick, reads outside.
+export interface CompleteCall {
+  kind: "complete" | "classify" | "fork";
+  labels?: readonly string[];
+  inHook: boolean;
 }
 
 export type AdapterFactory = (ctx: AdapterContext) => Adapter;
