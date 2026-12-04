@@ -6,7 +6,9 @@
 // Each program is the first existing path of a closed list of literals, or the
 // one absolute path a flag names in place of the list. Nothing is looked up on
 // PATH or in an environment variable, since either lets whoever controls that
-// state choose the executable. The browser list is render-html.js's own.
+// state choose the executable. The browser list is render-html.js's own, and
+// so is seedProfile, which readies a new browser profile before the browser
+// starts on it.
 // ffprobe is looked for where ffmpeg is: the same list with ffprobe in place of
 // ffmpeg, or the file beside the ffmpeg that --ffmpeg names.
 //
@@ -19,7 +21,7 @@
 
 const os = require('os');
 const path = require('path');
-const { findBrowser, BROWSERS } = require('./render-html.js');
+const { findBrowser, seedProfile, BROWSERS } = require('./render-html.js');
 
 const FFMPEGS = Object.freeze([
     'C:\\Program Files\\ffmpeg\\bin\\ffmpeg.exe',
@@ -91,4 +93,4 @@ function ffmpegEnvironment() {
     return Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'FFREPORT'));
 }
 
-module.exports = { locate, ffmpegEnvironment, besideFfmpeg, FFMPEGS, FFPROBES, defaultSettingsPath, isInside, settingValue };
+module.exports = { locate, seedProfile, ffmpegEnvironment, besideFfmpeg, FFMPEGS, FFPROBES, defaultSettingsPath, isInside, settingValue };

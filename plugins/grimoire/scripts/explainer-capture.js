@@ -16,7 +16,8 @@
 //   0  captured: <output> <frames> frames at <fps> fps, <seconds>s, <width>x<height>   (stdout)
 //   1  explainer-capture: <what failed>: the page defines no renderAt function,
 //      renderAt threw, the browser or ffmpeg failed, a step timed out, a file
-//      appeared at the output during the run, or any other error once the
+//      appeared at the output during the run, the profile seed was not
+//      written (with no browser started), or any other error once the
 //      browser started, named. The run's own part-written video is removed,
 //      and a file another process wrote at the output is left as it is. A
 //      copy to the output that fails partway may leave part of the video
@@ -59,7 +60,7 @@ const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
 const { pathToFileURL } = require('url');
-const { locate, ffmpegEnvironment } = require('./explainer-lib.js');
+const { locate, seedProfile, ffmpegEnvironment } = require('./explainer-lib.js');
 const { neutralize } = require('./kit-endpoint-lib.js');
 
 const DEFAULTS = Object.freeze({ width: 1280, height: 720, fps: 30 });
@@ -392,6 +393,9 @@ async function capture(options, seams = {}) {
     };
     for (const signal of SIGNALS) process.on(signal, onSignal);
     try {
+        // The seed keeps the browser from logging a failed Windows logon at
+        // start; render-html.js's seedProfile says why.
+        seedProfile(profile);
         browser = started(io.spawn(browserPath.path, [
             '--headless=new',
             '--disable-gpu',

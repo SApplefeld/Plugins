@@ -12,7 +12,9 @@
 //   0  rendered: <png path> <width>x<height> <bytes> bytes   (stdout), the size
 //      and bytes read from the file
 //   1  render-html: the browser wrote no image (exit <status>): <spawn error>
-//      <browser stderr>, the spawn error naming a timeout where there was one
+//      <browser stderr>, the spawn error naming a timeout where there was one;
+//      or render-html: the profile seed was not written: <error>, with no
+//      browser started
 //   2  render-html: <a refused argument, or no browser, naming every path tried>
 //
 // The browser is the first existing path of BROWSERS, a closed list of
@@ -97,6 +99,27 @@ function findBrowser(candidates) {
     return null;
 }
 
+// On Windows a Chromium browser tests at start whether the account's password
+// is blank by trying a logon with an empty one, and each try logs a failed
+// logon (event 4625); ten in ten minutes lock the account. By Chromium's
+// source, the browser keeps the answer in the profile's Local State file and
+// tries again only where the stored password change time is older than the
+// account's real one, so a new profile holding "not blank, changed far in the
+// future" never tries. The file's shape is the browser's own, which an update
+// may change. The time is text in the browser's own form, microseconds since
+// 1601, here 2200-01-01.
+const PROFILE_SEED = JSON.stringify({
+    password_manager: { os_password_blank: false, os_password_last_changed: '18902592000000000' }
+});
+
+// Writes the Local State seed into a new, empty profile folder, before the
+// browser starts on it. Every platform takes it, since a browser that does
+// not know the keys ignores them. The write refuses a file already at that
+// path, since the folder is new and anything there was put there by another.
+function seedProfile(profile) {
+    fs.writeFileSync(path.join(profile, 'Local State'), PROFILE_SEED, { flag: 'wx' });
+}
+
 function isDirectory(p) {
     try { return fs.statSync(p).isDirectory(); } catch { return false; }
 }
@@ -139,6 +162,13 @@ function render(options, spawn = spawnSync) {
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'render-html-'));
     let res;
     try {
+        try {
+            seedProfile(profile);
+        } catch (err) {
+            out.code = 1;
+            out.stderr.push('render-html: the profile seed was not written: ' + oneLine(err && err.message ? err.message : err));
+            return out;
+        }
         res = spawn(browser, [
             '--headless=new',
             '--disable-gpu',
@@ -196,7 +226,7 @@ function main(argv, scrub) {
     return result.code;
 }
 
-module.exports = { parseArgs, findBrowser, render, BROWSERS };
+module.exports = { parseArgs, findBrowser, render, seedProfile, BROWSERS };
 
 if (require.main === module) {
     let scrub;
