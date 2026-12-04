@@ -319,3 +319,12 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - reason: row 832 (memq shim line semantics) shrink. Its trailing-INFO act is carried by C044's sentence. The not-running exclusion is reported on the shim line itself, and the line names its remedy.
 - passage: A shim that does not run never reads as trailing, since it is healthy for no copy.
 - passage: Where the machine matches the installed copy and not the clone, those report INFO reading `trails the checkout in hand`, and `-Fix` from the clone installs nothing there.
+
+### C048
+- key: Read an `agy engine` INFO as no fault, a WARN as an `agy` version the guards were not measured on, one that could not be read, or a temp folder the step left behind, and a FAIL as its quoted fault, which says if this payload's `agy` launches stop.
+- class: mechanic
+- source: plugins/grimoire/skills/kit-doctor/SKILL.md:36
+- provenance: the doctrine-on-agy plan's section 6 (docs/archive/claude-kit_doctrine-on-agy_spec_v1.md), 2026-12-03.
+- verdict: keep
+- reason: No finding. Most machines hold no `agy`, so the INFO is named no fault. A WARN with no version, where `agy --version` printed none, ran past its bound or could not start, points at the `agy` install rather than at a measurement. A renderer that is missing, exits other than 0 or runs past its bound stops a launch from this payload, because the `agy` adapter runs the same renderer at each launch and starts no `agy` when it fails. A FAIL of the doctor's own run, such as no node on PATH or a renderer that exits 0 with no readable stamp, says nothing about a launch, since the adapter runs the renderer under its own node and reads its exit code alone.
+- passage: An `agy engine` INFO, no `agy` here, is no fault. A WARN names an unmeasured or unread `agy` version, or a leftover temp folder. A FAIL quotes its fault, saying if launches stop.

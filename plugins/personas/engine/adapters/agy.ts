@@ -24,7 +24,10 @@
 // report every junction as a link (one whose target is a volume path reads
 // as its target folder); a persona's own attach files (below); a hooks.json
 // that is not the adapter's own (The registration, below); and an agy
-// found on no PATH entry. It makes .agents where it is absent. It starts
+// found on no PATH entry. It makes .agents where it is absent. Once the
+// checks on what it found under .agents pass, it renders the kit's rules,
+// skills and charters into .agents (agy-kit.ts, prepareKit), and a render
+// that fails refuses before the hook pipe starts. It starts
 // the hook pipe (agy-hooks.ts). Before it reads .agents for the compare it
 // writes the persona tools attach and the registration, so the compare
 // holds both. It then reads
@@ -334,6 +337,7 @@ import { registerAdapter, type Adapter, type AdapterContext, type AdapterEvent }
 import { LAUNCHER_LINE_MAX_CHARS } from "../stream.ts";
 import { agyEventToAdapter, agyStateOf, turnToAgy, type AgyState } from "./agy-events.ts";
 import { HOOK_BOUND_MS, forwardSlashed, startHookPipe, type HookPipe } from "./agy-hooks.ts";
+import { prepareKit } from "./agy-kit.ts";
 
 export const AGY_ENGINE = "agy";
 // The file in the run folder that holds agy down once the gate failed.
@@ -1348,6 +1352,7 @@ export function createAgyAdapter(ctx: AdapterContext): Adapter {
       refuseLinks(found);
       checkAttach(found);
       checkRegistration(found);
+      await prepareKit(ctx.workdir, process.env);
       const pipe = await startHookPipe(ctx, { protect: agentsFolder, onToolsChanged: syncToolStep });
       hooks = pipe;
       // From here a start that fails closes the hook pipe and removes the

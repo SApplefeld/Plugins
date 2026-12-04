@@ -7,7 +7,8 @@
 # Verifies core setup (execution policy, files left under the plugin's former
 # name, doctrine import and freshness, kaizen signpost, git hooks on a clone),
 # the ANTHROPIC_API_KEY hazard, the hook layer (hook-canary wiring, node, the
-# memq shim), the .kit/ state directory's exposure, the shared memory database
+# memq shim), whether this machine can serve a persona on agy (the agy
+# engine), the .kit/ state directory's exposure, the shared memory database
 # on the host, the loopback embedding server, the auto-compaction window, the
 # retired sidecar's task and state folder, the output style, a status-line
 # setting that still names the kit's launcher, and the plugin's install.
@@ -873,6 +874,355 @@ if ($null -eq $nodeCmd) {
 }
 else {
     Report "PASS" "Node" @("node resolves on PATH.")
+}
+
+# --- agy engine. Whether this machine can serve a persona on Google's agy,
+# --- whose adapter renders the kit's rules into the persona's working folder
+# --- at each launch. The agy command is the file KIT_DOCTOR_AGY names where
+# --- that variable is set, and otherwise agy as the adapter finds it: on an
+# --- absolute PATH entry, a drive or UNC folder, under each PATHEXT extension
+# --- that is .com, .exe, .bat or .cmd, in PATHEXT's order, never in the
+# --- current folder. A KIT_DOCTOR_AGY value reads as no agy, with no PATH
+# --- search after it, unless it is a drive-letter path to a file whose name
+# --- ends in .com, .exe, .bat or .cmd, in upper or lower case. So no UNC path
+# --- is taken, and a mapped drive is the operator's own. A value ending in a
+# --- dot or a space, which Windows strips, never ends in one of those four, so
+# --- the kind the step reads is the kind Windows runs. No agy reads INFO,
+# --- since the machine then serves Claude Code alone, and nothing more runs.
+# --- Where agy is found, agy --version runs in an environment built new as the
+# --- adapter builds agy's: the system names agy needs with the doctor's own
+# --- value, PATH less any entry that is not an absolute folder, HOME,
+# --- USERPROFILE and APPDATA set to agy-home, a folder of agy's own under the
+# --- step's temp folder, AGY_CLI_DISABLE_AUTO_UPDATE=1 so agy never updates
+# --- itself here, and NoDefaultCurrentDirectoryInExePath=1, and nothing else.
+# --- So no token of the doctor's environment reaches agy. LOCALAPPDATA keeps
+# --- the doctor's own value, as the adapter's list keeps it. A version other
+# --- than $agyMeasuredVersion, or none, reads WARN: the part Hook Facts on
+# --- Windows of docs/engine-portability.md measured the kit's guards on that
+# --- version, and its part Beliefs About agy sends them back to be measured on
+# --- any other. The kit renderer then runs whatever the version reads, under a
+# --- node found the same way as a .com or .exe, in the doctor's own
+# --- environment with NoDefaultCurrentDirectoryInExePath=1, with this payload
+# --- as its kit root, --no-notices so it starts no script, and the temp folder
+# --- as its --workdir and the parent of its --out. A renderer that exits other
+# --- than 0 or runs past $agyRenderBoundMs, or a payload that holds no
+# --- renderer, reads FAIL in place of a WARN, since an agy persona launched
+# --- from this payload would not start, with the renderer's own sentence: the
+# --- last stderr line opening "agy-render: ", else the first shaped as a node
+# --- error, else the last that is not node's version line. A temp folder that
+# --- cannot be made, no node, a renderer that cannot start, or one that exits
+# --- 0 and leaves no readable stamp also reads FAIL, as a fault of the
+# --- doctor's own run, since the adapter reads the renderer's exit code alone.
+# --- Otherwise the line reads PASS and names the rule files, skill folders and
+# --- charter files the renderer's stamp lists. A .bat or .cmd agy starts
+# --- through cmd.exe with each part in double quotes, and every other child
+# --- starts with no shell. A batch agy whose path holds a character cmd.exe
+# --- reads as more than text is refused, and reads FAIL, since the refusal
+# --- copies the adapter's own rule and the adapter refuses to start the same
+# --- file. A non-batch agy that cannot start reads WARN, the level of a
+# --- version the step could not read, since the start that failed is the
+# --- doctor's own and no rule of the adapter's says its spawn fails the same
+# --- way. A child past its bound has its process tree ended. This step asks no
+# --- consent and takes no -Fix act. It removes its temp folder afterwards. A
+# --- temp folder it cannot remove is named, and a line that would read PASS
+# --- reads WARN, since the step has then left files on the machine.
+$agyMeasuredVersion = "1.5.22"
+$agyRenderBoundMs = 60000
+$agyVersionBoundMs = 10000
+# The most of a child's stdout kept, and the most of the end of its stderr.
+$agyOutputMaxChars = 65536
+# An absolute PATH entry, as the adapter reads one: a drive or UNC path; a
+# rooted path with no drive is relative to one.
+$agyAbsolutePattern = '^([A-Za-z]:[\\/]|[\\/]{2}[^\\/])'
+# A KIT_DOCTOR_AGY value: a drive-letter path alone, so no UNC path is taken;
+# a mapped drive is the operator's own.
+$agyNamedPattern = '^[A-Za-z]:[\\/]'
+# The end of a KIT_DOCTOR_AGY value: one of the kinds the adapter finds agy
+# under, matched case-insensitively (-match) at the very end of the text. A
+# value ending in a dot or a space, which Windows strips before it runs the
+# file, cannot match, so the kind the step reads is the kind Windows runs.
+$agyNamedKindPattern = '\.(com|exe|bat|cmd)\z'
+# The names agy's environment takes from the doctor's own, where set: the
+# adapter's ENVIRONMENT list less the names it sets itself. The list is a
+# copy of ENVIRONMENT in plugins/personas/engine/adapters/agy.ts, and no
+# parity check ties the two.
+$agyStandInNames = @("SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "PATH", "TEMP", "TMP",
+    "USERNAME", "USERDOMAIN", "COMPUTERNAME", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)",
+    "CommonProgramFiles", "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE")
+
+# One argument quoted for a Windows command line as a program's own argument
+# reader splits it: in double quotes, each run of backslashes before a quote
+# or the closing quote doubled, and each quote escaped.
+function ConvertTo-AgyEngineArgument {
+    param([string]$Value)
+    $quoted = New-Object System.Text.StringBuilder
+    [void]$quoted.Append([char]34)
+    $slashes = 0
+    foreach ($c in $Value.ToCharArray()) {
+        if ($c -eq [char]92) { $slashes++; continue }
+        if ($c -eq [char]34) { [void]$quoted.Append([char]92, 2 * $slashes + 1) }
+        elseif ($slashes -gt 0) { [void]$quoted.Append([char]92, $slashes) }
+        $slashes = 0
+        [void]$quoted.Append($c)
+    }
+    [void]$quoted.Append([char]92, 2 * $slashes)
+    [void]$quoted.Append([char]34)
+    return $quoted.ToString()
+}
+
+# The file $Name on an absolute entry of this process's PATH, or $null. Each
+# entry in turn is tried under each PATHEXT extension that is one of $Kinds,
+# in PATHEXT's order, and the first file that exists is returned. A bare name
+# is never handed to the system, which would look in the current folder first.
+function Find-AgyEngineProgram {
+    param([string]$Name, [string[]]$Kinds)
+    $pathext = if ([string]::IsNullOrWhiteSpace($env:PATHEXT)) { ".COM;.EXE;.BAT;.CMD" } else { $env:PATHEXT }
+    foreach ($raw in ([string]$env:Path).Split(";")) {
+        $entry = $raw.Trim()
+        if ($entry.Length -ge 2 -and $entry.StartsWith('"') -and $entry.EndsWith('"')) { $entry = $entry.Substring(1, $entry.Length - 2) }
+        if ($entry -notmatch $agyAbsolutePattern) { continue }
+        foreach ($kind in $pathext.Split(";")) {
+            $kind = $kind.Trim().ToLowerInvariant()
+            if ($Kinds -notcontains $kind) { continue }
+            try { $candidate = [System.IO.Path]::Combine($entry, $Name + $kind) } catch { continue }
+            if ([System.IO.File]::Exists($candidate)) { return $candidate }
+        }
+    }
+    return $null
+}
+
+# agy's environment, as the adapter builds it: each of $agyStandInNames with
+# this process's value where set, PATH less every entry that is not an
+# absolute folder, HOME, USERPROFILE and APPDATA set to $AgyHome, and
+# AGY_CLI_DISABLE_AUTO_UPDATE and NoDefaultCurrentDirectoryInExePath each 1.
+function Get-AgyEngineEnvironment {
+    param([string]$AgyHome)
+    $made = @{}
+    foreach ($name in $agyStandInNames) {
+        $value = [System.Environment]::GetEnvironmentVariable($name)
+        if ($null -eq $value) { continue }
+        if ($name -eq "PATH") {
+            $value = (@($value.Split(";") | Where-Object {
+                $entry = $_.Trim()
+                if ($entry.Length -ge 2 -and $entry.StartsWith('"') -and $entry.EndsWith('"')) { $entry = $entry.Substring(1, $entry.Length - 2) }
+                $entry -ne "" -and $entry -match $agyAbsolutePattern
+            })) -join ";"
+        }
+        $made[$name] = $value
+    }
+    foreach ($name in @("HOME", "USERPROFILE", "APPDATA")) { $made[$name] = $AgyHome }
+    $made["AGY_CLI_DISABLE_AUTO_UPDATE"] = "1"
+    $made["NoDefaultCurrentDirectoryInExePath"] = "1"
+    return $made
+}
+
+# Runs $File with $Arguments in $WorkDir and returns its exit code, up to
+# $agyOutputMaxChars of its stdout, the last $agyOutputMaxChars of its stderr,
+# whether it ran past $BoundMs, why it could not start, and whether it was
+# refused as a batch file before any start. The child's environment is this
+# process's with $Environment set over it, or with -Only, $Environment
+# alone: ProcessStartInfo hands the child exactly the names it holds, and
+# adds none back.
+function Invoke-AgyEngineChild {
+    param([string]$File, [string[]]$Arguments, [string]$WorkDir, [hashtable]$Environment, [int]$BoundMs, [switch]$Only)
+    $ran = @{ Code = $null; Out = ""; Err = ""; TimedOut = $false; Error = $null; Refused = $false }
+    $info = New-Object System.Diagnostics.ProcessStartInfo
+    $kind = [System.IO.Path]::GetExtension($File).ToLowerInvariant()
+    if ($kind -eq ".bat" -or $kind -eq ".cmd") {
+        # The refusal pattern is a copy of CMD_UNSAFE in
+        # plugins/personas/engine/adapters/agy.ts, and no parity check ties
+        # the two.
+        foreach ($part in @($File) + @($Arguments)) {
+            if ($part -match '["%!^\x00-\x1F\x7F]' -or $part.EndsWith("\")) {
+                $ran.Error = "it is a batch file, and a path or argument handed to it holds a character cmd.exe reads as more than text"
+                $ran.Refused = $true
+                return $ran
+            }
+        }
+        if ([string]::IsNullOrEmpty($env:SystemRoot)) {
+            $ran.Error = "it is a batch file, and SystemRoot is not set to find cmd.exe"
+            $ran.Refused = $true
+            return $ran
+        }
+        $info.FileName = [System.IO.Path]::Combine($env:SystemRoot, "System32\cmd.exe")
+        $line = (@($File) + @($Arguments) | ForEach-Object { '"' + $_ + '"' }) -join " "
+        $info.Arguments = '/d /v:off /s /c "' + $line + '"'
+    }
+    else {
+        $info.FileName = $File
+        $info.Arguments = (@($Arguments) | ForEach-Object { ConvertTo-AgyEngineArgument $_ }) -join " "
+    }
+    $info.WorkingDirectory = $WorkDir
+    $info.UseShellExecute = $false
+    $info.CreateNoWindow = $true
+    $info.RedirectStandardInput = $true
+    $info.RedirectStandardOutput = $true
+    $info.RedirectStandardError = $true
+    if ($Only) { $info.EnvironmentVariables.Clear() }
+    foreach ($name in $Environment.Keys) { $info.EnvironmentVariables[$name] = $Environment[$name] }
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $info
+    try { [void]$proc.Start() }
+    catch {
+        $ran.Error = $_.Exception.Message
+        $proc.Dispose()
+        return $ran
+    }
+    try {
+        $proc.StandardInput.Close()
+        $outRead = $proc.StandardOutput.ReadToEndAsync()
+        $errRead = $proc.StandardError.ReadToEndAsync()
+        if ($proc.WaitForExit($BoundMs)) { $ran.Code = $proc.ExitCode }
+        else {
+            $ran.TimedOut = $true
+            $ended = $false
+            if (-not [string]::IsNullOrEmpty($env:SystemRoot)) {
+                $killer = [System.IO.Path]::Combine($env:SystemRoot, "System32\taskkill.exe")
+                if ([System.IO.File]::Exists($killer)) {
+                    & $killer /PID $proc.Id /T /F 2>&1 | Out-Null
+                    $ended = $LASTEXITCODE -eq 0
+                }
+            }
+            if (-not $ended) { try { $proc.Kill() } catch { } }
+            [void]$proc.WaitForExit(10000)
+        }
+        # A process the child started that holds its pipes open past its exit
+        # is not waited on past these few seconds.
+        if ($outRead.Wait(5000)) {
+            $ran.Out = [string]$outRead.Result
+            if ($ran.Out.Length -gt $agyOutputMaxChars) { $ran.Out = $ran.Out.Substring(0, $agyOutputMaxChars) }
+        }
+        if ($errRead.Wait(5000)) {
+            $ran.Err = [string]$errRead.Result
+            if ($ran.Err.Length -gt $agyOutputMaxChars) { $ran.Err = $ran.Err.Substring($ran.Err.Length - $agyOutputMaxChars) }
+        }
+    }
+    finally { $proc.Dispose() }
+    return $ran
+}
+
+# The renderer's own sentence from its stderr, as the step's comment above
+# says, with each control or format character and each line or paragraph
+# separator made a space; $null where no line is left. It reads stderr as
+# faultLine in plugins/personas/engine/adapters/agy-kit.ts does: prefixes
+# compared ordinally, and the node error shape matched case-sensitively
+# (-cmatch) with ASCII word characters, as that file's regex reads them.
+function Get-AgyRenderFaultLine {
+    param([string]$Err)
+    $lines = @(([string]$Err -split '\r?\n|\r') | ForEach-Object { ($_ -replace '[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]', ' ').Trim() } | Where-Object { $_ -ne "" })
+    $line = @($lines | Where-Object { $_.StartsWith("agy-render: ", [System.StringComparison]::Ordinal) }) | Select-Object -Last 1
+    if ($null -eq $line) { $line = @($lines | Where-Object { $_ -cmatch '^[A-Za-z0-9_]*Error(?![A-Za-z0-9_])' }) | Select-Object -First 1 }
+    if ($null -eq $line) { $line = @($lines | Where-Object { -not $_.StartsWith("Node.js v", [System.StringComparison]::Ordinal) }) | Select-Object -Last 1 }
+    return $line
+}
+
+$agyCommand = $null
+if ($null -ne $env:KIT_DOCTOR_AGY) {
+    $agyNamed = [string]$env:KIT_DOCTOR_AGY
+    if ($agyNamed -match $agyNamedPattern -and $agyNamed -match $agyNamedKindPattern -and [System.IO.File]::Exists($agyNamed)) { $agyCommand = $agyNamed }
+}
+else { $agyCommand = Find-AgyEngineProgram -Name "agy" -Kinds @(".com", ".exe", ".bat", ".cmd") }
+
+if ($null -eq $agyCommand) {
+    $agyWhere = if ($null -ne $env:KIT_DOCTOR_AGY) { "KIT_DOCTOR_AGY names no agy file" } else { "No agy is on an absolute PATH entry" }
+    Report "INFO" "agy engine" @("$agyWhere, so this machine serves Claude Code alone, which is no fault.")
+}
+else {
+    $agyShown = Get-SanitizedLine $agyCommand 200
+    $agyDetail = @()
+    $agyWarn = $false
+    $agyFault = $null
+    # Whether the fault is the renderer's own on this payload, which the
+    # adapter meets at the same launch.
+    $agyFaultStopsLaunch = $false
+    $agyRefused = $false
+    $agyWrote = $null
+    $agyLeft = $null
+    $agyTemp =[System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), "kit-doctor-agy-" + [guid]::NewGuid().ToString("N"))
+    $agyHome = [System.IO.Path]::Combine($agyTemp, "agy-home")
+    try {
+        try { [void][System.IO.Directory]::CreateDirectory($agyHome) }
+        catch { $agyFault = "the temp folder $(Get-SanitizedLine $agyTemp 200) could not be made, so neither agy --version nor the kit renderer ran: $(Get-SanitizedLine $_.Exception.Message 200)" }
+        if ($null -eq $agyFault) {
+            $agyVersionRun = Invoke-AgyEngineChild -File $agyCommand -Arguments @("--version") -WorkDir $agyTemp -Environment (Get-AgyEngineEnvironment -AgyHome $agyHome) -Only -BoundMs $agyVersionBoundMs
+            # A version standing alone, so 1.5.22-preview.1 is not read as
+            # 1.5.22; a period after it that no digit follows ends a sentence.
+            $agyVersionShape = '(?<![\d.])\d+\.\d+\.\d+(?![\w-]|\.\d)'
+            $agyVersion = $null
+            if ($agyVersionRun.Out -match $agyVersionShape) { $agyVersion = $Matches[0] }
+            elseif ($agyVersionRun.Err -match $agyVersionShape) { $agyVersion = $Matches[0] }
+            $agyMeasured = "the part Hook Facts on Windows of docs/engine-portability.md measured the kit's guards on agy $agyMeasuredVersion, and its part Beliefs About agy sends them back to be measured on any other version."
+            if ($agyVersionRun.Refused) {
+                $agyRefused = $true
+                $agyDetail += "agy at $agyShown was refused before it started: $(Get-SanitizedLine $agyVersionRun.Error 200). The agy adapter refuses to start the same file, so an agy persona would not launch with it."
+            }
+            elseif ($null -eq $agyVersion) {
+                $agyWarn = $true
+                $agyWhy = "printed no release version"
+                if ($agyVersionRun.TimedOut) { $agyWhy = "ran past its bound of $agyVersionBoundMs ms" }
+                elseif ($null -ne $agyVersionRun.Error) { $agyWhy = "could not start: $(Get-SanitizedLine $agyVersionRun.Error 200)" }
+                $agyDetail += "agy --version at $agyShown $agyWhy, so this machine's agy version is unknown, and $agyMeasured"
+            }
+            elseif ($agyVersion -ne $agyMeasuredVersion) {
+                $agyWarn = $true
+                $agyDetail += "agy at $agyShown is version $agyVersion, and $agyMeasured"
+            }
+            else { $agyDetail += "agy at $agyShown is version $agyVersion, the version the kit's guards were measured on." }
+
+            $agyNode = Find-AgyEngineProgram -Name "node" -Kinds @(".com", ".exe")
+            $agyRenderer = [System.IO.Path]::Combine($pluginRoot, "scripts\agy-render.js")
+            $agyOut = [System.IO.Path]::Combine($agyTemp, ".agents")
+            if ($null -eq $agyNode) { $agyFault = "no node is on an absolute PATH entry, so the kit renderer cannot run" }
+            elseif (-not [System.IO.File]::Exists($agyRenderer)) { $agyFaultStopsLaunch = $true; $agyFault = "this payload holds no kit renderer at $(Get-SanitizedLine $agyRenderer 200)" }
+            else {
+                $agyRender = Invoke-AgyEngineChild -File $agyNode -Arguments @($agyRenderer, "--kit-root", $pluginRoot, "--out", $agyOut, "--workdir", $agyTemp, "--no-notices") -WorkDir $agyTemp -Environment @{ NoDefaultCurrentDirectoryInExePath = "1" } -BoundMs $agyRenderBoundMs
+                $agyRenderLine = Get-AgyRenderFaultLine $agyRender.Err
+                $agyRenderTail = if ($null -ne $agyRenderLine) { ": " + (Get-SanitizedLine $agyRenderLine 400) } else { "" }
+                if ($agyRender.TimedOut) { $agyFaultStopsLaunch = $true; $agyFault = "the kit renderer ran past its bound of $agyRenderBoundMs ms and was ended$agyRenderTail" }
+                elseif ($null -ne $agyRender.Error) { $agyFault = "the kit renderer could not be started: $(Get-SanitizedLine $agyRender.Error 200)" }
+                elseif ($agyRender.Code -ne 0) { $agyFaultStopsLaunch = $true; $agyFault = "the kit renderer exited $($agyRender.Code)$agyRenderTail" }
+                else {
+                    $agyFiles = $null
+                    try {
+                        $agyStamp = [System.IO.File]::ReadAllText([System.IO.Path]::Combine($agyOut, "kit-render.json")) | ConvertFrom-Json
+                        if ($null -ne $agyStamp.files) { $agyFiles = @($agyStamp.files | ForEach-Object { [string]$_ }) }
+                    }
+                    catch { $agyFiles = $null }
+                    if ($null -eq $agyFiles) { $agyFault = "the kit renderer exited 0 and left no readable stamp naming its files" }
+                    else {
+                        $agyRules = @($agyFiles | Where-Object { $_ -match '^rules/[^/]+$' }).Count
+                        $agySkills = @($agyFiles | Where-Object { $_ -match '^skills/[^/]+/' } | ForEach-Object { $_.Split("/")[1] } | Sort-Object -Unique).Count
+                        $agyCharters = @($agyFiles | Where-Object { $_ -match '^agents/[^/]+$' }).Count
+                        # Added to the detail once the temp folder's removal
+                        # is known, which decides how the sentence ends.
+                        $agyWrote = "The kit renderer wrote $agyRules rule files, $agySkills skill folders and $agyCharters charter files from this payload into a temp folder"
+                    }
+                }
+            }
+        }
+    }
+    finally {
+        if ([System.IO.Directory]::Exists($agyTemp)) {
+            try { Remove-Item -LiteralPath $agyTemp -Recurse -Force -ErrorAction Stop }
+            catch { $agyLeft = "The temp folder $(Get-SanitizedLine $agyTemp 200) could not be removed: $(Get-SanitizedLine $_.Exception.Message 200)" }
+        }
+    }
+    if ($null -ne $agyWrote) {
+        $agyDetail += if ($null -eq $agyLeft) { "$agyWrote, removed afterwards." } else { "$agyWrote." }
+        if (-not $agyRefused) { $agyDetail += "An agy persona takes the new kit at its next launch, and this line on the new payload is the check that it can." }
+    }
+    if ($null -ne $agyLeft) { $agyDetail += $agyLeft }
+    if ($agyRefused -or $null -ne $agyFault) {
+        if ($agyFaultStopsLaunch) { $agyDetail += "On this payload $agyFault, so an agy persona launched from this payload would not start: its adapter runs the same renderer." }
+        elseif ($null -ne $agyFault) { $agyDetail += "The doctor's own check could not finish: $agyFault." }
+        $agyDetail += (Get-PayloadClause)
+        Report "FAIL" "agy engine" $agyDetail
+    }
+    elseif ($agyWarn -or $null -ne $agyLeft) {
+        $agyDetail += (Get-PayloadClause)
+        Report "WARN" "agy engine" $agyDetail
+    }
+    else { Report "PASS" "agy engine" $agyDetail }
 }
 
 # --- Persona plugin. The per-call guards (docs writes, read-only seats, the
