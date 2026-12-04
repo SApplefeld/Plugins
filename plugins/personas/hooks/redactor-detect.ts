@@ -266,7 +266,7 @@ function remember(value: string, held = false): void {
   const echoes = echoable(value)
   if (echoes && !held && !echo.has(value)) {
     echo.add(value)
-    echoIndex = null
+    addToEchoIndex(echoIndex, value)
   }
   if (local && (echoes || localWorthy(value))) local.add(value)
 }
@@ -284,7 +284,7 @@ function rememberWhole(whole: string, core: string): void {
   const held = gained !== null && byValue.has(whole) && !gained.has(whole)
   if (echoes && !held && !echo.has(core) && !echo.has(whole)) {
     echo.add(whole)
-    echoIndex = null
+    addToEchoIndex(echoIndex, whole)
   }
   if (local && (echoes || localWorthy(whole)) && !local.has(core)) local.add(whole)
 }
@@ -308,7 +308,7 @@ export function keepSecret(value: string): string {
   const tag = mint('SECRET', value)
   if (value.length >= PREFIX && !echo.has(value)) {
     echo.add(value)
-    echoIndex = null
+    addToEchoIndex(echoIndex, value)
   }
   return tag
 }
@@ -350,7 +350,6 @@ export function escapeLiteralTags(text: string): string {
 // URL) is hidden again wherever it turns up, even bare, where no detector
 // would fire on it: a tool that echoes a restored key must not print it.
 const echo = new Set<string>()
-let echoIndex: EchoIndex | null = null
 // The values keepSecret was handed, each a real secret on the caller's word.
 // The passes that hide a known value again read this set before they spare
 // one: a seeded value is hidden whatever it opens, and a value both seeded
@@ -530,22 +529,34 @@ function prefixHash(text: string, at: number): number {
 }
 
 function buildEchoIndex(values: Iterable<string>): EchoIndex {
-  const byPrefix = new Map<string, ByLength>()
-  for (const v of values) {
-    const p = v.slice(0, PREFIX)
-    let entry = byPrefix.get(p)
-    if (!entry) byPrefix.set(p, (entry = { lengths: [], values: new Set() }))
-    if (!entry.lengths.includes(v.length)) entry.lengths.push(v.length)
-    entry.values.add(v)
-  }
-  for (const entry of byPrefix.values()) entry.lengths.sort((a, b) => b - a)
-  const hashes = new Set<number>()
-  for (const p of byPrefix.keys()) hashes.add(prefixHash(p, 0))
   // 31 to the power PREFIX - 1, to take the oldest character out of the hash.
   let top = 1
   for (let i = 0; i < PREFIX - 1; i++) top = Math.imul(top, 31) >>> 0
-  return { hashes, byPrefix, top }
+  const index: EchoIndex = { hashes: new Set(), byPrefix: new Map(), top }
+  for (const v of values) addToEchoIndex(index, v)
+  return index
 }
+
+// Adds one value to an index, its length kept in longest-first order, so a
+// value that joins the session-wide search costs the same however many the
+// search already holds.
+function addToEchoIndex(index: EchoIndex, value: string): void {
+  const p = value.slice(0, PREFIX)
+  let entry = index.byPrefix.get(p)
+  if (!entry) {
+    index.byPrefix.set(p, (entry = { lengths: [], values: new Set() }))
+    index.hashes.add(prefixHash(p, 0))
+  }
+  entry.values.add(value)
+  const { lengths } = entry
+  if (lengths.includes(value.length)) return
+  let at = 0
+  while (at < lengths.length && lengths[at] > value.length) at++
+  lengths.splice(at, 0, value.length)
+}
+
+// The index of the session-wide search, which only grows, as `echo` does.
+const echoIndex = buildEchoIndex([])
 
 // Hides every value of the session-wide search found in the text, each
 // alone, before every detector, so each detector reads the text with no
@@ -557,7 +568,7 @@ function buildEchoIndex(values: Iterable<string>): EchoIndex {
 // scrubSecrets states, and hides what either reading hides.
 function rehideKnown(text: string): string {
   if (echo.size === 0 || text.length < PREFIX) return text
-  return rehideWith(clocked(text), (echoIndex ??= buildEchoIndex(echo)))
+  return rehideWith(clocked(text), echoIndex)
 }
 
 // The values minted in one scan, hidden at their other spots in it, each
