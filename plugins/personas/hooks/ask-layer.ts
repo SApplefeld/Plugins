@@ -26,6 +26,7 @@ import type { PluginHost } from "./host";
 import { journalValuesOf, shadowMsOf, type HookBudget, type LiveAskResult } from "./jev-live";
 import { askKey, readAskRecord, writeAskRecord } from "./operator";
 import { PLAN_HEALTH_SITE } from "./plan-route";
+import type { BodyWriteHost } from "./record-bodies";
 import { PLAN_HEALTH_SET_IDS, PLAN_HEALTH_STATE_CLOSING, PLAN_HEALTH_STATE_RECENT, resolverOf, SHIPPED_QUESTIONS } from "./question-catalog";
 import type { SessionState } from "./session-state";
 import { ASK_MARKER_LINE_BREAK, ASK_TURN_MAX, newAskId, openAskBy, shouldSuppressReask, type WorkerAskRefusal } from "./worker-ask";
@@ -36,15 +37,17 @@ export type AskSession = Pick<SessionState, "persona" | "mySessionId" | "state">
 
 // What hooks/index.ts hands the ask layer: the session, the journal's two
 // call-line and write-failure notes and the wait rule's decision writer, which
-// the journal-only functions read, and the commons store, the persist, the
-// re-raise turn's submit and the toast over `$`, which the ledger's
-// functions, tickOpenAsk and openWorkerAsk read as well.
+// the journal-only functions read, and the commons store, the host an ask's
+// question is written to its body file through, the persist, the re-raise
+// turn's submit and the toast over `$`, which the ledger's functions,
+// tickOpenAsk and openWorkerAsk read as well.
 export interface AskLayerDeps {
   session: AskSession;
   noteJevCallLine: (write: JournalWrite, result: { latencyMs: number | null }) => void;
   noteJournalWrite: (write: JournalWrite, site: string) => void;
   pushHoldDecision: (action: string, detail: string) => void;
   store: CommonsStore;
+  host: BodyWriteHost;
   persist: () => Promise<boolean>;
   submitStillWaitingReraise: (expectedTurns: ExpectedTurn[], due: readonly AskEntry[]) => Promise<void>;
   toast: (text: string) => void;
@@ -458,7 +461,7 @@ export async function openLedgerAsk(
   }, now);
   if (typeof result === "string") return result;
   try {
-    await writeAskRecord(deps.store, persona, id, nodeId, question, ownerSessionId);
+    await writeAskRecord(deps.store, persona, id, nodeId, question, ownerSessionId, { host: deps.host });
   } catch (err) {
     state.asks = state.asks.filter((entry) => entry !== result);
     throw err;

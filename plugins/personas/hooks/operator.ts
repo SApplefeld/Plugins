@@ -11,6 +11,9 @@
 // - reply:<persona>:<msgId> = { at, text }
 // - ask:<persona>:<askId> = { at, nodeId, question, status }
 // - seq:<persona>:<writerSessionId> = { seq, at }, the writer's sequence floor
+// Once the store has turned over, a writer given a host leaves `text`,
+// `question` and `brief` off the record and names each one's body file
+// under `bodies` (hooks/record-bodies.ts).
 //
 // Writer: the reader session writes inbox records and its own floor key. The
 // owner advances status. The reader's agentic_inbox re-sets its own resolved
@@ -31,7 +34,8 @@ export interface InboxRecord {
   key: string; // full store key (for sweep)
   from: string; // writer sessionId
   at: number; // ms timestamp
-  text: string;
+  text?: string; // absent where bodies.text names the body file holding it (hooks/record-bodies.ts)
+  bodies?: RecordBodies;
   kind: InboxKind;
   answers?: string; // askId if kind === "answer"
   urgent?: boolean; // plan item 8.3: delivered inside the owner's running turn, not at the next quiet tick
@@ -47,11 +51,14 @@ export interface InboxRecord {
   noteSentAs?: string; // set by the owner's agentic_resolve on the record it resolved: the id of the record that carried its note to the sender's persona
   resolutionOf?: string; // set by agentic_resolve on the record it pushes: the id of the resolved record whose note it carries
   readAt?: number; // set by the sender's own agentic_inbox on a resolved or skipped record it returned; lets enforceChannelWindow roll the record
+  bodyFailedAt?: number; // set by the owner's drain at the first host failure to read this pending record's body file, and never moved by a later one; the drain skips the record once this is older than the open keep time
+  skippedAt?: number; // set by the owner's drain when it skips this record because its body failed to read for longer than the open keep time, and by no other skip; the sweep ages the record from it
 }
 
 export interface ReplyRecord {
   at: number;
-  text: string;
+  text?: string; // absent where bodies.text names the body file holding it
+  bodies?: RecordBodies;
 }
 
 // The record's status is the ledger entry's, mirrored.
@@ -62,13 +69,23 @@ export interface AskRecord {
   ownerSessionId: string;
   at: number;
   nodeId: string;
-  question: string;
+  question?: string; // absent where bodies.question names the body file holding it
   status: AskStatus;
   reraisedAt?: number; // plan item 5 (D5b, bullet 3): set the one time this ask
                         // was re-raised into the thread past the bounded window.
   brief?: string; // the decision brief the ledger entry carries, mirrored onto the
                   // shared record for a reader to draw; see updateAskRecordBrief.
+                  // Absent where bodies.brief names the body file holding it.
+  bodies?: RecordBodies;
 }
+
+// A stored record with its moved fields put back by putBackText in
+// hooks/record-bodies.ts: each moved field read from the record or from its
+// body file, and no bodies map. The functions that deliver, print or log a
+// record's text take these.
+export type InboxRecordWithText = Omit<InboxRecord, "text" | "bodies"> & { text: string };
+export type ReplyRecordWithText = Omit<ReplyRecord, "text" | "bodies"> & { text: string };
+export type AskRecordWithText = Omit<AskRecord, "question" | "bodies"> & { question: string };
 
 // --- Constants ---
 
@@ -96,6 +113,7 @@ import type { CommonsStore, CommonsMeta, UnionedClaim } from "./commons";
 import { claimResource, releaseResource, readAllClaims, readAllEntries, commonsWinner } from "./commons";
 import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, headItems } from "./agent-state";
 import type { AskEntryStatus } from "./agent-state";
+import { handOverBodyFiles, isBodyId, loggedRecordOf, recordForStore, type BodyHost, type BodyWriteHost, type RecordBodies, type RecordKind, type RemoveBodyFiles, type StoredOf } from "./record-bodies";
 
 // --- Key helpers ---
 
@@ -168,6 +186,30 @@ export function personaNameProblem(name: unknown): string | null {
 // --- D1: Records ---
 
 /**
+ * The last, optional argument of the record writers: the host a moved field
+ * is written to its body file through (recordForStore in
+ * hooks/record-bodies.ts). A call without it keeps every field inline.
+ */
+export interface RecordBodyWriteOption {
+  host: BodyWriteHost;
+}
+
+// The record a writer hands the store: through recordForStore where the
+// caller passed a host, else as built. A host its caller's deps left
+// undefined keeps the record as built, as no option does.
+function recordToStore<K extends RecordKind>(
+  write: RecordBodyWriteOption | undefined,
+  store: CommonsStore,
+  persona: string,
+  record: StoredOf[K],
+  kind: K,
+): Promise<StoredOf[K]> {
+  return write === undefined || write.host === undefined
+    ? Promise.resolve(record)
+    : recordForStore(write.host, store, persona, record, kind);
+}
+
+/**
  * Write an inbox record. The reader session is the writer.
  * Returns the record id.
  *
@@ -177,6 +219,8 @@ export function personaNameProblem(name: unknown): string | null {
  * been swept. A floor write that throws refuses the send with nothing
  * written, and a record write that throws leaves the floor raised over a
  * number no record holds, which is a gap in the numbering and nothing else.
+ * The text goes to its body file after the floor write and before the
+ * record write, so a refused send leaves no body file either.
  */
 export async function writeInboxRecord(
   store: CommonsStore,
@@ -190,6 +234,7 @@ export async function writeInboxRecord(
   answersRecord?: string,
   resolutionOf?: string,
   quiet?: boolean,
+  bodies?: RecordBodyWriteOption,
 ): Promise<string> {
   const id = `${persona}-${writerSessionId}-${seq}`;
   const key = inboxKey(persona, writerSessionId, seq);
@@ -211,7 +256,7 @@ export async function writeInboxRecord(
     const floor: SeqFloor = { seq, at: record.at };
     await store.set(seqKey(persona, writerSessionId), floor);
   }
-  await store.set(key, record);
+  await store.set(key, await recordToStore(bodies, store, persona, record, "inbox"));
   return id;
 }
 
@@ -279,10 +324,11 @@ export async function writeReplyRecord(
   persona: string,
   msgId: string,
   text: string,
+  bodies?: RecordBodyWriteOption,
 ): Promise<void> {
   const record: ReplyRecord = { at: Date.now(), text };
   const key = replyKey(persona, msgId);
-  await store.set(key, record);
+  await store.set(key, await recordToStore(bodies, store, persona, record, "reply"));
 }
 
 /**
@@ -308,6 +354,7 @@ export async function writeAskRecord(
   nodeId: string,
   question: string,
   ownerSessionId: string,
+  bodies?: RecordBodyWriteOption,
 ): Promise<void> {
   const record: AskRecord = {
     id: askId,
@@ -318,25 +365,55 @@ export async function writeAskRecord(
     status: "open",
   };
   const key = askKey(persona, askId);
-  await store.set(key, record);
+  await store.set(key, await recordToStore(bodies, store, persona, record, "ask"));
 }
 
 /**
  * Write a decision brief onto an ask record. The owner session is the writer.
  * Only an open record takes it: a record that is missing, does not parse or
  * is closed is left as it stands. Returns whether the brief was written.
+ *
+ * The new brief goes through recordForStore, so where it moves it takes a
+ * new id and a new body file, and the store write then names that id; the
+ * file an earlier brief left is not touched. Where it stays inline, `bodies`
+ * loses `brief`, so no reader meets an id for an older brief. The question
+ * and every other `bodies` key are kept as read.
+ *
+ * The brief's stored form, its body file included, is settled before the
+ * record is read, so the read and the write stand one store round trip
+ * apart: a close another path writes inside that window is written back to
+ * open, and the body write would widen it. A record found missing or not
+ * open leaves the new body file to the removal of files older than 30 days.
+ * Because the form is settled first, a refused update still runs the
+ * turnover test against the store and can still add to the fallback counts.
  */
 export async function updateAskRecordBrief(
   store: CommonsStore,
   persona: string,
   askId: string,
   brief: string,
+  bodies?: RecordBodyWriteOption,
 ): Promise<boolean> {
   const key = askKey(persona, askId);
+  // recordForStore reads only the kind's moved fields and `bodies`, so a
+  // record holding the brief alone settles its form.
+  const form = await recordToStore(bodies, store, persona, { brief } as AskRecord, "ask");
+  const movedId = typeof form.brief === "string" ? undefined : form.bodies?.brief;
   const record = parseStoreRecord<AskRecord>(await store.get(key));
   if (!record || record.status !== "open") return false;
-  record.brief = brief;
-  await store.set(key, record);
+  const next: AskRecord = { ...record };
+  const held = next.bodies;
+  if (movedId === undefined) {
+    next.brief = brief;
+    if (held !== null && typeof held === "object" && "brief" in held) {
+      const { brief: _older, ...others } = held;
+      next.bodies = others;
+    }
+  } else {
+    delete next.brief;
+    next.bodies = { ...(held !== null && typeof held === "object" ? held : {}), brief: movedId };
+  }
+  await store.set(key, next);
   return true;
 }
 
@@ -421,6 +498,47 @@ export async function listAskRecords(
 }
 
 /**
+ * The last, optional argument of `sweepExpiredRecords` and
+ * `enforceChannelWindow`: the host a channel log line's record is put back
+ * through. A call without it logs every record as stored. Its
+ * `removeBodyFiles`, where given, is handed the body file names of each
+ * record whose store delete succeeded, in lists of at most
+ * BODY_REMOVE_MAX_NAMES, after the deletes; a record logged with
+ * `bodyFault` gives none. Without it no body file is removed. Its failure
+ * changes neither what the call deletes nor what it returns.
+ */
+export interface RecordBodiesOption {
+  host: BodyHost;
+  removeBodyFiles?: RemoveBodyFiles;
+}
+
+// The records a channel log copy writes, in order: each record holding
+// `bodies` with its text put back and no `bodies`, or as stored with
+// `bodyFault` where its body cannot be read, through loggedRecordOf; any other
+// record as stored, so the line of a record kept inline does not change.
+// Without `bodies`, every record as stored. Beside each, the body file names
+// that leave with it once its delete succeeds, as loggedRecordOf in
+// hooks/record-bodies.ts gives them, and none without `bodies`.
+async function loggedRecordsOf(
+  bodies: RecordBodiesOption | undefined,
+  persona: string,
+  entries: readonly { kind: "inbox" | "reply" | "ask"; record: unknown }[],
+): Promise<{ shown: unknown; bodyFiles: string[] }[]> {
+  if (bodies === undefined) return entries.map((e) => ({ shown: e.record, bodyFiles: [] }));
+  return Promise.all(entries.map((e) => loggedRecordOf(bodies.host, persona, e.record, e.kind)));
+}
+
+// Hands the body file names of the first `deleted` logged records, the ones
+// whose store delete succeeded, to `bodies.removeBodyFiles`. Never throws.
+function removeDeletedBodies(
+  bodies: RecordBodiesOption | undefined,
+  logged: readonly { bodyFiles: string[] }[],
+  deleted: number,
+): Promise<void> {
+  return handOverBodyFiles(bodies?.removeBodyFiles, logged.slice(0, deleted).flatMap((l) => l.bodyFiles));
+}
+
+/**
  * A store delete that failed during `sweepExpiredRecords` after every expired
  * record was appended to the channel log: `removed` of `total` keys left the
  * store before the failure, and the rest are still in it. The keys are the
@@ -476,23 +594,30 @@ export function awaitsSenderRead(record: InboxRecord): boolean {
  * record.
  *
  * A `pending` record is never swept, whatever its age: a pending record whose
- * writer has no live claim leaves the queue through the drain's own route
- * (`skipped`), so one that is still pending is live work the owner has not
- * consumed yet. An inbox record's age is the latest of its write, delivery
- * and resolution times, so a record that waited pending past its keep time
- * and was then delivered is not swept on the next cadence. A reply is swept
- * together with its inbox record, expired when that record is, and on its
- * own `at` only when it is an orphan with no inbox record; the sender reads
- * replies by walking inbox records, so a reply outliving its record is
- * unreachable and a record outliving its reply reads as unanswered. Every
- * record the sweep removes (inbox, reply, ask) is appended
- * to the channel log first, one line per record in the shape `enforceChannelWindow`
- * writes with `sweptAt` in place of `rolledAt`, so a reader of the log can tell
- * the two routes apart. Append before delete, and never delete on a failed
- * append: the error propagates with every record still in the store, so the
- * caller records the refusal rather than a count. A delete that fails after
- * the append landed throws a `SweepDeleteError` instead, carrying how many
- * of the keys were removed before it.
+ * writer has no live claim, or whose body file has failed to read for one
+ * open keep time since its first failure, leaves the queue through the
+ * drain's own route (`skipped`), so one that is still pending is live work
+ * the owner has not consumed yet. An inbox record's age is the latest of its
+ * write, delivery, resolution and skip times, so a record that waited pending
+ * past its keep time and was then delivered is not swept on the next cadence,
+ * and a record the drain skipped for an unreadable body keeps its note for
+ * one open keep time after the skip while its sender has not read it.
+ * A reply is swept together with its inbox record, expired when that record
+ * is, and on its own `at` only when it is an orphan with no inbox record; the
+ * sender reads replies by walking inbox records, so a reply outliving its
+ * record is unreachable and a record outliving its reply reads as unanswered.
+ * Every record the sweep removes (inbox, reply, ask) is appended to the
+ * channel log first, one line per record in the shape `enforceChannelWindow`
+ * writes with `sweptAt` in place of `rolledAt`, so a reader of the log can
+ * tell the two routes apart. With `bodies`, a record holding body ids is
+ * logged with its text put back, as loggedRecordsOf states, and its body
+ * files go to `bodies.removeBodyFiles` once its delete succeeds, on the
+ * `SweepDeleteError` path too, as RecordBodiesOption states. Append before
+ * delete, and never delete on a failed append: the error propagates with
+ * every record still in the store, so the caller records the refusal rather
+ * than a count. A delete that fails after the append landed throws a
+ * `SweepDeleteError` instead, carrying how many of the keys were removed
+ * before it.
  *
  * A writer's floor key, `seq:<persona>:<writer>`, is deleted only when three
  * conditions all hold: the writer has no commons entry seen within `openTtlMs`
@@ -507,6 +632,7 @@ export async function sweepExpiredRecords(
   appendLines: (lines: string[]) => Promise<void>,
   ttlMs: number = CLOSED_RECORD_TTL_MS,
   openTtlMs: number = ttlMs,
+  bodies?: RecordBodiesOption,
 ): Promise<number> {
   const now = Date.now();
   const cutoff = now - ttlMs;
@@ -523,7 +649,7 @@ export async function sweepExpiredRecords(
   const expiredInboxIds = new Set<string>();
   for (const record of inboxRecords) {
     inboxIds.add(record.id);
-    const age = Math.max(record.at, record.deliveredAt ?? 0, record.resolvedAt ?? 0);
+    const age = Math.max(record.at, record.deliveredAt ?? 0, record.resolvedAt ?? 0, record.skippedAt ?? 0);
     const recordCutoff = record.status === "delivered" || record.status === "answered" || awaitsSenderRead(record) ? openCutoff : cutoff;
     if (age < recordCutoff && record.status !== "pending" && record.key) {
       expired.push({ key: record.key, kind: "inbox", record });
@@ -579,10 +705,14 @@ export async function sweepExpiredRecords(
       deadFloorKeys.push(key);
     }
   }
+  let logged: { shown: unknown; bodyFiles: string[] }[] = [];
   if (expired.length > 0) {
     const sweptAt = Date.now();
-    await appendLines(expired.map((e) => JSON.stringify({ persona, kind: e.kind, key: e.key, sweptAt, record: e.record })));
+    logged = await loggedRecordsOf(bodies, persona, expired);
+    await appendLines(expired.map((e, i) => JSON.stringify({ persona, kind: e.kind, key: e.key, sweptAt, record: logged[i].shown })));
   }
+  // The logged records' keys lead `doomed`, so the first `swept` of them,
+  // up to every logged record, are the records whose delete succeeded.
   const doomed = [...expired.map((e) => e.key), ...deadFloorKeys];
   try {
     for (const key of doomed) {
@@ -590,8 +720,10 @@ export async function sweepExpiredRecords(
       swept++;
     }
   } catch (err) {
+    await removeDeletedBodies(bodies, logged, swept);
     throw new SweepDeleteError(swept, doomed.length, err);
   }
+  await removeDeletedBodies(bodies, logged, swept);
 
   return swept;
 }
@@ -625,11 +757,11 @@ export async function sweepExpiredRecords(
  * record whose note is empty, only white space or not a string holds nothing
  * for its sender to read, whatever its `resolutionOf`, so it enters the
  * window on its age, as its reply does. The sweep ages a record by the
- * latest of `at`, `deliveredAt` and `resolvedAt`, so a kept note leaves the
+ * latest of `at`, `deliveredAt`, `resolvedAt` and `skippedAt`, so a kept note leaves the
  * store at the first sweep after the open keep time from its resolve, as an
  * open steer leaves at the first sweep after the open keep time from its
  * delivery, and a kept skipped record at the first sweep after the open keep
- * time from its write. The share of the store's 4 MiB ceiling these kept
+ * time from its write, or from its skip where the drain stamped `skippedAt`. The share of the store's 4 MiB ceiling these kept
  * records take is not measured. Every other reply, whether its record is
  * `skipped` with `readAt`, gone, or `resolved` and not an unread note,
  * enters the window on its own age, so it can roll on a different cadence
@@ -637,6 +769,10 @@ export async function sweepExpiredRecords(
  * A writer's floor key (`SEQ_PREFIX`) is never read or rolled here: it holds
  * the writer's highest sequence number, which must outlive the records it
  * numbered, and only `sweepExpiredRecords` deletes it.
+ * With `bodies`, a rolled record holding body ids is logged with its text
+ * put back, as loggedRecordsOf states, and its body files go to
+ * `bodies.removeBodyFiles` once its delete succeeds, as RecordBodiesOption
+ * states.
  * Returns the number of records rolled.
  */
 export async function enforceChannelWindow(
@@ -644,6 +780,7 @@ export async function enforceChannelWindow(
   persona: string,
   windowSize: number,
   appendLines: (lines: string[]) => Promise<void>,
+  bodies?: RecordBodiesOption,
 ): Promise<number> {
   const allInbox = await listInboxRecords(store, persona);
   const inbox = allInbox.filter((r) => (r.status === "skipped" || r.status === "resolved") && !awaitsSenderRead(r));
@@ -671,7 +808,8 @@ export async function enforceChannelWindow(
   // not only inside `record` - a reply record carries no key field of its
   // own, so a consumer correlating a missing store key back to this log
   // (BG5's own job) needs it named explicitly for every kind, not just inbox.
-  const lines = overflow.map((o) => JSON.stringify({ persona, kind: o.kind, key: o.key, rolledAt: Date.now(), record: o.record }));
+  const logged = await loggedRecordsOf(bodies, persona, overflow);
+  const lines = overflow.map((o, i) => JSON.stringify({ persona, kind: o.kind, key: o.key, rolledAt: Date.now(), record: logged[i].shown }));
   // Round 47: append before delete, and never delete on a failed append -
   // a record must have proof it landed in the log before it leaves the
   // store, not the other way around. Round 50 point 3: a failed append used
@@ -680,9 +818,19 @@ export async function enforceChannelWindow(
   // refused". Let the error propagate instead, so the caller records which
   // one happened.
   await appendLines(lines);
-  for (const o of overflow) {
-    await store.delete(o.key);
+  // A delete that throws ends the roll with its error, once the records
+  // deleted ahead of it have handed over their body files.
+  let deleted = 0;
+  try {
+    for (const o of overflow) {
+      await store.delete(o.key);
+      deleted++;
+    }
+  } catch (err) {
+    await removeDeletedBodies(bodies, logged, deleted);
+    throw err;
   }
+  await removeDeletedBodies(bodies, logged, deleted);
   return overflow.length;
 }
 
@@ -981,18 +1129,24 @@ export function isQuietRecord(rec: { quiet?: unknown; urgent?: unknown; answers?
 
 /**
  * The one rule for the record fields a delivery reads: `id` is a non-empty
- * string that passes the bracket rule above, and `text` is a string. Both
- * are store data any plugin-loaded session wrote: an id carrying "]" could
- * close the bracket early and forge the text after it, and a text that is
- * not a string cannot be quoted line by line. Returns the reason, naming
- * the field, or null when the record is deliverable; the three delivery
- * sites apply this rule and deliver nothing under a refused record.
+ * string that passes the bracket rule above, and `text` is a string, or is
+ * absent while `bodies.text` holds a well-formed body id. Both are store
+ * data any plugin-loaded session wrote: an id carrying "]" could close the
+ * bracket early and forge the text after it, and a text that is not a
+ * string cannot be quoted line by line. Returns the reason, naming the
+ * field, or null when the record is deliverable; the three delivery sites
+ * apply this rule and deliver nothing under a refused record. It reads no
+ * file: a delivery site puts the text back with putBackText afterwards and
+ * refuses a record whose body cannot be read the same way.
  */
-export function deliveryRecordProblem(rec: { id: unknown; text: unknown }): string | null {
+export function deliveryRecordProblem(rec: { id: unknown; text?: unknown; bodies?: unknown }): string | null {
   if (typeof rec.id !== "string" || rec.id.length === 0) return "id must be a non-empty string";
   const idProblem = bracketSafeProblem(rec.id);
   if (idProblem !== null) return `id ${idProblem}`;
-  if (typeof rec.text !== "string") return "text must be a string";
+  if (typeof rec.text === "string") return null;
+  const bodies = rec.bodies;
+  const bodyId = rec.text === undefined && bodies !== null && typeof bodies === "object" ? (bodies as Record<string, unknown>).text : undefined;
+  if (!isBodyId(bodyId)) return "text must be a string";
   return null;
 }
 
@@ -1169,9 +1323,10 @@ export async function sendPluginRecord(
   target: string,
   writerSessionId: string,
   text: string,
+  bodies?: RecordBodyWriteOption,
 ): Promise<{ id: string; writer: string; seq: number }> {
   const seq = await getHighestInboxSeq(store, target, writerSessionId) + 1;
-  const id = await writeInboxRecord(store, target, writerSessionId, seq, text, "say");
+  const id = await writeInboxRecord(store, target, writerSessionId, seq, text, "say", undefined, undefined, undefined, undefined, undefined, bodies);
   return { id, writer: writerSessionId, seq };
 }
 

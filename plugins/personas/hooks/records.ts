@@ -834,7 +834,7 @@ export async function addGoalEntry(
     const recordText = unpromptedPlanRecordText(awaitingYes, deps.session.persona, newNode.id, newNode.title, planPath);
     let sent: { id: string; writer: string; seq: number };
     try {
-      sent = await sendPluginRecord(deps.store, coordinatorPersona, deps.session.mySessionId, recordText);
+      sent = await sendPluginRecord(deps.store, coordinatorPersona, deps.session.mySessionId, recordText, { host: deps.host });
     } catch (err) {
       const cause = `the write to '${coordinatorPersona}' failed: ${err instanceof Error ? err.message : String(err)}`;
       rollBackAdd();

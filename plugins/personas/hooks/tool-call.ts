@@ -42,7 +42,8 @@ import { handoverFileText, handoverWriteRefusal, runningIsNone } from "./handove
 import type { HookBudget } from "./jev-live";
 import type { boundaryBankCompactionBoundary, boundaryKitInstallPathOf } from "./memq-boundary";
 import { memqVerbArgsOf } from "./memq-command";
-import { COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord } from "./operator";
+import { COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord, type InboxRecordWithText, type ReplyRecord } from "./operator";
+import { putBackText, shownRecordOf } from "./record-bodies";
 import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
@@ -113,7 +114,7 @@ export interface ToolCallContext extends SharedHandlerState {
   writeMemoryRecord: (...args: AfterDeps<typeof writeMemoryRecordFromModule>) => ReturnType<typeof writeMemoryRecordFromModule>;
   kitInstallPathOf: () => ReturnType<typeof boundaryKitInstallPathOf>;
   recognitionAsk: (...args: AfterDeps<typeof recognitionAskFromModule>) => ReturnType<typeof recognitionAskFromModule>;
-  pushDeliveryLine: (lines: string[], ground: string, rec: InboxRecord, mark: "urgent" | "waited" | "quiet") => void;
+  pushDeliveryLine: (lines: string[], ground: string, rec: InboxRecordWithText, mark: "urgent" | "waited" | "quiet") => void;
   // The two readings of a record text's opening lead, each written once in
   // hooks/index.ts, which agentic_say reads to refuse the quiet mark on a
   // text that asks for an act.
@@ -1079,9 +1080,13 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const queueEntry = currentTurnEntry();
     if (kind === "plan" && planPath !== undefined && queueEntry?.kind === "delivery" && queueEntry.queueLead
       && queueEntry.deliveredTo === sess.persona && turnIsOperatorsOrCoordinators()) {
-      let record: InboxRecord | undefined;
+      let record: InboxRecordWithText | undefined;
       try {
-        record = (await listInboxRecords(commonsStore(), sess.persona)).find((r) => r.id === queueEntry.recordId);
+        const stored = (await listInboxRecords(commonsStore(), sess.persona)).find((r) => r.id === queueEntry.recordId);
+        // A record whose text sits in a body file that cannot be read is
+        // the same as one not found.
+        const back = stored === undefined ? undefined : await putBackText(host(), sess.persona, stored, "inbox");
+        record = back !== undefined && "record" in back ? back.record : undefined;
       } catch {
         record = undefined;
       }
@@ -2914,7 +2919,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // its sender marks as asking nothing is not the answer its receiver waits
     // on, so the next unmarked send is the one stamped.
     const seq = await getHighestInboxSeq(commonsStore(), persona, sess.mySessionId) + 1;
-    const id = await writeInboxRecord(commonsStore(), persona, sess.mySessionId, seq, text, "say", answers, urgent, quiet ? undefined : sendGround.answersRecord, undefined, quiet);
+    const id = await writeInboxRecord(commonsStore(), persona, sess.mySessionId, seq, text, "say", answers, urgent, quiet ? undefined : sendGround.answersRecord, undefined, quiet, { host: host() });
     sess.state.decisions.push({
       timestamp: Date.now(),
       loop: "worker",
@@ -2969,7 +2974,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const myRecords = allRecords.filter((rec) => rec.from === sess.mySessionId);
     // D2: Append open asks for this persona
     const allAsks = await listAskRecords(commonsStore(), persona);
-    const openAsks = allAsks.filter((ask) => ask.status === "open");
+    // Every record, answer record, reply and open ask this result prints is
+    // shown through shownRecordOf: one whose text sits in a body file is
+    // printed with its text put back and no bodies, or as stored with
+    // bodyFault where the body cannot be read, and one kept inline as stored.
+    const openAsks = await Promise.all(allAsks.filter((ask) => ask.status === "open").map((ask) => shownRecordOf(host(), persona, ask, "ask")));
     // Plan item 8.3: the owner's commons entry carries turnStartedAt while
     // a turn runs. A record still pending behind that turn is reported as
     // deferred, with how long the turn has run, so the sender knows the
@@ -2999,16 +3008,21 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // none, gets no field, and so does one whose own name fails the name
     // rule, since that name is store data on its way into a key. A failed
     // read leaves the field off every record.
-    const answersById = new Map<string, { id: string; at: number; status: InboxRecord["status"]; text: string }[]>();
+    const answersById = new Map<string, { id: string; at: number; status: InboxRecord["status"]; text?: string; bodies?: InboxRecord["bodies"]; bodyFault?: string }[]>();
     try {
       const ownPersona = senderPersonaOf(await readAllClaims(commonsStore(), sess.staleAfterMs), sess.mySessionId);
       if (ownPersona !== null && ownPersona !== "default" && personaNameProblem(ownPersona) === null) {
-        for (const answer of await listInboxRecords(commonsStore(), ownPersona)) {
-          if (typeof answer.answersRecord !== "string" || answer.answersRecord === "") continue;
-          const list = answersById.get(answer.answersRecord) ?? [];
-          list.push({ id: answer.id, at: answer.at, status: answer.status, text: answer.text });
-          answersById.set(answer.answersRecord, list);
-        }
+        const answers = (await listInboxRecords(commonsStore(), ownPersona))
+          .filter((answer) => typeof answer.answersRecord === "string" && answer.answersRecord !== "");
+        const shownAnswers = await Promise.all(answers.map((answer) => shownRecordOf(host(), ownPersona, answer, "inbox") as Promise<InboxRecord & { bodyFault?: string }>));
+        answers.forEach((answer, at) => {
+          const shown = shownAnswers[at];
+          const list = answersById.get(answer.answersRecord as string) ?? [];
+          list.push(shown.bodyFault === undefined
+            ? { id: answer.id, at: answer.at, status: answer.status, text: shown.text }
+            : { id: answer.id, at: answer.at, status: answer.status, text: shown.text, bodies: shown.bodies, bodyFault: shown.bodyFault });
+          answersById.set(answer.answersRecord as string, list);
+        });
         for (const list of answersById.values()) list.sort((a, b) => a.at - b.at);
       }
     } catch { /* commons read failed; report records without their answers */ }
@@ -3018,10 +3032,14 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // stamped record reads as it did unstamped.
     const withReplies = await Promise.all(myRecords.map(async (rec) => {
       const reply = await readReplyRecord(commonsStore(), persona, rec.id);
-      const shown: InboxRecord = { ...rec };
+      const shown = { ...(await shownRecordOf(host(), persona, rec, "inbox") as InboxRecord & { bodyFault?: string }) };
       delete shown.readAt;
+      // A reply is printed as its text, or, where its body cannot be read,
+      // as the stored reply with bodyFault.
+      const replyShown = reply ? await shownRecordOf(host(), persona, reply, "reply") as ReplyRecord & { bodyFault?: string } : null;
+      const replyField = replyShown === null ? null : replyShown.bodyFault === undefined ? replyShown.text : replyShown;
       const answerRecords = answersById.get(rec.id);
-      const base = { ...(reply ? { ...shown, reply: reply.text } : shown), ...(answerRecords === undefined ? {} : { answerRecords }) };
+      const base = { ...(replyShown !== null ? { ...shown, reply: replyField } : shown), ...(answerRecords === undefined ? {} : { answerRecords }) };
       if (rec.status === "pending" && ownerTurnStartedAt !== null) {
         return { ...base, deferred: true, turnRunningMs: Math.max(0, Date.now() - ownerTurnStartedAt) };
       }
@@ -3639,7 +3657,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     if (senderPersona !== null) {
       try {
         const seq = await getHighestInboxSeq(store, senderPersona, sess.mySessionId) + 1;
-        pushedId = await writeInboxRecord(store, senderPersona, sess.mySessionId, seq, resolutionRecordText(id, outcome, pushNote), "say", undefined, false, pushAnswersRecord ? id : undefined, id, pushQuiet);
+        pushedId = await writeInboxRecord(store, senderPersona, sess.mySessionId, seq, resolutionRecordText(id, outcome, pushNote), "say", undefined, false, pushAnswersRecord ? id : undefined, id, pushQuiet, { host: host() });
       } catch (err) {
         pushError = err;
       }
@@ -3982,26 +4000,37 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const candidates = pending.filter((rec) => !isQuietRecord(rec) && (rec.urgent === true || scanAt - rec.at >= breakInAfterMs));
       const quietPending = pending.filter((rec) => isQuietRecord(rec));
       const lines: string[] = [];
-      // A quiet record is carried from pending only where the held list is
-      // empty, so the claims are read for it only then. A list that empties
-      // during this scan has the claims read at the pending carry below.
+      // A quiet record is carried from pending only where no held record is
+      // carried, so the claims are read up front for it only where the held
+      // list is empty. Otherwise they are read at the pending carry below.
       let claimsRead = candidates.length > 0 || (quietPending.length > 0 && sess.state.monitor.quietHeld.length === 0);
       let claims = claimsRead ? await readAllClaims(store, sess.staleAfterMs) : [];
       // A record whose writer persona cannot sit inside the bracket, or
       // whose id or text fails the record rule, is left pending here; the
       // tick's drain marks it skipped. The ground a record passes on is the
       // label its text opens with, so it is kept here rather than recomputed
-      // at delivery, and no record is judged twice in one scan.
-      const grounds = new Map<InboxRecord, string>();
+      // at delivery, and no record is judged twice in one scan. A record
+      // passing both is carried with its text put back; one whose body file
+      // cannot be read is left pending as a record the rule refuses is.
+      const grounds = new Map<InboxRecord, { ground: string; rec: InboxRecordWithText }>();
       const groundFor = (rec: InboxRecord): string | null => {
         const ground = deliveryGroundIn(claims, persona, rec.from, coordinatorPersona, deliveryArchitectLine(architectPersona, rec));
         if ("refused" in ground || deliveryRecordProblem(rec) !== null) return null;
         return ground.ground;
       };
+      // One read and no wait: a record this scan cannot read stays pending,
+      // and the drain gives it the full tries once the turn ends. The drain
+      // cannot run while a turn is open, so a retried read here would charge
+      // each scan of the turn the waits again out of the hook's budget.
+      const textOf = async (rec: InboxRecord): Promise<InboxRecordWithText | null> => {
+        const back = await putBackText(host(), persona, rec, "inbox", 1);
+        return "record" in back ? back.record : null;
+      };
       for (const rec of candidates) {
         if (rec.urgent !== true) continue;
         const ground = groundFor(rec);
-        if (ground !== null) grounds.set(rec, ground);
+        const withText = ground === null ? null : await textOf(rec);
+        if (ground !== null && withText !== null) grounds.set(rec, { ground, rec: withText });
       }
       // The oldest deliverable record qualifying on its wait alone, and only
       // that one; listInboxRecords returns its records oldest first. The
@@ -4041,12 +4070,15 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         // produces, the coordinator's read from the same constant, so
         // producer and check cannot drift.
         if (ground === null || heldForDrain(ground, architectPersona)) continue;
-        grounds.set(rec, ground);
+        const withText = await textOf(rec);
+        if (withText === null) continue;
+        grounds.set(rec, { ground, rec: withText });
         break;
       }
       for (const rec of candidates) {
-        const ground = grounds.get(rec);
-        if (ground === undefined) continue;
+        const chosen = grounds.get(rec);
+        if (chosen === undefined) continue;
+        const ground = chosen.ground;
         const existing = await store.get(rec.key);
         if (!existing) continue;
         const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
@@ -4072,7 +4104,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
             ? `record ${rec.id} delivered inside the running turn as context on ${e.tool} after waiting ${Math.floor((scanAt - rec.at) / 60_000)} min`
             : `record ${rec.id} delivered inside the running turn as context on ${e.tool}`,
         });
-        pushDeliveryLine(lines, ground, rec, waited ? "waited" : "urgent");
+        pushDeliveryLine(lines, ground, chosen.rec, waited ? "waited" : "urgent");
       }
       // The quiet carry: at most one quiet record per scan, the oldest. The
       // held list is read first, since the drain takes quiet records oldest
@@ -4083,8 +4115,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // list holds, never under a field read back from the store. One that
       // has left the store, fails the rule or reads neither delivered nor
       // pending is dropped from the list, and the scan goes on to the next
-      // oldest. Only where the list is empty is a quiet record carried from
-      // pending: one that arrived while the turn ran or found the list full.
+      // oldest; so does one whose body this host cannot read, which keeps
+      // its entry. Only where no held record is carried is a quiet record
+      // carried from pending: one that arrived while the turn ran or found
+      // the list full. An entry kept on an unreadable body does not hold
+      // back the pending records behind it.
       // Its ground is read from the claims as a flagged record's is, and one
       // whose writer holds no live ground stays pending for the drain to
       // skip. The wait leg's pass over the coordinator's and the architect's
@@ -4099,21 +4134,38 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // spliced only where the entry still stands, and a pending record is
       // carried only where its re-read still reads pending and the list has
       // not gained its id.
+      // A held record's body is read once with no wait, as the legs above
+      // read theirs. The take has already marked it delivered and nothing
+      // else carries it, so a body this host cannot read keeps its entry on
+      // the list: it is logged once by id and field, with no text of the
+      // record, and passed over for the rest of this scan, and the next
+      // oldest entry is tried. A later scan reads it again. A fault in the
+      // record itself drops the entry as the record rule does.
       let heldListChanged = false;
       let quietCarried = false;
       try {
         const held = sess.state.monitor.quietHeld;
+        const heldUnread = new Set<(typeof held)[number]>();
         let carried = false;
-        while (!carried && held.length > 0) {
-          const entry = held.reduce((oldest, each) => (each.at < oldest.at ? each : oldest));
+        while (!carried) {
+          const waiting = held.filter((each) => !heldUnread.has(each));
+          if (waiting.length === 0) break;
+          const entry = waiting.reduce((oldest, each) => (each.at < oldest.at ? each : oldest));
           const rec = parseStoreRecord<InboxRecord>(await store.get(entry.key));
+          const ruleProblem = rec === null ? null : deliveryRecordProblem(rec);
+          const back = rec === null || ruleProblem !== null ? null : await putBackText(host(), persona, rec, "inbox", 1);
           if (held.indexOf(entry) === -1) continue;
-          const recordProblem = rec === null ? null : deliveryRecordProblem(rec);
+          if (back !== null && "fault" in back && back.cause === "host") {
+            heldUnread.add(entry);
+            try { log(`Agentic: record ${bracketSafeText(oneLine(String(entry.id)))} kept on the held list and passed over this scan: ${back.fault}`); } catch { /* non-fatal */ }
+            continue;
+          }
+          const recordProblem = ruleProblem ?? (back !== null && "fault" in back ? back.fault : null);
           const dropReason = rec === null ? "it is no longer in the store"
             : recordProblem !== null ? `it fails the record rule: ${recordProblem}`
             : rec.status !== "delivered" && rec.status !== "pending" ? "its status reads neither delivered nor pending"
             : null;
-          if (rec === null || dropReason !== null) {
+          if (rec === null || back === null || "fault" in back || dropReason !== null) {
             held.splice(held.indexOf(entry), 1);
             heldListChanged = true;
             sess.state.decisions.push({
@@ -4138,11 +4190,13 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
             action: "operator_delivered_quiet",
             detail: `record ${entry.id} carried from the held list as context on ${e.tool}`,
           });
-          pushDeliveryLine(lines, entry.ground, { ...rec, id: entry.id }, "quiet");
+          pushDeliveryLine(lines, entry.ground, { ...back.record, id: entry.id }, "quiet");
           carried = true;
           quietCarried = true;
         }
-        if (!carried && held.length === 0) {
+        // The loop ends without a carry only once every entry still listed
+        // has been passed over this scan, so no held record waits ahead.
+        if (!carried) {
           if (!claimsRead && quietPending.length > 0) {
             claims = await readAllClaims(store, sess.staleAfterMs);
             claimsRead = true;
@@ -4151,6 +4205,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           for (const rec of quietPending) {
             const ground = groundFor(rec);
             if (ground === null) continue;
+            const withText = await textOf(rec);
+            if (withText === null) continue;
             const existing = await store.get(rec.key);
             if (!existing) continue;
             const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
@@ -4165,7 +4221,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
               action: "operator_delivered_quiet",
               detail: `record ${rec.id} carried from pending as context on ${e.tool}`,
             });
-            pushDeliveryLine(lines, ground, rec, "quiet");
+            pushDeliveryLine(lines, ground, withText, "quiet");
             quietCarried = true;
             break;
           }

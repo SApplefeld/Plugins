@@ -101,6 +101,7 @@ import {
 } from "./commons";
 import type { CommonsStore, StoreRetryState } from "./commons";
 import type { InboxRecord } from "./operator";
+import { putBackText } from "./record-bodies";
 import { DONE_HOLD_REASON, holdsForGoalDone, readGoalFile, retireRecordText, rosterDifference, seedDecision, seedRootFrom, storedObjectiveOf } from "./goal-persona";
 import {
   claimReaderRole,
@@ -624,6 +625,7 @@ function askLayerDepsOf(dp: any): AskLayerDeps {
     noteJournalWrite,
     pushHoldDecision,
     store: commonsStoreOf(dp),
+    host: hostOf(dp),
     persist: () => persist(dp),
     submitStillWaitingReraise: (expectedTurns: ExpectedTurn[], due: readonly AskEntry[]) => submitStillWaitingReraise(dp, expectedTurns, due),
     toast: (text: string) => dp.ui.toast(text),
@@ -3840,7 +3842,7 @@ const sendRetireRecord = async (dp: any, root: GoalNode, to: { coordinatorPerson
     } else if (!await mayReachPersona(commonsStoreOf(dp), to.coordinatorPersona, sess.mySessionId, to.coordinatorPersona, to.architectPersona, sess.staleAfterMs)) {
       problem = `the reach rule refuses this session's write to '${to.coordinatorPersona}'`;
     } else {
-      const sent = await sendPluginRecord(commonsStoreOf(dp), to.coordinatorPersona, sess.mySessionId, retireRecordText(sess.persona, root));
+      const sent = await sendPluginRecord(commonsStoreOf(dp), to.coordinatorPersona, sess.mySessionId, retireRecordText(sess.persona, root), { host: hostOf(dp) });
       sess.state.decisions.push({
         timestamp: now,
         loop: "monitor",
@@ -6016,8 +6018,13 @@ export const register: Register = async (on, options) => {
           if (entry.status !== "open" || entry.question !== ASK_SEED_QUESTION) continue;
           const record = reconciled.open.find((rec) => rec.id === entry.id);
           if (record) {
-            if (typeof record.question === "string") {
-              const question = record.question.split(ASK_MARKER_LINE_BREAK).join(" ");
+            // The question put back from its body file where it sits in one;
+            // a body that cannot be read leaves the entry's question as it
+            // stands, as a record holding no question string does.
+            const back = await putBackText(hostOf($), sess.persona, record, "ask");
+            const recordQuestion: unknown = "record" in back ? back.record.question : undefined;
+            if (typeof recordQuestion === "string") {
+              const question = recordQuestion.split(ASK_MARKER_LINE_BREAK).join(" ");
               entry.question = question;
               entry.recommend = askRecommendOf(question);
               changed = true;
@@ -6092,7 +6099,9 @@ export const register: Register = async (on, options) => {
       persist: () => persist($),
       persistOrRollBack: (rollBack) => persistOrRollBack($, rollBack),
       activate: (nextId, reason) => activate($, nextId, reason),
-      runChild: (argv) => runChild($, argv),
+      runChild: (argv, init) => runChild($, argv, init),
+      executable: (name) => executableOf($, name),
+      pluginRoot: $.plugin.root,
       runHealth: (forNodeId) => runHealth($, forNodeId),
       tickOpenAsk: (state, persona, askCfg, contextId, turns) => tickOpenAsk($, state, persona, askCfg, contextId, turns),
       openLedgerAsk: (state, persona, ownerSessionId, nodeId, title, question, recommend, opener, blocking, now) => openLedgerAsk($, state, persona, ownerSessionId, nodeId, title, question, recommend, opener, blocking, now),

@@ -29,7 +29,7 @@
 
 import { ASKS_OPEN_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
-import { stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
+import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
 import { checkpointRestartUntaken, withdrawCheckpointRequest, type CheckpointMemory } from "./checkpoint-restart";
 import type { ExpectedTurn, SubmitOutcome } from "./channel-text";
@@ -43,7 +43,8 @@ import type { PluginHost } from "./host";
 import { shownDoneStatement } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
-import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isQuietRecord, listInboxRecords, mayReachPersona, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord } from "./operator";
+import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText } from "./operator";
+import { bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
 import { CONTROLLER_DECISION, PLAN_SWITCH, PLAN_SWITCH_NO_MATCH, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
@@ -55,7 +56,7 @@ import { readPersonaStore, writePersonaStore } from "./store-files";
 import { safeErrorText } from "./text";
 import { AGENT_HOLD_REPORT_MS } from "./turn-state-text";
 import { openAskBy, ownAskStands } from "./worker-ask";
-import type { ProcessRunResult } from "claude-code";
+import type { ProcessRunInit, ProcessRunResult } from "claude-code";
 
 // The line that opens the planner's roadmap block when the roadmap was read
 // from an archive place.
@@ -127,7 +128,16 @@ export interface TickContext extends SharedHandlerState {
   persist: () => Promise<boolean>;
   persistOrRollBack: (rollBack: () => void) => Promise<boolean>;
   activate: (nextId: string | null, reason: string) => void;
-  runChild: (argv: readonly string[]) => Promise<ProcessRunResult>;
+  runChild: (argv: readonly string[], init?: ProcessRunInit) => Promise<ProcessRunResult>;
+  // The absolute path a bare command name runs for this session, resolved
+  // over the host's PATH, or null where no entry holds it. runChild hands its
+  // argv to the host as given, so a spawn names this absolute path in place
+  // of a bare name and does not depend on any host's own lookup of the name,
+  // as guardHostOf in index.ts does for every guard's spawn.
+  executable: (name: string) => Promise<string | null>;
+  // The plugin's own directory, $.plugin.root, which the scripts under its
+  // bin folder are run from.
+  pluginRoot: string;
   runHealth: (forNodeId: string | null) => Promise<void>;
   tickOpenAsk: (...args: AfterDeps<typeof tickOpenAskFromModule>) => ReturnType<typeof tickOpenAskFromModule>;
   openLedgerAsk: (...args: AfterDeps<typeof openLedgerAskFromModule>) => ReturnType<typeof openLedgerAskFromModule>;
@@ -158,10 +168,10 @@ export interface TickContext extends SharedHandlerState {
   migrateLegacyMemories: () => Promise<void>;
   completeRootUnplanned: (rootId: string) => Promise<void>;
   completeRootZeroPlans: (rootId: string) => Promise<void>;
-  answerBlocksOf: (answer: InboxRecord, answerFollowUps: string[]) => Promise<string[] | null>;
-  submitAnswerDelivery: (answer: InboxRecord, askEntry: AskEntry, answerLabel: string, answerBlocks: string[]) => Promise<SubmitOutcome>;
-  deliveryBlocksOf: (oldest: InboxRecord, deliveryFollowUps: string[]) => Promise<string[] | null>;
-  submitDelivery: (oldest: InboxRecord, ground: string, deliveryBlocks: string[]) => Promise<SubmitOutcome>;
+  answerBlocksOf: (answer: InboxRecordWithText, answerFollowUps: string[]) => Promise<string[] | null>;
+  submitAnswerDelivery: (answer: InboxRecordWithText, askEntry: AskEntry, answerLabel: string, answerBlocks: string[]) => Promise<SubmitOutcome>;
+  deliveryBlocksOf: (oldest: InboxRecordWithText, deliveryFollowUps: string[]) => Promise<string[] | null>;
+  submitDelivery: (oldest: InboxRecordWithText, ground: string, deliveryBlocks: string[]) => Promise<SubmitOutcome>;
   fleetStoreRefusedNote: (err: unknown) => FleetLine;
   submitFleet: (changed: Parameters<typeof fleetPromptText>[0], notes: FleetLine[], movedKeys: number, fleetNow: number) => Promise<SubmitOutcome>;
   submitStoreLost: (line: FleetLine) => Promise<SubmitOutcome>;
@@ -835,6 +845,7 @@ async function drainAfterOverrun(ctx: TickContext, idleTicks: number, record: Dr
 const SKIP_NOTE_NO_CLAIM = "Skipped at delivery: the writer held no live claim reaching this persona.";
 const SKIP_NOTE_BAD_NAME = "Skipped at delivery: the writer's persona name failed the delivery bracket rule.";
 const SKIP_NOTE_BAD_RECORD = "Skipped at delivery: the record's id or text failed the record rule.";
+const SKIP_NOTE_BODY_UNREADABLE = "Skipped at delivery: the record's body file could not be read for longer than the open keep time.";
 const SKIP_NOTE_UNANSWERED = "Skipped at delivery: the session's submit never answered while it sat idle.";
 
 // `owns` reads whether the slot still holds this drain. It is read after
@@ -876,27 +887,116 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     const store = ctx.commonsStore();
     const allRecords = await listInboxRecords(store, persona);
     const pending = allRecords.filter((rec) => rec.status === "pending");
+    // The records this tick passes over and leaves pending because this host
+    // could not read a body file, each logged once by its id and the field
+    // with no text of the record. A later tick reads each again. A record the
+    // stamp's read by key finds gone or no longer pending is not passed over
+    // and is neither added here nor logged.
+    const passedOver = new Set<InboxRecord>();
+    // The answers the answer step below found gone or no longer pending at
+    // that read, kept out of the general drain's list as a passed-over
+    // answer is, since the list read is older than the store.
+    const settledAnswers = new Set<InboxRecord>();
+    const logPassedOver = (rec: InboxRecord, fault: string): void => {
+      try { ctx.log(`Agentic: record ${bracketSafeText(oneLine(String(rec.id)))} left pending and passed over this tick: ${fault}`); } catch { /* non-fatal */ }
+    };
+    // A record whose body this host cannot read waits, passed over each tick,
+    // for one open keep time (the one the owner's sweep below gives open
+    // records) from its first failed read, stamped on it as bodyFailedAt, and
+    // is then skipped rather than passed over, since the sweep keeps every
+    // pending record and it would otherwise wait while its writer lives. The
+    // wait runs from the first failed read and not from the record's own
+    // times, so a record already older than the keep time still waits a full
+    // keep time. A record with no stamp has not waited, whatever its age.
+    const recordKeepMs = typeof ctx.cfg.operatorRecordTtlMs === "number" ? (ctx.cfg.operatorRecordTtlMs as number) : OPEN_RECORD_TTL_MS;
+    const outlivedKeep = (rec: InboxRecord): boolean =>
+      typeof rec.bodyFailedAt === "number" && rec.bodyFailedAt < Date.now() - recordKeepMs;
+    // Writes bodyFailedAt, at the drain's clock, onto a record whose body this
+    // host failed to read and that carries no stamp yet; a stamp already there
+    // is never moved. The record is read again by its key first and the stamp
+    // merged into that read, since the list read above is older than the body
+    // reads and the break-in or the quiet carry may have marked it delivered
+    // since. A record that is gone or no longer pending is not written; one
+    // that already carries a stamp is not written, and its stamp is adopted.
+    // Answers "passed" where the listed copy already carries a stamp, which is
+    // not read again, or where the read finds the record still pending, and
+    // either way the caller passes it over; "settled" where the read finds it
+    // gone or no longer pending; and
+    // "yielded" where the session yielded the persona across the read or the
+    // write.
+    const stampBodyFailed = async (rec: InboxRecord): Promise<"passed" | "settled" | "yielded"> => {
+      if (typeof rec.bodyFailedAt === "number") return "passed";
+      const fresh = parseStoreRecord<InboxRecord>(await store.get(rec.key));
+      if (!owns()) return "yielded";
+      if (fresh === null || fresh.status !== "pending") return "settled";
+      if (typeof fresh.bodyFailedAt === "number") {
+        rec.bodyFailedAt = fresh.bodyFailedAt;
+        return "passed";
+      }
+      rec.bodyFailedAt = Date.now();
+      await store.set(rec.key, { ...fresh, bodyFailedAt: rec.bodyFailedAt });
+      return owns() ? "passed" : "yielded";
+    };
 
     // D5: an answering record closes the open ledger entry it names,
     // whichever open entry that is, before the general drain. A record
     // naming a closed or unknown id is no answer here and is left to the
-    // drain below, as any other record is.
-    if (pending.length > 0) {
-      const openEntries = openAskEntries(sess.state);
-      const answer = pending.find((rec) => typeof rec.answers === "string" && openEntries.some((entry) => entry.id === rec.answers));
-      if (answer) {
-        const askId = answer.answers as string;
-        const askEntry = openEntries.find((entry) => entry.id === askId) as AskEntry;
-        const askRecord = await readAskRecord(store, persona, askId);
-        // One claims read gates the answer and labels it. A dead
-        // writer's answer is logged here and skipped by the general
-        // drain below; an answer whose writer persona cannot sit
-        // inside the bracket, or whose id or text fails the record
-        // rule, is marked skipped here, once, so the drain never
-        // lists it.
-        const answerGround = deliveryGroundIn(await readAllClaims(store, sess.staleAfterMs), persona, answer.from, coordinatorPersona, deliveryArchitectLine(architectPersona, answer));
-        if (!owns()) return false;
-        const answerProblem = deliveryRecordProblem(answer);
+    // drain below, as any other record is. The answers to open asks are
+    // tried oldest first. One whose body this host cannot read is left
+    // pending, passed over for this tick and logged once, and kept out of
+    // the general drain below, so it is never delivered as a plain record;
+    // the next answer is tried, unless the stamp's read finds it gone or no
+    // longer pending, when it is neither passed over nor logged and is still
+    // kept out of the general drain. Its first failed read stamps bodyFailedAt,
+    // and once that stamp is older than the open keep time the answer is
+    // refused as below instead, unless the skip's own read finds it gone or
+    // no longer pending, when it is treated as after the stamp's read and the
+    // next answer is tried. The first answer that is not passed over or so
+    // found ends the step: it is delivered and closes its ask, or
+    // it is refused as below and the general drain runs.
+    const openEntries = pending.length > 0 ? openAskEntries(sess.state) : [];
+    const answers = pending.filter((rec) => typeof rec.answers === "string" && openEntries.some((entry) => entry.id === rec.answers));
+    if (answers.length > 0) {
+      // One claims read gates each answer and labels it. A dead writer's
+      // answer is logged here and skipped by the general drain below; an
+      // answer whose writer persona cannot sit inside the bracket, or whose
+      // id or text fails the record rule, is marked skipped here, once, so
+      // the drain never lists it.
+      const answerClaims = await readAllClaims(store, sess.staleAfterMs);
+      if (!owns()) return false;
+      for (const answer of answers) {
+        const answerGround = deliveryGroundIn(answerClaims, persona, answer.from, coordinatorPersona, deliveryArchitectLine(architectPersona, answer));
+        // The answer's text is put back from its body file where it sits in
+        // one. A fault in the record refuses the answer as the record rule
+        // does, with the fault as the reason, and so does a body this host
+        // has failed to read for longer than the open keep time, under its
+        // own note and with skippedAt, merged into a read of the answer by
+        // its key and written only where that read still finds it pending.
+        // An answer that read finds gone or no longer pending is neither
+        // written nor logged, is kept out of the general drain, and the next
+        // answer is tried, as after the stamp's read.
+        let answerProblem = deliveryRecordProblem(answer);
+        let bodyOutlived = false;
+        let delivering: InboxRecordWithText | null = null;
+        if (!("refused" in answerGround) && answerProblem === null) {
+          const back = await putBackText(ctx.host(), persona, answer, "inbox");
+          if (!owns()) return false;
+          if ("record" in back) delivering = back.record;
+          else if (back.cause === "record") answerProblem = back.fault;
+          else if (outlivedKeep(answer)) {
+            answerProblem = back.fault;
+            bodyOutlived = true;
+          } else {
+            const stamped = await stampBodyFailed(answer);
+            if (stamped === "yielded") return false;
+            if (stamped === "settled") settledAnswers.add(answer);
+            else {
+              passedOver.add(answer);
+              logPassedOver(answer, back.fault);
+            }
+            continue;
+          }
+        }
         if ("refused" in answerGround && answerGround.refused === "no_claim") {
           sess.state.decisions.push({
             timestamp: Date.now(),
@@ -904,10 +1004,23 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
             action: "operator_skipped_no_claim",
             detail: `answer ${answer.id} from ${answer.from} holds no live claim that reaches '${persona}' (no reader claim, no '${coordinatorPersona}' persona claim, no named persona of its own)`,
           });
-        } else if ("refused" in answerGround || answerProblem !== null) {
-          answer.status = "skipped";
-          answer.note = "refused" in answerGround ? SKIP_NOTE_BAD_NAME : SKIP_NOTE_BAD_RECORD;
-          await store.set(answer.key, { ...answer });
+        } else if ("refused" in answerGround || delivering === null) {
+          if (bodyOutlived) {
+            const fresh = parseStoreRecord<InboxRecord>(await store.get(answer.key));
+            if (!owns()) return false;
+            if (fresh === null || fresh.status !== "pending") {
+              settledAnswers.add(answer);
+              continue;
+            }
+            answer.status = "skipped";
+            answer.note = SKIP_NOTE_BODY_UNREADABLE;
+            answer.skippedAt = Date.now();
+            await store.set(answer.key, { ...fresh, status: "skipped", note: SKIP_NOTE_BODY_UNREADABLE, skippedAt: answer.skippedAt });
+          } else {
+            answer.status = "skipped";
+            answer.note = "refused" in answerGround ? SKIP_NOTE_BAD_NAME : SKIP_NOTE_BAD_RECORD;
+            await store.set(answer.key, { ...answer });
+          }
           if (!owns()) return false;
           sess.state.decisions.push("refused" in answerGround && answerGround.refused === "bad_name"
             ? {
@@ -923,6 +1036,10 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
               detail: `answer at ${answer.key}: ${answerProblem}; marked skipped`,
             });
         } else {
+          const askId = answer.answers as string;
+          const askEntry = openEntries.find((entry) => entry.id === askId) as AskEntry;
+          const askRecord = await readAskRecord(store, persona, askId);
+          if (!owns()) return false;
           const answerLabel = answerGround.ground;
           // The goal block, the task list, the standing text and any
           // follow-up block ride ahead of the answer; a delivery carries
@@ -938,8 +1055,8 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // the general drain below tells it, and learns the submit just
           // before it: an idle tick that clears this drain as wedged reads
           // all three from there.
-          ctx.setDrainRecord({ id: answer.id, key: answer.key, followUps: answerFollowUps, submitted: false });
-          const answerBlocks = await ctx.answerBlocksOf(answer, answerFollowUps);
+          ctx.setDrainRecord({ id: delivering.id, key: delivering.key, followUps: answerFollowUps, submitted: false });
+          const answerBlocks = await ctx.answerBlocksOf(delivering, answerFollowUps);
           if (answerBlocks === null || !owns() || ctx.promptsHeld()) return false;
           // Close the ask on the ledger and, where its record is still
           // open, on the record in the same step. The ledger is the
@@ -953,7 +1070,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // The close releases the paused entries tied to the ask only on the
           // coordinator's ground; an answer a reader or a worker relayed
           // closes the ask and releases nothing, each tied entry logging why.
-          closeAsk(sess.state, askId, "answered", `record ${answer.id}`, answer.text, Date.now(), answerLabel === COORDINATOR_GROUND ? true : { withheldGround: answerLabel });
+          closeAsk(sess.state, askId, "answered", `record ${delivering.id}`, delivering.text, Date.now(), answerLabel === COORDINATOR_GROUND ? true : { withheldGround: answerLabel });
           // D5b: remember the closed question so the classifier does
           // not reopen it on this node right away (bullet 2).
           const askedNodeInbox = sess.state.goals.find((n) => n.id === askEntry.nodeId);
@@ -962,19 +1079,19 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
             askedNodeInbox.lastAskClosedAt = Date.now();
           }
           // Mark the answer as delivered
-          answer.status = "delivered";
-          answer.deliveredAt = Date.now();
+          delivering.status = "delivered";
+          delivering.deliveredAt = Date.now();
           // The ground the answer is submitted under, stored so the wait
           // signal can tell a record the delivery rule holds on purpose.
-          answer.ground = answerLabel;
-          const existing = await store.get(answer.key);
+          delivering.ground = answerLabel;
+          const existing = await store.get(delivering.key);
           if (!owns()) return false;
           if (existing) {
             const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
             parsed.status = "delivered";
-            parsed.deliveredAt = answer.deliveredAt;
-            parsed.ground = answer.ground;
-            await store.set(answer.key, parsed);
+            parsed.deliveredAt = delivering.deliveredAt;
+            parsed.ground = delivering.ground;
+            await store.set(delivering.key, parsed);
             if (!owns()) return false;
           }
           // Deliver the answer as a labelled prompt.
@@ -992,20 +1109,21 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
             timestamp: Date.now(),
             loop: "monitor",
             action: "ask_answered",
-            detail: `ask ${askId} closed by record ${answer.id}`,
+            detail: `ask ${askId} closed by record ${delivering.id}`,
           });
-          ctx.setDrainRecord({ id: answer.id, key: answer.key, followUps: answerFollowUps, submitted: true });
-          const answerOutcome = await ctx.submitAnswerDelivery(answer, askEntry, answerLabel, answerBlocks);
+          ctx.setDrainRecord({ id: delivering.id, key: delivering.key, followUps: answerFollowUps, submitted: true });
+          const answerOutcome = await ctx.submitAnswerDelivery(delivering, askEntry, answerLabel, answerBlocks);
           if (!owns()) return false;
           if (!answerOutcome.ok) {
             // A refused submit opens no turn, so the follow-up entries
             // its blocks listed list again on the next prompt.
             withdrawFollowUpsOffered(answerFollowUps);
-            recordFailedDelivery(answer, answerOutcome);
+            recordFailedDelivery(delivering, answerOutcome);
           }
           await ctx.persist();
           return true;
         }
+        break;
       }
     }
 
@@ -1015,8 +1133,11 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     // label each deliverable record carries. A record whose writer's
     // persona cannot sit inside the label's bracket, or whose id or
     // text fails the record rule, is skipped like a dead writer's,
-    // under its own decision. An answer the ask step above already
-    // marked skipped is not listed again.
+    // under its own decision. An answer the ask step above already marked
+    // skipped, passed over, or found gone or no longer pending, is not listed
+    // again. A record with a live
+    // claim is a candidate; its text is put back only once the take or the
+    // pick below chooses it, by chosenText.
     const withClaim: { rec: InboxRecord; ground: string }[] = [];
     const withoutClaim: typeof pending = [];
     const badName: { rec: InboxRecord; persona: string; problem: string }[] = [];
@@ -1024,7 +1145,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     const claims = pending.length > 0 ? await readAllClaims(store, sess.staleAfterMs) : [];
     if (!owns()) return false;
     for (const rec of pending) {
-      if (rec.status !== "pending") continue;
+      if (rec.status !== "pending" || passedOver.has(rec) || settledAnswers.has(rec)) continue;
       const ground = deliveryGroundIn(claims, persona, rec.from, coordinatorPersona, deliveryArchitectLine(architectPersona, rec));
       const recordProblem = deliveryRecordProblem(rec);
       if ("refused" in ground) {
@@ -1033,6 +1154,60 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       } else if (recordProblem !== null) badRecord.push({ rec, problem: recordProblem });
       else withClaim.push({ rec, ground: ground.ground });
     }
+    // Marks a record skipped under the record rule's note, with `problem` as
+    // the decision's reason, or, with `bodyOutlived`, under the unreadable
+    // body's note and with skippedAt at the drain's clock. With `bodyOutlived`
+    // the record is read again by its key first and the skip merged into that
+    // read, since the break-in or the quiet carry may have marked it delivered
+    // after the body reads; a record that is gone or no longer pending is not
+    // written and no decision is logged. False where the session yielded the
+    // persona across the read or the write.
+    const skipBadRecord = async (rec: InboxRecord, problem: string, bodyOutlived = false): Promise<boolean> => {
+      if (bodyOutlived) {
+        const fresh = parseStoreRecord<InboxRecord>(await store.get(rec.key));
+        if (!owns()) return false;
+        if (fresh === null || fresh.status !== "pending") return true;
+        await store.set(rec.key, { ...fresh, status: "skipped", note: SKIP_NOTE_BODY_UNREADABLE, skippedAt: Date.now() });
+      } else {
+        await store.set(rec.key, { ...rec, status: "skipped", note: SKIP_NOTE_BAD_RECORD });
+      }
+      if (!owns()) return false;
+      sess.state.decisions.push({
+        timestamp: Date.now(),
+        loop: "monitor",
+        action: "operator_skipped_bad_record",
+        detail: `record at ${rec.key}: ${problem}; marked skipped`,
+      });
+      return true;
+    };
+    // A chosen record with its text put back from its body file where it
+    // sits in one. A fault in the record marks it skipped as a record the
+    // record rule refuses is; a body this host cannot read leaves it
+    // pending, passed over for this tick and logged once, its first failed
+    // read stamping bodyFailedAt, until that stamp is older than the open
+    // keep time, when it is marked skipped under the unreadable body's note;
+    // where the stamp's read finds it gone or no longer pending, it is neither
+    // passed over nor logged. Each answers null, and the caller takes its next candidate, so such a
+    // record holds back none behind it. Undefined where the session yielded
+    // the persona across an await.
+    const chosenText = async (rec: InboxRecord): Promise<InboxRecordWithText | null | undefined> => {
+      const back = await putBackText(ctx.host(), persona, rec, "inbox");
+      if (!owns()) return undefined;
+      if ("record" in back) return back.record;
+      if (back.cause === "host" && outlivedKeep(rec)) {
+        return (await skipBadRecord(rec, back.fault, true)) ? null : undefined;
+      }
+      if (back.cause === "host") {
+        const stamped = await stampBodyFailed(rec);
+        if (stamped === "yielded") return undefined;
+        if (stamped === "passed") {
+          passedOver.add(rec);
+          logPassedOver(rec, back.fault);
+        }
+        return null;
+      }
+      return (await skipBadRecord(rec, back.fault)) ? null : undefined;
+    };
     // Round 32/36: mark a dead writer's record skipped once, on its own
     // key, rather than re-logging the same decision every tick forever -
     // once `status` is "skipped" it drops out of `pending` above on the
@@ -1058,14 +1233,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       });
     }
     for (const { rec, problem } of badRecord) {
-      await store.set(rec.key, { ...rec, status: "skipped", note: SKIP_NOTE_BAD_RECORD });
-      if (!owns()) return false;
-      sess.state.decisions.push({
-        timestamp: Date.now(),
-        loop: "monitor",
-        action: "operator_skipped_bad_record",
-        detail: `record at ${rec.key}: ${problem}; marked skipped`,
-      });
+      if (!(await skipBadRecord(rec, problem))) return false;
     }
     // The take: each quiet record with a live claim, oldest first, joins the
     // held list while the list has room, and nothing is submitted for it. A
@@ -1075,7 +1243,11 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     // taken. A record whose id the list already holds is one an earlier
     // take listed and could not mark: it is marked here under the ground the
     // list holds, with no second entry and no second decision. A record
-    // found while the list is full stays pending for a later tick.
+    // found while the list is full stays pending for a later tick, with no
+    // body read. Each record the take adds to the list has its text put back
+    // first, and one chosenText answers null for is not taken; one the list
+    // already holds is marked with no body read, since the carry reads its
+    // body when it carries it.
     const quietRecords = withClaim.filter(({ rec }) => isQuietRecord(rec)).sort((a, b) => a.rec.at - b.rec.at);
     if (quietRecords.length > 0) {
       const held = sess.state.monitor.quietHeld;
@@ -1088,6 +1260,9 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           continue;
         }
         if (held.length >= QUIET_HELD_MAX) continue;
+        const withText = await chosenText(rec);
+        if (withText === undefined) return false;
+        if (withText === null) continue;
         const entry: QuietHeld = { id: rec.id, key: rec.key, ground, at: rec.at };
         const decision: AgentState["decisions"][number] = {
           timestamp: Date.now(),
@@ -1133,11 +1308,21 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         if (!owns()) return false;
       }
     }
-    // Take the oldest record with a live claim that is not quiet
-    const pickable = withClaim.filter(({ rec }) => !isQuietRecord(rec));
-    if (pickable.length > 0) {
-      pickable.sort((a, b) => a.rec.at - b.rec.at);
-      const { rec: oldest, ground } = pickable[0];
+    // Take the oldest record with a live claim that is not quiet and whose
+    // text chosenText puts back; one it answers null for is passed and the
+    // next oldest taken.
+    const pickable = withClaim.filter(({ rec }) => !isQuietRecord(rec)).sort((a, b) => a.rec.at - b.rec.at);
+    let picked: { rec: InboxRecordWithText; ground: string } | null = null;
+    for (const candidate of pickable) {
+      const withText = await chosenText(candidate.rec);
+      if (withText === undefined) return false;
+      if (withText !== null) {
+        picked = { rec: withText, ground: candidate.ground };
+        break;
+      }
+    }
+    if (picked !== null) {
+      const { rec: oldest, ground } = picked;
       // The goal block, the task list, the standing text and any
       // follow-up block ride ahead of the record; a delivery carries no
       // memory block, contextSourcesOf in hooks/index.ts says why. They are built before
@@ -1272,6 +1457,81 @@ export function trunkGateDecision(now: Date, hour: number, stampedDate: string |
   }
   if (pastHour && stampedDate < today && !turnOpen) return { act: "fire", date: today };
   return { act: "none", date: stampedDate };
+}
+
+// The script under the plugin root that removes body files, and how long one
+// run of it may take.
+const REMOVE_RECORD_BODIES_SCRIPT = "bin/remove-record-bodies.mjs";
+const BODY_REMOVE_TIMEOUT_MS = 10_000;
+
+/**
+ * Runs bin/remove-record-bodies.mjs over `names` in `folder`, through the
+ * node the host's PATH names as an absolute path, and answers the count of
+ * files it printed as removed. A run that exits 2 with a count printed
+ * removed that many files and failed on others: it pushes one
+ * `record_bodies_remove_failed` decision with the count removed and the most
+ * left, and answers the count, so the caller's count line is written. Where
+ * `folder` is null, no PATH entry holds node, the run rejects (the host's
+ * start failure and its timeout alike), the script exits 1 or any other code
+ * but 0, or it prints no count, it pushes one `record_bodies_remove_failed`
+ * decision naming `site` and the cause and answers null. Each decision holds
+ * counts and no file name, id or text. Changes no store state: a file the run
+ * leaves waits for the 30 day removal. Never throws.
+ */
+export async function runBodyRemoval(ctx: Pick<TickContext, "sess" | "runChild" | "executable" | "pluginRoot">, site: string, folder: string | null, names: readonly string[]): Promise<number | null> {
+  let cause: string;
+  if (folder === null) {
+    cause = "no body folder for the persona";
+  } else {
+    try {
+      const node = await ctx.executable("node");
+      if (node === null) {
+        cause = "node is on no PATH entry";
+      } else {
+        const res = await ctx.runChild([node, `${ctx.pluginRoot}/${REMOVE_RECORD_BODIES_SCRIPT}`, folder, ...names], { timeoutMs: BODY_REMOVE_TIMEOUT_MS });
+        const exitCode = res && typeof res.exitCode === "number" ? res.exitCode : null;
+        const printed = res && typeof res.stdout === "string" ? res.stdout.trim() : "";
+        const removed = /^[0-9]+$/.test(printed) ? Number(printed) : null;
+        if (exitCode === 0 && removed !== null) return removed;
+        if (exitCode === 2 && removed !== null) {
+          // A name the script passed over as absent is counted neither
+          // removed nor failed, so the files left are at most the rest.
+          ctx.sess.state.decisions.push({
+            timestamp: Date.now(),
+            loop: "worker",
+            action: "record_bodies_remove_failed",
+            detail: `${site}: body file removal partly failed (exit 2), ${removed} removed, at most ${Math.max(0, names.length - removed)} files left for the 30 day removal (persona: ${ctx.sess.persona})`,
+          });
+          return removed;
+        }
+        cause = exitCode !== 0 ? `exit ${exitCode === null ? "unknown" : exitCode}` : "no count printed";
+      }
+    } catch {
+      cause = "the run was refused or timed out";
+    }
+  }
+  ctx.sess.state.decisions.push({
+    timestamp: Date.now(),
+    loop: "worker",
+    action: "record_bodies_remove_failed",
+    detail: `${site}: body file removal failed (${cause}), ${names.length} files left for the 30 day removal (persona: ${ctx.sess.persona})`,
+  });
+  return null;
+}
+
+// The owner persona's body folder, or null where the home does not resolve
+// or the persona name may not name a folder.
+async function ownBodyFolder(ctx: TickContext): Promise<string | null> {
+  const home = await homeDirOf(ctx.host());
+  return home === null ? null : bodyFolderPath(home, ctx.sess.persona);
+}
+
+// What the owner's sweep or window roll, named by `site`, hands the body file
+// names of the records it deleted to.
+function bodyRemoverFor(ctx: TickContext, site: string): (names: string[]) => Promise<void> {
+  return async (names) => {
+    await runBodyRemoval(ctx, site, await ownBodyFolder(ctx), names);
+  };
 }
 
 // The idle part of the tick: everything that needs no turn open, run
@@ -1919,7 +2179,9 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     // before deleting it and throws on a refused append with every record
     // still in the store, so a refusal reads as its own decision rather
     // than as a quiet count of zero, the same split the window roll below
-    // makes.
+    // makes. The sweep and the roll each hand the body files of the records
+    // they deleted to bin/remove-record-bodies.mjs, whose failed run is its
+    // own decision.
     if (sess.isOwner) {
       // A set operatorRecordTtlMs is the keep time for every record; with
       // none set, closed records their sender has read or been sent take the
@@ -1933,6 +2195,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           async (lines) => { await ctx.appendToChannelLog(lines); },
           setTtlMs ?? CLOSED_RECORD_TTL_MS,
           setTtlMs ?? OPEN_RECORD_TTL_MS,
+          { host: ctx.host(), removeBodyFiles: bodyRemoverFor(ctx, "sweep") },
         );
         if (swept > 0) {
           sess.state.decisions.push({
@@ -1953,6 +2216,60 @@ export async function idleTick(ctx: TickContext): Promise<void> {
         });
       }
 
+      // The body files of this persona that no record in the store has
+      // named for BODY_ORPHAN_MS by the tick's clock, Date.now() as the
+      // sweep above reads it, at most BODY_REMOVE_MAX_NAMES per sweep, go to
+      // the same script (hooks/record-bodies.ts orphanBodyFiles). A folder
+      // that does not exist, or a record value that does not read as an
+      // object, removes nothing this sweep. No undo: the decision line
+      // gives the count removed.
+      const orphans = await orphanBodyFiles(ctx.host(), ctx.commonsStore(), sess.persona, Date.now());
+      if (orphans !== null && orphans.names.length > 0) {
+        const removed = await runBodyRemoval(ctx, "orphan removal", orphans.folder, orphans.names);
+        if (removed !== null && removed > 0) {
+          sess.state.decisions.push({
+            timestamp: Date.now(),
+            loop: "worker",
+            action: "record_bodies_orphans_removed",
+            detail: `removed ${removed} body files no record named for 30 days (persona: ${sess.persona})`,
+          });
+        }
+      }
+
+      // The moved fields this session's writes kept inline in a store that
+      // had turned over, by cause, since the last summary, zeroed as they
+      // are read (hooks/record-bodies.ts). Counts and causes only.
+      const fallbacks = takeBodyFallbacks();
+      if (fallbacks.name > 0 || fallbacks.home > 0 || fallbacks.write > 0) {
+        sess.state.decisions.push({
+          timestamp: Date.now(),
+          loop: "worker",
+          action: "record_bodies_fallback",
+          detail: `kept record text inline: name ${fallbacks.name}, home ${fallbacks.home}, write ${fallbacks.write} (persona: ${sess.persona})`,
+        });
+      }
+      // Once the turnover wait has passed and the store still has not turned
+      // over, how many commons keys lack recordBodies, the reason every
+      // writer keeps its text inline. Recorded again only when the count
+      // changes. Every count, 0 among them, is noted as the last seen, so a
+      // count that falls to 0 and rises again is recorded again; a count of
+      // 0 is never recorded. A store read that throws leaves the line to a
+      // later summary.
+      try {
+        const turnoverStore = ctx.commonsStore();
+        if (await turnoverWaitPassed(turnoverStore, Date.now())) {
+          const lacking = await commonsKeysLackingRecordBodies(turnoverStore);
+          if (commonsLackChanged(lacking) && lacking > 0) {
+            sess.state.decisions.push({
+              timestamp: Date.now(),
+              loop: "worker",
+              action: "record_bodies_commons_lack",
+              detail: `commons keys lacking recordBodies: ${lacking}, so record text stays inline (persona: ${sess.persona})`,
+            });
+          }
+        }
+      } catch { /* read again at the next summary */ }
+
       // Item 5 (Bounded store): the shared store keeps only a short
       // window of recent inbox/reply records - overflow rolls to the
       // append-only channel log instead of staying in the one JSON
@@ -1971,6 +2288,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           sess.persona,
           channelWindowSize,
           async (lines) => { rolledTo = await ctx.appendToChannelLog(lines); },
+          { host: ctx.host(), removeBodyFiles: bodyRemoverFor(ctx, "window roll") },
         );
         if (rolled > 0) {
           sess.state.decisions.push({
@@ -2113,7 +2431,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           // the reach check, and an agentic_say in it takes the highest
           // sequence under this session's id exactly as the write below does.
           if (resend && turnIsOpen()) return null;
-          const sent = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, text);
+          const sent = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, text, { host: ctx.host() });
           if (resend) {
             resend.writer = sent.writer;
             resend.seq = sent.seq;
@@ -2561,7 +2879,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           turnOpenedUnderStep = true;
           break;
         }
-        const again = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, entry.text);
+        const again = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, entry.text, { host: ctx.host() });
         entry.writer = again.writer;
         entry.seq = again.seq;
         entry.resends += 1;
@@ -3040,7 +3358,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
             // same awaits leaves the entry for the hold's end.
             if (turnIsOpen()) return;
             if (ctx.promptsHeld()) return;
-            const again = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, sentProposal.text);
+            const again = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, sentProposal.text, { host: ctx.host() });
             sentProposal.writer = again.writer;
             sentProposal.seq = again.seq;
             sess.state.decisions.push({

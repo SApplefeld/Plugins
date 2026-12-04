@@ -473,7 +473,7 @@ export async function drainAskBriefOwed(deps: DrainsDeps, cfg: Record<string, un
         // inside it is written back to open. A thrown mirror is named on its
         // own line, and the brief stays on the entry.
         try {
-          await updateAskRecordBrief(deps.store, deps.session.persona, item.askId, brief);
+          await updateAskRecordBrief(deps.store, deps.session.persona, item.askId, brief, { host: deps.host });
         } catch (err) {
           noteAskBrief(deps, "ask_brief_unmirrored", item.askId, `the commons write threw: ${boundedText(safeErrorText(err))}`);
         }

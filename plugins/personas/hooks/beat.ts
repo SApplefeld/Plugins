@@ -19,7 +19,7 @@
 // writeClaimDirect and the claim refreshes as they are.
 
 import type { PluginHost } from "./host";
-import { commonsKey, type CommonsEntry, type CommonsStore } from "./commons";
+import { commonsKey, markRecordBodiesSince, type CommonsEntry, type CommonsStore } from "./commons";
 import { METER_DIR, meterBeatText } from "./cost-ledger";
 import { segment } from "./decision-journal";
 
@@ -103,9 +103,10 @@ export function meterSessionKnown(sessionId: string): boolean {
   return typeof sessionId === "string" && sessionId.length > 0 && sessionId !== "pending";
 }
 
-// The spool folder under the home the host names, or null where it names
-// none.
-export async function meterDirOf(host: Pick<PluginHost, "getHome">): Promise<string | null> {
+// The home directory the host names, trimmed and with no trailing separator,
+// or null where it names none or its read rejects. The meter folder and the
+// record body files (hooks/record-bodies.ts) both sit under it.
+export async function homeDirOf(host: Pick<PluginHost, "getHome">): Promise<string | null> {
   let home: unknown;
   try {
     home = await host.getHome();
@@ -113,7 +114,14 @@ export async function meterDirOf(host: Pick<PluginHost, "getHome">): Promise<str
     home = undefined;
   }
   if (typeof home !== "string" || home.trim().length === 0) return null;
-  return `${home.trim().replace(/[/\\]+$/, "")}/${METER_DIR}`;
+  return home.trim().replace(/[/\\]+$/, "");
+}
+
+// The spool folder under the home the host names, or null where it names
+// none.
+export async function meterDirOf(host: Pick<PluginHost, "getHome">): Promise<string | null> {
+  const home = await homeDirOf(host);
+  return home === null ? null : `${home}/${METER_DIR}`;
 }
 
 // The session's beat file name in the spool folder. The session id passes
@@ -189,8 +197,10 @@ async function stampCommons(store: CommonsStore, sess: BeatSession, at: number):
   existing.inboxDrainedAt = sess.inboxDrainedAt;
   existing.controllerTickMs = sess.controllerTickMs;
   existing.heartbeatMs = sess.heartbeatMs;
+  existing.recordBodies = 1;
   existing.lastSeen = at;
   await store.set(key, existing);
+  await markRecordBodiesSince(store, at);
 }
 
 // Rewrites this session's meter beat file. At most one beat write is in

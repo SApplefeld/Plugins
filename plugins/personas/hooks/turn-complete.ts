@@ -1987,7 +1987,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
             ? (typeof existing === "string" ? JSON.parse(existing) : existing)
             : null;
           // BE2: use writeReplyRecord so the value is an object, not a string
-          await writeReplyRecord(store, persona, record.id, answerScrubbed);
+          await writeReplyRecord(store, persona, record.id, answerScrubbed, { host: host() });
           if (parsed !== null) {
             if (parsed.status === "delivered") parsed.status = "answered";
             await store.set(record.key, parsed);

@@ -33,6 +33,7 @@ export interface CommonsEntry {
   inboxDrainedAt?: number | null; // the instant the session's inbox drain last settled while it held the slot, or the owner's own turn last ended, null before the first of either and on a reader, which never drains; absent in an older build's entry
   controllerTickMs?: number; // the controller tick cadence the session runs on, published for the fleet's reading; absent in an older build's entry
   heartbeatMs?: number; // the heartbeat cadence the session runs on, published for the same reading; absent in an older build's entry
+  recordBodies?: number; // 1 where the session's build reads a record's text from a body file as well as from the record (hooks/record-bodies.ts); absent in an older build's entry
 }
 
 // The idle controller ticks an owner counts against one inbox drain still in
@@ -67,6 +68,9 @@ export interface CommonsStore {
 // --- Constants ---
 
 const COMMONS_PREFIX = "commons:";
+// The store key holding the clock, in milliseconds, of the first session on
+// a build that reads record body files to write its own commons entry here.
+export const RECORD_BODIES_SINCE_KEY = "recordBodiesSince";
 const DEFAULT_STALE_AFTER_MS = 90_000; // 90s, aligned with the plugin's heartbeat model
 
 // --- Store retry ---
@@ -208,9 +212,27 @@ export async function claimResource(
     existing.turnStartedAt = meta.turnStartedAt;
     existing.workdir = meta.workdir;
   }
+  existing.recordBodies = 1;
 
   // Write back (we own this key, no race)
   await store.set(key, existing);
+  await markRecordBodiesSince(store, now);
+}
+
+/**
+ * Where the store holds no RECORD_BODIES_SINCE_KEY, sets it to `now`. A read
+ * of undefined or null is no key; a session that reads any other value
+ * writes none. The store has no set-if-absent, so two sessions that both
+ * read no key each write their own clock and the later write stands. The
+ * two places a session writes its own commons entry, claimResource above
+ * and hooks/beat.ts's stamp, call it after that write. Never throws: a read
+ * or write the store refuses leaves the key for the next entry write.
+ */
+export async function markRecordBodiesSince(store: CommonsStore, now: number): Promise<void> {
+  try {
+    const since = await store.get(RECORD_BODIES_SINCE_KEY);
+    if (since === undefined || since === null) await store.set(RECORD_BODIES_SINCE_KEY, now);
+  } catch { /* the key waits for the next entry write */ }
 }
 
 /**
