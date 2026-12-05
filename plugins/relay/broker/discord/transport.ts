@@ -79,6 +79,12 @@ export type DiscordTransport = {
   editCard: (input: { messageId: string; card: string }) => Promise<CallOutcome<null>>;
   renameThread: (input: { threadId: string; name: string }) => Promise<CallOutcome<null>>;
   archiveThread: (input: { threadId: string }) => Promise<CallOutcome<null>>;
+  /**
+   * Reads the thread by its id and answers ok while Discord still has it, or `failed` with
+   * `missing` set once it is gone. A thread outlives the message it was started from, so a card
+   * edit that finds its message gone asks this before the thread is let go.
+   */
+  threadExists: (input: { threadId: string }) => Promise<CallOutcome<null>>;
 };
 
 /**

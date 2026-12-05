@@ -14,7 +14,10 @@ const FORMAT_VERSION = 1;
 
 export type ThreadBinding = {
   sessionId: string;
-  /** The starter message. Posted before the thread exists, and never posted twice. */
+  /**
+   * The card: the thread's starter message, or the card posted in place of one Discord reported
+   * gone while its thread lived on.
+   */
   messageId: string;
   /** Null while the card is posted but the thread has not been opened on it yet. */
   threadId: string | null;

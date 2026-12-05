@@ -86,8 +86,9 @@ export type SurfaceOptions = {
   /**
    * Called with a thread id this surface has stopped tracking, from two places in a tick: when a
    * session no longer in the views has its entry dropped, once `retire` lets it go, and when
-   * Discord reports the thread or its card message missing and the binding is cleared so the next
-   * pass opens a fresh thread. A session that has ended but still arrives in the views keeps its
+   * Discord reports the thread missing, or the card of a session that has ended missing, and the
+   * binding is cleared. A card found missing under a thread Discord still has keeps that thread
+   * and does not reach this. A session that has ended but still arrives in the views keeps its
    * entry, so this is not reached at every session's end. The receipt tracker's forget seam hangs
    * off this, so a thread's stage tracking never outlives the thread it was tracking messages in.
    * Not called for a rebind, which hands the same thread to a new session id rather than
@@ -106,7 +107,8 @@ export type Surface = {
    *
    * Read after a pass rather than before one: a card restored from a binding carries no state until
    * the pass has derived it, and a session the registry has dropped is driven to exited by that
-   * same pass. A card whose surface has been given up on is left out, since nothing maintains it.
+   * same pass. A card whose surface has been given up on is left out, since nothing maintains it,
+   * and so is a card found gone and not yet replaced. Its replacement is offered once it is posted.
    */
   livePins: () => readonly string[];
   /**
@@ -133,8 +135,19 @@ export type Surface = {
 };
 
 type ThreadState = {
-  /** The starter message, posted once and edited in place forever after. */
+  /**
+   * The card: the thread's starter message, or the card posted in place of one Discord reported
+   * gone while its thread lived on. Edited in place while it exists.
+   */
   messageId: string | null;
+  /**
+   * Set when a card edit found `messageId` gone and a read of the thread found the thread still
+   * there. The thread is kept, no further edit is spent on the dead id, and a replacement card is
+   * owed. Held in memory only, so the persisted binding keeps its shape: a restart edits the dead
+   * id once, meets the same 404, reads the thread and arrives back here. Always false while
+   * `threadId` is null.
+   */
+  lost: boolean;
   threadId: string | null;
   /** What the thread title and the card actually say, as far as an accepted call reported. */
   renderedName: string | null;
@@ -241,6 +254,7 @@ export function createSurface(options: SurfaceOptions): Surface {
   for (const binding of options.bindings ?? []) {
     threads.set(binding.sessionId, {
       messageId: binding.messageId,
+      lost: false,
       threadId: binding.threadId,
       // The title is persisted, so a restart does not repaint a thread that already says the right
       // thing. The card is not: its heartbeat has moved on regardless, and one edit re-establishes
@@ -332,21 +346,12 @@ export function createSurface(options: SurfaceOptions): Surface {
 
     if (outcome.missing === true) {
       // The object is gone: an operator deleted the message or the thread. The identifier is
-      // dropped so the next pass builds a new one rather than calling a dead one forever. A
-      // missing message takes its thread with it, since the thread hangs off that message.
-      const retiredThreadId = entry.threadId;
-      if (named === "message") {
-        entry.messageId = null;
-        entry.renderedCard = null;
-      }
-      entry.threadId = null;
-      entry.renderedName = null;
-      entry.refusals = 0;
-      // The old thread id is gone for good, a fresh one is opened on the next pass, and nothing
-      // else tells the receipt tracker to stop tracking the dead thread's messages: without this,
-      // its stage tracking outlives the thread it was tracking reactions in.
-      if (retiredThreadId !== null) options.onRetired?.(retiredThreadId);
-      bound();
+      // dropped so the next pass builds a new one rather than calling a dead one forever. A thread
+      // outlives the message it was started from, so a card edit that finds its message gone while
+      // a thread is held does not come here on that answer: refreshCard reads the thread first, and
+      // only a thread found gone as well is cleared here together with the card. A session that has
+      // ended is the exception, and its missing card clears the thread here with no read.
+      release(entry, named);
       return;
     }
 
@@ -356,6 +361,44 @@ export function createSurface(options: SurfaceOptions): Surface {
       entry.abandoned = true;
       log(`discord: ${what} refused ${entry.refusals} times, this session's surface is given up on`);
     }
+  }
+
+  /**
+   * Drops the identifiers Discord says name nothing any more. The thread always goes, and the card
+   * goes with it when the card was what went missing. A card already marked lost goes too, since it
+   * was kept only for the thread it stood beside.
+   */
+  function release(entry: ThreadState, named: "message" | "thread"): void {
+    const retiredThreadId = entry.threadId;
+    if (named === "message" || entry.lost) {
+      entry.messageId = null;
+      entry.renderedCard = null;
+      entry.lost = false;
+    }
+    entry.threadId = null;
+    entry.renderedName = null;
+    entry.refusals = 0;
+    // The old thread id is gone for good, a fresh one is opened on the next pass, and nothing
+    // else tells the receipt tracker to stop tracking the dead thread's messages: without this,
+    // its stage tracking outlives the thread it was tracking reactions in.
+    if (retiredThreadId !== null) options.onRetired?.(retiredThreadId);
+    bound();
+  }
+
+  /** The line a card carries when it is not its thread's starter: the thread as a channel mention. */
+  function threadLine(threadId: string): string {
+    return `\n<#${threadId}>`;
+  }
+
+  /**
+   * What the card should say. Discord draws a thread under the message it was started from, and
+   * that thread carries the message's own id, so a card whose id differs from its thread's is a
+   * replacement with no thread under it, and it names the thread on one more line instead.
+   */
+  function cardText(view: SessionView, state: SurfaceState, entry: ThreadState): string {
+    const card = renderCard(view, state, options.now());
+    if (entry.threadId === null || entry.messageId === entry.threadId) return card;
+    return card + threadLine(entry.threadId);
   }
 
   /** True while there is room in this pass for one more call, which it then counts. */
@@ -390,7 +433,7 @@ export function createSurface(options: SurfaceOptions): Surface {
       // archive() holds for the resting title, so the guard cannot freeze a dead session's card at
       // "working" when the paint it is owed was rate-limited this pass. reconcile edits the card
       // before it comes through here, so on any pass where that edit landed, this comparison holds.
-      if (entry.messageId !== null && entry.renderedCard !== renderCard(view, state, options.now())) {
+      if (entry.messageId !== null && entry.renderedCard !== cardText(view, state, entry)) {
         return;
       }
       entry.abandoned = true;
@@ -440,15 +483,84 @@ export function createSurface(options: SurfaceOptions): Surface {
     entry: ThreadState,
   ): Promise<boolean> {
     if (entry.messageId === null) return false;
-    const card = renderCard(view, state, options.now());
+    if (entry.lost) return replace(view, state, entry);
+    const card = cardText(view, state, entry);
     if (card === entry.renderedCard) return true;
     if (!edits.affordable(options.now())) return false;
     if (!spend()) return false;
 
     const outcome = await options.transport.editCard({ messageId: entry.messageId, card });
+    // A session that has ended keeps no thread worth reading about: nothing will write in it again,
+    // so its missing card is settled below and takes the thread with it, at no read.
+    const ended = state === "exited" && view.lifecycle === "ended";
+    if (
+      outcome.status === "failed" &&
+      outcome.missing === true &&
+      outcome.fatal !== true &&
+      entry.threadId !== null &&
+      !ended
+    ) {
+      // The line settle would write, since the thread read below decides what this answer means.
+      log(`discord: card edit for ${label(view)} failed: ${outcome.error}`);
+      return readThread(view, state, entry, entry.threadId);
+    }
     settle(edits, entry, outcome, `card edit for ${label(view)}`, "message");
     if (outcome.status !== "ok") return false;
     entry.renderedCard = card;
+    return true;
+  }
+
+  /**
+   * A card edit found the card gone while the session holds a thread, and a thread outlives the
+   * message it was started from, so Discord is asked about the thread before it is let go. A thread
+   * that answers is kept and the card is marked lost. A thread found gone is cleared with the card.
+   * A read that could not be made or could not answer clears nothing, and the next pass's edit meets
+   * the same 404 and asks again.
+   */
+  async function readThread(
+    view: SessionView,
+    state: SurfaceState,
+    entry: ThreadState,
+    threadId: string,
+  ): Promise<boolean> {
+    if (!spend()) return false;
+    const read = await options.transport.threadExists({ threadId });
+    // A thread found gone is settled as the card's own loss, which clears the card's dead id with it.
+    const gone = read.status === "failed" && read.missing === true;
+    settle(null, entry, read, `thread read for ${label(view)}`, gone ? "message" : "thread");
+    if (read.status !== "ok") return false;
+    entry.lost = true;
+    log(`discord: card ${String(entry.messageId)} of ${label(view)} is gone, its thread ${threadId} answered and is kept`);
+    return replace(view, state, entry);
+  }
+
+  /**
+   * Posts a card in place of a lost one, naming the thread the session kept. It is posted only where
+   * open() would build: an exited or stale idle session waits, keeping its thread and spending
+   * nothing, until it wakes. A session that has ended gets none, and its card and thread are let go
+   * as a deleted card's were, since nothing will write in that thread again.
+   */
+  async function replace(view: SessionView, state: SurfaceState, entry: ThreadState): Promise<boolean> {
+    if (entry.threadId === null) return false;
+    if (state === "exited") {
+      if (view.lifecycle === "ended") release(entry, "message");
+      return false;
+    }
+    if (view.lifecycle === "stale" && state === "idle") return false;
+    if (!posts.affordable(options.now())) return false;
+    if (!spend()) return false;
+
+    // The new card's id is not known until the post returns, so the thread line is drawn here
+    // rather than by cardText, which draws it for this card on every later edit.
+    const card = renderCard(view, state, options.now()) + threadLine(entry.threadId);
+    const posted = await options.transport.postCard({ card });
+    settle(posts, entry, posted, `card post for ${label(view)}`, "message");
+    if (posted.status !== "ok") return false;
+    entry.messageId = posted.value.messageId;
+    entry.lost = false;
+    entry.renderedCard = card;
+    bound();
+    log(`discord: card ${entry.messageId} posted for ${label(view)} in place of a lost one, linking thread ${entry.threadId}`);
     return true;
   }
 
@@ -593,6 +705,7 @@ export function createSurface(options: SurfaceOptions): Surface {
     if (entry === undefined) {
       entry = {
         messageId: null,
+        lost: false,
         threadId: null,
         renderedName: null,
         renderedCard: null,
@@ -749,6 +862,8 @@ export function createSurface(options: SurfaceOptions): Surface {
       const live: string[] = [];
       for (const entry of threads.values()) {
         if (entry.messageId === null || entry.abandoned) continue;
+        // A lost card's id names a message Discord no longer has, so a pin call on it is wasted.
+        if (entry.lost) continue;
         if (entry.desired === "exited") continue;
         live.push(entry.messageId);
       }

@@ -421,8 +421,7 @@ export function createDiscordTransport(
       return { status: "ok", value: { threadId }, rate: opened.rate };
     },
 
-    // The starter message lives in the parent channel, so it is edited there, and it is never
-    // re-posted.
+    // The card lives in the parent channel, so it is edited there.
     editCard: async ({ messageId, card }): Promise<CallOutcome<null>> => {
       const edited = await write(`/channels/${channelId}/messages/${messageId}`, "PATCH", {
         content: card,
@@ -502,6 +501,13 @@ export function createDiscordTransport(
       return archived.status === "ok"
         ? { status: "ok", value: null, rate: archived.rate }
         : archived;
+    },
+
+    // A thread is a channel, so it is read on the channel route by its own id, with no body. Only
+    // whether the read was answered matters to the caller, so nothing is read from the body.
+    threadExists: async ({ threadId }): Promise<CallOutcome<null>> => {
+      const read = await write(`/channels/${threadId}`, "GET");
+      return read.status === "ok" ? { status: "ok", value: null, rate: read.rate } : read;
     },
 
     // The pin routes are the message-scoped ones under `/messages/pins` rather than the legacy
