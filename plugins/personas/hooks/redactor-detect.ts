@@ -264,10 +264,7 @@ export function mint(kind: Kind, raw: string, evidence: Evidence = 'named'): str
 // list by the same test and stays out of the session-wide search.
 function remember(value: string, held = false): void {
   const echoes = echoable(value)
-  if (echoes && !held && !echo.has(value)) {
-    echo.add(value)
-    addToEchoIndex(echoIndex, value)
-  }
+  if (echoes && !held && !echo.has(value)) joinSearch(value)
   if (local && (echoes || localWorthy(value))) local.add(value)
 }
 
@@ -282,11 +279,45 @@ function remember(value: string, held = false): void {
 function rememberWhole(whole: string, core: string): void {
   const echoes = echoable(whole)
   const held = gained !== null && byValue.has(whole) && !gained.has(whole)
-  if (echoes && !held && !echo.has(core) && !echo.has(whole)) {
-    echo.add(whole)
-    addToEchoIndex(echoIndex, whole)
-  }
+  if (echoes && !held && !echo.has(core) && !echo.has(whole)) joinSearch(whole)
   if (local && (echoes || localWorthy(whole)) && !local.has(core)) local.add(whole)
+}
+
+// Adds a value to the session-wide search, and with it the value's escaped
+// spelling, as escapedSpelling writes it, where that differs from the value.
+// The spelling joins on the value's standing and takes no test of its own.
+// It is added here directly and never passed back to this function, so a
+// spelling never gives a spelling of itself, and a spelling the search
+// already holds, as a value in its own right, is not added again. The
+// spelling is a known value of its own and gets no placeholder here: the
+// first hit on it mints its own, which restores to the spelling as written,
+// so every pass that lays a placeholder over the scanned text finds there the
+// characters the placeholder restores to. mint's call to remember then finds
+// the spelling in the search already and adds nothing to the session-wide
+// search, though it may still add the spelling to the scan's same-text list.
+// A detected value's spelling carries no evidence mark of its own, so a hide
+// of it is classed joined and is never spared where it opens a record id,
+// which hides more, never less. A seeded value's spelling is seeded by
+// keepSecret instead, so it is classed and spared as its value is. The
+// spelling is one more entry of the rolling-hash index under its own first
+// PREFIX characters, so the scan's cost does not grow with it.
+function joinSearch(value: string): void {
+  echo.add(value)
+  addToEchoIndex(echoIndex, value)
+  const spelling = escapedSpelling(value)
+  if (spelling === value || echo.has(spelling)) return
+  echo.add(spelling)
+  addToEchoIndex(echoIndex, spelling)
+}
+
+// A value as a thread envelope's body writes it: every `&` as `&amp;` first,
+// then every `<` as `&lt;`, and nothing else changed. It mirrors
+// envelopeBodyOf of plugins/personas/engine/turns.ts, which escapes a thread
+// message's body before prompt.submit scrubs it, so a known value holding
+// either character is found in that text too. A value with neither comes
+// back as it is.
+function escapedSpelling(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 }
 
 // One pass, on purpose: a LITERAL placeholder gives back the placeholder text
@@ -300,16 +331,17 @@ export function restore(text: string): string {
 // of the session, even one too short or too plain for the echo rule (a word
 // password from .env). Values under PREFIX characters can't be indexed. The
 // value is recorded as seeded, so it stays hidden where it opens a token that
-// is a record id. The session's own id, or a part of it as refuseOwnId reads
-// one, comes back as it is and joins nothing.
+// is a record id, and so is its escaped spelling where that differs, so a
+// hide of the spelling is classed and spared as the value's is. The session's
+// own id, or a part of it as refuseOwnId reads one, comes back as it is and
+// joins nothing.
 export function keepSecret(value: string): string {
   if (refuseOwnId(value)) return value
   seeded.add(value)
+  const spelling = escapedSpelling(value)
+  if (spelling !== value) seeded.add(spelling)
   const tag = mint('SECRET', value)
-  if (value.length >= PREFIX && !echo.has(value)) {
-    echo.add(value)
-    addToEchoIndex(echoIndex, value)
-  }
+  if (value.length >= PREFIX && !echo.has(value)) joinSearch(value)
   return tag
 }
 
@@ -350,7 +382,9 @@ export function escapeLiteralTags(text: string): string {
 // URL) is hidden again wherever it turns up, even bare, where no detector
 // would fire on it: a tool that echoes a restored key must not print it.
 const echo = new Set<string>()
-// The values keepSecret was handed, each a real secret on the caller's word.
+// The values keepSecret was handed, each a real secret on the caller's word,
+// and the escaped spelling of each where it differs, as keepSecret adds it
+// whether or not it joins the search.
 // The passes that hide a known value again read this set before they spare
 // one: a seeded value is hidden whatever it opens, and a value both seeded
 // and detected counts as seeded. Like `echo`, it is never cleared.
@@ -376,8 +410,11 @@ type Evidence = 'named' | 'shape' | 'known' | 'token'
 const shapeOnly = new Set<string>()
 const namedHide = new Set<string>()
 // The values the vault holds only because widenKnown hid them as the token
-// or slash run around a known value. None is in the session-wide search,
-// and a value leaves the set when a detector mints it as written.
+// or slash run around a known value. mint keeps each one out of the
+// session-wide search, and a value leaves the set when a detector mints it
+// as written. joinSearch adds a value's escaped spelling without reading this
+// set, so a spelling equal to a value here can be in the search, where it
+// costs one more hide and never one fewer.
 const tokenOnly = new Set<string>()
 // The values minted during the current scan, to hide at their other spots.
 let local: Set<string> | null = null
