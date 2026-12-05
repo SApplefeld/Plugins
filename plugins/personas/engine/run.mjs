@@ -22,8 +22,11 @@
 // --test-start-bound-ms, --test-silence-bound-ms, --test-interrupt-wait-ms,
 // --test-heartbeat-ms, --test-complete-bound-ms, --test-relay-wait-ms and
 // --test-restart-delay-ms. Each takes a whole
-// number of milliseconds from 1 to 2147483647 and is refused otherwise. No
-// engine, model, tool input or options file reaches them.
+// number of milliseconds from 1 to 2147483647 and is refused otherwise. One
+// more test-only argument, --test-priming-wait-ms, sets the host's wait for
+// the launcher's first line before the queue's other turns run, and takes 0
+// as well, which leaves no turn waiting on that line. No engine, model, tool
+// input or options file reaches any of them.
 //
 // It refuses a node older than 23.6, an unknown or missing argument, a
 // --child-dir or a --store-file inside --workdir, and a --store-file that
@@ -56,7 +59,9 @@ const OPTIONAL = ["options-file", "script"];
 // The arguments that take no value.
 const FLAGS = ["channel"];
 // The test-only bounds, by argument and the host's name for each.
-const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs", "test-relay-wait-ms": "relayWaitMs", "test-restart-delay-ms": "restartDelayMs" };
+const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs", "test-relay-wait-ms": "relayWaitMs", "test-restart-delay-ms": "restartDelayMs", "test-priming-wait-ms": "primingWaitMs" };
+// The test-only bounds that take 0 as well.
+const ZERO_BOUNDS = new Set(["test-priming-wait-ms"]);
 const TIMER_MAX_MS = 2_147_483_647;
 
 // The store read's busy retry, mcp/file-store.ts's BUSY_CODES, BUSY_RETRIES
@@ -97,7 +102,8 @@ function parseArgs(argv) {
   for (const name of Object.keys(TEST_BOUNDS)) {
     if (!Object.hasOwn(args, name)) continue;
     const ms = Number(args[name]);
-    if (!/^[0-9]+$/.test(args[name]) || !Number.isSafeInteger(ms) || ms < 1 || ms > TIMER_MAX_MS) refuse(`--${name} is not a whole number of milliseconds from 1 to ${TIMER_MAX_MS}.`);
+    const floor = ZERO_BOUNDS.has(name) ? 0 : 1;
+    if (!/^[0-9]+$/.test(args[name]) || !Number.isSafeInteger(ms) || ms < floor || ms > TIMER_MAX_MS) refuse(`--${name} is not a whole number of milliseconds from ${floor} to ${TIMER_MAX_MS}.`);
   }
   return args;
 }

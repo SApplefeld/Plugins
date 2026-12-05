@@ -3544,7 +3544,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return refuse(`${boundedText(written.problem)}.`);
     }
     const because = reason === "" ? "" : ` The reason given: ${bracketSafeText(reason)}.`;
-    return { result: `Retired '${shown}': its entry in the roster '${fleetRoster}' now reads enabled false, with the roster's previous text in '${written.backupPath}'. Where a fleet supervisor runs, it takes the persona down within one tick plus the supervisor's patient-stop cap. The entry stays in the roster disabled, so fleet_status keeps its row, and this tool touches no run directory, store or goal tree.${because}` };
+    return { result: `Retired '${shown}': its entry in the roster '${fleetRoster}' now reads enabled false, with the roster's previous text in '${written.backupPath}'. Where a fleet supervisor runs, it writes a stop request at its next tick, and the persona's supervisor asks the persona to stop at its next poll. The ask is delivered at the first controller tick that finds the persona idle. A persona that has not stopped 20 minutes after the ask, the default wait, is stopped through the stop phases. The entry stays in the roster disabled, so fleet_status keeps its row, and this tool touches no run directory, store or goal tree.${because}` };
   }
 
   // Section 12: serve agentic_resolve (the owner marks a record's work

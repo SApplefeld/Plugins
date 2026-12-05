@@ -816,9 +816,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "Retire a persona from the fleet: sets enabled to false on its entry in the roster the plugin's fleetRoster setting " +
       "names, keeping every other field and every other entry. The entry stays in the roster, so fleet_status still " +
       "reports a row for it. The roster's current text goes to <roster>.prev beside it first. Where a fleet supervisor " +
-      "runs it takes the persona down within one tick plus the supervisor's patient-stop cap, and the persona's run " +
-      "directory, store and goal tree stay. Refused when this session does not hold the coordinator persona, when no " +
-      "roster is set, when the roster cannot be read or is not an array, when no entry carries the name, when the entry " +
+      "runs it writes a stop request at its next tick, and the persona's supervisor asks the persona to stop at its " +
+      "next poll. The ask is delivered at the first controller tick that finds the persona idle, and a persona that " +
+      "has not stopped 20 minutes after the ask, the default wait, is stopped through the stop phases. The persona's " +
+      "run directory, store and goal tree stay. Refused when this session does not hold the coordinator persona, when " +
+      "no roster is set, when the roster cannot be read or is not an array, when no entry carries the name, when the entry " +
       "is already disabled, when the persona is this session's own (supervisor_shutdown stops that one), and when another " +
       "enabled entry names the persona as its coordinatorPersona, architectPersona, liaisonPersona or roadmapPersona. " +
       "Nothing is written on a refusal. The one caller it serves is the session holding the coordinator persona.",

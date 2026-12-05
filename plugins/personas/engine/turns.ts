@@ -65,6 +65,21 @@
 // launcher's first line, or a replay, is queued or preparing, since that
 // line reaches the restarted engine anyway.
 //
+// The launcher's first line opens the first turn. Until it arrives no item
+// is taken, so a thread line or a plugin submit queued before it waits; the
+// line goes to the head of the queue, and one turn in flight at a time keeps
+// the rest behind it until it has been handed. The wait ends as that line
+// arrives or once primingWaitMs has passed from inputAttached, the host's
+// attach of the reader of its input, whichever comes first, and the items
+// waiting then run in their order, the first line ahead of them where it
+// came. Where the host begins to end first, its input's close among the
+// ways, the wait ends with it and beginEnd settles each waiting item with a
+// drop, as it settles every queued item. The bound counts from the attach
+// and never from the host's start, since the engine's start can run up to
+// its own bound before any line can be read. A primingWaitMs of 0 sets no
+// wait. The wait is held once for the queue's life: a restart takes no new
+// one, and a restart before any launcher line leaves it as it was.
+//
 // A plugin's submit settles on one fact, whether turn.start fired for it.
 // Where it fired, the submit settles with the result the prompt.submit
 // chain returned, once that turn.start chain has returned or thrown. Where
@@ -148,6 +163,9 @@ export interface TurnsDeps {
   // chain and additions; never for a replay. One that throws is logged and
   // the turn goes on.
   opened?: (text: string, origin: PromptOrigin) => void;
+  // How long the queue's other turns wait for the launcher's first line once
+  // inputAttached is called; 0 leaves no turn waiting on that line.
+  primingWaitMs: number;
 }
 
 export interface Turns {
@@ -159,6 +177,7 @@ export interface Turns {
   step(report: StepReport): void;
   ended(end: TurnEnd): Promise<void>;
   restarted(): Promise<void>;
+  inputAttached(): void;
   beginEnd(): void;
   abortOpen(): Promise<void>;
   stepCounts(): { opened: number; done: number };
@@ -283,9 +302,19 @@ export function createTurns(deps: TurnsDeps): Turns {
   let threadPreamble: string | null = null;
   let engineStarts = 0;
   let preamblePlacedFor = -1;
+  // Set while the queue waits for the launcher's first line, and the timer
+  // that ends the wait at its bound once the input is attached.
+  let awaitingFirstLine = deps.primingWaitMs > 0;
+  let primingTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const endFirstLineWait = (): void => {
+    awaitingFirstLine = false;
+    if (primingTimer !== null) clearTimeout(primingTimer);
+    primingTimer = null;
+  };
 
   const take = (): void => {
-    if (current !== null || !ready || ending) return;
+    if (current !== null || !ready || ending || awaitingFirstLine) return;
     const next = queue.shift();
     if (next === undefined) return;
     const slot: Slot = { item: next, phase: "preparing", turn: null, started: null };
@@ -555,6 +584,7 @@ export function createTurns(deps: TurnsDeps): Turns {
     if (ending) return;
     ending = true;
     ready = false;
+    endFirstLineWait();
     for (const item of queue) settle(item, { drop: DROPPED_BY_END });
     if (current !== null && current.phase === "preparing") settle(current.item, { drop: DROPPED_BY_END });
   };
@@ -578,6 +608,12 @@ export function createTurns(deps: TurnsDeps): Turns {
       if (firstLauncherLine === null) {
         firstLauncherLine = { text, origin: item.origin };
         item.priming = true;
+      }
+      if (awaitingFirstLine) {
+        queue.unshift(item);
+        endFirstLineWait();
+        take();
+        return;
       }
       enqueue(item);
     },
@@ -663,6 +699,19 @@ export function createTurns(deps: TurnsDeps): Turns {
       const slot = current;
       if (slot === null) take();
       else await finish(slot, { answer: "", reason: "aborted" }, false);
+    },
+
+    // Starts the bound on the wait for the launcher's first line, once, where
+    // the wait still holds.
+    inputAttached() {
+      if (!awaitingFirstLine || ending || primingTimer !== null) return;
+      primingTimer = setTimeout(() => {
+        primingTimer = null;
+        if (!awaitingFirstLine) return;
+        awaitingFirstLine = false;
+        deps.log("turn", `no launcher line came in ${deps.primingWaitMs} ms from the input's attach, so the queued turns run in their order`);
+        take();
+      }, deps.primingWaitMs);
     },
 
     beginEnd,

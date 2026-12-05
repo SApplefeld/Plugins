@@ -100,7 +100,10 @@
 // exits with code 4. That holds for an interrupt the launcher asks for too.
 // The three bounds, the bound on a model call below, the heartbeat's period,
 // the wait for the relay's first answers and the relay's restart delay are
-// shorter only where run.mjs's test-only arguments pass them.
+// shorter only where run.mjs's test-only arguments pass them. So is the
+// queue's wait for the launcher's first line, PRIMING_WAIT_MS from the attach
+// of the reader of the host's input, as turns.ts states, which a test may
+// also set to 0.
 //
 // Model calls. model.complete and model.classify go to the adapter's
 // complete, and where the adapter has none, each rejects with the not-served
@@ -283,7 +286,7 @@ export interface HostArgs {
   // Whether run.mjs was given --channel, one part of the thread's switch.
   channel?: boolean;
   // Shorter timing bounds, from run.mjs's test-only arguments alone.
-  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number; relayWaitMs?: number; restartDelayMs?: number };
+  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number; relayWaitMs?: number; restartDelayMs?: number; primingWaitMs?: number };
 }
 
 // The four options the stand-in switches off whatever the roster sets: the
@@ -328,6 +331,12 @@ export const SILENCE_BOUND_MS = 900_000;
 export const INTERRUPT_WAIT_MS = 10_000;
 // How long the adapter's start waits for the relay's first answers.
 export const RELAY_WAIT_MS = 10_000;
+// How long the queue's other turns wait for the launcher's first line,
+// counted from the moment the host attaches the reader of its input. The
+// supervisor's holder writes its priming line as it starts, before the
+// engine's own start ends, so the line is in the input as the reader
+// attaches.
+export const PRIMING_WAIT_MS = 10_000;
 
 // The host's limit on the adapter's complete for a request that names no
 // positive timeoutMs. It is long enough for a 1,500-token reply on a slow
@@ -1172,6 +1181,7 @@ export async function createHost(args: HostArgs): Promise<void> {
     completeMs: args.bounds?.completeMs ?? COMPLETE_BOUND_MS,
     relayWaitMs: args.bounds?.relayWaitMs ?? RELAY_WAIT_MS,
     restartDelayMs: args.bounds?.restartDelayMs ?? RESTART_DELAY_MS,
+    primingWaitMs: args.bounds?.primingWaitMs ?? PRIMING_WAIT_MS,
   };
   const startedAt = Date.now();
   const sessionId = `engine-${randomUUID()}`;
@@ -1239,6 +1249,7 @@ export async function createHost(args: HostArgs): Promise<void> {
     // A turn's opening goes to the record as the queue hands the turn, a
     // thread turn, the one origin `channel` alone marks, with its envelope.
     opened: (text, origin) => record?.opening(text, origin.kind === "channel"),
+    primingWaitMs: bounds.primingWaitMs,
   });
 
   let pluginName = "";
@@ -1718,8 +1729,10 @@ export async function createHost(args: HostArgs): Promise<void> {
   // is a launcher turn, and an interrupt goes to interruptEngine, the entry
   // the silence bound calls, where a turn is with the adapter; with none,
   // nothing is running to interrupt, and the log says so. A refused line
-  // opens nothing and is logged with its reason.
+  // opens nothing and is logged with its reason. The queue's wait for the
+  // launcher's first line counts its bound from here.
   const lines = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  queue.inputAttached();
   lines.on("line", (line) => {
     if (ending) return;
     const read = claudeLineToTurn(line);

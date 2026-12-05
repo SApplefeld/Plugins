@@ -1612,6 +1612,13 @@ function opensWithStartedLead(text: string): boolean {
 // the SDK host, which is how the supervisor's launch prompt arrives.
 const OPERATOR_ORIGIN_KINDS: ReadonlySet<string> = new Set(["composer", "bridge", "channel", "sdk"]);
 
+// One value of a name=value field in a plugin log line: folded to one
+// bracket-safe line by kaizenLine, with each run of whitespace made one
+// underscore, so a value can neither end the line nor open a field of its own.
+function openerField(text: string): string {
+  return kaizenLine(text).replace(/\s+/g, "_");
+}
+
 // The [TASK LIST] block: the active goal's task_add/task_done/task_clear
 // scratch pad, injected in prompt.submit right after [GOAL TREE] whenever
 // the active goal is not a plan-holder and holds at least one task. Pure:
@@ -7153,6 +7160,11 @@ export const register: Register = async (on, options) => {
     let turnAnswersAsk = false;
     // The kind of the origin reading this turn took, null where it took none.
     let takenReadingKind: string | null = null;
+    // Whether the origin reading this turn took carries the priming flag for
+    // the supervisor's [SUPERVISOR-ASK status check rather than its
+    // [SUPERVISOR-PRIMING] prompt, read from the reading's own prompt text
+    // and written only to the opener line below.
+    let takenReadingIsStatusCheck = false;
     if (!matched) {
       const reading = originReadings.find((r) => turnTextEquals(e.text, r));
       if (reading) {
@@ -7161,6 +7173,7 @@ export const register: Register = async (on, options) => {
         turnAnswersAsk = reading.answersAsk === true;
         currentTurnOriginKind = reading.kind;
         currentTurnIsPriming = reading.priming;
+        takenReadingIsStatusCheck = reading.priming && !reading.text.startsWith("[SUPERVISOR-PRIMING]");
         currentTurnSenderClass = reading.senderClass;
         currentTurnAuthor = reading.author;
         // Section 4 (goal-every-turn): the open record takes the id of the turn
@@ -7181,6 +7194,28 @@ export const register: Register = async (on, options) => {
         }
       }
     }
+    // The turn's opener line, once its entry and origin reading are settled.
+    // `opener` is the matched entry's kind (a plugin entry bound to a routine
+    // reads `routine`), else, for a turn that took the priming flag,
+    // `priming` for the supervisor's [SUPERVISOR-PRIMING] prompt and
+    // `supervisorAsk` for its [SUPERVISOR-ASK status check, else the origin
+    // kind the reading took, which reads `unclassified` where the turn took
+    // none. `standing` is what the two standing readings answer for this
+    // turn: `operator` where turnIsOperators admits it, `coordinator` where
+    // only turnIsOperatorsOrCoordinators does, `none` otherwise. A delivery
+    // adds its ground and a channel turn its sender class, each `none` where
+    // it is empty. No author, thread id or message text is written. Each
+    // value is folded to one bracket-safe line with its whitespace made
+    // underscores, so no value can write a field of its own.
+    try {
+      const openerKind = currentTurnEntry !== null
+        ? (currentTurnEntry.kind === "plugin" && currentTurnEntry.routineId !== undefined ? "routine" : currentTurnEntry.kind)
+        : currentTurnIsPriming ? (takenReadingIsStatusCheck ? "supervisorAsk" : "priming") : currentTurnOriginKind;
+      const openerStanding = turnIsOperators() ? "operator" : turnIsOperatorsOrCoordinators() ? "coordinator" : "none";
+      const openerGround = currentTurnEntry !== null && currentTurnEntry.kind === "delivery" ? ` ground=${openerField(currentTurnEntry.ground) || "none"}` : "";
+      const openerClass = currentTurnEntry === null && currentTurnOriginKind === "channel" ? ` class=${openerField(currentTurnSenderClass) || "none"}` : "";
+      $.ui.log(`Agentic: turn opener ${openerField(String(e.turnId))} opener=${openerField(openerKind)} standing=${openerStanding}${openerGround}${openerClass}`);
+    } catch { /* non-fatal */ }
     // The checkpoint restart rule's operator clock and opened-turn fact, for
     // every turn turnIsOperators admits now that the turn's entry and origin
     // reading are settled: a prompt typed at the keyboard or sent over Remote
