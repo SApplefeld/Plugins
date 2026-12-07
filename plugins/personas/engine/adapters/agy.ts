@@ -376,12 +376,13 @@
 // by the adapter and its stderr is read and dropped, so neither reaches the
 // stand-in's own.
 //
-// complete is the answerer's (agy-complete.ts): one contained agy run for each
-// of the plugin's own model calls, started through startProcess with no pipe
-// token and with the one name its proof value travels in, ended through
-// endTree and its folder's registration checked through the validator, as
-// the session's are. stop refuses every call that waits and ends the one
-// that runs.
+// complete is the answerer's (agy-complete.ts): each of the plugin's own
+// model calls is answered in one contained agy run, which the call starts
+// or which was started ahead of it as the answerer's standby. Each run is
+// started through startProcess with no pipe token and with the one name its
+// proof value travels in, ended through endTree, and its folder's
+// registration checked through the validator, as the session's are. stop
+// refuses every call that waits and ends the one that runs and the standby.
 
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -478,7 +479,7 @@ export const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format",
 // lines through GIT_CONFIG_COUNT and its key and value pairs, which bound how
 // many lines are handed on. The token and the sign-in names are left out
 // together: the answerer's agy takes the list less both, with
-// AGY_ANSWERER_PROOF added for each call (agy-complete.ts), and the
+// AGY_ANSWERER_PROOF added for each process (agy-complete.ts), and the
 // validator and the version run take it less both.
 export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token" | "sign-in"] | readonly [string, "fixed", string])[] = [
   ["SystemRoot", "stand-in"], ["SystemDrive", "stand-in"], ["windir", "stand-in"], ["ComSpec", "stand-in"],
