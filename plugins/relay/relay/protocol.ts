@@ -21,12 +21,96 @@ export type ChannelNotification = {
 };
 
 /**
+ * Every character whose NFKC form is the less-than sign: the ASCII sign, the small sign U+FE64 and
+ * the fullwidth sign U+FF1C. A scan of every code point outside the surrogates finds exactly these
+ * three, and a test runs that scan, so the class is the whole set and not a sample of it.
+ */
+const ENVELOPE_TAG_SIGN = /[<\uFE64\uFF1C]/g;
+
+/** A character whose NFKC form, lower-cased, is whitespace or slashes and nothing else. */
+const TAG_SEPARATOR = /^[\s/]+$/;
+
+const ENVELOPE_TAG_NAME = "channel";
+
+/**
+ * How many code points after the separators are read through NFKC to look for the name. The name
+ * takes seven at most, and the rest is room for combining marks that NFKC would join to its last
+ * letter. Fixed, so the name read costs a bounded amount per sign rather than a pass to the end of
+ * the text; the separator read before it is linear over the whole text, as startsEnvelopeTag
+ * states. Where more marks follow the name than the window holds, the window can
+ * rewrite a sign that a fold of the whole text would leave alone, and never the reverse.
+ */
+const NAME_WINDOW = 32;
+
+function folded(text: string): string {
+  return text.normalize("NFKC").toLowerCase();
+}
+
+/**
+ * Whether the text from `index` on, read through NFKC and lower case, is a run of whitespace and
+ * slashes, possibly empty, and then the tag's name. The separators are read one code point at a
+ * time with no cap, which stays linear over the whole text because a sign is never a separator, so
+ * no two signs' runs overlap. The name is read from a window of NAME_WINDOW code points folded as a
+ * whole, and what follows the name is not required to be anything, so `<channels` counts too. A
+ * combining mark that NFKC joins to the name's last letter, such as U+0301 after `l`, changes that
+ * letter, so the window no longer holds the name and the sign is left as typed.
+ */
+function startsEnvelopeTag(text: string, index: number): boolean {
+  let at = index;
+  while (at < text.length) {
+    const character = String.fromCodePoint(text.codePointAt(at) ?? 0);
+    if (!TAG_SEPARATOR.test(folded(character))) break;
+    at += character.length;
+  }
+  let window = "";
+  for (let count = 0; count < NAME_WINDOW && at < text.length; count++) {
+    const character = String.fromCodePoint(text.codePointAt(at) ?? 0);
+    window += character;
+    at += character.length;
+  }
+  return folded(window).startsWith(ENVELOPE_TAG_NAME);
+}
+
+/**
+ * Text with the sign that starts the envelope's own tag, opening or closing, rewritten to `&lt;`,
+ * and every other character as given. Claude Code draws `content` as the body of the
+ * `<channel ...>` tag whose attributes carry the sender's class, and is not known to escape
+ * anything in it, so text holding `</channel>` and then a second opening tag could read as a new
+ * envelope naming its own sender_class.
+ *
+ * The sign is any character whose NFKC form is the less-than sign. It is rewritten where the text
+ * after it, read through NFKC and lower case, is any run of whitespace and slashes and then
+ * `channel`. So the rule covers the sign, the slash and the name in every compatibility form and
+ * letter case, such as fullwidth or mathematical letters. The fold is for that test alone: the
+ * text returned is never the folded text. It leaves out whatever NFKC does not fold to the sign,
+ * the separators or the name. Examples are look-alike letters from other scripts such as Cyrillic,
+ * slash look-alikes such as U+2215 and U+2044, angle-like brackets that are not compatibility forms
+ * of the sign, a combining mark between the sign and the name, after one of the name's first six
+ * letters or joined by NFKC to its last, the printable blanks the broker keeps, which draw empty,
+ * such as U+3164 and U+2800, and control and format characters the broker does not strip, such as
+ * U+0080 and U+FFF9 to U+FFFB. Whether a model reads any of those as the tag is unmeasured.
+ *
+ * `&lt;` is an entity, not a tag's opening, so a rewritten sign cannot start the envelope's tag.
+ * Code whose type name begins with `channel`, such as `List<Channel>`, is rewritten too. Other
+ * angle brackets, such as `Task<int>` or a Discord mention, are carried as typed, and the output
+ * passes through a second time unchanged.
+ */
+export function inertEnvelopeTag(text: string): string {
+  return text.replace(ENVELOPE_TAG_SIGN, (sign: string, offset: number) =>
+    startsEnvelopeTag(text, offset + sign.length) ? "&lt;" : sign,
+  );
+}
+
+/**
  * Builds the event for one inbound message.
  *
- * The text is placed in `content` exactly as it arrived. Claude Code owns the envelope and the
- * escaping inside it, so anything added here would be double-escaped, and anything said *about* the
- * message would be the relay editorializing data it has no standing to interpret. A message from
- * Discord is data, and the only thing this does with it is carry it.
+ * The text is placed in `content` with `inertEnvelopeTag` applied over the whole of it, a buffered
+ * event's lines included, and nothing else changed or added: anything said *about* the message
+ * would be the relay editorializing data it has no standing to interpret. Claude Code draws
+ * `content` as the body of the envelope and is not known to escape anything in it, so the sign that
+ * starts the
+ * envelope's own tag, opening or closing, is the one character rewritten, to `&lt;`, by the rule
+ * `inertEnvelopeTag` states with what it leaves out.
  *
  * The author and their class ride `meta` as `author` and `sender_class`, so they render as
  * attributes on the envelope beside `chat_id`. The broker has already bounded the name for that
@@ -76,7 +160,7 @@ export function channelNotification(
   }
   return {
     method: CHANNEL_NOTIFICATION_METHOD,
-    params: { content: text, meta },
+    params: { content: inertEnvelopeTag(text), meta },
   };
 }
 
