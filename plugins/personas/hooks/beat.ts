@@ -1,9 +1,11 @@
 // beat.ts: one instant for every liveness file. stampBeat takes the instant
-// its caller read and writes the four files a session's liveness is read
+// its caller read and writes the five files a session's liveness is read
 // from, each stamped with that one time: the sidecar heartbeat the claim at
 // session start and a reader's promotion check read, the supervisor's own
 // heartbeat file where the launcher named one, the session's commons entry,
-// and the meter beat file `memq meter-drain` carries to the memory database.
+// the session's own liveness file under the home's agentic-liveness folder
+// (hooks/commons.ts's livenessFilePath), and the meter beat file
+// `memq meter-drain` carries to the memory database.
 // The heartbeat tick, turn.start and turn.complete each call it once, so a
 // reader comparing two of the files never finds them a tick apart.
 //
@@ -13,13 +15,13 @@
 // hooks/index.ts builds over `$`, as the seam and the catalog do.
 //
 // Each write is its own act with its own catch. A file that cannot be
-// written costs that file alone and never the other three, and nothing here
+// written costs that file alone and never the other four, and nothing here
 // throws into a tick or a turn handler. The claim writes are not here: a
 // claim is an act of taking a persona, not a beat, and hooks/index.ts keeps
 // writeClaimDirect and the claim refreshes as they are.
 
 import type { PluginHost } from "./host";
-import { commonsKey, markRecordBodiesSince, type CommonsEntry, type CommonsStore } from "./commons";
+import { commonsKey, livenessFilePath, livenessTurnedOver, markRecordBodiesSince, type CommonsEntry, type CommonsStore, type LivenessFile, type LivenessTurnoverMemo } from "./commons";
 import { METER_DIR, meterBeatText } from "./cost-ledger";
 import { segment } from "./decision-journal";
 
@@ -30,12 +32,18 @@ import { segment } from "./decision-journal";
 export type HeartbeatEntry = { sessionId: string; epoch: number; lastSeen: number; turnStartedAt?: number | null };
 
 // What the beat needs from the host: the three file calls and the home for
-// the sidecar, the supervisor file and the meter folder; the commons store;
-// and the meter's own bounded write and its failure decision, which stay in
-// hooks/index.ts because the turn line shares them.
+// the sidecar, the supervisor file, the liveness file and the meter folder;
+// the commons store; the liveness file's failure count; and the meter's own
+// bounded write and its failure decision, which stay in hooks/index.ts
+// because the turn line shares them.
 export type BeatHost = Pick<PluginHost, "readFile" | "writeFile" | "fileExists" | "getHome"> & {
   // hooks/index.ts's commonsStoreOf over `$`.
   store: CommonsStore;
+  // Counts one liveness file write that rejected, for the cost summary.
+  livenessFileFailed(): void;
+  // The session's hooks/commons.ts livenessTurnedOver memo, held in process
+  // memory by hooks/index.ts; absent, the stamp reads every commons key.
+  livenessTurnover?: LivenessTurnoverMemo;
   // One whole-file meter write bounded at the meter's own timeout. Resolves
   // null once the write finished within the bound, or the failure reason the
   // meter's decision carries; it never rejects. `onWriteSettled` runs when
@@ -184,7 +192,7 @@ export async function stampSupervisorFile(host: Pick<BeatHost, "writeFile">, ses
 // but the claim writes in hooks/commons.ts and this stamp each
 // read-modify-write it across an await, ordered by the event loop rather
 // than by a lock.
-async function stampCommons(store: CommonsStore, sess: BeatSession, at: number): Promise<void> {
+async function stampCommonsEntry(store: CommonsStore, sess: BeatSession, at: number): Promise<void> {
   const key = commonsKey(sess.mySessionId);
   const raw = await store.get(key);
   const existing: CommonsEntry = raw
@@ -199,8 +207,78 @@ async function stampCommons(store: CommonsStore, sess: BeatSession, at: number):
   existing.heartbeatMs = sess.heartbeatMs;
   existing.recordBodies = 1;
   existing.lastSeen = at;
+  existing.livenessFile = existing.lastSeen;
   await store.set(key, existing);
   await markRecordBodiesSince(store, at);
+}
+
+// The fields the commons entry and the liveness file both carry, from the
+// instant `at`.
+function livenessFileOf(sess: BeatSession, at: number): LivenessFile {
+  return {
+    sessionId: sess.mySessionId,
+    lastSeen: at,
+    turnStartedAt: sess.turnStartedAt,
+    agentRunningSince: sess.agentRunningSince,
+    workdir: launchDirOf(sess),
+    cacheWarmUntil: sess.cacheWarmUntil,
+    inboxDrainedAt: sess.inboxDrainedAt,
+    controllerTickMs: sess.controllerTickMs,
+    heartbeatMs: sess.heartbeatMs,
+  };
+}
+
+// The session's own liveness file, which only this session writes: the
+// commons entry's stamped fields from the same instant. It has one writer,
+// so it is written whole with no read, merge or lock, as the supervisor's
+// file is. A session whose id is not yet known, whose id gives no path or
+// whose home does not resolve writes none and stays on the store stamp
+// alone. A write that rejects is counted through the host and never thrown.
+// Answers whether the file was written.
+async function stampLivenessFile(host: BeatHost, sess: BeatSession, at: number): Promise<boolean> {
+  if (!meterSessionKnown(sess.mySessionId)) return false;
+  const home = await homeDirOf(host);
+  const path = home === null ? null : livenessFilePath(home, sess.mySessionId);
+  if (path === null) return false;
+  try {
+    await host.writeFile(path, JSON.stringify(livenessFileOf(sess, at)));
+    return true;
+  } catch {
+    host.livenessFileFailed();
+    return false;
+  }
+}
+
+// Whether the session's own store entry is present. A read that rejects
+// answers no, so the stamp writes the store and that write's own fault
+// reaches the caller.
+async function ownEntryPresent(store: CommonsStore, sessionId: string): Promise<boolean> {
+  try {
+    return Boolean(await store.get(commonsKey(sessionId)));
+  } catch {
+    return false;
+  }
+}
+
+// The commons stamp from one instant. Where the store has not turned over
+// (hooks/commons.ts's livenessTurnedOver), the session's store entry and
+// then its liveness file, the file written whether or not the store write
+// landed. Where it has and the session's own entry is present, the file
+// alone; a session with no file path, or whose file write rejects, writes its
+// store entry in the same stamp, so it stays visible. `turnedOver` is the
+// answer a claim refresh read at the same instant, read here where it is
+// undefined. A store write that rejects still rejects to the caller.
+async function stampCommons(host: BeatHost, sess: BeatSession, at: number, turnedOver: boolean | undefined): Promise<void> {
+  const fileOnly = (turnedOver ?? await livenessTurnedOver(host.store, host.livenessTurnover)) && await ownEntryPresent(host.store, sess.mySessionId);
+  if (!fileOnly) {
+    try {
+      await stampCommonsEntry(host.store, sess, at);
+    } finally {
+      await stampLivenessFile(host, sess, at);
+    }
+    return;
+  }
+  if (!await stampLivenessFile(host, sess, at)) await stampCommonsEntry(host.store, sess, at);
 }
 
 // Rewrites this session's meter beat file. At most one beat write is in
@@ -249,21 +327,23 @@ async function writeMeterBeat(host: BeatHost, sess: BeatSession, at: number): Pr
 // first, where a path is set, since it is what the supervisor reads for
 // liveness; then the sidecar, for the owner alone, since a reader stamping
 // it would mask the holder's staleness and make its own promotion check
-// compare the holder to itself; then the commons entry, owner or reader; then
-// the meter beat, whose write is bounded by the host's own meter timeout and
+// compare the holder to itself; then the commons entry and the liveness file,
+// owner or reader; then the meter beat, whose write is bounded by the host's own meter timeout and
 // never rejects, so a spool that stalls holds a caller for that bound at
 // most, once: a beat asked for while that write is still pending is dropped
 // and waits for nothing. Every write has landed, or given up, when this
 // resolves, so a caller's later writes never race a stamp of its own. The
 // beat file's `turnOpen` reads the open turn off `turnStartedAt`, which the
-// caller derives before stamping.
-export async function stampBeat(host: BeatHost, sess: BeatSession, at: number, files: BeatFiles): Promise<void> {
+// caller derives before stamping. `turnedOver` is the store turnover answer
+// a claim refresh at the same instant read (hooks/commons.ts's
+// claimResource), or undefined where the commons stamp reads it itself.
+export async function stampBeat(host: BeatHost, sess: BeatSession, at: number, files: BeatFiles, turnedOver?: boolean): Promise<void> {
   if (files.supervisorPath !== "") {
     try { await stampSupervisorFile(host, sess, at, files.supervisorPath); } catch { /* the supervisor file was not written; the other files still are */ }
   }
   if (sess.isOwner) {
     try { await writeSidecar(host, sess, files.sidecarPath, at); } catch { /* the sidecar was not written; the other files still are */ }
   }
-  try { await stampCommons(host.store, sess, at); } catch { /* the commons entry was not written; the other files still are */ }
+  try { await stampCommons(host, sess, at, turnedOver); } catch { /* the commons entry was not written; the other files still are */ }
   await writeMeterBeat(host, sess, at);
 }

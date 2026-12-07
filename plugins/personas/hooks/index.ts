@@ -98,8 +98,10 @@ import {
   readHolderMeta,
   readAllEntries,
   retryingStoreOf,
+  livenessReaderOf,
+  createLivenessTurnoverMemo,
 } from "./commons";
-import type { CommonsStore, StoreRetryState } from "./commons";
+import type { CommonsStore, LivenessReader, LivenessTurnoverMemo, StoreRetryState } from "./commons";
 import type { InboxRecord } from "./operator";
 import { putBackText } from "./record-bodies";
 import { DONE_HOLD_REASON, holdsForGoalDone, readGoalFile, retireRecordText, rosterDifference, seedDecision, seedRootFrom, storedObjectiveOf } from "./goal-persona";
@@ -289,6 +291,20 @@ export const JEV_LIVE_DEFAULT = JEV_LIVE_DEFAULTFromModule;
 // counts and zeroes them. A plugin reload starts them afresh.
 const storeRetry: StoreRetryState = { retried: 0, failed: 0, failedAt: null };
 
+// The count of liveness file writes that rejected in the session
+// (hooks/beat.ts's stamp). The controller tick's cost_summary reads it and
+// zeroes it, as it does storeRetry's counts. A plugin reload starts it afresh.
+const livenessFile: { failed: number } = { failed: 0 };
+
+// The session's memo of the commons keys seen carrying `livenessFile`
+// (hooks/commons.ts livenessTurnedOver). The beat host carries it to every
+// stamp, and the heartbeat tick's claim refreshes and the owner's
+// session-start claim pass it, so one memo counts their turnover reads. The
+// identity tool's reader claims and the reader claims of session start pass
+// none and read every key. It lives in process memory only; a plugin reload
+// starts it afresh.
+const livenessTurnover: LivenessTurnoverMemo = createLivenessTurnoverMemo();
+
 /**
  * Adapter: wrap a hook- or persist-bound `$` into the `CommonsStore` interface
  * that `commons.ts` expects, each verb retried by retryingStoreOf. Each arrow
@@ -323,6 +339,7 @@ function hostOf(dp: any): PluginHost {
     readFile: (path: string) => dp.fs.read(path),
     writeFile: (path: string, text: string) => dp.fs.write(path, text),
     fileExists: (path: string) => dp.fs.exists(path),
+    statFile: (path: string) => dp.fs.stat(path),
     listDir: (path: string) => dp.fs.list(path),
     fetch: (url: string, init?: HttpInit) => dp.http.fetch(url, init),
     sleep: (ms: number, signal?: AbortSignal) => dp.clock.sleep(ms, { signal }),
@@ -342,6 +359,16 @@ function hostOf(dp: any): PluginHost {
     readUserSettings: () => dp.settings.read({ source: "user" }),
     logDebug: (text: string) => Promise.resolve(dp.ui.log(text, { to: "debug" })),
   };
+}
+
+/**
+ * Adapter: the liveness reader hooks/commons.ts's commons reads take, over
+ * hostOf's home read and its file read, exists test and stat. Built for one
+ * read pass at each call site, for hostOf's reason: it keeps the home it
+ * read for its own life.
+ */
+function livenessOf(dp: any): LivenessReader {
+  return livenessReaderOf(hostOf(dp));
 }
 
 // The running hook's HookBudget (hooks/jev-live.ts), read from the engine's
@@ -2259,6 +2286,8 @@ function beatHostOf(dp: any): BeatHost {
     writeFile: host.writeFile,
     fileExists: host.fileExists,
     store: commonsStoreOf(dp),
+    livenessFileFailed: () => { livenessFile.failed += 1; },
+    livenessTurnover,
     writeMeterFile: (file: string, text: string, onWriteSettled: () => void) =>
       meterWrite(dp, file, text, onWriteSettled).then(() => null, (err: unknown) => meterWriteFailure("the beat file", err)),
     meterFailed: (reason: string) => meterFailed("write", reason),
@@ -3040,7 +3069,7 @@ const beatFilesOf = (supervisorPath: string): { sidecarPath: string; supervisorP
 // because it takes `dp`.
 const liveCommonsHolderOf = async (dp: any, staleAfterMs: number): Promise<string | null> => {
   try {
-    const claims = await readAllClaims(commonsStoreOf(dp), staleAfterMs);
+    const claims = await readAllClaims(commonsStoreOf(dp), livenessOf(dp), staleAfterMs);
     const live = claims.find((c) => c.resource === `persona:${sess.persona}` && c.holder !== sess.mySessionId);
     return live ? live.holder : null;
   } catch {
@@ -3479,7 +3508,7 @@ const guardedWrite = async (dp: any, rollBackOnYield?: () => void): Promise<bool
   // If a live competitor has an earlier claim on this persona, yield.
   try {
     const resource = `persona:${startPersona}`;
-    const claims = await readAllClaims(commonsStoreOf(dp), sess.staleAfterMs);
+    const claims = await readAllClaims(commonsStoreOf(dp), livenessOf(dp), sess.staleAfterMs);
     // The resource above names the persona the session held before the
     // claims read. A session that moved under that read is judged by nothing
     // here, since a yield would hand over the persona it holds now on a claim
@@ -3880,7 +3909,7 @@ const sendRetireRecord = async (dp: any, root: GoalNode, to: { coordinatorPerson
   try {
     if (sess.persona === "default") {
       problem = "the session is on the default persona, which has no road to a coordinator persona";
-    } else if (!await mayReachPersona(commonsStoreOf(dp), to.coordinatorPersona, sess.mySessionId, to.coordinatorPersona, to.architectPersona, sess.staleAfterMs)) {
+    } else if (!await mayReachPersona(commonsStoreOf(dp), livenessOf(dp), to.coordinatorPersona, sess.mySessionId, to.coordinatorPersona, to.architectPersona, sess.staleAfterMs)) {
       problem = `the reach rule refuses this session's write to '${to.coordinatorPersona}'`;
     } else {
       const sent = await sendPluginRecord(commonsStoreOf(dp), to.coordinatorPersona, sess.mySessionId, retireRecordText(sess.persona, root), { host: hostOf(dp) });
@@ -6024,20 +6053,28 @@ export const register: Register = async (on, options) => {
       await persist($);
     } catch { /* the store refused; this session's state waits for one that parses */ }
 
-    // The initial beat. L3: owner-only, a passive reader must not stamp its
-    // own id over the holder's heartbeat. Every liveness file from one
-    // instant, the same one the claim refresh beside it carries.
-    if (sess.isOwner) {
+    // The initial beat. Every liveness file from one instant, the same one
+    // the owner's claim refresh beside it carries. A reader's beat follows
+    // its reader claim above and, as at every beat, leaves the sidecar alone
+    // (L3: a passive reader must not stamp its own id over the holder's
+    // heartbeat).
+    if (!sess.isOwner) {
+      await stampBeat(beatHostOf($), sess, Date.now(), beatFilesOf(supervisorHeartbeatPath));
+    } else {
       const startAt = Date.now();
-      await stampBeat(beatHostOf($), sess, startAt, beatFilesOf(supervisorHeartbeatPath));
       // BC3: claim the persona in commons at start, so the owner holds the
       // commons claim before its first turn. Without this, a reader calling
       // agentic_identity in the first 30s (before the first heartbeat) finds
       // no live persona:default claim and takes ownership, evicting the owner.
+      // The beat follows the claim, so the liveness file carries its instant,
+      // and takes the store turnover answer the claim read, undefined where
+      // the claim threw and the beat reads it itself.
+      let startTurnedOver: boolean | undefined;
       try {
         const resource = `persona:${sess.persona}`;
-        await claimResource(commonsStoreOf($), resource, sess.mySessionId, startAt, commonsMeta());
+        startTurnedOver = await claimResource(commonsStoreOf($), resource, sess.mySessionId, startAt, commonsMeta(), livenessTurnover);
       } catch { /* non-fatal */ }
+      await stampBeat(beatHostOf($), sess, startAt, beatFilesOf(supervisorHeartbeatPath), startTurnedOver);
       // Reconcile the commons ask records with the ledger. The ledger is the
       // owner's truth and came through the store, so an open entry's record
       // stays open and an open ask survives the relaunch. A record whose entry
@@ -6146,6 +6183,7 @@ export const register: Register = async (on, options) => {
         timeoutMs: COMPLETE_TIMEOUT_MS,
       }),
       commonsStore: () => commonsStoreOf($),
+      liveness: () => livenessOf($),
       host: () => hostOf($),
       beatHost: () => beatHostOf($),
       compactionPassDeps: () => compactionPassDepsOf($),
@@ -6397,6 +6435,7 @@ export const register: Register = async (on, options) => {
       cacheClock,
       cacheWatch,
       storeRetry,
+      livenessFile,
       PROPOSAL_EVERY_MS,
       PLAN_RECORD_MAX_RESENDS,
       sess,
@@ -7071,7 +7110,8 @@ export const register: Register = async (on, options) => {
     if (drainInFlight !== null && drainRecord?.submitted === true) drainSawTurn = true;
     drainOverrun = "none";
     // Every liveness file from this start's one instant: the sidecar for the
-    // owner, the supervisor's file, the commons entry and the meter beat. The
+    // owner, the supervisor's file, the commons entry, the session's liveness
+    // file and the meter beat. The
     // commons copy of the stamp exists so a session in another working
     // directory can read this turn's state. The heartbeat file cannot give it
     // that: the commons store is machine-global, while the heartbeat sits in
@@ -7411,6 +7451,8 @@ export const register: Register = async (on, options) => {
         fsWrite: (path, text) => $.fs.write(path, text),
         sleep: (ms) => $.clock.sleep(ms),
         commonsStore: () => commonsStoreOf($),
+        liveness: () => livenessOf($),
+        stampIdentityBeat: (at, turnedOver) => stampBeat(beatHostOf($), sess, at, beatFilesOf(supervisorHeartbeatPath), turnedOver),
         host: () => hostOf($),
         compactionPassDeps: () => compactionPassDepsOf($),
         persist: (rollBackOnYield) => persist($, rollBackOnYield),

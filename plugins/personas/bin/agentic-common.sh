@@ -1749,6 +1749,81 @@ console.log("MISSING " + why);
       ;;
   esac
 }
+
+# --- liveness_dir_of ---
+# The liveness folder the three launch gates read beside a commons store:
+# agentic-liveness beside the plugins folder the store sits under, so a store
+# at <home>/.claude/plugins/store/<name>.json gives <home>/.claude/agentic-liveness.
+# Each persona session writes its own stamp there as <sessionId>.json
+# (hooks/beat.ts). A store path of any other shape prints an empty line, and
+# the gates then read the store's stamps alone. Backslashes in the path are
+# read as forward slashes, so a Windows-form store path gives the same folder.
+# Usage: liveness_dir_of <store-path>
+liveness_dir_of() {
+  local store="${1//\\//}"
+  case "$store" in
+    */plugins/store/*.json)
+      case "${store##*/plugins/store/}" in
+        */*) echo "" ;;
+        *) echo "${store%/plugins/store/*}/agentic-liveness" ;;
+      esac
+      ;;
+    *) echo "" ;;
+  esac
+}
+
+# --- liveness_node_lib ---
+# The JavaScript the three launch gates' node programs share for the liveness
+# folder, printed for each program to open with, so the rule lives in one
+# place. It holds code only: every value reaches a program as an argument.
+#
+# livenessSeen(dir, entry, staleAfterMs, now) gives a commons entry's lastSeen
+# as the later of the store's and its liveness file's, mirroring
+# hooks/commons.ts: the file is <dir>/<entry.sessionId>.json, read only where
+# the session id matches ^[A-Za-z0-9_-]{1,120}$, so no id carries a separator
+# or a dot into the path. A file that parses and holds a numeric lastSeen
+# gives that stamp, taken as no later than now. A file that is unreadable (it
+# does not parse, or holds no numeric lastSeen) and was modified at most
+# staleAfterMs before now, and not after it, gives now whatever the store
+# holds, since only a live writer caught mid-write leaves one. Any other file,
+# an absent file, no folder, and an id that fails the pattern leave the
+# store's value. The entry's own lastSeen is read first, so an entry that is
+# not an object fails as it does with no folder.
+# Each gate builds this text once, before its polls, and opens its
+# commons-store program with it.
+# Usage: node -e "$(liveness_node_lib)
+# ...program..." <args>
+liveness_node_lib() {
+  cat <<'JS'
+const livenessFs = require('fs');
+const LIVENESS_SESSION_ID = /^[A-Za-z0-9_-]{1,120}$/;
+function livenessReading(dir, sessionId, staleAfterMs, now) {
+  if (!dir || typeof sessionId !== 'string' || !LIVENESS_SESSION_ID.test(sessionId)) return { kind: 'absent' };
+  const file = dir + '/' + sessionId + '.json';
+  if (!livenessFs.existsSync(file)) return { kind: 'absent' };
+  try {
+    const parsed = JSON.parse(livenessFs.readFileSync(file, 'utf8'));
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) && typeof parsed.lastSeen === 'number') {
+      return { kind: 'file', lastSeen: parsed.lastSeen };
+    }
+  } catch (e) { /* unreadable: the modification time below decides */ }
+  try {
+    const age = now - livenessFs.statSync(file).mtimeMs;
+    if (age >= 0 && age <= staleAfterMs) return { kind: 'unreadable' };
+  } catch (e) { /* a stat that fails leaves the file absent */ }
+  return { kind: 'absent' };
+}
+function livenessSeen(dir, entry, staleAfterMs, now) {
+  const storeSeen = entry.lastSeen;
+  const reading = livenessReading(dir, entry.sessionId, staleAfterMs, now);
+  if (reading.kind === 'absent') return storeSeen;
+  if (reading.kind === 'unreadable') return now;
+  const fileSeen = Math.min(reading.lastSeen, now);
+  return typeof storeSeen === 'number' && storeSeen >= fileSeen ? storeSeen : fileSeen;
+}
+JS
+}
+
 # --- wait_persona_free ---
 # T9/V3: pre-gate - wait until no live persona claim exists in the commons store.
 # Fails closed on a read error (V3). Prints live=/oldest_age= per poll (V3).
@@ -1761,13 +1836,19 @@ console.log("MISSING " + why);
 # free with one line naming the path as absent: the live runner's start check
 # sets a stale store aside before the first gate, so an absent path means a
 # set-aside, not a store that was never there.
+# Each entry's lastSeen is the later of the store's and its liveness file's,
+# from the folder liveness_dir_of gives, by liveness_node_lib's rule. The
+# set-aside of an unparseable store reads the store's own time alone.
 # Usage: wait_persona_free <store-path> [timeout-seconds]
 wait_persona_free() {
   local store="${1:-.agentic-personas.json}"
   local timeout="${2:-120}"
   local n=0
-  local store_w
+  local store_w live_dir live_dir_w="" node_lib
   store_w=$(cygpath -m "$store" 2>/dev/null || echo "$store")
+  live_dir=$(liveness_dir_of "$store")
+  [ -n "$live_dir" ] && live_dir_w=$(cygpath -m "$live_dir" 2>/dev/null || echo "$live_dir")
+  node_lib=$(liveness_node_lib)
   echo "pre-gate: waiting for no live persona claim (store: $store, timeout: ${timeout}s)..."
   while true; do
     local line live rc
@@ -1776,9 +1857,10 @@ wait_persona_free() {
       echo "pre-gate passed (no live claims)"
       return 0
     fi
-    line=$(node -e "
+    line=$(node -e "$node_lib
 const fs = require('fs');
 const stale = Number(process.argv[2]);
+const liveDir = process.argv[3];
 let text;
 try {
   text = fs.readFileSync(process.argv[1], 'utf8');
@@ -1810,14 +1892,15 @@ const now = Date.now();
 let live = 0, oldest = 0;
 for (const key of keys) {
   const e = s[key];
-  if (e.lastSeen && (now - e.lastSeen) < stale && e.claims) {
+  const seen = livenessSeen(liveDir, e, stale, now);
+  if (seen && (now - seen) < stale && e.claims) {
     for (const c of e.claims) {
-      if (c.resource === 'persona:default') { live++; if (oldest === 0 || e.lastSeen < oldest) oldest = e.lastSeen; }
+      if (c.resource === 'persona:default') { live++; if (oldest === 0 || seen < oldest) oldest = seen; }
     }
   }
 }
 console.log('live=' + live + ' oldest_age=' + (oldest ? Math.round((now - oldest) / 1000) : 0) + 's');
-" "$store_w" 90000)
+" "$store_w" 90000 "$live_dir_w")
     rc=$?
     if [ $rc -eq 3 ]; then
       set_aside_store "$store" "$line" || return 1
@@ -1895,23 +1978,31 @@ set_aside_store() {
 # to end is itself a refusal, since a check that read nothing proved
 # nothing clean. The caller decides the exit code; this function only
 # returns and prints, it never exits the shell.
+# Each entry's lastSeen is the later of the store's and its liveness file's,
+# from the folder liveness_dir_of gives, by liveness_node_lib's rule, after
+# the store's own value passes the number check. The set-aside of an
+# unparseable store reads the store's own time alone.
 # Usage: refuse_if_persona_live <stale_after_ms> <store-path>...
 refuse_if_persona_live() {
   local stale_after_ms="$1"
   shift
-  local store checked=0
+  local store checked=0 node_lib
+  node_lib=$(liveness_node_lib)
   for store in "$@"; do
     [ -n "$store" ] || continue
     if [ ! -f "$store" ]; then
       echo "refuse-check: store not present, skipping: $store"
       continue
     fi
-    local store_w line rc attempt
+    local store_w line rc attempt live_dir live_dir_w=""
     store_w=$(cygpath -m "$store" 2>/dev/null || echo "$store")
+    live_dir=$(liveness_dir_of "$store")
+    [ -n "$live_dir" ] && live_dir_w=$(cygpath -m "$live_dir" 2>/dev/null || echo "$live_dir")
     for attempt in 1 2 3; do
-      line=$(node -e "
+      line=$(node -e "$node_lib
 const fs = require('fs');
 const staleAfterMs = Number(process.argv[2]);
+const liveDir = process.argv[3];
 if (!Number.isFinite(staleAfterMs) || !(staleAfterMs > 0)) {
   console.log('ERROR: stale bound is not a positive number: ' + process.argv[2]);
   process.exit(2);
@@ -1951,17 +2042,18 @@ for (const key of keys) {
     console.log('ERROR: lastSeen is not a number under ' + key);
     process.exit(2);
   }
-  if (e.lastSeen && (now - e.lastSeen) < staleAfterMs && Array.isArray(e.claims)) {
+  const seen = livenessSeen(liveDir, e, staleAfterMs, now);
+  if (seen && (now - seen) < staleAfterMs && Array.isArray(e.claims)) {
     for (const c of e.claims) {
       if (c && typeof c.resource === 'string' && c.resource.indexOf('persona:') === 0) {
-        console.log('LIVE ' + c.resource + ' ' + Math.round((now - e.lastSeen) / 1000));
+        console.log('LIVE ' + c.resource + ' ' + Math.round((now - seen) / 1000));
         process.exit(0);
       }
     }
   }
 }
 console.log('CLEAN');
-" "$store_w" "$stale_after_ms")
+" "$store_w" "$stale_after_ms" "$live_dir_w")
       rc=$?
       if echo "$line" | grep -q '^ERROR: stale bound is not a positive number:'; then
         echo "refuse-check FAIL: ${line#ERROR: }"
@@ -2009,7 +2101,11 @@ console.log('CLEAN');
 # AD2: Wait for the persona to be free in BOTH the commons store AND the
 # per-directory heartbeat. The commons check ensures no machine-global claim;
 # the heartbeat check ensures the local holder is stale (lastSeen older than
-# staleAfterMs) or absent.
+# staleAfterMs) or absent. In the commons check each entry's lastSeen is the
+# later of the store's and its liveness file's, from the folder
+# liveness_dir_of gives, by liveness_node_lib's rule, and the set-aside of an
+# unparseable store reads the store's own time alone. The folder reaches node
+# as the store path does, unconverted.
 # Usage: wait_persona_free_both <workdir> <persona> <timeout-seconds> <stale_after_ms> <global_store>
 wait_persona_free_both() {
   local workdir="$1"
@@ -2020,6 +2116,9 @@ wait_persona_free_both() {
   local n=0
   local heartbeat_path="$workdir/.agentic-heartbeat.json"
   local absent_logged=false
+  local live_dir node_lib
+  live_dir=$(liveness_dir_of "$global_store")
+  node_lib=$(liveness_node_lib)
 
   echo "pre-gate: waiting for persona '$persona' free in commons AND heartbeat (timeout: ${timeout}s)..."
 
@@ -2050,9 +2149,10 @@ wait_persona_free_both() {
       # with no aging, since a file being replaced can fail to open while it
       # still carries an old modification time. Under a bound that is not a number
       # the age comparison is false, so an unreadable store reads as not free.
-      line=$(node -e "
+      line=$(node -e "$node_lib
 const fs = require('fs');
 const staleAfterMs = Number(process.argv[3]);
+const liveDir = process.argv[4];
 let text;
 try {
   text = fs.readFileSync(process.argv[1], 'utf8');
@@ -2086,14 +2186,15 @@ const now = Date.now();
 let live = 0;
 for (const key of keys) {
   const e = s[key];
-  if (e.lastSeen && (!bounded || (now - e.lastSeen) < staleAfterMs) && e.claims) {
+  const seen = livenessSeen(liveDir, e, staleAfterMs, now);
+  if (seen && (!bounded || (now - seen) < staleAfterMs) && e.claims) {
     for (const c of e.claims) {
       if (c.resource === 'persona:' + persona) { live++; }
     }
   }
 }
 console.log('live=' + live);
-" "$global_store" "$persona" "$stale_after_ms" 2>/dev/null)
+" "$global_store" "$persona" "$stale_after_ms" "$live_dir" 2>/dev/null)
       rc=$?
       if [ $rc -eq 3 ]; then
         set_aside_store "$global_store" "$line" && commons_ok=true

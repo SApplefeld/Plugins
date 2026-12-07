@@ -60,7 +60,7 @@ import { boundedText, safeErrorText } from "./text";
 export type CompactionPassHost = Pick<PluginHost,
   | "getCompactionVerdicts" | "setCompactionVerdicts" | "getStore" | "setStore" | "deleteStore"
   | "sessionUsage" | "sessionMessages" | "runCommand"
-  | "getApiKey" | "getHome" | "readFile" | "writeFile" | "fileExists" | "listDir" | "fetch" | "sleep"
+  | "getApiKey" | "getHome" | "readFile" | "writeFile" | "fileExists" | "statFile" | "listDir" | "fetch" | "sleep"
   | "getChannelProcessToken" | "getChannelSession" | "getChannelLineage" | "getChannelSessionMirror"
   | "getLocalAppData" | "readUserSettings" | "logDebug">;
 

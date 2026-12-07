@@ -115,7 +115,7 @@ const WINDOW_ROLL_MAX_PER_PASS = 50;
 
 // --- Store interface ---
 
-import type { CommonsStore, CommonsMeta, UnionedClaim } from "./commons";
+import type { CommonsStore, CommonsMeta, LivenessReader, LivenessTurnoverMemo, UnionedClaim } from "./commons";
 import { claimResource, releaseResource, readAllClaims, readAllEntries, commonsWinner } from "./commons";
 import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, bracketSafeText, headItems, headPoints, oneLine } from "./agent-state";
 import type { AskEntryStatus } from "./agent-state";
@@ -639,10 +639,13 @@ export function awaitsSenderRead(record: InboxRecord): boolean {
  * of now, no `inbox:<persona>:<writer>:` key this sweep leaves in the store,
  * and the floor's own `at` is older than `openTtlMs`. A floor key holds no
  * text and is not logged; it is deleted after the logged records and counts in the
- * returned number.
+ * returned number. A writer's commons entry is read through `liveness`, so its
+ * liveness file's stamp counts as hooks/commons.ts's readAllEntries states;
+ * null reads the store alone and is for unit suites.
  */
 export async function sweepExpiredRecords(
   store: CommonsStore,
+  liveness: LivenessReader | null,
   persona: string,
   appendLines: (lines: string[]) => Promise<void>,
   ttlMs: number = CLOSED_RECORD_TTL_MS,
@@ -709,7 +712,7 @@ export async function sweepExpiredRecords(
   const deadFloorKeys: string[] = [];
   if (floorKeys.length > 0) {
     const expiredKeys = new Set(expired.map((e) => e.key));
-    const liveWriters = new Set((await readAllEntries(store)).filter((entry) => entry.lastSeen >= openCutoff).map((entry) => entry.sessionId));
+    const liveWriters = new Set((await readAllEntries(store, liveness, openTtlMs, now)).filter((entry) => entry.lastSeen >= openCutoff).map((entry) => entry.sessionId));
     for (const key of floorKeys) {
       const writer = key.slice(seqPrefix.length);
       if (liveWriters.has(writer)) continue;
@@ -853,7 +856,10 @@ export async function enforceChannelWindow(
 
 /**
  * Claim the reader role for a persona.
- * The reader session is the writer.
+ * The reader session is the writer. Answers the store turnover answer
+ * claimResource read, so a caller that stamps next from the same instant
+ * hands it to hooks/beat.ts's stampBeat. `memo` is the session's
+ * livenessTurnedOver memo, passed to claimResource.
  */
 export async function claimReaderRole(
   store: CommonsStore,
@@ -861,9 +867,10 @@ export async function claimReaderRole(
   mySessionId: string,
   now: number = Date.now(),
   meta?: CommonsMeta,
-): Promise<void> {
+  memo?: LivenessTurnoverMemo,
+): Promise<boolean> {
   // Use the commons claim path (same as persona claim)
-  await claimResource(store, readerKey(persona), mySessionId, now, meta);
+  return await claimResource(store, readerKey(persona), mySessionId, now, meta, memo);
 }
 
 /**
@@ -1352,17 +1359,20 @@ function quotedBlockLines(quote: OperatorQuote): string[] {
  * persona. On the answer leg the ground carries `answersRecord`, which
  * agentic_say stamps on the record it writes. agentic_resolve's note push
  * reads its ground through deliveryGroundIn over claims it already holds,
- * and on the answer leg stamps the resolved record's id instead.
+ * and on the answer leg stamps the resolved record's id instead. The claims
+ * are read through `liveness`, as hooks/commons.ts's readAllClaims states;
+ * null reads the store alone and is for unit suites.
  */
 export async function deliveryGroundAtSend(
   store: CommonsStore,
+  liveness: LivenessReader | null,
   target: string,
   writer: string,
   coordinatorPersona: string,
   architectPersona: string,
   staleAfterMs: number = 90_000,
 ): Promise<DeliveryGround> {
-  const claims = await readAllClaims(store, staleAfterMs);
+  const claims = await readAllClaims(store, liveness, staleAfterMs);
   const records = await architectLineRecords(store, claims, writer, architectPersona);
   return deliveryGroundIn(claims, target, writer, coordinatorPersona, { persona: architectPersona, records });
 }
@@ -1373,13 +1383,14 @@ export async function deliveryGroundAtSend(
  */
 export async function mayReachPersona(
   store: CommonsStore,
+  liveness: LivenessReader | null,
   target: string,
   writer: string,
   coordinatorPersona: string,
   architectPersona: string,
   staleAfterMs: number = 90_000,
 ): Promise<boolean> {
-  return "ground" in await deliveryGroundAtSend(store, target, writer, coordinatorPersona, architectPersona, staleAfterMs);
+  return "ground" in await deliveryGroundAtSend(store, liveness, target, writer, coordinatorPersona, architectPersona, staleAfterMs);
 }
 
 // The value of a `seq:<persona>:<writerSessionId>` key: the highest sequence

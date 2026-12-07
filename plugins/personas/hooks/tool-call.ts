@@ -29,7 +29,7 @@
 import { ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
-import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore } from "./commons";
+import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
 import { CHECKPOINT_FLOOR_PERCENT, decideCheckpointRestart, type CheckpointMemory } from "./checkpoint-restart";
 import { COMPACT_REMINDER_INTERVAL_MS, COMPACT_VALVE_PERCENT, checkpointCommandClause, toolCallInputOf } from "./compaction";
 import { compactionRerunAtCall, type CompactionPassDeps } from "./compaction-pass";
@@ -91,6 +91,14 @@ export interface ToolCallContext extends SharedHandlerState {
   // store file.
   sleep: (ms: number) => Promise<void>;
   commonsStore: () => CommonsStore;
+  // hooks/index.ts's livenessOf over `$`: one reader per commons read pass.
+  liveness: () => LivenessReader;
+  // hooks/beat.ts's stampBeat over `$` from the instant given, which
+  // agentic_identity runs after each claim it makes, so every liveness file
+  // carries the claim's moment as the commons entry does. `turnedOver` is
+  // the store turnover answer that claim read, or undefined where the stamp
+  // reads it itself.
+  stampIdentityBeat: (at: number, turnedOver?: boolean) => Promise<void>;
   host: () => PluginHost;
   compactionPassDeps: () => CompactionPassDeps;
   persist: (rollBackOnYield?: () => void) => Promise<boolean>;
@@ -392,7 +400,7 @@ export function noteRoutineWithheld(sess: Pick<ToolCallContext["sess"], "persona
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
 export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Promise<ToolCallResult> {
-  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendLines, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
+  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendLines, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
   // An "off" session runs the guard and after-hook region around next(e)
   // and the compaction pass's rerun watch, and nothing else: no call
   // counting, no persona tool, no constraint. The watch counts a call
@@ -622,7 +630,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         action: "passive_reader",
         detail: `Joining '${sess.persona}' as reader (arming reader)`,
       });
-      await claimReaderRole(commonsStore(), sess.persona, sess.mySessionId, Date.now(), commonsMeta());
+      const readerAt = Date.now();
+      const readerTurnedOver = await claimReaderRole(commonsStore(), sess.persona, sess.mySessionId, readerAt, commonsMeta());
+      await ctx.stampIdentityBeat(readerAt, readerTurnedOver);
       return {
         result: `persona '${sess.persona}': joined as reader (arming reader). ${selfReviewLessonCount()} self-review lessons. ${previousSessionsText(sess.state)}`,
       };
@@ -662,7 +672,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     let shouldYieldTo: string | null = null;
     try {
       await claimResource(commonsStore(), resource, sess.mySessionId, Date.now(), commonsMeta());
-      const claims = await readAllClaims(commonsStore(), sess.staleAfterMs);
+      const claims = await readAllClaims(commonsStore(), liveness(), sess.staleAfterMs);
       const winner = commonsWinner(claims, resource);
       if (winner && winner !== sess.mySessionId) {
         shouldYieldTo = winner;
@@ -701,7 +711,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         await releaseResource(commonsStore(), resource, sess.mySessionId, Date.now(), commonsMeta());
       } catch { /* non-fatal: commons is a coordination layer */ }
       // D2: Claim the reader role
-      await claimReaderRole(commonsStore(), sess.persona, sess.mySessionId, Date.now(), commonsMeta());
+      const readerAt = Date.now();
+      const readerTurnedOver = await claimReaderRole(commonsStore(), sess.persona, sess.mySessionId, readerAt, commonsMeta());
+      await ctx.stampIdentityBeat(readerAt, readerTurnedOver);
       return {
         result: `persona '${sess.persona}' is held by session ${shouldYieldTo}; joined as reader. ${selfReviewLessonCount()} self-review lessons. ${previousSessionsText(sess.state)}`,
       };
@@ -730,6 +742,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // The claimant is the commons winner (activeSessionId = self), so the write
     // must not go through persist's yield check.
     await writeClaimDirect();
+    // Every liveness file takes the owner's claim, sidecar included.
+    await ctx.stampIdentityBeat(Date.now());
     // The new owner moves the distillates this persona's JSON still holds,
     // as the start's claim does.
     try {
@@ -2905,7 +2919,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // An answer admitted on the answer leg is stamped with the id of the
     // record that opened it, and the delivery sites admit it on that stamp
     // without reading the architect's inbox again.
-    const sendGround = await deliveryGroundAtSend(commonsStore(), persona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs);
+    const sendGround = await deliveryGroundAtSend(commonsStore(), liveness(), persona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs);
     if (!("ground" in sendGround)) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `agentic_say cannot reach '${persona}': this session holds no live reader claim on it and does not hold the '${coordinatorPersona}' persona, and ${reachDenyTail(persona, "push")}.` };
@@ -2929,7 +2943,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // target did not pass the name rule with, and it is spliced as the
     // target is.
     const targetResource = `persona:${persona}`;
-    const liveClaims = await readAllClaims(commonsStore(), sess.staleAfterMs);
+    const liveClaims = await readAllClaims(commonsStore(), liveness(), sess.staleAfterMs);
     // A live claim under the exact name is the target itself, so a case
     // variant also live beside it refuses nothing.
     const exactLive = liveClaims.some((c) => c.resource === targetResource);
@@ -2947,7 +2961,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // target, as agentic_inbox leaves its deferred view off.
     let targetOwned = true;
     try {
-      targetOwned = await readHolderMeta(commonsStore(), targetResource, sess.staleAfterMs) !== null;
+      targetOwned = await readHolderMeta(commonsStore(), liveness(), targetResource, sess.staleAfterMs) !== null;
     } catch { /* commons read failed; the result reads as for an owned target */ }
     // Write the inbox record. A quiet send carries no answer stamp: a record
     // its sender marks as asking nothing is not the answer its receiver waits
@@ -2998,7 +3012,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `agentic_inbox cannot address '${persona}': this session owns that persona, and the owner reads its own replies directly.` };
     }
-    const mayReach = await mayReachPersona(commonsStore(), persona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs);
+    const mayReach = await mayReachPersona(commonsStore(), liveness(), persona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs);
     if (!mayReach) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `agentic_inbox cannot reach '${persona}': this session holds no live reader claim on it and does not hold the '${coordinatorPersona}' persona, and ${reachDenyTail(persona, "read")}.` };
@@ -3028,7 +3042,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // store file sits without asking for it in a record.
     let ownerWorkdir: string | null = null;
     try {
-      const holder = await readHolderMeta(commonsStore(), `persona:${persona}`, sess.staleAfterMs);
+      const holder = await readHolderMeta(commonsStore(), liveness(), `persona:${persona}`, sess.staleAfterMs);
       if (holder) { ownerTurnStartedAt = holder.turnStartedAt; ownerWorkdir = holder.workdir; }
     } catch { /* commons read failed; report records without the deferred view */ }
     // The answers to the caller's records, read from the inbox of the named
@@ -3044,7 +3058,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // read leaves the field off every record.
     const answersById = new Map<string, { id: string; at: number; status: InboxRecord["status"]; text?: string; bodies?: InboxRecord["bodies"]; bodyFault?: string }[]>();
     try {
-      const ownPersona = senderPersonaOf(await readAllClaims(commonsStore(), sess.staleAfterMs), sess.mySessionId);
+      const ownPersona = senderPersonaOf(await readAllClaims(commonsStore(), liveness(), sess.staleAfterMs), sess.mySessionId);
       if (ownPersona !== null && ownPersona !== "default" && personaNameProblem(ownPersona) === null) {
         const answers = (await listInboxRecords(commonsStore(), ownPersona))
           .filter((answer) => typeof answer.answersRecord === "string" && answer.answersRecord !== "");
@@ -3147,7 +3161,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // staleness filter and without the garbage collection it performs on its
     // own read: the fleet report writes and deletes nothing, and a persona
     // whose heartbeat has stopped is exactly what it exists to show.
-    const entries = await readAllEntries(commonsStore());
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
     // The reach rule with the coordinator persona as the target, narrowed
     // to the two standings that read fleet state: holding that persona, or
     // holding a live reader claim on it. deliveryGroundIn decides its legs
@@ -3209,7 +3223,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `fleet_restart refused: ${why}` };
     };
-    const entries = await readAllEntries(commonsStore());
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
     const ground = deliveryGroundIn(liveClaimsOf(entries, sess.staleAfterMs, now), coordinatorPersona, sess.mySessionId, coordinatorPersona, { persona: architectPersona, records: [] });
     if (!("ground" in ground) || ground.ground !== COORDINATOR_GROUND) {
       const standing = "ground" in ground ? `the ground '${ground.ground}'` : "no ground on that persona at all";
@@ -3294,7 +3308,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `fleet_interrupt refused: ${why}` };
     };
-    const entries = await readAllEntries(commonsStore());
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
     const ground = deliveryGroundIn(liveClaimsOf(entries, sess.staleAfterMs, now), coordinatorPersona, sess.mySessionId, coordinatorPersona, { persona: architectPersona, records: [] });
     if (!("ground" in ground) || ground.ground !== COORDINATOR_GROUND) {
       const standing = "ground" in ground ? `the ground '${ground.ground}'` : "no ground on that persona at all";
@@ -3365,7 +3379,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `fleet_add refused: ${why}` };
     };
-    const entries = await readAllEntries(commonsStore());
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
     const ground = deliveryGroundIn(liveClaimsOf(entries, sess.staleAfterMs, now), coordinatorPersona, sess.mySessionId, coordinatorPersona, { persona: architectPersona, records: [] });
     if (!("ground" in ground) || ground.ground !== COORDINATOR_GROUND) {
       const standing = "ground" in ground ? `the ground '${ground.ground}'` : "no ground on that persona at all";
@@ -3477,7 +3491,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `fleet_retire refused: ${why}` };
     };
-    const entries = await readAllEntries(commonsStore());
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
     const ground = deliveryGroundIn(liveClaimsOf(entries, sess.staleAfterMs, now), coordinatorPersona, sess.mySessionId, coordinatorPersona, { persona: architectPersona, records: [] });
     if (!("ground" in ground) || ground.ground !== COORDINATOR_GROUND) {
       const standing = "ground" in ground ? `the ground '${ground.ground}'` : "no ground on that persona at all";
@@ -3637,7 +3651,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         unpushed = "resolution_record";
       } else {
         try {
-          const claims = await readAllClaims(store, sess.staleAfterMs);
+          const claims = await readAllClaims(store, liveness(), sess.staleAfterMs);
           const found = senderPersonaOf(claims, target.from);
           if (found === null) {
             unpushed = "no_persona";
@@ -4042,7 +4056,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // carried, so the claims are read up front for it only where the held
       // list is empty. Otherwise they are read at the pending carry below.
       let claimsRead = candidates.length > 0 || (quietPending.length > 0 && sess.state.monitor.quietHeld.length === 0);
-      let claims = claimsRead ? await readAllClaims(store, sess.staleAfterMs) : [];
+      let claims = claimsRead ? await readAllClaims(store, liveness(), sess.staleAfterMs) : [];
       // A record whose writer persona cannot sit inside the bracket, or
       // whose id or text fails the record rule, is left pending here; the
       // tick's drain marks it skipped. The ground a record passes on is the
@@ -4236,7 +4250,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         // has been passed over this scan, so no held record waits ahead.
         if (!carried) {
           if (!claimsRead && quietPending.length > 0) {
-            claims = await readAllClaims(store, sess.staleAfterMs);
+            claims = await readAllClaims(store, liveness(), sess.staleAfterMs);
             claimsRead = true;
           }
           // listInboxRecords returns its records oldest first.

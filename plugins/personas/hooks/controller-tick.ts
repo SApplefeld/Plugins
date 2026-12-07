@@ -27,13 +27,13 @@
 // evaluates it once per process while it loads a fresh hooks/index.ts per
 // case.
 
-import { ASKS_OPEN_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
+import { ASKS_OPEN_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
 import { checkpointRestartUntaken, withdrawCheckpointRequest, type CheckpointMemory } from "./checkpoint-restart";
 import type { ExpectedTurn, SubmitOutcome } from "./channel-text";
-import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsWinner, readAllClaims, readAllEntries, type CommonsStore, type StoreRetryState } from "./commons";
+import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsWinner, orphanLivenessFiles, readAllClaims, readAllEntries, type CommonsStore, type LivenessReader, type StoreRetryState } from "./commons";
 import { compactionPassStep, type CompactionPassDeps, type CompactionPassOption } from "./compaction-pass";
 import { backoffFactor, bumpWindow, effectiveWindowCount, estimateTokens, fnv1aHash, shouldRunClassify } from "./cost-ledger";
 import { splitOf } from "./decision-journal";
@@ -44,7 +44,7 @@ import { shownDoneStatement } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
 import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
-import { bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
+import { BODY_REMOVE_MAX_NAMES, bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, handOverBodyFiles, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { lookupQuote } from "./quote-lookup";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
@@ -123,6 +123,8 @@ export interface TickContext extends SharedHandlerState {
   completePlanSwitch: (switchPrompt: string) => Promise<unknown>;
   completeReason: (finalDecision: string, summary: string) => Promise<unknown>;
   commonsStore: () => CommonsStore;
+  // hooks/index.ts's livenessOf over `$`: one reader per commons read pass.
+  liveness: () => LivenessReader;
   host: () => PluginHost;
   beatHost: () => BeatHost;
   compactionPassDeps: () => CompactionPassDeps;
@@ -199,6 +201,9 @@ export interface TickContext extends SharedHandlerState {
   // The store retry's counts, as hooks/index.ts keeps them for every store
   // call it makes, which cost_summary reads and zeroes.
   storeRetry: StoreRetryState;
+  // The liveness file writes that rejected, as hooks/index.ts counts them,
+  // which cost_summary reads and zeroes.
+  livenessFile: { failed: number };
   PROPOSAL_EVERY_MS: number;
   PLAN_RECORD_MAX_RESENDS: number;
   turnIsOpen: () => boolean;
@@ -385,6 +390,12 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
     sess.cacheWarmUntil = tick.warmUntil;
     if (tick.coldDetail !== null) sess.state.decisions.push({ timestamp: at, loop: "monitor", action: "cache_cold", detail: tick.coldDetail });
   } catch { /* the beat still stamps */ }
+  // The store turnover answer the claim refresh below reads, the owner's
+  // persona claim or a reader's reader claim, handed to the beat so one tick
+  // reads the store's commons keys for it once, through the session's
+  // turnover memo the beat host carries; undefined where no refresh ran,
+  // and the beat then reads it itself.
+  let turnedOver: boolean | undefined;
   // The heartbeat tick verifies ownership BEFORE stamping.
   // If the store's (sessionId, epoch) no longer matches this session,
   // another session has claimed the persona and this one must yield
@@ -439,7 +450,7 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
       let claimTaken = false;
       if (ctx.claimUnpublished() && sess.stateNotLoaded === null) {
         try {
-          const claims = await readAllClaims(ctx.commonsStore(), staleAfterMs);
+          const claims = await readAllClaims(ctx.commonsStore(), ctx.liveness(), staleAfterMs);
           const winner = commonsWinner(claims, `persona:${sess.persona}`);
           if (winner === null || winner === sess.mySessionId) {
             recordPreviousSession(sess.state, onDisk.activeSessionId, sess.mySessionId);
@@ -473,10 +484,12 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
       if (onDisk !== null) ctx.setClaimUnpublished(false);
       // Commons: refresh the persona claim's lastSeen at the tick's
       // instant, the one the beat below stamps, so the claim and the
-      // entry's stamp never disagree.
+      // entry's stamp never disagree. Once the store has turned over to
+      // liveness files and the claim is held, the call writes nothing and
+      // the beat's file stamp carries the session's liveness.
       try {
         const resource = `persona:${sess.persona}`;
-        await claimResource(ctx.commonsStore(), resource, sess.mySessionId, at, commonsMeta());
+        turnedOver = await claimResource(ctx.commonsStore(), resource, sess.mySessionId, at, commonsMeta(), ctx.beatHost().livenessTurnover);
       } catch { /* non-fatal */ }
     }
   }
@@ -484,9 +497,11 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
   // BE3: non-owner heartbeat tick refreshes the reader claim (idempotent).
   // Without this, the reader claim goes stale at 90s and agentic_inbox
   // denies the reader. At the tick's instant, as the owner's refresh is.
+  // After turnover a held reader claim is not rewritten; the beat's file
+  // stamp keeps it fresh.
   if (!sess.isOwner) {
     try {
-      await claimReaderRole(ctx.commonsStore(), sess.persona, sess.mySessionId, at, commonsMeta());
+      turnedOver = await claimReaderRole(ctx.commonsStore(), sess.persona, sess.mySessionId, at, commonsMeta(), ctx.beatHost().livenessTurnover);
     } catch { /* non-fatal */ }
   }
 
@@ -510,15 +525,15 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
     sess.agentRunningSince = null;
   }
 
-  // The beat: the sidecar, the commons entry and the meter beat from
-  // the tick's one instant, the supervisor's file having taken it at
+  // The beat: the sidecar, the commons entry, the liveness file and the
+  // meter beat from the tick's one instant, the supervisor's file having taken it at
   // the top. It runs after the ownership check so a demoted owner
   // stamps nothing over its successor's sidecar entry, and so a meter
   // spool that stalls, which holds the stamp for the meter's bound at
   // most and only once, never delays this session's yield. Nothing in
   // it throws into the tick, and a file that cannot be written costs
   // that file alone.
-  await stampBeat(ctx.beatHost(), sess, at, { sidecarPath: heartbeatPathOf(), supervisorPath: "" });
+  await stampBeat(ctx.beatHost(), sess, at, { sidecarPath: heartbeatPathOf(), supervisorPath: "" }, turnedOver);
 
   // Passive reader: promote if the sidecar holder is stale and not self.
   // With the shouldYield check above, the sidecar is only ever
@@ -557,7 +572,7 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
       // BE1: check commons before promoting. If a live claim exists
       // on the persona from anyone, stay reader and do not bump epoch.
       try {
-        const claims = await readAllClaims(ctx.commonsStore(), staleAfterMs);
+        const claims = await readAllClaims(ctx.commonsStore(), ctx.liveness(), staleAfterMs);
         const personaResource = `persona:${sess.persona}`;
         const commonsWinner = claims.find(
           (c) => c.resource === personaResource && c.holder !== sess.mySessionId
@@ -702,7 +717,7 @@ export async function inboxDeliverable(ctx: TickContext): Promise<boolean> {
   const pending = (await listInboxRecords(store, sess.persona)).filter((rec) => rec.status === "pending");
   if (pending.length === 0) return false;
   const openEntries = openAskEntries(sess.state);
-  const claims = await readAllClaims(store, sess.staleAfterMs);
+  const claims = await readAllClaims(store, ctx.liveness(), sess.staleAfterMs);
   return pending.some((rec) => {
     const answersOpenAsk = typeof rec.answers === "string" && openEntries.some((entry) => entry.id === rec.answers);
     if (!answersOpenAsk && isQuietRecord(rec)) return false;
@@ -993,7 +1008,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       // answer whose writer persona cannot sit inside the bracket, or whose
       // id or text fails the record rule, is marked skipped here, once, so
       // the drain never lists it.
-      const answerClaims = await readAllClaims(store, sess.staleAfterMs);
+      const answerClaims = await readAllClaims(store, ctx.liveness(), sess.staleAfterMs);
       if (!owns()) return false;
       for (const answer of answers) {
         const answerGround = deliveryGroundIn(answerClaims, persona, answer.from, coordinatorPersona, deliveryArchitectLine(architectPersona, answer));
@@ -1184,7 +1199,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     const withoutClaim: typeof pending = [];
     const badName: { rec: InboxRecord; persona: string; problem: string }[] = [];
     const badRecord: { rec: InboxRecord; problem: string }[] = [];
-    const claims = pending.length > 0 ? await readAllClaims(store, sess.staleAfterMs) : [];
+    const claims = pending.length > 0 ? await readAllClaims(store, ctx.liveness(), sess.staleAfterMs) : [];
     if (!owns()) return false;
     for (const rec of pending) {
       if (rec.status !== "pending" || passedOver.has(rec) || settledAnswers.has(rec)) continue;
@@ -1511,10 +1526,36 @@ export function trunkGateDecision(now: Date, hour: number, stampedDate: string |
   return { act: "none", date: stampedDate };
 }
 
-// The script under the plugin root that removes body files, and how long one
-// run of it may take.
+// The scripts under the plugin root that remove body files and liveness
+// files, and how long one run of either may take.
 const REMOVE_RECORD_BODIES_SCRIPT = "bin/remove-record-bodies.mjs";
+const REMOVE_LIVENESS_FILES_SCRIPT = "bin/remove-liveness-files.mjs";
 const BODY_REMOVE_TIMEOUT_MS = 10_000;
+
+/**
+ * One run of the removal script `script` over `names` in `folder`, through
+ * the node the host's PATH names as an absolute path, bounded at
+ * BODY_REMOVE_TIMEOUT_MS. Answers the run's exit code and the count it
+ * printed, each null where the run gave none, or the cause where no run
+ * finished: no PATH entry holds node, or the run rejects (the host's start
+ * failure and its timeout alike). Never throws.
+ */
+async function runRemovalScript(
+  ctx: Pick<TickContext, "runChild" | "executable" | "pluginRoot">,
+  script: string,
+  folder: string,
+  names: readonly string[],
+): Promise<{ exitCode: number | null; removed: number | null } | { cause: string }> {
+  try {
+    const node = await ctx.executable("node");
+    if (node === null) return { cause: "node is on no PATH entry" };
+    const res = await ctx.runChild([node, `${ctx.pluginRoot}/${script}`, folder, ...names], { timeoutMs: BODY_REMOVE_TIMEOUT_MS });
+    const printed = res && typeof res.stdout === "string" ? res.stdout.trim() : "";
+    return { exitCode: res && typeof res.exitCode === "number" ? res.exitCode : null, removed: /^[0-9]+$/.test(printed) ? Number(printed) : null };
+  } catch {
+    return { cause: "the run was refused or timed out" };
+  }
+}
 
 /**
  * Runs bin/remove-record-bodies.mjs over `names` in `folder`, through the
@@ -1535,31 +1576,24 @@ export async function runBodyRemoval(ctx: Pick<TickContext, "sess" | "runChild" 
   if (folder === null) {
     cause = "no body folder for the persona";
   } else {
-    try {
-      const node = await ctx.executable("node");
-      if (node === null) {
-        cause = "node is on no PATH entry";
-      } else {
-        const res = await ctx.runChild([node, `${ctx.pluginRoot}/${REMOVE_RECORD_BODIES_SCRIPT}`, folder, ...names], { timeoutMs: BODY_REMOVE_TIMEOUT_MS });
-        const exitCode = res && typeof res.exitCode === "number" ? res.exitCode : null;
-        const printed = res && typeof res.stdout === "string" ? res.stdout.trim() : "";
-        const removed = /^[0-9]+$/.test(printed) ? Number(printed) : null;
-        if (exitCode === 0 && removed !== null) return removed;
-        if (exitCode === 2 && removed !== null) {
-          // A name the script passed over as absent is counted neither
-          // removed nor failed, so the files left are at most the rest.
-          ctx.sess.state.decisions.push({
-            timestamp: Date.now(),
-            loop: "worker",
-            action: "record_bodies_remove_failed",
-            detail: `${site}: body file removal partly failed (exit 2), ${removed} removed, at most ${Math.max(0, names.length - removed)} files left for the 30 day removal (persona: ${ctx.sess.persona})`,
-          });
-          return removed;
-        }
-        cause = exitCode !== 0 ? `exit ${exitCode === null ? "unknown" : exitCode}` : "no count printed";
+    const run = await runRemovalScript(ctx, REMOVE_RECORD_BODIES_SCRIPT, folder, names);
+    if ("cause" in run) {
+      cause = run.cause;
+    } else {
+      const { exitCode, removed } = run;
+      if (exitCode === 0 && removed !== null) return removed;
+      if (exitCode === 2 && removed !== null) {
+        // A name the script passed over as absent is counted neither
+        // removed nor failed, so the files left are at most the rest.
+        ctx.sess.state.decisions.push({
+          timestamp: Date.now(),
+          loop: "worker",
+          action: "record_bodies_remove_failed",
+          detail: `${site}: body file removal partly failed (exit 2), ${removed} removed, at most ${Math.max(0, names.length - removed)} files left for the 30 day removal (persona: ${ctx.sess.persona})`,
+        });
+        return removed;
       }
-    } catch {
-      cause = "the run was refused or timed out";
+      cause = exitCode !== 0 ? `exit ${exitCode === null ? "unknown" : exitCode}` : "no count printed";
     }
   }
   ctx.sess.state.decisions.push({
@@ -1569,6 +1603,28 @@ export async function runBodyRemoval(ctx: Pick<TickContext, "sess" | "runChild" 
     detail: `${site}: body file removal failed (${cause}), ${names.length} files left for the 30 day removal (persona: ${ctx.sess.persona})`,
   });
   return null;
+}
+
+/**
+ * Runs bin/remove-liveness-files.mjs over `names` in the liveness `folder`
+ * through runRemovalScript, and answers the count of files it printed as
+ * removed, or 0 where the run printed none. A run that exits 0 with a count
+ * pushes nothing; any other run pushes one `liveness_files_remove_failed`
+ * decision with the cause and counts, and no file name or session id. A file
+ * the run leaves waits for a later sweep. Never throws.
+ */
+async function runLivenessRemoval(ctx: Pick<TickContext, "sess" | "runChild" | "executable" | "pluginRoot">, folder: string, names: readonly string[]): Promise<number> {
+  const run = await runRemovalScript(ctx, REMOVE_LIVENESS_FILES_SCRIPT, folder, names);
+  if (!("cause" in run) && run.exitCode === 0 && run.removed !== null) return run.removed;
+  const cause = "cause" in run ? run.cause : `exit ${run.exitCode === null ? "unknown" : run.exitCode}${run.removed === null ? ", no count printed" : ""}`;
+  const removed = "cause" in run || run.removed === null ? 0 : run.removed;
+  ctx.sess.state.decisions.push({
+    timestamp: Date.now(),
+    loop: "worker",
+    action: "liveness_files_remove_failed",
+    detail: `liveness file removal failed (${cause}), ${removed} removed, at most ${Math.max(0, names.length - removed)} files left for a later sweep (persona: ${ctx.sess.persona})`,
+  });
+  return removed;
 }
 
 // The owner persona's body folder, or null where the home does not resolve
@@ -1651,7 +1707,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     ctx.setFleetBlockInFlight(true);
     try {
       const fleetNow = Date.now();
-      const fleetEntries = await readAllEntries(ctx.commonsStore());
+      const fleetEntries = await readAllEntries(ctx.commonsStore(), ctx.liveness(), sess.staleAfterMs, fleetNow);
       const report = await readFleetRows(ctx.host(), fleetRoster, fleetEntries, sess.staleAfterMs, fleetNow);
       // The reading this one is compared against, which this session made on
       // an earlier tick. It is held in session memory and read back from no
@@ -2218,11 +2274,15 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     const { retried: storeRetried, failed: storeFailed } = ctx.storeRetry;
     ctx.storeRetry.retried = 0;
     ctx.storeRetry.failed = 0;
+    // The liveness file writes that rejected since the last summary, zeroed
+    // as read.
+    const livenessFileFailed = ctx.livenessFile.failed;
+    ctx.livenessFile.failed = 0;
     sess.state.decisions.push({
       timestamp: Date.now(),
       loop: "monitor",
       action: "cost_summary",
-      detail: `classify:${cost.classify.count} reason:${cost.reason.count} selfReview:${cost.selfReview.count} planner:${cost.planner.count} nudge:${cost.nudge.count} estTokens:${totalEstTokens} totalCalls:${totalCalls} storeRetried:${storeRetried} storeFailed:${storeFailed}`,
+      detail: `classify:${cost.classify.count} reason:${cost.reason.count} selfReview:${cost.selfReview.count} planner:${cost.planner.count} nudge:${cost.nudge.count} estTokens:${totalEstTokens} totalCalls:${totalCalls} storeRetried:${storeRetried} storeFailed:${storeFailed} livenessFileFailed:${livenessFileFailed}`,
     });
     await ctx.persist();
 
@@ -2243,6 +2303,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       try {
         const swept = await sweepExpiredRecords(
           ctx.commonsStore(),
+          ctx.liveness(),
           sess.persona,
           async (lines) => { await ctx.appendToChannelLog(lines); },
           setTtlMs ?? CLOSED_RECORD_TTL_MS,
@@ -2284,6 +2345,30 @@ export async function idleTick(ctx: TickContext): Promise<void> {
             loop: "worker",
             action: "record_bodies_orphans_removed",
             detail: `removed ${removed} body files no record named for 30 days (persona: ${sess.persona})`,
+          });
+        }
+      }
+
+      // The liveness files of sessions the store holds no commons key for,
+      // last written more than LIVENESS_ORPHAN_MS before the tick's clock,
+      // at most BODY_REMOVE_MAX_NAMES per sweep in the listing's order, go
+      // to bin/remove-liveness-files.mjs (hooks/commons.ts
+      // orphanLivenessFiles, the route hooks/record-bodies.ts
+      // handOverBodyFiles gives body files). The rest wait for a later sweep.
+      // The folder is one per account, so any owner's sweep covers it whole.
+      // A folder that does not exist removes nothing. No undo, and none
+      // needed: a live session writes its file again at its next stamp. The
+      // decision line gives the count removed.
+      const livenessOrphans = await orphanLivenessFiles(ctx.host(), ctx.commonsStore(), Date.now());
+      if (livenessOrphans !== null && livenessOrphans.names.length > 0) {
+        let removed = 0;
+        await handOverBodyFiles(async (names) => { removed += await runLivenessRemoval(ctx, livenessOrphans.folder, names); }, headItems(livenessOrphans.names, BODY_REMOVE_MAX_NAMES));
+        if (removed > 0) {
+          sess.state.decisions.push({
+            timestamp: Date.now(),
+            loop: "worker",
+            action: "liveness_files_removed",
+            detail: `removed ${removed} liveness files of sessions gone for a day (persona: ${sess.persona})`,
           });
         }
       }
@@ -2476,7 +2561,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       try {
         if (sess.persona === "default") {
           problem = "the session is on the default persona, which has no road to a coordinator persona";
-        } else if (!await mayReachPersona(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
+        } else if (!await mayReachPersona(ctx.commonsStore(), ctx.liveness(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
           problem = `the reach rule refuses this session's write to '${coordinatorPersona}'`;
         } else {
           // A turn can have opened under the settle step's record read and
@@ -2920,7 +3005,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
         continue;
       }
       try {
-        if (!await mayReachPersona(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
+        if (!await mayReachPersona(ctx.commonsStore(), ctx.liveness(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
           settleUnroutable(entry, rec.id, `was skipped and is not sent again: the reach rule refuses this session's write to '${coordinatorPersona}'`);
           continue;
         }
@@ -3390,7 +3475,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       } else if (rec.status === "skipped") {
         proposalChanged = true;
         try {
-          if (!await mayReachPersona(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
+          if (!await mayReachPersona(ctx.commonsStore(), ctx.liveness(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
             sentProposal.writer = "";
             sentProposal.seq = 0;
             sentProposal.delivered = true;

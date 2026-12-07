@@ -12,7 +12,7 @@
 // Built at each call site rather than cached in session state: `$` is
 // rebuilt on a plugin reload and a cached closure set would hold the old one.
 
-import type { ApiMessage, CommandRunArgs, CommandRunResult, FsEntry, HttpInit, HttpResponse, SessionMessage, SessionUsage, SessionUsageArgs, Settings, StateRead, StateSetResult, StateValue } from "claude-code";
+import type { ApiMessage, CommandRunArgs, CommandRunResult, FsEntry, FsStat, HttpInit, HttpResponse, SessionMessage, SessionUsage, SessionUsageArgs, Settings, StateRead, StateSetResult, StateValue } from "claude-code";
 
 // The compaction pass's verdict cache, as hooks/personas.d.ts declares it.
 type CompactionVerdicts = StateValue<"personas", "compactionVerdicts">;
@@ -29,6 +29,9 @@ export interface PluginHost {
   writeFile(path: string, text: string): Promise<void>;
   // $.fs.exists(path): never rejects.
   fileExists(path: string): Promise<boolean>;
+  // $.fs.stat(path): { kind, size, mtimeMs, isLink } of what the path leads
+  // to; rejects when the path is missing.
+  statFile(path: string): Promise<FsStat>;
   // $.fs.list(path): one { name, kind, size, isLink } per entry of the
   // directory, by name, each entry as it stands.
   listDir(path: string): Promise<FsEntry[]>;

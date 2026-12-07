@@ -21,7 +21,7 @@
 // process while it loads a fresh hooks/index.ts per case.
 
 import { AWAITING_YES_REASON, clampTurnRecordText, headPoints, isActivationEligible, newTurnRecordId, openBlockingAsks, openTurnRecord, PLAN_PATH_PATTERN, reapTurnRecords, type AgentState, type GoalNode, type TurnRecord } from "./agent-state";
-import type { CommonsStore } from "./commons";
+import { livenessReaderOf, type CommonsStore } from "./commons";
 import { estimateTokens } from "./cost-ledger";
 import type { OutcomeKind } from "./decision-journal";
 import { COMPLETE_TIMEOUT_MS, holdFor, type HoldHost } from "./decision-seam";
@@ -650,7 +650,7 @@ export async function addGoalEntry(
     try {
       if (deps.session.persona === "default") {
         noRoad = "the session is on the default persona, which has no road to a coordinator persona";
-      } else if (!await mayReachPersona(deps.store, coordinatorPersona, deps.session.mySessionId, coordinatorPersona, architectPersona, deps.session.staleAfterMs)) {
+      } else if (!await mayReachPersona(deps.store, livenessReaderOf(deps.host), coordinatorPersona, deps.session.mySessionId, coordinatorPersona, architectPersona, deps.session.staleAfterMs)) {
         noRoad = `the reach rule refuses this session's write to '${coordinatorPersona}'`;
       }
     } catch (err) {
