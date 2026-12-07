@@ -27,7 +27,7 @@ A repository that keeps no `docs/plans/README.md` is left absent one. The root R
 
 Run this close path at close-out, in order:
 
-1. Confirm `Status: Complete` (or abandoned) and a final Chapter. If the plan is not done, stop.
+1. Confirm `Status: Complete` (or abandoned) and a final Chapter. If the plan is not done, stop. A session archiving an abandoned plan whose Chapters record no `DevOps:` line for `move --to abandoned` runs `board-item.js move --to abandoned` on its DevOps board item before step 2, as `references/board.md` states.
 2. Move the file with `git mv docs/plans/<file> docs/archive/<file>`, and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder. Outside git, move them plainly. A plan written before briefs existed may have none to move. The Chapters travel untouched. Then `git add` each moved file again if it carries unstaged edits. `git mv` stages the index content, not the worktree, and an `RM` pair in `git status --short` is the tell.
 3. Repoint the plan's own relative links, before or right after the move. A sibling linked as `../archive/<file>` becomes `<file>` once the plan is itself in `archive/`. Grep the moved file for `../archive/` and fix every hit. Then repoint every pointer at the old paths, since a moved file's inbound links die the same way. After the move, before any inbound repoint, run `git grep -n -F --untracked -e '<file>'` from the repository root and sort each occurrence once. One under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, as append-only history. One elsewhere that links to or spells the old path of the plan or its brief, from the root or from the file holding it, is inbound and repointed to the archive. Any other, such as a table cell naming the plan or a file name ending the same way, stays. The Chapter records the outbound count and the inbound, skipped and stayed counts, which sum to the occurrences. A rationale ledger's amendment line naming the plan is the control that must sort as inbound, and without one the Chapter calls the inbound count unproven. Last, `git grep -n -F --untracked -e 'plans/<file>' -e 'docs/briefs/<file>' -e '../briefs/<file>'` returns only skipped occurrences. It tests those spellings alone, so only the sort guards a sibling's bare `<file>` link. Outside git, `grep -rnF` from the root runs each search.
 4. Cross-reference. If the plan built on or superseded another, link both through a `## Related` section and mark a superseded plan in its header. Act on any cross-reference gap `docs-curator` flagged at `skills/finishing-work/SKILL.md`'s Documentation curation step. If the other plan is already archived, only the moving plan gets the `## Related` section.
@@ -43,6 +43,7 @@ This is the create path. Run it when `brainstorming` writes a new spec, before `
 2. Seed a missing `docs/verification.md` from the templates, and add a row per instrument the spec's `Verify:` lines name that it lacks. Seed the Failure by Area table, and a row per top-level area the spec's Files in scope touch, where either is missing.
 3. If it builds on or supersedes another plan, cross-reference it per the close path's step 4. The new plan takes the moving plan's part there, the archived-plan carve-out included.
 4. Add each cross-effort next-step that surfaced during design and passes `brainstorming`'s worth test to `docs/backlog.md`. One that passes on no ground stays under the plan's `## Out of Scope` as a `Seen, not built:` line.
+5. Where the session opens the plan's draft pull request, it runs `board-item.js link` with that pull request's address on the plan's DevOps board item, as `references/board.md` states.
 
 ## Backlog Pruning
 
@@ -84,7 +85,7 @@ The Spec Format in `skills/brainstorming/SKILL.md` and the Chapter format in `sk
 
 Changing the shape or value rule of any row is a coordinated, versioned change with the OS repo, never a drive-by edit to plan-doc prose. A value a row's existing rule already decides, `Ready` under the Status row, is not such a change.
 
-None of `## Intent`, `## Assumptions` and `## Dispatch Authorization` appears in any row above, so a plan gains any of them with no contract version change. No row names a section's `Verify:` line either.
+None of `## Intent`, `## Assumptions` and `## Dispatch Authorization` appears in any row above, so a plan gains any of them with no contract version change. No row names a section's `Verify:` line either. The `Board Item:` header line is the kit's own: no row names it, and the engine does not read it. `references/board.md` states the rule for that line and the DevOps board item it names.
 
 `## Dispatch Authorization` goes **above** `## Sections of Work`. `## Intent` and `## Assumptions` go outside `## Sections of Work` and above `## Chapters`. A misplaced heading truncates the parse silently. Inside `## Sections of Work` it drops every later `### N.` section, and after `## Chapters` every Chapter below it stops registering.
 

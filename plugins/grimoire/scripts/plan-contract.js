@@ -28,6 +28,13 @@
 //   Commit Model header: a spec with no `Commit Model:` line, or a value
 //     opening with none of `Commit-and-Push`, `Branch-and-PR` and
 //     `Review-Only`, in any case.
+//   Board Item header: a spec whose first `Board Item:` line is not
+//     `Board Item: ` followed by exactly `none`, `owed <board>` or
+//     `<board> <id>`, or a second `Board Item:` line in the header. A board
+//     name is 1 to 16 letters and digits, and an id is 1 to 10 digits with no
+//     leading zero, the forms plugins/grimoire/scripts/board-item.js reads.
+//     An absent line is no fault. The engine does not read this line, so it
+//     is the kit's own row and no row of the contract table names it.
 //   Sections of Work heading: a spec with no line reading exactly
 //     `## Sections of Work`, a line opening with it that carries more text,
 //     or a block holding no `### N.` heading.
@@ -52,8 +59,9 @@
 // name opens it. The four heading literals are the board card's, the forms
 // plugins/personas/hooks/plan-record.ts reads. They are exported with the
 // block heading and the header end, so the test pins all six against that
-// file. The script reads only: it writes no file,
-// spawns nothing and reads no git state.
+// file. The two Board Item value forms are exported too, and the test pins
+// them against board-item.js's own literals. The script reads only: it writes
+// no file, spawns nothing and reads no git state.
 //
 // Exit codes:
 //   0  no fault, and the summary line printed
@@ -79,6 +87,11 @@ const HEADER_END = /^##/;
 const STATUS_LINE = /^status:(.*)$/i;
 const COMMIT_MODELS = ['commit-and-push', 'branch-and-pr', 'review-only'];
 const MODELS = ['haiku', 'sonnet', 'opus', 'fable'];
+// The Board Item line's key and its two valued forms, as the board script
+// writes and reads them. The third form is the bare value `none`.
+const BOARD_ITEM_KEY = 'Board Item:';
+const ITEM_VALUE = /^([A-Za-z0-9]{1,16}) ([1-9][0-9]{0,9})$/;
+const OWED_VALUE = /^owed ([A-Za-z0-9]{1,16})$/;
 // The line that ends a section's search for its Model: line.
 const SECTION_END = /^###?\s/;
 
@@ -126,6 +139,20 @@ function checkPlanText(text, relPath) {
             if (!COMMIT_MODELS.some((m) => value.toLowerCase().startsWith(m))) {
                 fault(commit, 'Commit Model header row: the value "' + value + '" opens with none of Commit-and-Push, Branch-and-PR and Review-Only, so the engine parks the run.');
             }
+        }
+        const items = [];
+        header.forEach((l, i) => { if (l.startsWith(BOARD_ITEM_KEY)) items.push(i); });
+        if (items.length > 0) {
+            const line = header[items[0]];
+            const value = line.slice(BOARD_ITEM_KEY.length + 1);
+            const wellFormed = line.startsWith(BOARD_ITEM_KEY + ' ')
+                && (value === 'none' || OWED_VALUE.test(value) || ITEM_VALUE.test(value));
+            if (!wellFormed) {
+                fault(items[0], 'Board Item header row: the line "' + line + '" is not Board Item:, one space and exactly none, owed <board> or <board> <id>, where a board is 1 to 16 letters and digits and an id is 1 to 10 digits with no leading zero, so the board script reads it as malformed.');
+            }
+        }
+        for (const at of items.slice(1)) {
+            fault(at, 'Board Item header row: this is a second Board Item: line in the header, after the one on line ' + (items[0] + 1) + ', and the board script reads only the first.');
         }
         if (!lines.some((l) => SECTIONS_HEADING.test(l))) {
             fault(absentAt, 'Sections of Work heading row: the spec has no line reading exactly ## Sections of Work, so the engine counts no section.');
@@ -252,7 +279,7 @@ function main(argv) {
     return 0;
 }
 
-module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END };
+module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, ITEM_VALUE, OWED_VALUE };
 
 if (require.main === module) {
     process.exitCode = main(process.argv.slice(2));

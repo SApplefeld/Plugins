@@ -24,6 +24,7 @@ Amending: a row changes when ownership moves. It lands in the same change as the
 | Filing a question that is the operator's to decide, closing it when the answer arrives, and what is never filed | doctrine (Surface decisions in batches) |
 | An item that waits on the operator: its one record, the open ask, and what never stands in for it | doctrine (Surface decisions in batches) |
 | A plan doc's name, format, `Status` lifecycle and `Commit Model` values, and the `docs/` taxonomy | `curating-docs` |
+| A plan's board item: its one item on the machine's DevOps board, the header line and the board script's verbs at each moment | `curating-docs` (`references/board.md`) |
 | Archiving a plan, pruning the backlog, refreshing indexes | `curating-docs` |
 
 ## Execution

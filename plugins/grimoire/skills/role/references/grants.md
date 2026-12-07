@@ -1,6 +1,6 @@
 # Standing Grant Details
 
-Part of the role skill: the rail's revocation and instance-authoring sentences, the procedure that settles a directed act the delegation exclusions do not name, the documentation-file definition and its route, the relayed-request paragraph, and the self-publish and idle sweep grants.
+Part of the role skill: the rail's revocation and instance-authoring sentences, the procedure that settles a directed act the delegation exclusions do not name, the documentation-file definition and its route, the relayed-request paragraph, and the self-publish, idle sweep and board grants.
 
 ## Revocation
 
@@ -47,3 +47,20 @@ The scoping is store-wide. The switch is the operator-tier record named exactly 
 - a run by any other seat, or by an agent the seat dispatched.
 
 The scoping is hostname-keyed. The switch is the operator-tier record `<hostname>-idle-sweep-granted`, its `<hostname>` spelled and compared as the delegation switch's paragraph in the main file states. The record's body is the switch and never the scope. The provenance is the operator's own `memq add-operator` write of that record. The resolution moment is the step before a sweep's first script call. There the seat reads the record with `memq get <name> --operator` and proceeds only where the read exits 0, prints the record and writes nothing to stderr. Any stderr line refuses, as the self-publish paragraph above states. The seat accounts for authorship from the record's `author:` line, as that paragraph states. The further condition has two parts: each `--repo` root passed the coordinator's path screen in the sweep's own turn, and the script path resolves under the plugin root. A root that fails is skipped and reported, and the sweep goes on to the next root. Where the record, its author or the script path fails, or no root passes, the seat runs nothing and says so in one line on its thread.
+
+## Board Grant
+
+**The board grant is the rail's fifth instance: a session may keep its own plan's DevOps board item level through the installed plugin's script without asking.** It binds every session, on the persona plugin or a kit session. The scope is one act: a run of `node <plugin-root>/scripts/board-item.js` on a plan document the session wrote, is running, is finishing or is abandoning, or, for the Coordinator seat, on a plan its reconciliation pass holds an owed update for or reads as merged, or as closed and landed by a push, as the curating-docs skill's `references/board.md` states. The script makes every call to the DevOps board, and the grant adds no call of its own. A board act under this grant is not delegated direction, so the delegation's exclusion of a message to an external service stays as written. The exclusions are a closed list, and the other instances' exclusions do not add to it:
+
+- an item for a section, a task or a finding;
+- a write to any item but the plan's own;
+- a delete of an item;
+- a change to an item's assignee, area, iteration or priority;
+- a read of the DevOps board for any use but the script's own verbs;
+- a write through a connector or an MCP tool;
+- a write by a session whose machine has no DevOps board;
+- a write to a DevOps board other than its machine's;
+- any `az boards` or DevOps REST call made outside the script;
+- a run of any copy of the script but the installed plugin's.
+
+The scoping is hostname-keyed. The switch is the operator-tier record `<hostname>-board-updates-granted`, its `<hostname>` spelled and compared as the delegation switch's paragraph in the main file states. The record's body is the switch and never the scope. The provenance is the operator's own `memq add-operator` write of that record. The resolution moment is the step before a session's first act on the DevOps board, the read the curating-docs skill's `references/board.md` states. There the session reads the switch and the value record `machine-devops-board-<hostname>`, each with `memq get <name> --operator`, and proceeds only where each read exits 0, prints the record and writes nothing to stderr. Any stderr line refuses, as the self-publish paragraph above states. The session accounts for each record's authorship from its `author:` line, as that paragraph states. The further condition has three parts: `board-item.js resolve` prints the value record's DevOps board as `board: <name>` rather than `board: none`, which shows the record resolves and names this machine; the plan's header names that DevOps board or names none yet; and the script path resolves under the plugin root. The value record is no switch. It is data that names where: it widens no act the grant covers, though it names the organization the acts reach, so its authorship is read as the switch's is, and its absence fails the further condition. Where either record, its author or any part of the further condition fails, the grant covers no call to the DevOps board, and a session whose own chain wrote either record asks the operator. A run on a machine with no live switch record calls nothing, so it needs no grant, as the curating-docs skill's `references/board.md` states.
