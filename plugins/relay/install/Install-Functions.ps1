@@ -343,7 +343,8 @@ per-event array is rebuilt from the kept entries plus the fragment's, never appe
 
 -HookOwner 'plugin' is the same pass with nothing appended, for a host whose events the kit's
 persona plugin would post itself, so every recognized entry under each of the fragment's events is
-dropped and none is re-added. The persona plugin has no adapter that posts them today. An event
+dropped and none is re-added. The persona plugin's relay adapter posts five of them where its
+relayAdapter option reads 'live', and not the question hold. An event
 left with no entries is removed from "hooks", and an event holding none of this project's entries
 is left exactly as found. The "hooks" object itself is never created or removed under 'plugin',
 so a file whose every event belonged to this project keeps an empty "hooks" object, and a file

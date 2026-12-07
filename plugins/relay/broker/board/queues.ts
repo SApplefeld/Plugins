@@ -240,6 +240,25 @@ export type PersonaQueue = {
   readonly lastTurnComplete: number | null;
   /** The heartbeat's `turnStartedAt`: a number while the worker is inside a turn, null otherwise. */
   readonly turnStartedAt: number | null;
+  /**
+   * The heartbeat entry's `lastSeen`, the epoch milliseconds of the session's last stamp, or null
+   * where the file is absent, is not an object, holds no entry for this persona, or the entry's value
+   * is not a finite number. Optional so a queue built by hand without it reads as null.
+   */
+  readonly lastSeen?: number | null;
+  /**
+   * The heartbeat entry's `sessionId`, held to `MAX_HEARTBEAT_SESSION_ID_LENGTH`, or null on the
+   * same terms as `lastSeen` and for an empty or overlong value. It is a persona session's own text,
+   * so it is compared for equality and never drawn, logged or used to build a path. Optional so a
+   * queue built by hand without it reads as null.
+   */
+  readonly sessionId?: string | null;
+  /**
+   * True when the heartbeat reading in hand is a held one: this tick's read of the file failed and
+   * the last good reading was handed back. Separate from `heldSince`, which is the store file's
+   * hold. Optional so a queue built by hand without it reads as not held.
+   */
+  readonly heartbeatHeld?: boolean;
   /** The plan reading for each entry that named one, by entry id. An entry naming no plan has no key
    * here, and neither has one whose plan is in none of the four places, unless `storeOnly` gives it
    * a reading from the store alone. */
@@ -586,12 +605,38 @@ function storeReading(value: unknown, persona: string): StoreReading | null {
   };
 }
 
-/** The heartbeat's reading for one persona: a file with no key for it is inside no turn. */
-function heartbeatReading(value: unknown, persona: string): { turnStartedAt: number | null } | null {
+/**
+ * The longest heartbeat `sessionId` kept. A session id the plugin writes is far shorter; a longer
+ * value is no session id this broker can tie to a record, and it is read as absent rather than cut.
+ */
+const MAX_HEARTBEAT_SESSION_ID_LENGTH = 200;
+
+/** What the heartbeat says of one persona's session. */
+type HeartbeatReading = {
+  turnStartedAt: number | null;
+  lastSeen: number | null;
+  sessionId: string | null;
+};
+
+/** A heartbeat `sessionId` of 1 to `MAX_HEARTBEAT_SESSION_ID_LENGTH` characters, else null. */
+function sessionIdField(value: unknown): string | null {
+  const text = stringField(value);
+  return text === undefined || text.length === 0 || text.length > MAX_HEARTBEAT_SESSION_ID_LENGTH
+    ? null
+    : text;
+}
+
+/** The heartbeat's reading for one persona: a file with no key for it is inside no turn, and says
+ * nothing of when the session last stamped or which session it is. */
+function heartbeatReading(value: unknown, persona: string): HeartbeatReading | null {
   if (!isRecord(value)) return null;
   const own = value[persona];
-  if (!isRecord(own)) return { turnStartedAt: null };
-  return { turnStartedAt: numberField(own.turnStartedAt) ?? null };
+  if (!isRecord(own)) return { turnStartedAt: null, lastSeen: null, sessionId: null };
+  return {
+    turnStartedAt: numberField(own.turnStartedAt) ?? null,
+    lastSeen: numberField(own.lastSeen) ?? null,
+    sessionId: sessionIdField(own.sessionId),
+  };
 }
 
 /** The four ways a tick's reading of one file can fail, or null on a tick that read and parsed. */
@@ -650,7 +695,7 @@ type PlanParseHold = { stat: PlanStat; parse: PlanParse; readAt: number };
  * stats the join's failures were reached at. */
 type PersonaState = {
   store: HeldFile<StoreReading>;
-  heartbeat: HeldFile<{ turnStartedAt: number | null }>;
+  heartbeat: HeldFile<HeartbeatReading>;
   parses: Map<string, PlanParseHold>;
   failures: Map<string, PlanFailureHold>;
 };
@@ -1094,6 +1139,11 @@ export function createQueueReader(options: QueueReaderOptions = {}): QueueReader
           activeGoalId: store?.activeGoalId ?? null,
           lastTurnComplete: store?.lastTurnComplete ?? null,
           turnStartedAt: heartbeat?.turnStartedAt ?? null,
+          lastSeen: heartbeat?.lastSeen ?? null,
+          sessionId: heartbeat?.sessionId ?? null,
+          // The read above stamps the slot's hold instant when it hands back the last good reading
+          // and clears it on a reading of its own, so a set instant is a held reading this tick.
+          heartbeatHeld: state.heartbeat.heldSince !== null,
           readings,
           heldSince: state.store.heldSince,
         });

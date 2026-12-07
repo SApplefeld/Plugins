@@ -64,6 +64,7 @@ import type { BoardCard, BoardCardOptions } from "./board/thread.ts";
 import { loadBoardBinding, saveBoardBinding } from "./board/binding.ts";
 import { createQueueReader } from "./board/queues.ts";
 import { createRosterReader } from "./board/roster.ts";
+import { relayLookup } from "./board/status.ts";
 import { createLedgerReader } from "./decisions/ledger.ts";
 import { createSightings } from "./decisions/sightings.ts";
 import type { SightingSession, Sightings } from "./decisions/sightings.ts";
@@ -1333,6 +1334,9 @@ export function boardCardWiring(options: {
   transport: DiscordTransport | null;
   log: (message: string) => void;
   onError: (message: string) => void;
+  /** The relay pipe lookup and the time since the broker started, which each persona's relay
+   * state is read from. Absent, every persona's relay state is null. */
+  relay?: BoardCardOptions["relay"];
 }): BoardCardOptions {
   const file = path.join(path.dirname(options.config.stateFile), "board-card.json");
   return {
@@ -1352,6 +1356,7 @@ export function boardCardWiring(options: {
     refreshMs: options.config.boardCardRefreshMs,
     now: Date.now,
     log: options.log,
+    relay: options.relay,
   };
 }
 
@@ -3662,6 +3667,17 @@ export async function startBroker(
   // at boot before Tailscale is up: the surface retries its bind while the rest of the broker runs.
   // Sections 2, 4 and 5 register their `/web/<name>` handlers on it inside this block.
   let webPort: number | null = null;
+  // What each persona's relay state is read from beyond its queue, handed to the web pass here and to
+  // the board card below, so the health page and the card judge every persona by one lookup and one
+  // start instant.
+  const relayInputs = {
+    attached: relayLookup(
+      () => registry.list(),
+      (processToken) => relays.attached(processToken),
+    ),
+    // On the clock `startedAt` is stamped from, and null until the broker is about to resolve.
+    sinceStartMs: (): number | null => (startedAt === null ? null : now() - startedAt),
+  };
   // What the usage readers join each account's login expiry from: the login watch's map, read
   // through this closure because the watch is created after the cards, once it is known whether the
   // usage card or the web surface exists to read it. Empty until then. Absent where
@@ -3691,6 +3707,7 @@ export async function startBroker(
       thresholds: surfaceThresholds,
       records: () => registry.list(),
       signals: surfaceSignals,
+      relay: relayInputs,
       log: note,
     });
     webPass = pass;
@@ -3959,6 +3976,7 @@ export async function startBroker(
         console.error(message);
         logger.error(message);
       },
+      relay: relayInputs,
     }),
   );
   if (boardCard !== null) {

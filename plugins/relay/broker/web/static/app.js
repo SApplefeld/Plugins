@@ -1538,7 +1538,7 @@
   // ---------------------------------------------------------------------------------------------
 
   const WINDOW_NAMES = { five_hour: "5 Hr", seven_day: "7 Day" };
-  const HOLE_WORDS = { "no-heartbeat": "no heartbeat", "stale-heartbeat": "heartbeat stale" };
+  const HOLE_WORDS = { "no-heartbeat": "no heartbeat", "stale-heartbeat": "heartbeat stale", "no-relay": "running, no relay" };
   const VERDICT_TITLES = { underused: "Underused this week", balanced: "Balanced this week", overcommitted: "Overcommitted this week" };
   // The tone each verdict word is drawn in, by the class the verdict card's badge and the folded rail's dot take; amber is
   // the badge's own colour, and a word with no entry, unknown, takes no tone.

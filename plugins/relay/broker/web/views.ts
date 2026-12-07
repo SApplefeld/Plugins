@@ -20,8 +20,8 @@ import type { PlanReading } from "../board/plans.ts";
 import { PLAN_NAME } from "../board/queues.ts";
 import type { PersonaQueue, QueueEntry, QueuePlanReading } from "../board/queues.ts";
 import type { RosterPersona } from "../board/roster.ts";
-import { personaStatus } from "../board/status.ts";
-import type { PersonaStatus, StatusWord } from "../board/status.ts";
+import { RELAY_ATTACHED, RELAY_NONE, RELAY_NOT_RUNNING, personaStatus } from "../board/status.ts";
+import type { PersonaStatus, RelayState, StatusWord } from "../board/status.ts";
 import { pageBrief } from "../decisions/card.ts";
 import { questionOf } from "../decisions/ledger.ts";
 import type { AskEntry, LedgerReading } from "../decisions/ledger.ts";
@@ -52,8 +52,13 @@ export type SourceName = (typeof SOURCES)[number];
 /** One source's last good value and when it was read; both null until a read has succeeded. */
 export type Reading<T> = { value: T | null; at: number | null };
 
-/** One roster persona's queue with the modification time of its heartbeat file. */
-export type QueueReading = { queue: PersonaQueue; heartbeatAt: number | null };
+/**
+ * One roster persona's queue with the modification time of its heartbeat file, and its relay state
+ * by `relayState`, which the pass computes when it reads the queue. A null or absent state is a pass
+ * built with no relay inputs or a rule with nothing to say, and the health view then judges the
+ * persona by its heartbeat file and the registry alone.
+ */
+export type QueueReading = { queue: PersonaQueue; heartbeatAt: number | null; relay?: RelayState | null };
 
 /** The plans swept under the configured roots: the live ones, and those filed in the archive. */
 export type PlansReading = {
@@ -476,7 +481,7 @@ export type TodayView = {
   held: readonly SourceName[];
 };
 
-export type Hole = { name: string; reason: "no-heartbeat" | "stale-heartbeat" };
+export type Hole = { name: string; reason: "no-heartbeat" | "stale-heartbeat" | "no-relay" };
 
 export type SessionLine = {
   name: string;
@@ -770,6 +775,8 @@ type Repo = {
   persona: RosterPersona;
   queue: PersonaQueue | null;
   heartbeatAt: number | null;
+  /** The relay state the queue reading carries, null where it carries none. */
+  relay: RelayState | null;
   status: PersonaStatus | null;
   /** Every open ask the persona's ledger lists, a handled one included; only the ask page reads it. */
   open: readonly AskEntry[];
@@ -797,6 +804,7 @@ function fleet(readings: Readings): Repo[] {
       persona,
       queue,
       heartbeatAt,
+      relay: held?.relay ?? null,
       status,
       open,
       asks,
@@ -1375,9 +1383,27 @@ export function workersView(readings: Readings): WorkersView {
 // Health
 // ---------------------------------------------------------------------------------------------
 
+/**
+ * The roster personas the health page names as not reporting, with why.
+ *
+ * Where a persona's relay state is not null, the state decides, so the page and the board card agree:
+ * no relay is a `no-relay` hole, not running is a `stale-heartbeat` hole whether or not the registry
+ * holds a record, and attached is no hole. Where it is null, a persona is a hole when its heartbeat
+ * file is stale or absent and the registry holds no record that has not ended for its lineage. The page's count of
+ * personas reporting is the roster less this list.
+ */
 function holesOf(readings: Readings, repos: readonly Repo[]): Hole[] {
   const holes: Hole[] = [];
   for (const repo of repos) {
+    if (repo.relay === RELAY_NONE) {
+      holes.push({ name: repo.persona.name, reason: "no-relay" });
+      continue;
+    }
+    if (repo.relay === RELAY_NOT_RUNNING) {
+      holes.push({ name: repo.persona.name, reason: "stale-heartbeat" });
+      continue;
+    }
+    if (repo.relay === RELAY_ATTACHED) continue;
     const fresh = repo.heartbeatAt !== null && readings.now - repo.heartbeatAt < readings.staleAfterMs;
     if (fresh || repo.record !== null) continue;
     holes.push({

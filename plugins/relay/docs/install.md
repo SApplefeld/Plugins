@@ -434,23 +434,27 @@ tool's hooks where they are. It still merges the relay tools' two permission rul
 a session through this repository's relay plugin under either owner, so the rules are needed either
 way.
 
-**No host is served on `plugin` today.** No adapter exists to post the events: the kit's persona
-plugin has no relay adapter and no `relayAdapter` option. The kit's core module plan, archived in
-the kit at `docs/archive/claude-kit_core-module_spec_v1.md`, closed its section 5 with nothing built
-on 2026-10-05. The operator chose on 2026-10-28 to have the adapter built, and the kit carries that
-work as a relay adapter plan of its own, which is written and not yet built. That plan would add
-`relayAdapter` as a persona plugin option that ships `off`. So every host stays on `settings`. A
-host switched to `plugin` today has no hook of this project's anywhere, so no hook announces a
+**No host is served on `plugin` today.** The kit's persona plugin has a relay adapter,
+`plugins/personas/hooks/relay-adapter.ts` in the kit, switched by the plugin's `relayAdapter`
+option, which ships `off`. Where the option reads `live` and the session carries the process token
+the launch wrapper gives it, the adapter posts five of this project's six hook events: `SessionStart`,
+`UserPromptSubmit`, `PostToolUse` and both `Stop` entries. It skips any event a settings hook still
+posts, and its mirror posts carry the `X-Channel-Mirror` header. It does not take the question hold
+on `AskUserQuestion`, which stays a settings hook because the hold waits for hours and the
+adapter's post gives up after 30 seconds. The installer removes that entry too under `plugin`, so
+a `plugin` host loses the question hold, and every host stays on `settings`. With the adapter
+`off`, a host switched to `plugin` has no hook of this project's anywhere, so no hook announces a
 session on it. Each session there gets its thread only from its relay's announcement, about 30
 seconds after its relay connects, and the thread shows no activity. No question in it is
-answerable from Discord.
+answerable from Discord. The kit's README for the persona plugin names keeping the question hold
+under the `plugin` owner as follow-up work for this repository.
 
 Three things here carry the word plugin, and they are separate. `plugin` is a value of the hook
 owner. The relay plugin, under `plugins/relay` in this repository, carries the relay's MCP server
 into a session, and it is the same under both owners. The persona plugin is a separate Claude Code
 plugin that this repository does not hold. It ships from the kit, the operator's
-separate kit repository. It is the plugin the `plugin` owner would rely on to post this
-project's hook events, and it has no adapter that does, as the paragraph above states.
+separate kit repository. It is the plugin the `plugin` owner relies on to post this project's
+hook events, through the relay adapter the paragraph above describes.
 
 Pass `-HookOwner settings` or `-HookOwner plugin` to `Install-All.ps1` or `Install-Host.ps1`. A run
 without the switch applies the owner the last install recorded, and a host with no recorded owner
@@ -485,17 +489,18 @@ session, about 30 seconds after the relay connects. Where neither names one, eve
 names is refused as `this session's working directory is not recorded or no longer exists`, and
 the reply's text is not posted either.
 
-**Switch a host only when the persona plugin is known to carry the hooks.** Today it carries none.
-Removing them first leaves every session started afterwards with no hook to announce it or report
-its activity. Its relay's announcement still gives it a thread, which shows no activity, and no
-question in it is answerable from Discord. A kit plan closes each finished section with a Chapter
+**Switch a host only when the persona plugin is known to carry the hooks.** Today its relay adapter
+carries five of the six, and not the question hold. Removing them first leaves every session
+started afterwards with no hook to announce it or report its activity. Its relay's announcement
+still gives it a thread, which shows no activity, and no question in it is answerable from Discord. A kit plan closes each finished section with a Chapter
 appended at its end, recording what the section delivered. The conditions below read the section 5
 Chapter of the kit's core module plan, archived in the kit at
 `docs/archive/claude-kit_core-module_spec_v1.md`, where the hook entries an adapter took over would
 be recorded. That plan closed section 5 by a ruling with nothing built and wrote no section 5
-Chapter, so the Chapter does not exist and condition 1 holds on every host. When the kit's relay
-adapter plan ships, this repository takes a plan of its own that rewrites these conditions against
-the real adapter. Read these conditions in order:
+Chapter, so the Chapter does not exist and condition 1 holds on every host. The conditions do not
+yet read the kit's relay adapter, and rewriting them against it would take a plan of this
+repository's own.
+Read these conditions in order:
 
 1. Keep the default `settings` until the kit's core module plan has merged and its section 5 Chapter
    names which of the six the adapter took.

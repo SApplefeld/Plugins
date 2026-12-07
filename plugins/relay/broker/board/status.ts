@@ -19,6 +19,7 @@
 // Every field read here is another program's text and may be absent, of the wrong type or absurd.
 // Each is dropped and fallen through rather than thrown on, which is the rule `./queues.ts` already
 // reads the store under.
+import { RELAY_RESTART_GRACE_MS } from "../config.ts";
 import { span } from "../discord/render.ts";
 import { blockedAt, eventIndex } from "./card.ts";
 import { comparablePath, touchedAt } from "./events.ts";
@@ -72,7 +73,107 @@ export type PersonaStatus = {
   readonly done: number;
   readonly total: number;
   readonly worker: string;
+  /** Whether the persona's session is reachable over the relay, by `relayState`, or null where the
+   * rule has nothing to say or `personaStatus` was handed no relay inputs. */
+  readonly relay: RelayState | null;
 };
+
+/** A persona whose session holds a live relay pipe: the operator can reach it. */
+export const RELAY_ATTACHED = "attached";
+/** A persona whose session stamps its heartbeat and holds no relay pipe: it runs, and the operator
+ * cannot reach it. */
+export const RELAY_NONE = "no relay";
+/** A persona whose last heartbeat stamp is older than `HEARTBEAT_FRESH_MS`, with no relay pipe. */
+export const RELAY_NOT_RUNNING = "not running";
+
+/** What `relayState` answers when it has something to say. */
+export type RelayState = typeof RELAY_ATTACHED | typeof RELAY_NONE | typeof RELAY_NOT_RUNNING;
+
+/**
+ * How recent a heartbeat stamp is fresh enough to say the session runs: three of the persona
+ * plugin's 30 second stamps.
+ *
+ * The plugin leaves its entry in place when a session stops while the relay pipe closes at once, so
+ * a persona that stops reads as no relay until its last stamp is this old. A wider window would
+ * hold that false mark for longer on every stop.
+ */
+export const HEARTBEAT_FRESH_MS = 90_000;
+
+/**
+ * Whether the broker holds a record that has not ended with a live relay pipe, tied either by its
+ * lineage equal to `lineage` or by its session id equal to `sessionId`. A null `sessionId` ties by
+ * lineage alone.
+ */
+export type RelayLookup = (lineage: string, sessionId: string | null) => boolean;
+
+/** The fields of a registered session that `relayLookup` reads, in the registry's own shape. */
+export type RelayRecord = {
+  readonly state: string;
+  readonly lineage: string | null;
+  readonly sessionId: string;
+  readonly processToken: string;
+};
+
+/**
+ * The pipe lookup over the broker's registered sessions: a record that has not ended, tied by its
+ * lineage to the roster name or by its session id to the heartbeat's, whose process token holds a
+ * live pipe by `attached`. A null session id ties by lineage alone. The lineage is the label the
+ * session declared at registration, which is enough for a state that is only drawn.
+ *
+ * `records` is read on every call, so each board tick sees the registry as it stands.
+ */
+export function relayLookup(
+  records: () => readonly RelayRecord[],
+  attached: (processToken: string) => boolean,
+): RelayLookup {
+  return (lineage, sessionId) =>
+    records().some(
+      (record) =>
+        record.state !== "ended" &&
+        (record.lineage === lineage || (sessionId !== null && record.sessionId === sessionId)) &&
+        attached(record.processToken),
+    );
+}
+
+/** What the relay rule reads beyond the queue, for one tick: the pipe lookup, and how long ago the
+ * broker started, or null before it has. */
+export type RelayInputs = {
+  readonly attached: RelayLookup;
+  readonly sinceStartMs: number | null;
+};
+
+/**
+ * Whether one roster persona is reachable over the relay, running with no relay, or not running, or
+ * null where the inputs cannot say. Five steps in this order, and the first that applies wins.
+ *
+ * 1. The broker has not started, or started less than `RELAY_RESTART_GRACE_MS` ago: no state, since
+ *    no pipe survives a broker restart and every relay is given that long to reconnect.
+ * 2. A live pipe tied by the roster name as lineage, or by the heartbeat's session id: attached. A
+ *    live pipe proves the session, so this step asks nothing of the stamp's age. Both ties are read
+ *    because each can lag: a session id changes when a session clears its conversation, and a
+ *    session launched by hand carries no lineage.
+ * 3. A held heartbeat reading, or no finite `lastSeen`, which is a file absent, not an object, or
+ *    holding no entry for the persona: no state, so a torn read never makes a mark.
+ * 4. A stamp less than `HEARTBEAT_FRESH_MS` old: no relay. A stamp ahead of `now`, from a clock
+ *    running ahead, is read as fresh.
+ * 5. Otherwise: not running.
+ *
+ * `sessionId` is a persona session's own text and is only ever handed to the lookup for equality.
+ */
+export function relayState(input: {
+  name: string;
+  lastSeen: number | null;
+  sessionId: string | null;
+  heartbeatHeld: boolean;
+  now: number;
+  sinceStartMs: number | null;
+  attached: RelayLookup;
+}): RelayState | null {
+  if (input.sinceStartMs === null || !(input.sinceStartMs >= RELAY_RESTART_GRACE_MS)) return null;
+  if (input.attached(input.name, input.sessionId)) return RELAY_ATTACHED;
+  if (input.heartbeatHeld || input.lastSeen === null || !Number.isFinite(input.lastSeen)) return null;
+  return input.now - input.lastSeen < HEARTBEAT_FRESH_MS ? RELAY_NONE : RELAY_NOT_RUNNING;
+}
 
 /**
  * The entry kind the card never draws.
@@ -332,11 +433,14 @@ function workerState(queue: PersonaQueue, running: boolean, now: number): string
  * The done, blocked and stalled rules read one entry each. The three that follow read the queue as a
  * whole, because exactly one entry can be in flight and exactly one can be up next, and which one
  * depends on what the rules above have already taken.
+ *
+ * `relay` carries what `relayState` reads beyond the queue. Without it the relay state is null.
  */
 export function personaStatus(
   queue: PersonaQueue,
   events: EventReaderState,
   now: number,
+  relay?: RelayInputs,
 ): PersonaStatus {
   // The reader hands its entries over in queue order already. They are ordered again here, under the
   // reader's own key rule rather than a second copy of it, because this function is exported and two
@@ -395,5 +499,17 @@ export function personaStatus(
     done: entries.filter((entry) => entry.word === "done").length,
     total: entries.length,
     worker: workerState(queue, running >= 0, now),
+    relay:
+      relay === undefined
+        ? null
+        : relayState({
+            name: queue.name,
+            lastSeen: queue.lastSeen ?? null,
+            sessionId: queue.sessionId ?? null,
+            heartbeatHeld: queue.heartbeatHeld === true,
+            now,
+            sinceStartMs: relay.sinceStartMs,
+            attached: relay.attached,
+          }),
   };
 }

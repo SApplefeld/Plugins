@@ -33,6 +33,8 @@ import { HEARTBEAT_FILE_NAME, createQueueReader } from "../board/queues.ts";
 import type { PersonaQueue } from "../board/queues.ts";
 import { createRosterReader } from "../board/roster.ts";
 import type { RosterPersona } from "../board/roster.ts";
+import { relayState } from "../board/status.ts";
+import type { RelayLookup } from "../board/status.ts";
 import { EVENT_DRAIN_WINDOWS } from "../board/thread.ts";
 import { createLedgerReader } from "../decisions/ledger.ts";
 import type { LedgerReading } from "../decisions/ledger.ts";
@@ -109,6 +111,12 @@ export type WebPassOptions = {
   /** The registry's records, read in-process on each request. */
   records: () => readonly SessionRecord[];
   signals: (record: SessionRecord) => ViewSignals;
+  /**
+   * What each persona's relay state is read from beyond its queue: the broker's relay pipe lookup,
+   * and how long ago the broker started, or null before it has, asked once per pass. The board card
+   * is handed the same two. Absent, every persona's relay state is null.
+   */
+  relay?: { attached: RelayLookup; sinceStartMs: () => number | null };
   now?: () => number;
   log?: (message: string) => void;
   /** Injected so a test drives the interval without waiting on it. */
@@ -436,9 +444,29 @@ export function createWebPass(options: WebPassOptions): WebPass {
     // unread and unlogged, until it does: the roster's own held line is the one that names the cause.
     const personas = roster.value;
     if (personas !== null) {
-      attempt("queues", queues, at, () =>
-        sources.queues(personas).map((queue) => ({ queue, heartbeatAt: sources.heartbeatAt(queue.workdir) })),
-      );
+      const relay = options.relay;
+      attempt("queues", queues, at, () => {
+        // One reading of the broker's start for the whole pass, so every persona is judged against
+        // the same instant, as the board card judges them. It and the pipe lookup run inside the
+        // queues read, so a throw from either holds that source rather than failing the pass.
+        const sinceStartMs = relay === undefined ? null : relay.sinceStartMs();
+        return sources.queues(personas).map((queue) => ({
+          queue,
+          heartbeatAt: sources.heartbeatAt(queue.workdir),
+          relay:
+            relay === undefined
+              ? null
+              : relayState({
+                  name: queue.name,
+                  lastSeen: queue.lastSeen ?? null,
+                  sessionId: queue.sessionId ?? null,
+                  heartbeatHeld: queue.heartbeatHeld === true,
+                  now: at,
+                  sinceStartMs,
+                  attached: relay.attached,
+                }),
+        }));
+      });
       attempt("ledger", ledger, at, () => sources.ledger(personas));
     }
     // The reader's git calls run off this tick: the read starts a cycle where none is running and

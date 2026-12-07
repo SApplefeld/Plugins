@@ -57,7 +57,7 @@ import type { PersonaQueue } from "./queues.ts";
 import { createRosterReader } from "./roster.ts";
 import type { RosterPersona } from "./roster.ts";
 import { personaStatus } from "./status.ts";
-import type { PersonaStatus } from "./status.ts";
+import type { PersonaStatus, RelayLookup } from "./status.ts";
 import type { BoardCardBinding } from "./binding.ts";
 
 /**
@@ -155,6 +155,14 @@ export type BoardCardOptions = {
   readQueues?: (personas: readonly RosterPersona[]) => readonly PersonaQueue[];
   /** The event read, injected so a test drives blocked markers without the kit's own file. */
   readEvents?: (previous: EventReaderState) => ReadEventsResult;
+  /**
+   * What each persona's relay state is read from beyond its queue: the broker's relay pipe lookup,
+   * and how long ago the broker started, or null before it has, asked once per pass. Absent, every
+   * persona's relay state is null.
+   */
+  relay?: { attached: RelayLookup; sinceStartMs: () => number | null };
+  /** The renderer, injected so a test reads the groups a card is drawn from rather than its text. */
+  render?: typeof renderBoardCard;
   /** Injected so a test drives the refresh without waiting on a real interval. */
   setTimer?: (callback: () => void, ms: number) => NodeJS.Timeout;
   clearTimer?: (timer: NodeJS.Timeout) => void;
@@ -294,6 +302,7 @@ export function createBoardCard(options: BoardCardOptions): BoardCard | null {
       ? (): readonly RosterPersona[] => []
       : createRosterReader(options.rosterPath, { log }).read);
   const readQueues = options.readQueues ?? createQueueReader({ log, now }).read;
+  const render = options.render ?? renderBoardCard;
   /**
    * One tick's event read, over the roots this tick is handing it: the configured project roots
    * first, then the enabled personas' working folders. The seam a test overrides takes only the
@@ -640,6 +649,7 @@ export function createBoardCard(options: BoardCardOptions): BoardCard | null {
       total: status.total,
       worker: status.worker,
       heldSince: queue.heldSince,
+      relay: status.relay,
     };
   }
 
@@ -682,16 +692,22 @@ export function createBoardCard(options: BoardCardOptions): BoardCard | null {
       repeats("the goal event stream could not be read", "the markers it feeds are not drawn");
     }
 
+    // One reading of the broker's start for the whole pass, so every persona is judged against the
+    // same instant.
+    const relay =
+      options.relay === undefined
+        ? undefined
+        : { attached: options.relay.attached, sinceStartMs: options.relay.sinceStartMs() };
     // `readQueues` answers one queue per persona it was handed, in that same order, as the default
     // reader does and as any injected one is expected to.
     const personaViews = personas.map((persona, index) => {
       const queue = queues[index];
-      return personaView(persona, queue, personaStatus(queue, events, at));
+      return personaView(persona, queue, personaStatus(queue, events, at, relay));
     });
 
     const fleet = readFleet(at);
 
-    const card = renderBoardCard({
+    const card = render({
       roots,
       plans: fleet.plans,
       personas: personaViews,
