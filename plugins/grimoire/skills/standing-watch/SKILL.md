@@ -20,7 +20,7 @@ Nothing the loop needs lives only in a session's context. Anything else a tick p
 
 Two kinds of content, in separate sections, never interleaved:
 
-- **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays true without re-measurement.
+- **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays on the ledger until its source retires it. A standing DO or DO-NOT names the fact it rests on and what retires it. A mechanism takes neither, and a do-not-reopen trap naming no fact stands as written.
 - **Situational**: the board as of the last pass, open interventions, recent pings, the length of the quiet streak. Everything a later pass must re-derive before acting on.
 
 Both kinds answer one admission test: a line belongs on the ledger only if a successor with no context needs it to resume the watch. Two tells mark a failing line: it argues rather than states, or its subject is the keeper's own reasoning rather than the watched system. What it carries, where durable, goes where the destination rule below sends it, and otherwise it is dropped.
@@ -43,7 +43,7 @@ The order is fixed. What a tick does inside the act step is the runbook's busine
 
 1. **Ensure the heartbeat is armed first**, before any check, on any restart. This is the safety arm, and its cadence is the runbook's to state. Session-only timers die with the session, so a loop that checks first and arms later is one crash away from silence nobody notices. A heartbeat already running satisfies this step; the move is to look, not to add a second.
 2. **Re-derive the board** from the watched system's own source of truth. Never from the ledger, the handoff, or any situation text a wake prompt carries. A self-authored prompt carries none, by the rule under Wake mechanics, and an operator-authored one may. Each of those is a hint with a timestamp, written by a pass that could not see this one.
-3. **Re-measure before obeying.** For every standing DO or DO-NOT that cites a condition, measure the condition now, and re-read the governing document behind it. A plan doc outranks the ledger for that plan's gate: the ledger line was true when it was written and the plan changed under it.
+3. **Re-measure before obeying.** For every standing DO or DO-NOT, measure the fact it names now, and re-read the governing document behind it. One naming no fact is obeyed as written, and its source is asked once for the fact, the ask noted on its line. A plan doc outranks the ledger for that plan's gate: the ledger line was true when it was written and the plan changed under it.
 4. **Act**, then **write the ledger**, then **ensure the next wake is armed**, then **sleep.** The write refreshes what the re-derivation measured and leaves any other line as found. On a static board the heartbeat is that wake and nothing more is armed.
 
 ## Wake mechanics

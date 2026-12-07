@@ -130,6 +130,7 @@ Amending: a row changes when ownership moves. It lands in the same change as the
 | The machine-prose tells catalog | `prose-register` (`references/ai-tells.md`) |
 | A bare "are you sure?" with no new fact | doctrine (Disagree up front) |
 | Background-run markers | doctrine (Read a background run's result from a marker the run writes itself) |
+| A standing limit: its three parts, and the check before it is enforced again | doctrine (A limit you keep carries its reason and its end); `coordinator` (the seat's entry for one, Persona Surface) |
 
 ## Unowned or contested
 

@@ -255,6 +255,8 @@ The bar governs the creation of a record in every tier. The operator and type ti
 
 The bar does not reach three creations, and the list is closed. One is an operator decision recorded as the doctrine's "decided YYYY-MM-DD" bullet states. One is the brainstorming skill's worth-test record of a true finding no open plan can hold, whose description opens `Seen, not built:`. One is a record a kit skill names as the home of one stated kind of content, as the test-gates skill names memory for the deep evidence behind a pinned figure. A skill that sends a session to write what it learned, with no kind stated, names no such record.
 
+A standing limit, defined in the doctrine's bullet "A limit you keep carries its reason and its end", is a record only without an end, its body stating its fact. One with an end is state under the second exclusion: its three parts go to the seat's state file, else a `.kit/` file in the working directory, never to a commit message alone. It names any plan it bears on and is struck when its end holds. The Coordinator's limit is its entry or board line, per the coordinator skill.
+
 The persona plugin's writers carry the test and the five exclusions in their prompts, as a copy this section governs.
 
 ## Search Before Writing

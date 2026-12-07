@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the chassis for a session standing watch over a live system it does not own, running as a repeating loop that wakes, checks, intervenes and sleeps again. It owns the moments where a watch decides what its two written surfaces hold and how they are kept: what goes on the runbook versus the ledger, whether a line is admitted to the ledger at all and under which kind, how a superseded fact is rewritten and when history is pruned, the fixed order of every tick (arm the heartbeat, re-derive the board, re-measure before obeying, act, write, arm, sleep), how a wake prompt is authored and how pacing is chosen, the shape of a ping to the operator, the preflight before any one-way-door action on the watched system including killing a dispatched agent, and where a lesson or a decision is routed at the end of a run or during it. Its load class is `named-trigger`: the frontmatter says to use it when a session watches a live system on a repeating loop, when a loop is armed with /loop or a self-authored wake prompt, when a runbook or ledger is in play, or when the operator asks the session to keep an eye on a running system.
 
-Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e9d01625` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags.
+Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e9d01625` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 on 2026-12-06, which has a standing DO or DO-NOT name the fact it rests on and what retires it: C014 rewritten in place to the Standing bullet's new closing sentences, and C060 rewritten in place to tick step 3's measure of the fact each one names and its ask for one that names none, its `source:` line re-pointed to line 46, where its passage sits. The words change within existing lines, so no line of the source moved.
 
 ### C001
 - key: Run a watch on exactly two written surfaces, the runbook and the ledger, and no others.
@@ -145,13 +145,14 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - passage: Two kinds of content, in separate sections, never interleaved:
 
 ### C014
-- key: File as Standing the prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps, which stay true without re-measurement.
-- class: mechanic
+- key: File as Standing the prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps, which stay on the ledger until their source retires them; write a standing DO or DO-NOT with the fact it rests on and what retires it, a mechanism taking neither and a do-not-reopen trap that names no fact standing as written.
+- class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:23
-- provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
-- reason: A018. No classifier exists. The backlog (line 361) holds a separate design item that this enumeration lacks the trailing-clause marker the gating-definition rule requires. Amendment 2: the docs/backlog.md line 361 cite sits at the item whose bold lead reads 'The watch chassis's own kind definitions fail the gating-definition rule this plan shipped' (line 376 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line.
-- passage: **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays true without re-measurement.
+- provenance: 0ea17a9 2026-08-18, installed with the skill. Rewritten by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06, which replaced the closing sentence, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2
+- reason: A018. No classifier exists. The backlog (line 361) holds a separate design item that this enumeration lacks the trailing-clause marker the gating-definition rule requires. Amendment 2: the docs/backlog.md line 361 cite sits at the item whose bold lead reads 'The watch chassis's own kind definitions fail the gating-definition rule this plan shipped' (line 376 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line. A standing line is one that stays on the ledger until its source retires it, the prune rule's keep (C054), and not one that stays true without measurement, since tick step 3 measures every standing DO or DO-NOT before it is obeyed (C060). A DO or DO-NOT names the fact it rests on so that step has something to measure, and what retires it so a pass can tell when it leaves the ledger, the watch's form of the doctrine's three parts (CS001 under the operating-instructions ledger's doctrine heading). A mechanism is confirmed in the system's source and orders nothing, so it takes neither part, and a do-not-reopen trap that names no fact is left as written, since no probe reproduces it (C045).
+- passage: **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays on the ledger until its source retires it. A standing DO or DO-NOT names the fact it rests on and what retires it. A mechanism takes neither, and a do-not-reopen trap naming no fact stands as written.
 
 ### C015
 - key: File as Situational the board as of the last pass, open interventions, recent pings, and the quiet-streak length, which a later pass must re-derive before acting on.
@@ -587,13 +588,14 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - passage: **Re-derive the board** from the watched system's own source of truth. Never from the ledger, the handoff, or any situation text a wake prompt carries.
 
 ### C060
-- key: For every standing DO or DO-NOT that cites a condition, measure the condition now and re-read the governing document behind it before obeying.
+- key: For every standing DO or DO-NOT, measure the fact it names now and re-read the governing document behind it before obeying; obey one that names no fact as written and ask its source once for the fact, noting the ask on its ledger line.
 - class: rule
-- source: plugins/grimoire/skills/standing-watch/SKILL.md:48
-- provenance: 0ea17a9 2026-08-18; its probe did not reproduce RED and the plan's Chapter 1 records the point-of-action rationale it ships on (docs/archive/claude-kit_standing-watch_spec_v1.md lines 235, 284).
-- verdict: keep
-- reason: A060. The trailing clause is the recorded warrant, not decoration.
-- passage: For every standing DO or DO-NOT that cites a condition, measure the condition now, and re-read the governing document behind it.
+- source: plugins/grimoire/skills/standing-watch/SKILL.md:46
+- provenance: 0ea17a9 2026-08-18; its probe did not reproduce RED and the plan's Chapter 1 records the point-of-action rationale it ships on (docs/archive/claude-kit_standing-watch_spec_v1.md lines 235, 284). Widened by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06 from a line that cites a condition to every standing DO or DO-NOT, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2
+- reason: A060. The trailing clause that limited the step to a line citing a condition is retired. Every standing DO or DO-NOT names the fact it rests on (C014), so the step reaches each one rather than only a line that happens to cite a condition, and a line kept past its fact is caught at the next pass. A line written before C014 named the fact, or one whose writer left it out, gives the step nothing to measure, so it is obeyed as written while its source is asked once for the fact, as the doctrine's bullet keeps a limit with no reason binding while its setter is asked (CS001 under the operating-instructions ledger's doctrine heading). One ask, noted on the line so a later tick or a successor sees it was made, and not one each tick, keeps a quiet watch from re-asking the same source every pass.
+- passage: For every standing DO or DO-NOT, measure the fact it names now, and re-read the governing document behind it. One naming no fact is obeyed as written, and its source is asked once for the fact, the ask noted on its line.
 
 ### C061
 - key: Let a plan doc outrank the ledger for that plan's gate.

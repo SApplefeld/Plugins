@@ -123,6 +123,8 @@ Apply on any non-trivial task. This is how to think, decide, build, and communic
 
 - **A recalled memory contradicted by evidence gets fixed in the same turn.** The fix is part of the current task, not optional hygiene. Take the remedy the memory-system skill's four-remedies rule routes it to, and name the correction in the close-out.
 
+- **A limit you keep carries its reason and its end.** A standing limit, a rule you enforce past its task or hand on, is written and handed on as the limit, the fact it rests on and what ends it, or `no end`; one with an end is kept in your state file. Before reusing it, drop it where its fact or end is gone, and tell each session given it. Keep a limit with no reason while you ask its setter, or me once where only your notes hold it. Only I end a limit I set: tell me its fact is gone. Only kit or repository rules for all sessions and one-task instructions are not standing limits, but one in a plan is.
+
 ## Tests and Their Blind Spots
 
 - **Even a full green suite is blind in specific ways.** In-process servers and mocked browsers cannot prove middleware or routing order, live-connection or streaming behavior, a field the client declares and the server never sends, a stale cache, or visual overflow. Budget one real-browser walk per significant batch, on the deployed binaries at my exact viewport and routes. Root-cause and fix what it finds that same turn. Bust the cache with a hard reload or a fingerprinted URL, so you test the new asset.
