@@ -1750,6 +1750,81 @@ console.log("MISSING " + why);
   esac
 }
 
+# --- relay_registration_check ---
+# Usage: relay_registration_check
+# Reads the relay's registration file, $LOCALAPPDATA/sapplefeld-channels/
+# relay-mcp.json, which the Channels launch wrapper writes and the installed
+# relay's start-up reads, and prints one relay-check line saying whether a relay
+# can start from it. It follows two rules of the kit's own reader of the file,
+# registrationOf in engine/relay-client.ts: a BOM is stripped, and the entry is
+# mcpServers.channel-relay with a non-empty string command. It differs from
+# that reader in three ways: a file that cannot be read or does not parse
+# skips here, a .cmd or .bat command and non-string args pass here, and the
+# first-argument rule below is this check's own. Returns 1 where the file is
+# absent, where a folder stands at its path or a file at its folder's path,
+# where it parses and holds no such entry, and where the entry's first
+# argument is an absolute path, by node's path.isAbsolute on the host (a
+# drive-letter, UNC or rooted path on Windows), that is not an existing
+# regular file, since a registration left pointing at a moved checkout starts
+# no relay. An entry with no args, or whose first argument is not a string or
+# not an absolute path, passes. bin/supervise.sh refuses a Claude Code launch
+# on a return of 1. An unset or empty LOCALAPPDATA, a file that cannot be read
+# for any other reason, and a file that does not parse on two reads one second
+# apart each return 0 with a skipped line, since the wrapper may be mid-write.
+# The line names the file's path and the reason and carries no value read
+# from the file.
+relay_registration_check() {
+  if [ -z "${LOCALAPPDATA:-}" ]; then
+    echo "relay-check: skipped, LOCALAPPDATA is not set, so the relay registration cannot be found"
+    return 0
+  fi
+  local file="$LOCALAPPDATA/sapplefeld-channels/relay-mcp.json" file_w line
+  file_w=$(cygpath -m "$file" 2>/dev/null || echo "$file")
+  line=$(node -e 'const fs = require("fs");
+const path = require("path");
+const file = process.argv[1];
+const isRecord = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const read = () => {
+  let text;
+  try { text = fs.readFileSync(file, "utf8"); } catch (e) {
+    if (e && e.code === "ENOENT") return "MISSING is absent";
+    if (e && (e.code === "EISDIR" || e.code === "ENOTDIR")) return "MISSING is not a file";
+    return "NO could not be read (" + String(e && e.code) + ")";
+  }
+  let s;
+  try { s = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { return null; }
+  const servers = isRecord(s) ? s.mcpServers : undefined;
+  const entry = isRecord(servers) ? servers["channel-relay"] : undefined;
+  if (!isRecord(entry) || typeof entry.command !== "string" || entry.command.trim() === "") return "MISSING holds no mcpServers entry named channel-relay with a non-empty string command";
+  const first = Array.isArray(entry.args) ? entry.args[0] : undefined;
+  const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } };
+  if (typeof first === "string" && path.isAbsolute(first) && !isFile(first)) return "MISSING holds a channel-relay entry whose first argument names no regular file";
+  return "YES holds a channel-relay entry a relay can start from";
+};
+let line = read();
+if (line === null) { Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1000); line = read(); }
+console.log(line === null ? "NO does not parse on two reads one second apart" : line);
+' "$file_w")
+  case "$line" in
+    YES\ *)
+      echo "relay-check: the relay registration at $file_w ${line#YES }"
+      return 0
+      ;;
+    MISSING\ *)
+      echo "relay-check: the relay registration at $file_w ${line#MISSING }, so a Claude Code persona launched on this host starts no relay"
+      return 1
+      ;;
+    NO\ *)
+      echo "relay-check: skipped, the relay registration at $file_w ${line#NO }"
+      return 0
+      ;;
+    *)
+      echo "relay-check: skipped, the relay registration at $file_w could not be checked"
+      return 0
+      ;;
+  esac
+}
+
 # --- liveness_dir_of ---
 # The liveness folder the three launch gates read beside a commons store:
 # agentic-liveness beside the plugins folder the store sits under, so a store

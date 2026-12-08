@@ -4681,6 +4681,11 @@ run_child_poll() {
     # An adopted child with no recorded launch timestamp hands the poll an
     # explicit unknown rather than an empty value, which the poll reads as a
     # launch at epoch 0: either way the startup grace is over for it.
+    # The relay attach check's lineage, the poll's 35th argument: the channel
+    # name for a child this supervisor launched with a channel, and empty, which
+    # means no check, for an adopted child and under --no-channel.
+    local poll_lineage="$CHANNEL_NAME"
+    if [ "$NO_CHANNEL" -eq 1 ] || [ "${CHILD_ADOPTED:-}" = "1" ]; then poll_lineage=""; fi
     POLL_RESULT=$(node "$PLUGIN_DIR/bin/supervise-poll.mjs" \
       "$CHILD_HEARTBEAT" "$STORE" "$PERSONA" "$OUT" "$PROFILE_ROOT" "${CHILD_SESSION_ID:-}" \
       "$CHILD_START_TS" "${LAUNCHED_AT:-unknown}" "$STALE_AFTER_MS" "$SUPERVISOR_MIN_RUN_MS" \
@@ -4691,7 +4696,7 @@ run_child_poll() {
       "$SUPERVISOR_FINAL_ASK_MS" "$FINAL_ASK_AT" "$SUPERVISOR_START_MS" \
       "$MAILBOX_FILE" "$MAILBOX_ACK_FILE" \
       "$SUPERVISOR_ASK_GRACE_MS" "$SHUTDOWN_ASK_ID" "$SHUTDOWN_ASK_AT" "$SUPERVISOR_SHUTDOWN_TEXT" \
-      "${ENGINE:-claude-code}" "${DEBUG:-}" "$CHILD_INDEX" \
+      "${ENGINE:-claude-code}" "${DEBUG:-}" "$CHILD_INDEX" "$poll_lineage" \
       2>> "$RUNDIR/supervisor.err")
     DECIDE_ERR=$?
     DECIDE_ACTION=""; DECIDE_REASON=""; POLL_RATE_LIMIT=""; POLL_SESSION_ID=""
@@ -4729,7 +4734,11 @@ run_child_poll() {
     # it holds the restart back, and the one note on a child whose launch
     # time is unknown. The poll has already written restart.request where the
     # bound allows, and read it back as restart_passive. Each line is built
-    # from parsed times and counts, never from the log's own text.
+    # from parsed times and counts, never from the log's own text. The same
+    # twelfth line then carries the relay attach lines
+    # (bin/supervise-relay-attach.mjs): the attached line, the broker-silent
+    # line, the "ERROR: relay-attach:" line and the restart it asked, each
+    # logged here the same way.
     if [ -n "$POLL_UNLOAD_NOTES" ]; then
       local unload_note unload_notes
       IFS=$'\t' read -r -a unload_notes <<< "$POLL_UNLOAD_NOTES"
@@ -5532,10 +5541,25 @@ while true; do
     # pipefail (set above), so the if reads relay_installed_check's status
     # through the tee and not tee's. An absent or unreadable
     # installed_plugins.json skips the check.
+    #
+    # The second check, relay_registration_check, reads the registration file
+    # the installed relay's start-up reads, under LOCALAPPDATA. A file that is
+    # absent, names no usable channel-relay entry, or points its entry at a
+    # file that does not exist starts no relay, so a Claude Code launch is
+    # refused with the fix named. An agy child's stand-in reads the same file
+    # and carries on without a relay, so for agy the relay-check line is logged
+    # and the launch goes on. It reads its status through the tee the same way
+    # and sits under the same skips.
     if [ "$NO_CHANNEL" -ne 1 ]; then
       if ! relay_installed_check "$AGENTIC_MARKETPLACE" 2>&1 | tee -a "$LOG"; then
         echo "ERROR: the relay channel is not installed for this marketplace; fix: claude plugin install relay@$AGENTIC_MARKETPLACE, and see the relay-check line in $LOG for any other relay to uninstall" | tee -a "$LOG" >&2
         exit 1
+      fi
+      if ! relay_registration_check 2>&1 | tee -a "$LOG"; then
+        if [ "$ENGINE" != "agy" ]; then
+          echo "ERROR: the relay cannot start, since its registration file is absent or unusable; fix: start one session through the Channels launch wrapper, which writes the file, and see the relay-check line in $LOG" | tee -a "$LOG" >&2
+          exit 1
+        fi
       fi
     fi
 

@@ -10,8 +10,9 @@
 // Git for Windows costs tenths of a second on a loaded box, so a poll that
 // launches one process per reading spends longer reading than it sleeps.
 //
-// Beside the plugin-unload step below, which writes its own count file and
-// restart.request, it writes to one file, the mailbox, through one writer
+// Beside the plugin-unload step below and the relay attach step at the foot of
+// the file, each of which writes its own state file and restart.request, it
+// writes to one file, the mailbox, through one writer
 // (appendMailboxRecord):
 // a probe where the child's heartbeat is stale and no probe has been written
 // inside supervisorProbeMs, and the shutdown ask where <rundir>/shutdown.request
@@ -28,7 +29,8 @@
 //  10 minRunMs             11 maxRestartsPerHour  12 crashCount
 //  13 restartCount         14 crashLimit
 //  15 run directory, which holds the restart.request file the coordinator's
-//     fleet_restart tool writes ('' or absent where there is none to read)
+//     fleet_restart tool and the supervisor's own plugin-unload and relay
+//     attach checks write ('' or absent where there is none to read)
 //  16 working directory in Windows form, which names the transcript's project
 //  17 the process walk this poll ran: live, none, or failed
 //  18 the stream's size as the last poll saw it ('' before any poll has)
@@ -49,6 +51,9 @@
 //     verdict is read with no transcript expected
 //  33 the child's claude-debug.log ('' or absent where there is none to read)
 //  34 the child's index, the n of child-n
+//  35 the lineage the relay attach check looks for, the supervisor's channel
+//     name ('' or absent for an adopted child, under --no-channel, or where
+//     there is no check)
 // A caller passing only the first fifteen gets a walk read as incomplete,
 // which reads alive: no liveness restart without the readings that earn it.
 // A caller passing no mailbox writes no record of either kind.
@@ -59,6 +64,13 @@
 // it finds one inside the bounds that module keeps, it writes restart.request
 // with the reason "plugin unloaded" itself, so this same poll reads the
 // request and decides restart_passive. An agy child keeps no such log.
+//
+// Where a lineage is named, the entry at the foot of the file first awaits
+// the relay attach step (bin/supervise-relay-attach.mjs), which asks the
+// broker whether this child's session attached to the Channels relay, keeps
+// its state in <rundir>/relay-attach.json, and writes restart.request with
+// the reason "relay not attached" where its bound allows. It runs before
+// poll(), so this same poll reads that request too.
 //
 // Prints twelve lines:
 //   action
@@ -73,8 +85,8 @@
 //     startup grace is over, or "-"
 //   the open shutdown ask's id for the next poll to hand in, or an empty line
 //   that ask's time, or an empty line
-//   the plugin-unload lines for the supervisor's log, separated by tabs, or
-//     an empty line
+//   the plugin-unload lines, then the relay attach lines, for the
+//     supervisor's log, separated by tabs, or an empty line
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -375,7 +387,8 @@ export function poll(argv) {
     : { requested: false, notes: [] };
   // A restart can be asked for in two places: the persona's own store, which
   // its owner writes through supervisor_restart, and the run directory's
-  // request file, which the coordinator writes through fleet_restart. They
+  // request file, which the coordinator writes through fleet_restart and the
+  // supervisor's plugin-unload and relay attach checks write themselves. They
   // are one fact, so the later of the two is the one the decide unit reads.
   const requestAt = safe(() => readRestartRequest(runDir, now), null);
   const restartRequestedTs = facts.restartRequestedTs === null ? requestAt
@@ -478,4 +491,30 @@ export function poll(argv) {
 // guard comparing this module's URL against argv would turn on how the launch
 // path was spelled, and a mismatch would print nothing, which the poll loop
 // reads as a failed poll on every pass.
-process.stdout.write(poll(process.argv.slice(2)).join('\n') + '\n');
+//
+// The relay attach step runs first and is awaited, so a restart.request it
+// writes is read by poll() on this same poll. An empty or absent lineage,
+// argument 35, means no check, and the step's module is not loaded, so a
+// poll with no lineage loads no network code. The module is loaded inside the
+// same try that awaits the step, so a module that fails to load costs only
+// the attach lines. Its lines join the plugin-unload notes on the twelfth
+// line, separated by tabs. The twelve lines print whether the step's module
+// fails to load or the step throws, rejects or runs to its fetch limit, and
+// the process exits once they are written, so nothing the step left open
+// holds it.
+const argv = process.argv.slice(2);
+let attachLines = [];
+if (argv[34]) {
+  try {
+    const { checkRelayAttach } = await import('./supervise-relay-attach.mjs');
+    const attach = await checkRelayAttach({ runDir: argv[14], lineage: argv[34], launchedAt: intOrNull(argv[7]),
+      engine: argv[31], debugLogPath: argv[32] });
+    if (attach && Array.isArray(attach.lines)) attachLines = attach.lines;
+  } catch (e) {
+    attachLines = [];
+  }
+}
+const lines = poll(argv);
+lines[11] = [lines[11], ...attachLines.map((line) => String(line).replace(/[\r\n\t]+/g, ' '))]
+  .filter((note) => note !== '').join('\t');
+process.stdout.write(lines.join('\n') + '\n', () => process.exit(0));
