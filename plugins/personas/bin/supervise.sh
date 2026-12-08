@@ -4691,12 +4691,12 @@ run_child_poll() {
       "$SUPERVISOR_FINAL_ASK_MS" "$FINAL_ASK_AT" "$SUPERVISOR_START_MS" \
       "$MAILBOX_FILE" "$MAILBOX_ACK_FILE" \
       "$SUPERVISOR_ASK_GRACE_MS" "$SHUTDOWN_ASK_ID" "$SHUTDOWN_ASK_AT" "$SUPERVISOR_SHUTDOWN_TEXT" \
-      "${ENGINE:-claude-code}" \
+      "${ENGINE:-claude-code}" "${DEBUG:-}" "$CHILD_INDEX" \
       2>> "$RUNDIR/supervisor.err")
     DECIDE_ERR=$?
     DECIDE_ACTION=""; DECIDE_REASON=""; POLL_RATE_LIMIT=""; POLL_SESSION_ID=""
     POLL_LIVENESS=""; POLL_STREAM_SIZE=""; POLL_STREAM_CHANGED_AT=""; POLL_FINAL_ASK_AT=""; POLL_HEARTBEAT_NOTE=""
-    POLL_SHUTDOWN_ASK_ID=""; POLL_SHUTDOWN_ASK_AT=""
+    POLL_SHUTDOWN_ASK_ID=""; POLL_SHUTDOWN_ASK_AT=""; POLL_UNLOAD_NOTES=""
     {
       IFS= read -r DECIDE_ACTION
       IFS= read -r DECIDE_REASON
@@ -4709,6 +4709,7 @@ run_child_poll() {
       IFS= read -r POLL_HEARTBEAT_NOTE
       IFS= read -r POLL_SHUTDOWN_ASK_ID
       IFS= read -r POLL_SHUTDOWN_ASK_AT
+      IFS= read -r POLL_UNLOAD_NOTES
     } <<< "$POLL_RESULT"
     DECIDE_ACTION="${DECIDE_ACTION%$'\r'}"
     DECIDE_REASON="${DECIDE_REASON%$'\r'}"
@@ -4721,6 +4722,21 @@ run_child_poll() {
     POLL_HEARTBEAT_NOTE="${POLL_HEARTBEAT_NOTE%$'\r'}"
     POLL_SHUTDOWN_ASK_ID="${POLL_SHUTDOWN_ASK_ID%$'\r'}"
     POLL_SHUTDOWN_ASK_AT="${POLL_SHUTDOWN_ASK_AT%$'\r'}"
+    POLL_UNLOAD_NOTES="${POLL_UNLOAD_NOTES%$'\r'}"
+    # The plugin-unload lines (bin/supervise-plugin-unload.mjs), one log line
+    # each: "LIVENESS: child-<n> plugin unloaded at <time>" where Claude Code's
+    # own unload line is in the child's debug log, the bound's refusal where
+    # it holds the restart back, and the one note on a child whose launch
+    # time is unknown. The poll has already written restart.request where the
+    # bound allows, and read it back as restart_passive. Each line is built
+    # from parsed times and counts, never from the log's own text.
+    if [ -n "$POLL_UNLOAD_NOTES" ]; then
+      local unload_note unload_notes
+      IFS=$'\t' read -r -a unload_notes <<< "$POLL_UNLOAD_NOTES"
+      for unload_note in "${unload_notes[@]}"; do
+        if [ -n "$unload_note" ]; then log "$unload_note"; fi
+      done
+    fi
 }
 
 # --- Helper: is the handle's claim this supervisor's ---

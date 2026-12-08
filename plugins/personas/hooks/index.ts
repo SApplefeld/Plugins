@@ -253,7 +253,7 @@ import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as clo
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps } from "./drains";
 import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type RecallDeps } from "./recall";
 import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type TickContext } from "./controller-tick";
-import { noteRoutineWithheld, persistAnswering, routineHoldRefusal, serveToolCall, type EffortAct, type RoutineHold, type ToolCallContext } from "./tool-call";
+import { TOOL_STEP, noteRoutineWithheld, persistAnswering, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
 import { serveTurnComplete, type TurnCompleteContext } from "./turn-complete";
 import { channelBodyOf, readMidTurnMessages, repromptText, noteRepromptQueued, noteRepromptRefused, noteRepromptNoLine, coverRepromptThroughTurnEnd, liftHeldAsksForReprompt, repromptIsOwed, closeRepromptWindow, type MidTurnMessage } from "./mid-turn-reprompt";
 import { OPERATOR_LINE_PAUSED_TEXT, OPERATOR_LINE_RESUMED_TEXT } from "./effort-texts";
@@ -1247,12 +1247,20 @@ function logDetectorNote(dp: any): void {
 // next(e) for a tool call with the redactor around it: placeholders restored
 // on the way down, the answer scrubbed before this module reads it. A step
 // that throws refuses the call before the tool ran and withholds after.
-async function redactedToolNext(dp: any, e: ToolCallInput, next: Next<"tool.call">): Promise<ToolCallResult> {
+// `steps`, where the handler passes its dispatch's, marks the restore, the
+// tool's run and the scrub.
+async function redactedToolNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, steps?: ToolCallSteps): Promise<ToolCallResult> {
   nextRan.add(e);
-  if (!redactorOn) return next(e);
+  if (!redactorOn) {
+    steps?.mark(TOOL_STEP);
+    return next(e);
+  }
+  steps?.mark("redactor.restore");
   let down: ToolCallDown;
   try { down = toolCallDown(e); } catch { return withheldToolResult(); }
+  steps?.mark(TOOL_STEP);
   const r = await next(down.input);
+  steps?.mark("redactor.scrub");
   try {
     const back = toolCallBack(e.tool, r, down.handed, next.budget.remainingMs);
     logDetectorNote(dp);
@@ -1264,6 +1272,62 @@ async function redactedToolNext(dp: any, e: ToolCallInput, next: Next<"tool.call
 // The tool calls whose next(e) redactedToolNext ran. The tool.call handler's
 // answer for any other call was served by this module.
 const nextRan = new WeakSet<object>();
+
+// The tool.call dispatches running now, keyed by the call, its tool_use_id
+// or else its input, each with the number of step records it holds open. A
+// timed-out call's .catch record runs beside its still-running handler's, and
+// the two are the one dispatch.
+const toolCallsOpen = new Map<unknown, number>();
+// The step records running now, each holding the most dispatches that were
+// open at once while it ran, its own included, for its slow line.
+const toolCallRecords = new Set<{ most: number }>();
+
+/**
+ * The step record of one tool.call dispatch, begun at `first`, and the close
+ * the handler runs once on every exit, a throw among them. While the hook
+ * runs, an abort of next.signal writes the signalled line to the debug log at
+ * once, naming the step then running. The record reads the signal and
+ * next.budget.remainingMs for the steps' stop. The close removes that
+ * listener, takes the record out of the open count and writes the slow line
+ * to the debug log where the hook's own time is over the line, and the
+ * stopped-early line where a step was not run. A failure to read the signal
+ * or to write any line is non-fatal, so the record never changes the call.
+ */
+function watchToolCall(dp: any, e: ToolCallInput, next: Next<"tool.call">, first: string): { steps: ToolCallSteps; close: () => void } {
+  let readSignal: AbortSignal | null = null;
+  try { readSignal = next.signal ?? null; } catch { /* the steps read no signal */ }
+  const steps = toolCallStepsOf(first, { signal: readSignal, remainingMs: () => next.budget.remainingMs });
+  const open = { most: 0 };
+  const call: unknown = typeof e.tool_use_id === "string" ? e.tool_use_id : e;
+  toolCallsOpen.set(call, (toolCallsOpen.get(call) ?? 0) + 1);
+  toolCallRecords.add(open);
+  for (const each of toolCallRecords) each.most = Math.max(each.most, toolCallsOpen.size);
+  const onAbort = (): void => {
+    try { dp.ui.log(toolCallSignalledLine(e.tool, steps, Date.now()), { to: "debug" }); } catch { /* non-fatal */ }
+  };
+  let signal: AbortSignal | null = null;
+  try {
+    next.signal.addEventListener("abort", onAbort, { once: true });
+    signal = next.signal;
+  } catch { /* non-fatal: the dispatch runs without the signalled line */ }
+  return {
+    steps,
+    close: () => {
+      toolCallRecords.delete(open);
+      const left = (toolCallsOpen.get(call) ?? 1) - 1;
+      if (left > 0) toolCallsOpen.set(call, left); else toolCallsOpen.delete(call);
+      try { signal?.removeEventListener("abort", onAbort); } catch { /* non-fatal */ }
+      try {
+        const line = toolCallSlowLine(e.tool, steps, Date.now(), open.most);
+        if (line !== null) dp.ui.log(line, { to: "debug" });
+      } catch { /* non-fatal */ }
+      try {
+        const line = toolCallStoppedLine(e.tool, steps);
+        if (line !== null) dp.ui.log(line, { to: "debug" });
+      } catch { /* non-fatal */ }
+    },
+  };
+}
 
 // The tool_use_ids whose unrestored notice servedAnswer posted, so the .catch
 // replay of the same call does not post it again. Only the latest ones are
@@ -1324,17 +1388,29 @@ async function redactedSubmitNext(dp: any, e: PromptSubmitInput, next: Next<"pro
  * register call's map of started subagents to their types, for the guard
  * context. `askRecognition`, where the handler passes one, is handed to the
  * recognition nudge's after hook. `turnLeaf` reads the entry the turn
- * started on, for the pr-ready after hook.
+ * started on, for the pr-ready after hook. `steps` is the dispatch's step
+ * record, marked as each part of the region begins and read for its stop:
+ * the guards run unless the signal has aborted, their journal lines and every
+ * step after the tool's answer are skipped once the signal has aborted or
+ * the budget runs short, and a guard's deny stands either way. Where the
+ * signal aborts ahead of the tool, the early answer is the signalled deny.
  */
-async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, guardsOption: GuardsOption, spawnTypes: SpawnTypes, askRecognition: (() => Promise<void>) | undefined, turnLeaf: () => string | null): Promise<{ early: ToolCallResult; refused: boolean } | { r: ToolCallResult }> {
+async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, guardsOption: GuardsOption, spawnTypes: SpawnTypes, askRecognition: (() => Promise<void>) | undefined, turnLeaf: () => string | null, steps: ToolCallSteps): Promise<{ early: ToolCallResult; refused: boolean } | { r: ToolCallResult }> {
+  if (!steps.decide("guards")) { steps.skip(TOOL_STEP); return { early: toolCallSignalledDeny([]), refused: false }; }
   // The before-tool guards, on every call whatever its loop. Each matched
-  // guard's verdict is journaled; under live a deny is this call's result
+  // guard's verdict is journaled, save on a dispatch the signal or a short
+  // budget stops, which from the stop on writes no further guard_verdict,
+  // guard_shadow or before-phase guard_error line, the stop being read
+  // before each line and each line's wait ending at the signal, and runs no
+  // after hook; a guard's deny stands either
+  // way. Under live a deny is this call's result
   // and under shadow the call runs and each guard's verdict is set beside
   // the command verdict read off next(e)'s result, which reads deny only on
   // the retired kit hook's refusal phrase. A guard's own
   // failure, in its matcher, its decide or the shared context, is a
-  // GuardError from the runner: it is journaled in the before phase and,
-  // under live, refuses the call naming the guard. Under live the context
+  // GuardError from the runner: it is journaled in the before phase, save on
+  // such a stopped dispatch, and, under live, refuses the call naming the
+  // guard. Under live the context
   // a guard allows with rides the result ahead of every other context line
   // on it. Under shadow the call's own verdict stands, so a
   // guard's context stays off the result and its allow's reason rides the
@@ -1348,6 +1424,10 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
   let guardContext: string[] = [];
   let beforeGuards: BeforeGuard[] = [];
   let guardFailure: GuardError | null = null;
+  // The guards' journal is one step, begun at its first write whether that
+  // is a verdict or the failure.
+  let journalBegun: boolean | null = null;
+  const beginJournal = (): boolean => (journalBegun ??= steps.begin("guards.journal"));
   if (guardsOption !== "off") {
     try {
       beforeGuards = [...matchingBeforeGuards(guardCall), ...matchingBeforeGuards(guardCall, moduleBeforeGuards(dp))];
@@ -1360,22 +1440,45 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
     const callId = typeof e.tool_use_id === "string" ? e.tool_use_id : null;
     if (callId !== null) guardPhaseCalls.set(callId, beforeGuards.map((g) => g.name).join(", "));
     let before: { deny?: string; context?: string[] } = {};
+    // A guard's host call may be bounded past the 5,000 ms the engine allows
+    // after the signal, so the wait on the guards ends at the signal, the
+    // deny below standing in for their verdict. The call stays in
+    // guardPhaseCalls until the guards settle, cut or not, so the .catch
+    // handler reads a failure meanwhile as the guards'.
+    let cut = false;
     try {
-      before = await runBefore(guardCall, guardCtxOf, (v) => { guardVerdicts.push(v); }, beforeGuards);
+      const guarding = runBefore(guardCall, guardCtxOf, (v) => { guardVerdicts.push(v); }, beforeGuards)
+        .finally(() => { if (callId !== null) guardPhaseCalls.delete(callId); });
+      const ran = await steps.orSignal(guarding);
+      if (ran === null) cut = true;
+      else before = ran.done;
     } catch (err) {
       if (!(err instanceof GuardError)) throw err;
       guardFailure = err;
-    } finally {
-      if (callId !== null) guardPhaseCalls.delete(callId);
     }
-    for (const v of guardVerdicts) await guardEvent(dp, "guard_verdict", { guard: v.guard, tool: e.tool, verdict: v.verdict, reason: v.reason, ms: v.ms });
+    if (cut) {
+      steps.skip(TOOL_STEP);
+      return { early: toolCallSignalledDeny(beforeGuards.map((g) => g.name)), refused: false };
+    }
+    if (beginJournal()) {
+      // Each verdict is its own journal write, so the stop is read before each.
+      for (const v of guardVerdicts) {
+        if (steps.stopped() !== null) { steps.skip("guards.journal"); break; }
+        await steps.orSignal(guardEvent(dp, "guard_verdict", { guard: v.guard, tool: e.tool, verdict: v.verdict, reason: v.reason, ms: v.ms }));
+      }
+    }
     if (guardFailure === null && guardsOption === "live") {
       if (typeof before.deny === "string") return { early: { deny: before.deny }, refused: true };
       if (Array.isArray(before.context)) guardContext = before.context;
     }
   }
   if (guardFailure !== null) {
-    await guardEvent(dp, "guard_error", { guard: guardFailure.guard, phase: "before", failure: guardFailure.reason });
+    // The failure's line is read against the stop like each verdict's, since
+    // the step may have begun at a verdict before the stop held.
+    if (beginJournal()) {
+      if (steps.stopped() !== null) steps.skip("guards.journal");
+      else await steps.orSignal(guardEvent(dp, "guard_error", { guard: guardFailure.guard, phase: "before", failure: guardFailure.reason }));
+    }
     if (guardsOption === "live") return { early: { deny: guardFailure.message }, refused: true };
   }
 
@@ -1383,20 +1486,22 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
   // its budget ran out while the guards ran, and its .catch handler has
   // answered for the call. What is returned here is ignored, so a deny
   // stands in for next(e), which would run the tool late or a second
-  // time.
-  if (next.signal.aborted) {
-    return { early: { deny: `the tool.call hook's budget ran out before the call reached its tool${beforeGuards.length > 0 ? `, with ${beforeGuards.map((g) => g.name).join(", ")} matched` : ""}, and the dispatch went on without it` }, refused: false };
+  // time. A short budget alone runs the tool, which the guards allowed.
+  if (steps.stopped() === "signal") {
+    steps.skip(TOOL_STEP);
+    return { early: toolCallSignalledDeny(beforeGuards.map((g) => g.name)), refused: false };
   }
 
-  let r = await redactedToolNext(dp, e, next);
-  if (guardsOption === "shadow") {
+  let r = await redactedToolNext(dp, e, next, steps);
+  if (guardsOption === "shadow" && steps.begin("shadow.journal")) {
     // The call's id rides each line, so a reading names the call where the
     // two verdicts disagree.
     const call = typeof e.tool_use_id === "string" ? e.tool_use_id : null;
     for (const v of guardVerdicts) {
+      if (steps.stopped() !== null) { steps.skip("shadow.journal"); break; }
       const phrase = beforeGuards.find((g) => g.name === v.guard)?.commandPhrase;
       const command = typeof phrase === "string" && phrase.length > 0 ? commandVerdictOf(r as Parameters<typeof commandVerdictOf>[0], phrase) : null;
-      await guardEvent(dp, "guard_shadow", { guard: v.guard, call, module: v.verdict, command, agree: command === null ? null : v.verdict === command });
+      await steps.orSignal(guardEvent(dp, "guard_shadow", { guard: v.guard, call, module: v.verdict, command, agree: command === null ? null : v.verdict === command }));
     }
   }
 
@@ -1406,27 +1511,39 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
   // spliced onto it. Otherwise the after hooks run whatever the mode:
   // their contexts lead the result's, and a hook's own failure, in its
   // matcher, its apply or the shared context, is journaled in the after
-  // phase with the result standing as it came.
+  // phase with the result standing as it came. The after hooks only add to
+  // the answer, so a dispatch the signal or a short budget stops runs none,
+  // and the context a guard allowed with still leads the result. A hook's
+  // host call, the formatter's among them, may be bounded past the 5,000 ms
+  // the engine allows after the signal, so the wait on them ends there.
   if (typeof r.deny !== "string") {
-    try {
-      // The hooks runner.ts holds registered and the module's own run as two
-      // runAfter passes side by side, so each hook's matcher runs once a
-      // call. They share the one context guardCtxOf builds, the registered
-      // hooks' contexts lead, and the registered pass's failure is the one
-      // journaled where both fail, as one pass in registration order would.
-      const moduleHooks = moduleAfterHooks(dp, next.origin?.plugin === "engine", askRecognition, turnLeaf);
-      const [registered, own] = await Promise.allSettled([
-        runAfter(guardCall, r as GuardResult, guardCtxOf),
-        runAfter(guardCall, r as GuardResult, guardCtxOf, moduleHooks),
-      ]);
-      if (registered.status === "rejected") throw registered.reason;
-      if (own.status === "rejected") throw own.reason;
-      for (const after of [registered.value, own.value]) {
-        if (Array.isArray(after.context)) guardContext = [...guardContext, ...after.context];
+    if (steps.begin("after.hooks")) {
+      try {
+        // The hooks runner.ts holds registered and the module's own run as two
+        // runAfter passes side by side, so each hook's matcher runs once a
+        // call. They share the one context guardCtxOf builds, the registered
+        // hooks' contexts lead, and the registered pass's failure is the one
+        // journaled where both fail, as one pass in registration order would.
+        const moduleHooks = moduleAfterHooks(dp, next.origin?.plugin === "engine", askRecognition, turnLeaf);
+        const ran = await steps.orSignal(Promise.allSettled([
+          runAfter(guardCall, r as GuardResult, guardCtxOf),
+          runAfter(guardCall, r as GuardResult, guardCtxOf, moduleHooks),
+        ]));
+        if (ran !== null) {
+          const [registered, own] = ran.done;
+          if (registered.status === "rejected") throw registered.reason;
+          if (own.status === "rejected") throw own.reason;
+          for (const after of [registered.value, own.value]) {
+            if (Array.isArray(after.context)) guardContext = [...guardContext, ...after.context];
+          }
+        }
+      } catch (err) {
+        if (!(err instanceof GuardError)) throw err;
+        // The failure's line only keeps the record, so a dispatch either
+        // stop holds by now writes none.
+        if (steps.stopped() !== null) steps.skip("after.hooks.journal");
+        else await steps.orSignal(guardEvent(dp, "guard_error", { guard: err.guard, phase: "after", failure: err.reason }));
       }
-    } catch (err) {
-      if (!(err instanceof GuardError)) throw err;
-      await guardEvent(dp, "guard_error", { guard: err.guard, phase: "after", failure: err.reason });
     }
     if (guardContext.length > 0) {
       const prior = Array.isArray(r.context) ? r.context : [];
@@ -7421,140 +7538,151 @@ export const register: Register = async (on, options) => {
 
   // --- tool.call: serve tools, enforce constraints ---
   on("tool.call", async ($, e, next) => {
-    // The redactor's refusal first: a file writer holding a placeholder the
-    // redactor cannot restore, or a store surface carrying a raw secret,
-    // ends the call before any guard or branch below reads it.
-    if (redactorOn) {
-      let refusal: string | null;
-      try { refusal = toolCallRefusal(e, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }
-      // A memq command's --body-file is read and scanned; a file it cannot read, or a command ending inside an open quote or block comment, is refused with its cause named.
-      if (refusal === null) {
-        try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }
+    // This dispatch's steps, and the close that writes its slow line, run
+    // in the finally below on every exit.
+    const watch = watchToolCall($, e, next, redactorOn ? "redactor.refusal" : "context");
+    try {
+      // The redactor's refusal first: a file writer holding a placeholder the
+      // redactor cannot restore, or a store surface carrying a raw secret,
+      // ends the call before any guard or branch below reads it.
+      if (redactorOn) {
+        let refusal: string | null;
+        try { refusal = toolCallRefusal(e, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }
+        // A memq command's --body-file is read and scanned; a file it cannot read, or a command ending inside an open quote or block comment, is refused with its cause named.
+        if (refusal === null) {
+          try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }
+        }
+        if (refusal !== null) return { deny: refusal };
+        watch.steps.mark("context");
       }
-      if (refusal !== null) return { deny: refusal };
-    }
-    // The budget this hook hands down to the calls it makes, live until
-    // the handler returns; HookBudget in hooks/jev-live.ts says why the flag is cleared here.
-    const hookBudget = hookBudgetOf(next);
-    // The settle of the model's reply call this body noted, where it noted
-    // one. The body settles it where it learns the call's kind, and the
-    // finally below settles it as a line on any other exit, a throw among
-    // them, so no call stays in flight past its handler.
-    const replyCall: { settle: ((refused: boolean) => void) | null } = { settle: null };
-    // Every answer below leaves through servedAnswer.
-    return servedAnswer($, e, next, await (async () => { try {
-      // The body in hooks/tool-call.ts, over a context built for this call.
-      const ctx: ToolCallContext = {
-        log: (line) => $.ui.log(line),
-        fsExists: (path) => $.fs.exists(path),
-        fsRead: (path) => $.fs.read(path),
-        fsWrite: (path, text) => $.fs.write(path, text),
-        sleep: (ms) => $.clock.sleep(ms),
-        commonsStore: () => commonsStoreOf($),
-        liveness: () => livenessOf($),
-        stampIdentityBeat: (at, turnedOver) => stampBeat(beatHostOf($), sess, at, beatFilesOf(supervisorHeartbeatPath), turnedOver),
-        host: () => hostOf($),
-        compactionPassDeps: () => compactionPassDepsOf($),
-        persist: (rollBackOnYield) => persist($, rollBackOnYield),
-        persistOrRollBack: (rollBack) => persistOrRollBack($, rollBack),
-        activate: (nextId, reason) => activate($, nextId, reason),
-        runHealth: (forNodeId) => runHealth($, forNodeId),
-        // goal_done's close runs inside this tool call, where the engine
-        // rejects a $.prompt.submit, so its check is owed to the next
-        // main-loop turn end, which hands it to queueMemoryCheck.
-        queueMemoryCheck: (_expectedTurns, goalId, title, goalIds) => { sess.memoryChecksOwed.push({ goalId, title, goalIds }); },
-        writeClaimDirect: () => writeClaimDirect($),
-        migrateLegacyMemories: () => migrateLegacyMemories($),
-        completeLeafReturningClosed: (id, note, leftOpen) => completeLeafReturningClosed($, id, note, leftOpen),
-        drainPairDraftOwed: (turnOpen) => drainPairDraftOwed($, turnOpen),
-        guardedNext: (askRecognition) => guardedNext($, e, next, guardsOption, spawnTypes, askRecognition, () => turnLeafId),
-        originIsEngine: () => next.origin?.plugin === "engine",
-        settleRecognitionOutcomes: (fetches) => settleRecognitionOutcomes($, fetches),
-        bankCompactionBoundary: (turnKind) => bankCompactionBoundary($, turnKind),
-        appendLines: (path, lines, known) => appendLines($, path, lines, known),
-        addGoalEntry: (entry) => addGoalEntry($, entry),
-        readPlanDocument: (planPath) => readPlanDocument($, planPath),
-        completeRootByGoalDone: async (named, note) => {
-          await completeRoot($, named.id, note ? `Root ${named.id} marked complete by goal_done: ${headPoints(note, 200)}` : `Root ${named.id} marked complete by goal_done`);
-        },
-        closeAsksOnCompletedNodes: (nodeIds, closedBy, now) => closeAsksOnCompletedNodes($, nodeIds, closedBy, now),
-        openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs),
-        writeMemoryRecord: (text, meta) => writeMemoryRecord($, text, meta),
-        kitInstallPathOf: () => kitInstallPathOf($),
-        recognitionAsk: (tool, input, mode, budget) => recognitionAsk($, tool, input, mode, budget),
-        pushDeliveryLine: (lines, ground, rec, mark) => {
-          lines.push(deliveryText(ground, rec.id, rec.text, { mark }));
-        },
-        opensWithSeatLead,
-        opensWithQueueLead,
-        promoteOpenRecord,
-        workdirPathOf,
-        notePairDraftsDropped,
-        noteMemoryWrite,
-        clearChildBlockedAncestors,
-        openClosingLeafOf,
-        noteTurnToolCall,
-        turnMayStartEffort,
-        turnIsOperatorsOrCoordinators,
-        turnIsWorkersRecordToArchitect,
-        turnIsOperators,
-        noteStandingRefusal,
-        hookBudget,
-        COMPACT_HOLD_REMINDER_TEXT,
-        CHECKPOINT_NOTE_REMINDER_TEXT,
-        SUPERVISOR_STOP_NOTICE_TEXT,
-        urgentCheckMinMs,
-        breakInAfterMs,
-        toolErrorsThisTurn: () => toolErrorsThisTurn,
-        setToolErrorsThisTurn: (value) => { toolErrorsThisTurn = value; },
-        toolCallsThisTurn: () => toolCallsThisTurn,
-        setToolCallsThisTurn: (value) => { toolCallsThisTurn = value; },
-        nudgeCountWorkThisTurn: () => nudgeCountWorkThisTurn,
-        setNudgeCountWorkThisTurn: (value) => { nudgeCountWorkThisTurn = value; },
-        goalDoneClosedThisTurn: () => goalDoneClosedThisTurn,
-        noteModelReplyCall: (at, noted) => (replyCall.settle = noteModelReplyCall(at, noted)),
-        pendingCompactionBank: () => pendingCompactionBank,
-        setPendingCompactionBank: (value) => { pendingCompactionBank = value; },
-        currentTurnOriginKind: () => currentTurnOriginKind,
-        currentTurnAuthor: () => currentTurnAuthor,
-        turnLeafId: () => turnLeafId,
-        currentTurnEntry: () => currentTurnEntry,
-        routineHold: () => routineHold,
-        agentIdNamed: (agentId) => agentIdNamed($, agentId, spawnTypes),
-        currentGateTurnId: () => currentGateTurnId,
-        compactionHeld: () => compactionHeld,
-        proposalLedgeredTurnId: () => proposalLedgeredTurnId,
-        setProposalLedgeredTurnId: (value) => { proposalLedgeredTurnId = value; },
-        compactionReminderAt: () => compactionReminderAt,
-        setCompactionReminderAt: (value) => { compactionReminderAt = value; },
-        checkpoint,
-        checkpointPercentRead: () => checkpointPercentRead,
-        checkpointNoteReminderAt: () => checkpointNoteReminderAt,
-        setCheckpointNoteReminderAt: (value) => { checkpointNoteReminderAt = value; },
-        lastBreakInCheckAt: () => lastBreakInCheckAt,
-        setLastBreakInCheckAt: (value) => { lastBreakInCheckAt = value; },
-        sess,
-        cfg,
-        expectedTurns,
-        openTurns,
-        coordinatorPersona,
-        architectPersona,
-        fleetRoster,
-        jevMode,
-        compactionPassOption,
-        selfReviewLessonCount,
-        dropDecision,
-        commonsMeta,
-        planningInFlight: () => planningInFlight,
-        arming: () => arming,
-        setCountResetSinceNudgeOpened: (value) => { countResetSinceNudgeOpened = value; },
-        followKitEventsOwner: followKitEvents,
-      };
-      return await serveToolCall(ctx, e);
+      // The budget this hook hands down to the calls it makes, live until
+      // the handler returns; HookBudget in hooks/jev-live.ts says why the flag is cleared here.
+      const hookBudget = hookBudgetOf(next);
+      // The settle of the model's reply call this body noted, where it noted
+      // one. The body settles it where it learns the call's kind, and the
+      // finally below settles it as a line on any other exit, a throw among
+      // them, so no call stays in flight past its handler.
+      const replyCall: { settle: ((refused: boolean) => void) | null } = { settle: null };
+      // Every answer below leaves through servedAnswer.
+      const answer = await (async () => { try {
+        // The body in hooks/tool-call.ts, over a context built for this call.
+        const ctx: ToolCallContext = {
+          log: (line) => $.ui.log(line),
+          fsExists: (path) => $.fs.exists(path),
+          fsRead: (path) => $.fs.read(path),
+          fsWrite: (path, text) => $.fs.write(path, text),
+          sleep: (ms) => $.clock.sleep(ms),
+          commonsStore: () => commonsStoreOf($),
+          liveness: () => livenessOf($),
+          stampIdentityBeat: (at, turnedOver) => stampBeat(beatHostOf($), sess, at, beatFilesOf(supervisorHeartbeatPath), turnedOver),
+          host: () => hostOf($),
+          compactionPassDeps: () => compactionPassDepsOf($),
+          persist: (rollBackOnYield) => persist($, rollBackOnYield),
+          persistOrRollBack: (rollBack) => persistOrRollBack($, rollBack),
+          activate: (nextId, reason) => activate($, nextId, reason),
+          runHealth: (forNodeId) => runHealth($, forNodeId),
+          // goal_done's close runs inside this tool call, where the engine
+          // rejects a $.prompt.submit, so its check is owed to the next
+          // main-loop turn end, which hands it to queueMemoryCheck.
+          queueMemoryCheck: (_expectedTurns, goalId, title, goalIds) => { sess.memoryChecksOwed.push({ goalId, title, goalIds }); },
+          writeClaimDirect: () => writeClaimDirect($),
+          migrateLegacyMemories: () => migrateLegacyMemories($),
+          completeLeafReturningClosed: (id, note, leftOpen) => completeLeafReturningClosed($, id, note, leftOpen),
+          drainPairDraftOwed: (turnOpen) => drainPairDraftOwed($, turnOpen),
+          guardedNext: (askRecognition) => guardedNext($, e, next, guardsOption, spawnTypes, askRecognition, () => turnLeafId, watch.steps),
+          originIsEngine: () => next.origin?.plugin === "engine",
+          settleRecognitionOutcomes: (fetches) => settleRecognitionOutcomes($, fetches),
+          bankCompactionBoundary: (turnKind) => bankCompactionBoundary($, turnKind),
+          appendLines: (path, lines, known) => appendLines($, path, lines, known),
+          addGoalEntry: (entry) => addGoalEntry($, entry),
+          readPlanDocument: (planPath) => readPlanDocument($, planPath),
+          completeRootByGoalDone: async (named, note) => {
+            await completeRoot($, named.id, note ? `Root ${named.id} marked complete by goal_done: ${headPoints(note, 200)}` : `Root ${named.id} marked complete by goal_done`);
+          },
+          closeAsksOnCompletedNodes: (nodeIds, closedBy, now) => closeAsksOnCompletedNodes($, nodeIds, closedBy, now),
+          openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs),
+          writeMemoryRecord: (text, meta) => writeMemoryRecord($, text, meta),
+          kitInstallPathOf: () => kitInstallPathOf($),
+          recognitionAsk: (tool, input, mode, budget) => recognitionAsk($, tool, input, mode, budget),
+          pushDeliveryLine: (lines, ground, rec, mark) => {
+            lines.push(deliveryText(ground, rec.id, rec.text, { mark }));
+          },
+          opensWithSeatLead,
+          opensWithQueueLead,
+          promoteOpenRecord,
+          workdirPathOf,
+          notePairDraftsDropped,
+          noteMemoryWrite,
+          clearChildBlockedAncestors,
+          openClosingLeafOf,
+          noteTurnToolCall,
+          turnMayStartEffort,
+          turnIsOperatorsOrCoordinators,
+          turnIsWorkersRecordToArchitect,
+          turnIsOperators,
+          noteStandingRefusal,
+          hookBudget,
+          steps: watch.steps,
+          COMPACT_HOLD_REMINDER_TEXT,
+          CHECKPOINT_NOTE_REMINDER_TEXT,
+          SUPERVISOR_STOP_NOTICE_TEXT,
+          urgentCheckMinMs,
+          breakInAfterMs,
+          toolErrorsThisTurn: () => toolErrorsThisTurn,
+          setToolErrorsThisTurn: (value) => { toolErrorsThisTurn = value; },
+          toolCallsThisTurn: () => toolCallsThisTurn,
+          setToolCallsThisTurn: (value) => { toolCallsThisTurn = value; },
+          nudgeCountWorkThisTurn: () => nudgeCountWorkThisTurn,
+          setNudgeCountWorkThisTurn: (value) => { nudgeCountWorkThisTurn = value; },
+          goalDoneClosedThisTurn: () => goalDoneClosedThisTurn,
+          noteModelReplyCall: (at, noted) => (replyCall.settle = noteModelReplyCall(at, noted)),
+          pendingCompactionBank: () => pendingCompactionBank,
+          setPendingCompactionBank: (value) => { pendingCompactionBank = value; },
+          currentTurnOriginKind: () => currentTurnOriginKind,
+          currentTurnAuthor: () => currentTurnAuthor,
+          turnLeafId: () => turnLeafId,
+          currentTurnEntry: () => currentTurnEntry,
+          routineHold: () => routineHold,
+          agentIdNamed: (agentId) => agentIdNamed($, agentId, spawnTypes),
+          currentGateTurnId: () => currentGateTurnId,
+          compactionHeld: () => compactionHeld,
+          proposalLedgeredTurnId: () => proposalLedgeredTurnId,
+          setProposalLedgeredTurnId: (value) => { proposalLedgeredTurnId = value; },
+          compactionReminderAt: () => compactionReminderAt,
+          setCompactionReminderAt: (value) => { compactionReminderAt = value; },
+          checkpoint,
+          checkpointPercentRead: () => checkpointPercentRead,
+          checkpointNoteReminderAt: () => checkpointNoteReminderAt,
+          setCheckpointNoteReminderAt: (value) => { checkpointNoteReminderAt = value; },
+          lastBreakInCheckAt: () => lastBreakInCheckAt,
+          setLastBreakInCheckAt: (value) => { lastBreakInCheckAt = value; },
+          sess,
+          cfg,
+          expectedTurns,
+          openTurns,
+          coordinatorPersona,
+          architectPersona,
+          fleetRoster,
+          jevMode,
+          compactionPassOption,
+          selfReviewLessonCount,
+          dropDecision,
+          commonsMeta,
+          planningInFlight: () => planningInFlight,
+          arming: () => arming,
+          setCountResetSinceNudgeOpened: (value) => { countResetSinceNudgeOpened = value; },
+          followKitEventsOwner: followKitEvents,
+        };
+        return await serveToolCall(ctx, e);
+      } finally {
+        replyCall.settle?.(false);
+        hookBudget.live = false;
+      } })();
+      watch.steps.mark("served.scrub");
+      return servedAnswer($, e, next, answer);
     } finally {
-      replyCall.settle?.(false);
-      hookBudget.live = false;
-    } })());
+      watch.close();
+    }
   }).catch(async ($, e, next) => {
     // The handler threw, misreturned, or spent its own time past its budget.
     // Only the handler's own time counts: the engine stops the clock while
@@ -7594,82 +7722,117 @@ export const register: Register = async (on, options) => {
     // the replay resolves to what that call settled to and nothing beneath
     // runs again, and where it had not, the hooks beneath run once. Under
     // off, a failure outside the guard phase writes no guard line.
-    const failure = next.error;
-    const callId = typeof e.tool_use_id === "string" ? e.tool_use_id : null;
-    const guardNames = callId !== null ? guardPhaseCalls.get(callId) : undefined;
-    if (callId !== null) guardPhaseCalls.delete(callId);
-    // The failure's message can quote the call's input or output, so it is
-    // scrubbed before the journal line and the deny carry it.
-    const reason = scrubText(`${failure.kind}${typeof failure.message === "string" ? `: ${failure.message}` : ""}`).text;
-    if (guardNames !== undefined || guardsOption !== "off") await guardEvent($, "guard_error", { guard: guardNames ?? "", phase: "catch", failure: reason });
-    if (guardNames !== undefined && guardsOption === "live") return { deny: `${guardNames} failed: ${reason}` };
-    if (guardsOption === "live" && !next.called) {
-      let matched: string;
-      try {
-        const call = e as unknown as GuardCall;
-        matched = [...matchingBeforeGuards(call), ...matchingBeforeGuards(call, moduleBeforeGuards($))].map((g) => g.name).join(", ");
-      } catch (err) {
-        matched = err instanceof GuardError ? err.guard : "a guard's matcher";
-        await guardEvent($, "guard_error", { guard: matched, phase: "catch", failure: scrubText(err instanceof GuardError ? err.reason : String(err)).text });
+    // This handler's steps are a dispatch record of their own, each named
+    // with a catch. prefix where the handler names it, and the close that
+    // writes its slow line runs in the finally below on every exit.
+    // The handler's stop is its own next.signal alone, never the budget's
+    // deadline: its grace, HookBudget's catchMs, is under the 2,000 ms line
+    // from its start, so a deadline read here would stop every catch. The
+    // signal is read before each awaited step. Its journal lines are skipped
+    // once the signal has aborted and their waits end at the signal. A
+    // deciding step, the guards' match, the redactor's refusal, the routine
+    // hold and the replay, starts only while the signal is live, and the
+    // hold's agent-list wait ends at the signal; past either the handler
+    // returns the signalled deny, the engine having gone on without it. A
+    // deny already decided stands, and a replay once started is scrubbed
+    // whatever the signal reads.
+    const watch = watchToolCall($, e, next, "catch.journal");
+    const steps = watch.steps;
+    const signalledDeny = (): ToolCallResult => { steps.skip(TOOL_STEP); return toolCallSignalledDeny([]); };
+    try {
+      const failure = next.error;
+      const callId = typeof e.tool_use_id === "string" ? e.tool_use_id : null;
+      const guardNames = callId !== null ? guardPhaseCalls.get(callId) : undefined;
+      if (callId !== null) guardPhaseCalls.delete(callId);
+      // The failure's message can quote the call's input or output, so it is
+      // scrubbed before the journal line and the deny carry it.
+      const reason = scrubText(`${failure.kind}${typeof failure.message === "string" ? `: ${failure.message}` : ""}`).text;
+      if (guardNames !== undefined || guardsOption !== "off") {
+        if (steps.stopped() === "signal") steps.skip("catch.journal");
+        else await steps.orSignal(guardEvent($, "guard_error", { guard: guardNames ?? "", phase: "catch", failure: reason }));
       }
-      if (matched !== "") return { deny: `the tool.call hook failed with ${matched} matched and the tool not run: ${reason}` };
-    }
-    // Where the handler fell before it called next(e), the tool has not run
-    // and the redactor's refusal may not have either, so it runs here first.
-    if (redactorOn && !next.called) {
-      let refusal: string | null;
-      try { refusal = toolCallRefusal(e, next.budget.remainingMs); } catch { return withheldToolResult(); }
-      if (refusal === null) {
-        try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget.remainingMs); } catch { return withheldToolResult(); }
+      if (guardNames !== undefined && guardsOption === "live") return { deny: `${guardNames} failed: ${reason}` };
+      if (guardsOption === "live" && !next.called) {
+        if (!steps.decide("catch.guards")) return signalledDeny();
+        let matched: string;
+        try {
+          const call = e as unknown as GuardCall;
+          matched = [...matchingBeforeGuards(call), ...matchingBeforeGuards(call, moduleBeforeGuards($))].map((g) => g.name).join(", ");
+        } catch (err) {
+          matched = err instanceof GuardError ? err.guard : "a guard's matcher";
+          await steps.orSignal(guardEvent($, "guard_error", { guard: matched, phase: "catch", failure: scrubText(err instanceof GuardError ? err.reason : String(err)).text }));
+        }
+        if (matched !== "") return { deny: `the tool.call hook failed with ${matched} matched and the tool not run: ${reason}` };
       }
-      if (refusal !== null) return { deny: refusal };
-    }
-    // Where the handler fell before it called next(e), the hold on a
-    // routine's turn may not have run either, so it runs here with the test
-    // serveToolCall makes: a call the model made is refused while the session
-    // holds a persona other than the one that stored the note, unless it
-    // carries an agent id $.agent.list() or the spawn map names. The turn's
-    // row is pushed in memory alone, since the grace may not cover a save,
-    // and a push that throws still refuses the call.
-    if (!next.called && next.origin?.plugin === "engine") {
-      const heldRoutineRefusal = routineHoldRefusal(routineHold, sess.persona);
-      const namedLoop = heldRoutineRefusal !== null && typeof e.agentId === "string" && e.agentId.length > 0 && await agentIdNamed($, e.agentId, spawnTypes);
-      if (routineHold !== null && heldRoutineRefusal !== null && !namedLoop) {
-        try { noteRoutineWithheld(sess, routineHold); } catch { /* the state could not take the row; the call is refused all the same */ }
-        return { deny: heldRoutineRefusal };
+      // Where the handler fell before it called next(e), the tool has not run
+      // and the redactor's refusal may not have either, so it runs here first.
+      if (redactorOn && !next.called) {
+        if (!steps.decide("catch.redactor.refusal")) return signalledDeny();
+        let refusal: string | null;
+        try { refusal = toolCallRefusal(e, next.budget.remainingMs); } catch { return withheldToolResult(); }
+        if (refusal === null) {
+          try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget.remainingMs); } catch { return withheldToolResult(); }
+        }
+        if (refusal !== null) return { deny: refusal };
       }
+      // Where the handler fell before it called next(e), the hold on a
+      // routine's turn may not have run either, so it runs here with the test
+      // serveToolCall makes: a call the model made is refused while the session
+      // holds a persona other than the one that stored the note, unless it
+      // carries an agent id $.agent.list() or the spawn map names. The turn's
+      // row is pushed in memory alone, since the grace may not cover a save,
+      // and a push that throws still refuses the call.
+      if (!next.called && next.origin?.plugin === "engine") {
+        if (!steps.decide("catch.routine.hold")) return signalledDeny();
+        const heldRoutineRefusal = routineHoldRefusal(routineHold, sess.persona);
+        let namedLoop = false;
+        if (heldRoutineRefusal !== null && typeof e.agentId === "string" && e.agentId.length > 0) {
+          const named = await steps.orSignal(agentIdNamed($, e.agentId, spawnTypes));
+          if (named === null) return signalledDeny();
+          namedLoop = named.done;
+        }
+        if (routineHold !== null && heldRoutineRefusal !== null && !namedLoop) {
+          try { noteRoutineWithheld(sess, routineHold); } catch { /* the state could not take the row; the call is refused all the same */ }
+          return { deny: heldRoutineRefusal };
+        }
+      }
+      // The tool's name and the failure's text reach the model and the
+      // decision window, which joins its lines with a newline, so each is
+      // folded to one line and made bracket-safe, and the failure is bounded
+      // as persistAnswering's answer is, after the scrub above.
+      if (!next.called && typeof e.tool === "string" && e.tool.startsWith("mcp__personas__")) {
+        steps.mark("catch.persona.answer");
+        const tool = bracketSafeText(oneLine(e.tool.slice("mcp__personas__".length)));
+        // A timeout's handler may still be running, its queued store write
+        // among what it may yet land, so its answer says the change may still
+        // land rather than that the tool failed.
+        const said = failure.kind === "timeout"
+          ? "did not answer within its budget, and its change may still land"
+          : `failed before it answered with ${boundedText(bracketSafeText(oneLine(reason)))}`;
+        sess.state.decisions.push({
+          timestamp: Date.now(),
+          loop: "monitor",
+          action: "persona_tool_failed",
+          detail: headPoints(`${tool}: the tool ${said}`, 400),
+        });
+        try { $.ui.log(`Agentic: the persona tool ${tool} ${said}`); } catch { /* non-fatal */ }
+        toolErrorsThisTurn += 1;
+        return { deny: `${tool}: the tool ${said}.` };
+      }
+      // The replay reaches the tool, so a live placeholder it carried down as
+      // written earns its one notice here, as servedAnswer gives it.
+      if (steps.stopped() === "signal") return signalledDeny();
+      const replayed = await redactedToolNext($, e, next, steps);
+      steps.mark("catch.notice");
+      const posted = callId !== null && unrestoredPosted.delete(callId);
+      if (redactorOn && replayed.deny === undefined && !posted) {
+        const unrestored = unrestoredNotice(e, true);
+        if (unrestored !== null) $.ui.notice(e.tool_use_id, unrestored);
+      }
+      return replayed;
+    } finally {
+      watch.close();
     }
-    // The tool's name and the failure's text reach the model and the
-    // decision window, which joins its lines with a newline, so each is
-    // folded to one line and made bracket-safe, and the failure is bounded
-    // as persistAnswering's answer is, after the scrub above.
-    if (!next.called && typeof e.tool === "string" && e.tool.startsWith("mcp__personas__")) {
-      const tool = bracketSafeText(oneLine(e.tool.slice("mcp__personas__".length)));
-      // A timeout's handler may still be running, its queued store write
-      // among what it may yet land, so its answer says the change may still
-      // land rather than that the tool failed.
-      const said = failure.kind === "timeout"
-        ? "did not answer within its budget, and its change may still land"
-        : `failed before it answered with ${boundedText(bracketSafeText(oneLine(reason)))}`;
-      sess.state.decisions.push({
-        timestamp: Date.now(),
-        loop: "monitor",
-        action: "persona_tool_failed",
-        detail: headPoints(`${tool}: the tool ${said}`, 400),
-      });
-      try { $.ui.log(`Agentic: the persona tool ${tool} ${said}`); } catch { /* non-fatal */ }
-      toolErrorsThisTurn += 1;
-      return { deny: `${tool}: the tool ${said}.` };
-    }
-    // The replay reaches the tool, so a live placeholder it carried down as
-    // written earns its one notice here, as servedAnswer gives it.
-    const replayed = await redactedToolNext($, e, next);
-    const posted = callId !== null && unrestoredPosted.delete(callId);
-    if (redactorOn && replayed.deny === undefined && !posted) {
-      const unrestored = unrestoredNotice(e, true);
-      if (unrestored !== null) $.ui.notice(e.tool_use_id, unrestored);
-    }
-    return replayed;
   });
 
   // --- prompt.submit: inject memory + active goal as hidden context ---

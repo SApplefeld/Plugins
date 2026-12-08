@@ -10,7 +10,9 @@
 // Git for Windows costs tenths of a second on a loaded box, so a poll that
 // launches one process per reading spends longer reading than it sleeps.
 //
-// It writes to one file, the mailbox, through one writer (appendMailboxRecord):
+// Beside the plugin-unload step below, which writes its own count file and
+// restart.request, it writes to one file, the mailbox, through one writer
+// (appendMailboxRecord):
 // a probe where the child's heartbeat is stale and no probe has been written
 // inside supervisorProbeMs, and the shutdown ask where <rundir>/shutdown.request
 // is present and no ask to this child is open. Each record is built with
@@ -45,11 +47,20 @@
 //     is the engine stand-in, which keeps no harness transcript and whose own
 //     process acknowledges the probe whatever agy does, so its liveness
 //     verdict is read with no transcript expected
+//  33 the child's claude-debug.log ('' or absent where there is none to read)
+//  34 the child's index, the n of child-n
 // A caller passing only the first fifteen gets a walk read as incomplete,
 // which reads alive: no liveness restart without the readings that earn it.
 // A caller passing no mailbox writes no record of either kind.
 //
-// Prints eleven lines:
+// For a Claude Code child whose debug log is named, the poll also reads that
+// log for the line Claude Code writes when it unloads the personas plugin
+// (bin/supervise-plugin-unload.mjs), ahead of reading restart.request. Where
+// it finds one inside the bounds that module keeps, it writes restart.request
+// with the reason "plugin unloaded" itself, so this same poll reads the
+// request and decides restart_passive. An agy child keeps no such log.
+//
+// Prints twelve lines:
 //   action
 //   reason
 //   <rate-limit reset epoch ms> <ISO 8601>, or "- -" where the child is not parked
@@ -62,11 +73,14 @@
 //     startup grace is over, or "-"
 //   the open shutdown ask's id for the next poll to hand in, or an empty line
 //   that ask's time, or an empty line
+//   the plugin-unload lines for the supervisor's log, separated by tabs, or
+//     an empty line
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { decide } from './supervise-decide.mjs';
 import { readRestartRequest } from './supervise-restart-request.mjs';
+import { checkPluginUnload } from './supervise-plugin-unload.mjs';
 import { liveness, transcriptPathsFor, isUsageLimitRecord } from './supervise-liveness.mjs';
 import { readChildHeartbeat } from './supervise-heartbeat.mjs';
 
@@ -340,7 +354,8 @@ export function poll(argv) {
     crashCount, restartCount, crashLimit, runDir,
     workdirWindows, walk, streamSeenSize, streamSeenChangedAt,
     silenceBoundMs, probeMs, probeWindowMs, finalAskMs, finalAskAt, supervisorStartMs,
-    mailboxPath, ackPath, askGraceMs, shutdownAskId, shutdownAskAt, shutdownText, engine] = argv;
+    mailboxPath, ackPath, askGraceMs, shutdownAskId, shutdownAskAt, shutdownText, engine,
+    debugLogPath, childIndex] = argv;
 
   // Each reading fails on its own. One the reader cannot make reads as absent
   // and the rest still reach the decide unit, so a malformed store entry
@@ -351,6 +366,13 @@ export function poll(argv) {
   const rateLimit = safe(() => readRateLimitReset(streamPath, records), '- -');
   const childSessionId = knownSessionId || safe(() => readChildSessionId(streamPath), '');
   const facts = safe(() => readStoreFacts(storePath, persona), readStoreFacts('', persona));
+  // A plugin Claude Code unloaded: read before the request file, since a
+  // request written here is read below on this same poll.
+  const isClaude = engine === undefined || engine === '' || engine === 'claude-code';
+  const unload = isClaude && debugLogPath && runDir
+    ? safe(() => checkPluginUnload({ runDir, logPath: debugLogPath, launchedAt: intOrNull(launchedAt),
+      childIndex: intOr(childIndex, 0), now }), { requested: false, notes: [] })
+    : { requested: false, notes: [] };
   // A restart can be asked for in two places: the persona's own store, which
   // its owner writes through supervisor_restart, and the run directory's
   // request file, which the coordinator writes through fleet_restart. They
@@ -448,6 +470,7 @@ export function poll(argv) {
     heartbeatNote,
     oneLine(askId),
     oneLine(askAtMs),
+    unload.notes.map((note) => oneLine(note).replace(/\t/g, ' ')).join('\t'),
   ];
 }
 

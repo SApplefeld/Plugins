@@ -5,7 +5,9 @@
 // agentic_resolve; the Bash constraint; the memory-recognition ask; the
 // guard region around the engine's own run of the call; the rerun watch;
 // the held-compaction reminder; the pair-draft scan; and the break-in scan
-// that puts an urgent or long-waited record on the call's result.
+// that puts an urgent or long-waited record on the call's result. Beside
+// it, the record of a dispatch's steps, which also reads when the dispatch
+// should stop, and the slow, signalled and stopped-early lines built from it.
 // hooks/index.ts holds the wiring: the registration, the redactor's refusal,
 // the hook budget and its clearing, the served answer, the catch that
 // replays the call on a failure, the context builder, and every statement a
@@ -73,6 +75,174 @@ type AfterDeps<F> = F extends (deps: any, ...rest: infer R) => any ? R : never;
 // The acts turnMayStartEffort decides. goal_add_plan is the one the
 // autonomy level reaches.
 export type EffortAct = "goal_create" | "goal_add_plan" | "goal_longterm" | "goal_done_root" | "goal_resume_awaiting";
+
+// The hook's own time, the sum of its steps other than the tool's run through
+// next, over which a dispatch writes its slow line to the debug log.
+export const TOOL_CALL_SLOW_MS = 5_000;
+
+// The step that is the tool's own run through next, the one step the slow
+// line's sum leaves out.
+export const TOOL_STEP = "tool";
+
+// The hook's budget left, as next.budget.remainingMs reads it, under which a
+// dispatch starts no step that only keeps records and no step after the
+// tool's answer.
+export const TOOL_CALL_STOP_MS = 2_000;
+
+// What stops a dispatch's steps: its signal aborted, where the engine has
+// gone on without the hook, or its budget short with the signal still live.
+export type ToolCallStop = "signal" | "deadline";
+
+// What a step record reads to know whether the dispatch should stop: the
+// dispatch's signal, null where it could not be read, and its budget left.
+export interface ToolCallStopReader {
+  signal: AbortSignal | null;
+  remainingMs: () => number;
+}
+
+/**
+ * The steps of one tool.call dispatch, in the order they began, each with the
+ * wall-clock reading at its start, so a step's time includes its waits on `$`
+ * calls. The last step begun is the one running now; a step ends where the
+ * next begins, and the last ends when the hook returns. A step begins at
+ * `mark`, `begin` or `decide`, and each reads the clock once. A persona tool
+ * the body serves itself is a step named for the tool.
+ *
+ * `stopped` reads the dispatch's stop now: "signal" once its signal has
+ * aborted, "deadline" once less than TOOL_CALL_STOP_MS of its budget is left,
+ * and null otherwise, a failed read among them. A step that only keeps
+ * records, and every step after the tool's answer, begins through `begin`,
+ * which starts no step once either stop holds. A step ahead of the tool that
+ * can deny or change the call begins through `decide`, which starts none once
+ * the signal has aborted and still starts it on a short budget, so an allowed
+ * tool is never refused to save time. Each step either declines is kept in
+ * `notRun` with what stopped it, as is a step `skip` names, and the close in
+ * hooks/index.ts writes them in the stopped-early line. `orSignal` awaits a
+ * step's work until the signal aborts, for a step whose own bound can run
+ * past the 5,000 ms the engine allows after the signal; a cut step is kept in
+ * `notRun` too, and its work goes on unawaited.
+ */
+export interface ToolCallSteps {
+  readonly marks: { name: string; at: number }[];
+  readonly notRun: { by: ToolCallStop | null; names: string[] };
+  mark: (name: string) => void;
+  stopped: () => ToolCallStop | null;
+  begin: (name: string) => boolean;
+  decide: (name: string) => boolean;
+  skip: (name: string) => void;
+  orSignal: <T>(work: Promise<T>) => Promise<{ done: T } | null>;
+}
+
+export function toolCallStepsOf(first: string, stop: ToolCallStopReader = { signal: null, remainingMs: () => Infinity }): ToolCallSteps {
+  const marks = [{ name: first, at: Date.now() }];
+  const notRun: ToolCallSteps["notRun"] = { by: null, names: [] };
+  const mark = (name: string): void => { marks.push({ name, at: Date.now() }); };
+  const stopped = (): ToolCallStop | null => {
+    try { if (stop.signal?.aborted === true) return "signal"; } catch { /* read as live */ }
+    try {
+      const left = stop.remainingMs();
+      if (typeof left === "number" && left < TOOL_CALL_STOP_MS) return "deadline";
+    } catch { /* read as time left */ }
+    return null;
+  };
+  // The signal outranks the deadline, so a dispatch the signal stopped reads
+  // as signalled whatever stopped its first step.
+  const note = (name: string, by: ToolCallStop): void => {
+    notRun.by = notRun.by === "signal" ? "signal" : by;
+    notRun.names.push(name);
+  };
+  return {
+    marks,
+    notRun,
+    mark,
+    stopped,
+    begin: (name) => {
+      const by = stopped();
+      if (by !== null) { note(name, by); return false; }
+      mark(name);
+      return true;
+    },
+    decide: (name) => {
+      if (stopped() === "signal") { note(name, "signal"); return false; }
+      mark(name);
+      return true;
+    },
+    skip: (name) => { note(name, stopped() ?? "signal"); },
+    orSignal: <T>(work: Promise<T>): Promise<{ done: T } | null> => {
+      const signal = stop.signal;
+      const cut = (): null => { note(marks[marks.length - 1].name, "signal"); return null; };
+      if (signal === null) return work.then((done) => ({ done }));
+      if (signal.aborted) { work.catch(() => undefined); return Promise.resolve(cut()); }
+      return new Promise((resolve, reject) => {
+        const onAbort = (): void => { resolve(cut()); };
+        signal.addEventListener("abort", onAbort, { once: true });
+        work.then(
+          (done) => { signal.removeEventListener("abort", onAbort); resolve({ done }); },
+          (err) => { signal.removeEventListener("abort", onAbort); reject(err); },
+        );
+      });
+    },
+  };
+}
+
+// The deny that stands in for the tool's run where the signal aborted ahead
+// of it: the dispatch has gone on without the hook and ignores what it
+// returns, so the deny keeps the tool from running late or a second time.
+// `matched` names the before guards that matched the call, where any did.
+export function toolCallSignalledDeny(matched: readonly string[]): ToolCallResult {
+  return { deny: `the tool.call hook's budget ran out before the call reached its tool${matched.length > 0 ? `, with ${matched.join(", ")} matched` : ""}, and the dispatch went on without it` };
+}
+
+// A tool's or a step's name as the debug log carries it: one line, bracket-safe
+// and bounded, as the catch handler in hooks/index.ts logs a persona tool's.
+function stepLogText(name: unknown): string {
+  return headPoints(bracketSafeText(oneLine(String(name))), 200);
+}
+
+/**
+ * The slow line of a dispatch that returned at `end`, or null where the sum
+ * of its steps other than the tool's run is at most TOOL_CALL_SLOW_MS. It
+ * names the tool, that sum and the whole time, the most tool.call dispatches
+ * open at once while it ran, and each step with its milliseconds. It carries
+ * no tool input and no tool output.
+ */
+export function toolCallSlowLine(tool: unknown, steps: ToolCallSteps, end: number, open: number): string | null {
+  const spans = stepSpans(steps, end);
+  const own = spans.reduce((sum, s) => (s.name === TOOL_STEP ? sum : sum + s.ms), 0);
+  if (!(own > TOOL_CALL_SLOW_MS)) return null;
+  const total = end - steps.marks[0].at;
+  return `Agentic: tool.call slow: ${stepLogText(tool)} spent ${own} ms of its own in ${total} ms, with ${open} tool.call dispatch(es) open at once; steps: ${stepsLogText(spans)}`;
+}
+
+// The line a dispatch writes when its signal aborts at `now`: the tool, the
+// step then running and the milliseconds since that step began, then each
+// step so far with its milliseconds, as the slow line lists them. The abort
+// listener runs only once the event loop is free, so where a step held the
+// thread past the abort and a later step began, the list still shows its time.
+export function toolCallSignalledLine(tool: unknown, steps: ToolCallSteps, now: number): string {
+  const running = steps.marks[steps.marks.length - 1];
+  return `Agentic: tool.call signalled: ${stepLogText(tool)} during ${stepLogText(running.name)}, ${now - running.at} ms into that step; steps: ${stepsLogText(stepSpans(steps, now))}`;
+}
+
+// The line a dispatch that stopped early writes when it returns, or null where
+// every step it reached began: the tool, what stopped it, and the names of
+// the steps it did not run or whose wait the signal cut, each once, in order.
+// It carries no tool input and no tool output.
+export function toolCallStoppedLine(tool: unknown, steps: ToolCallSteps): string | null {
+  if (steps.notRun.by === null) return null;
+  const names = [...new Set(steps.notRun.names.map(stepLogText))];
+  return `Agentic: tool.call stopped early: ${stepLogText(tool)} by ${steps.notRun.by}; steps not run: ${names.join(", ")}`;
+}
+
+// Each step with its milliseconds, the last one ending at `end`.
+function stepSpans(steps: ToolCallSteps, end: number): { name: string; ms: number }[] {
+  return steps.marks.map((m, i) => ({ name: m.name, ms: (i + 1 < steps.marks.length ? steps.marks[i + 1].at : end) - m.at }));
+}
+
+// The steps as a debug line lists them, each name through stepLogText.
+function stepsLogText(spans: { name: string; ms: number }[]): string {
+  return spans.map((s) => `${stepLogText(s.name)} ${s.ms} ms`).join(", ");
+}
 
 // What hooks/index.ts hands the served body, over the fields it shares with
 // the tick bodies. The engine's verbs; the host adapters, built at each call
@@ -150,6 +320,8 @@ export interface ToolCallContext extends SharedHandlerState {
   // nothing.
   noteStandingRefusal: () => void;
   hookBudget: HookBudget;
+  // This dispatch's steps, which the body marks as each one begins.
+  steps: ToolCallSteps;
   COMPACT_HOLD_REMINDER_TEXT: string;
   SUPERVISOR_STOP_NOTICE_TEXT: string;
   urgentCheckMinMs: number;
@@ -400,7 +572,7 @@ export function noteRoutineWithheld(sess: Pick<ToolCallContext["sess"], "persona
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
 export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Promise<ToolCallResult> {
-  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendLines, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
+  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendLines, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
   // An "off" session runs the guard and after-hook region around next(e)
   // and the compaction pass's rerun watch, and nothing else: no call
   // counting, no persona tool, no constraint. The watch counts a call
@@ -411,7 +583,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     if ("early" in offGuarded) return offGuarded.early;
     const modelMadeCall = originIsEngine();
     const inSubagent = typeof e.agentId === "string" && e.agentId.length > 0;
-    if (modelMadeCall && !inSubagent && typeof (offGuarded.r as { deny?: unknown }).deny !== "string" && compactionPassOption === "live" && jevMode === "shadow") {
+    if (modelMadeCall && !inSubagent && typeof (offGuarded.r as { deny?: unknown }).deny !== "string" && compactionPassOption === "live" && jevMode === "shadow" && steps.begin("compaction.rerun")) {
       try {
         await compactionRerunAtCall(compactionPassDeps(), e.tool, toolCallInputOf(e));
       } catch { /* the window stands as it was; the result stands */ }
@@ -430,14 +602,38 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // call whose origin is not the engine's is not the model's, so it is not
   // the note's act and goes on. The turn's row is written at its first
   // refused call where the turn's start did not write it, and saved as
-  // bookkeeping: a save that fails leaves the row in memory for the next
-  // write.
+  // bookkeeping: a save that fails, or that the signal cuts, leaves the row
+  // in memory for the next write.
+  // On every call the hold does not stop, the steps up to the reply note
+  // below run whatever the signal or the budget reads, since no awaited step
+  // stands ahead of the note there; the counts and recall stamps are
+  // synchronous, so skipping them would save no time. The hold's agent-list
+  // read does not start once the signal has aborted, and its wait ends at
+  // the signal. Where the read is not started or is cut, the hold returns the
+  // signalled deny and nothing more, and the .catch handler in
+  // hooks/index.ts, which answers once the signal has aborted, decides the
+  // call with its own read of the hold. A named loop's reply that handler
+  // replays is left unnoted, so the turn's end posts one backstop line
+  // beside it. The hold's save only keeps records, so it does not start once
+  // either stop holds, and its wait ends at the signal.
+  steps.mark("routine.hold");
   const routineHold = ctx.routineHold();
   const heldRoutineRefusal = originIsEngine() ? routineHoldRefusal(routineHold, sess.persona) : null;
-  const namedLoop = heldRoutineRefusal !== null && typeof e.agentId === "string" && e.agentId.length > 0 && await ctx.agentIdNamed(e.agentId);
+  let namedLoop = false;
+  if (heldRoutineRefusal !== null && typeof e.agentId === "string" && e.agentId.length > 0) {
+    if (steps.stopped() === "signal") {
+      steps.skip("routine.hold");
+      steps.skip(TOOL_STEP);
+      return toolCallSignalledDeny([]);
+    }
+    const named = await steps.orSignal(ctx.agentIdNamed(e.agentId));
+    if (named === null) { steps.skip(TOOL_STEP); return toolCallSignalledDeny([]); }
+    namedLoop = named.done;
+  }
   if (routineHold !== null && heldRoutineRefusal !== null && !namedLoop) {
     if (noteRoutineWithheld(sess, routineHold)) {
-      try { await persist(); } catch { /* persist could not read or write the store; the row waits in memory */ }
+      if (steps.stopped() !== null) steps.skip("routine.hold.save");
+      else try { await steps.orSignal(persist()); } catch { /* persist could not read or write the store; the row waits in memory */ }
     }
     return { deny: heldRoutineRefusal };
   }
@@ -449,24 +645,30 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // clock the stall line (hooks/run-lines.ts) counts its span from.
   const isReplyTool = typeof e.tool === "string" && (e.tool.includes("__reply") || e.tool.endsWith("_reply"));
   const pluginReply = isReplyTool && !originIsEngine();
-  if (!pluginReply) {
-    sess.state.monitor.totalToolCalls += 1;
-    sess.lastToolCallAt = Date.now();
-  }
-  if (!pluginReply && isWorkTool(e.tool)) setToolCallsThisTurn(toolCallsThisTurn() + 1);
   // Whether this call comes from a loop other than the main one: e.agentId,
   // the loop's id, is non-empty on a dispatched subagent's, a teammate's, a
   // workflow agent's or an engine fork's calls and absent on the main
   // loop's. The break-in check below reads it too.
   const inSubagent = typeof e.agentId === "string" && e.agentId.length > 0;
-  // A subagent's own calls do not count as the main loop's work for the
-  // nudge count: an agent dispatched in an earlier turn can still be
-  // running, and its calls say nothing about whether the worker answered.
-  if (!inSubagent && !pluginReply && isNudgeCountWork(e.tool)) setNudgeCountWorkThisTurn(nudgeCountWorkThisTurn() + 1);
-  // Section 5 (goal-every-turn): the main loop's call joins the turn's tool
-  // activity, on the same ground the nudge count excludes a subagent's.
-  if (!inSubagent && !pluginReply && typeof e.tool === "string") noteTurnToolCall(e.tool, e as { file_path?: unknown; path?: unknown; notebook_path?: unknown; command?: unknown });
-  if (!inSubagent && !pluginReply) skillPickTool(e);
+  // The counts are synchronous and in memory: skipping them saves no time
+  // and would lose the stall line's clock and the turn's counts and tool
+  // flags, so they run whatever the signal or the budget reads.
+  steps.mark("call.count");
+  {
+    if (!pluginReply) {
+      sess.state.monitor.totalToolCalls += 1;
+      sess.lastToolCallAt = Date.now();
+    }
+    if (!pluginReply && isWorkTool(e.tool)) setToolCallsThisTurn(toolCallsThisTurn() + 1);
+    // A subagent's own calls do not count as the main loop's work for the
+    // nudge count: an agent dispatched in an earlier turn can still be
+    // running, and its calls say nothing about whether the worker answered.
+    if (!inSubagent && !pluginReply && isNudgeCountWork(e.tool)) setNudgeCountWorkThisTurn(nudgeCountWorkThisTurn() + 1);
+    // Section 5 (goal-every-turn): the main loop's call joins the turn's tool
+    // activity, on the same ground the nudge count excludes a subagent's.
+    if (!inSubagent && !pluginReply && typeof e.tool === "string") noteTurnToolCall(e.tool, e as { file_path?: unknown; path?: unknown; notebook_path?: unknown; command?: unknown });
+    if (!inSubagent && !pluginReply) skillPickTool(e);
+  }
   // The recall chain's outcome input: a shell command of any loop that
   // fetches a record through memq get without --no-stamp names it as acted
   // on, a subagent's fetch being the session's own as much as the main
@@ -482,20 +684,25 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // stamps nothing and is skipped the same way. This reader hands over the
   // bare command, so a script write's text, which names a get without running
   // one, never counts here.
+  // Like the counts above, these reads and stamps are synchronous and in
+  // memory, so they run whatever the signal or the budget reads.
   const shellCommand = shellCommandOf(e.tool, (e as { command?: unknown }).command);
-  const fetches = memqGetsOf(shellCommand);
-  for (const g of fetches) if (g.tier !== "refused") sess.recallGetNames.add(g.name.toLowerCase());
-  // A get shows the record to the stretch fork, and a touch stamps it.
-  for (const g of fetches) if (g.tier !== "refused") sess.state.stretchShown = noteStretchShown(sess.state.stretchShown, stretchShownOfGet(g), Date.now());
-  for (const t of memqTouchesOf(shellCommand)) {
-    if (t.tier === "refused") continue;
-    sess.recallTouches.push(t);
-    markStretchApplied(sess.state.stretchShown, t.name);
+  steps.mark("recall.touches");
+  {
+    const fetches = memqGetsOf(shellCommand);
+    for (const g of fetches) if (g.tier !== "refused") sess.recallGetNames.add(g.name.toLowerCase());
+    // A get shows the record to the stretch fork, and a touch stamps it.
+    for (const g of fetches) if (g.tier !== "refused") sess.state.stretchShown = noteStretchShown(sess.state.stretchShown, stretchShownOfGet(g), Date.now());
+    for (const t of memqTouchesOf(shellCommand)) {
+      if (t.tier === "refused") continue;
+      sess.recallTouches.push(t);
+      markStretchApplied(sess.state.stretchShown, t.name);
+    }
+    // The recognition ask's outcome input: each main-loop call counts
+    // against the open nudge_acted windows, since a nudge reaches the main
+    // loop alone, the nudge standing down on a subagent's calls.
+    if (!inSubagent && !pluginReply) settleRecognitionOutcomes(fetches);
   }
-  // The recognition ask's outcome input: each main-loop call counts
-  // against the open nudge_acted windows, since a nudge reaches the main
-  // loop alone, the nudge standing down on a subagent's calls.
-  if (!inSubagent && !pluginReply) settleRecognitionOutcomes(fetches);
   // Steer 68/69: a reply call the model made is one of three kinds. Known
   // refused, where a guard denied it or failed on it, or the result read
   // below carries a deny or a tool error: no answer and no line. A noted
@@ -509,7 +716,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // result, and its settle below takes this call's share back where it is
   // known refused. Only a call the model made counts, so a reply the plugin
   // sends sets neither fact, the run lines' count of the model's reply
-  // calls, nor their time.
+  // calls, nor their time. The note runs whatever the signal or the budget
+  // reads: a reply call is sent by the tool's run here or by the dispatch
+  // going on without the hook, and a reply left unnoted would have the
+  // backstop post a second one.
+  steps.mark("reply.note");
   const settleReplyCall = isReplyTool && !pluginReply
     ? noteModelReplyCall(Date.now(), (e as { noted?: unknown }).noted === true)
     : null;
@@ -531,19 +742,32 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // owner, since ownership lost between the two events leaves nothing this
   // session should bank. bankCompactionBoundary never throws, and its one
   // decision is saved the way this handler's other bookkeeping lines are.
+  // The bank only keeps records, so a dispatch the signal or a short budget
+  // stops leaves it owed to the next call. Its command may run for 15
+  // seconds, so the wait on it, and on its save, ends at the signal, and the
+  // decision lands in memory when the command ends. The save does not start
+  // once either stop holds, and the decision then waits in memory for the
+  // next write.
   const modelMadeCall = originIsEngine();
   // Whether this call ran the boundary verb, so the hold reminder below
   // does not tell the session to run what this call just ran.
   let bankedOnThisCall = false;
-  if (modelMadeCall && !inSubagent && pendingCompactionBank() !== null) {
+  if (modelMadeCall && !inSubagent && pendingCompactionBank() !== null && steps.begin("compaction.bank")) {
     const owedBank = pendingCompactionBank()!;
     setPendingCompactionBank(null);
     if (sess.isOwner) {
       bankedOnThisCall = true;
-      await bankCompactionBoundary(owedBank.turnKind);
-      try { await persist(); } catch { /* persist could not read or write the store; the decision waits in memory */ }
+      if (await steps.orSignal(bankCompactionBoundary(owedBank.turnKind)) !== null) {
+        if (steps.stopped() !== null) steps.skip("compaction.bank.save");
+        else try { await steps.orSignal(persist()); } catch { /* persist could not read or write the store; the decision waits in memory */ }
+      }
     }
   }
+
+  // A persona tool this body serves never passes through next, so its run is
+  // a step of its own, named for the tool. It is the tool's own work: it does
+  // not start once the signal has aborted, and once started it runs to its end.
+  if (typeof e.tool === "string" && e.tool.startsWith("mcp__personas__") && !steps.decide(e.tool.slice("mcp__personas__".length))) { steps.skip(TOOL_STEP); return toolCallSignalledDeny([]); }
 
   // Serve agentic_identity (F9: single arbiter = commons; epoch is only the
   // same-directory write fence). Claim in commons FIRST; if a live earlier
@@ -3206,7 +3430,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // The request is a file in the target's run directory, which that
   // persona's supervisor reads as the same fact as its store's
   // restart_requested (bin/supervise-restart-request.mjs), so no session
-  // writes into a store another session owns. The refusals are a closed set,
+  // writes into a store another session owns. That supervisor writes the
+  // same file itself, with the reason "plugin unloaded", where Claude Code
+  // has unloaded its child's personas plugin (bin/supervise-plugin-unload.mjs),
+  // so the fifteen-minute refusal below also holds over a request the
+  // supervisor wrote. The refusals are a closed set,
   // checked in this order, and each one writes nothing. The ground is the
   // one the reach rule computes for fleet_status, narrowed to COORDINATOR
   // alone, since a reader claim reads the fleet without steering it. That
@@ -3767,6 +3995,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   }
 
   // Goal constraint: deny Bash if the ROOT objective says so (R10).
+  if (!steps.decide("constraint")) { steps.skip(TOOL_STEP); return toolCallSignalledDeny([]); }
   const rootForConstraint = sess.state.goals.find((g) => g.parentId === null);
   if (rootForConstraint &&
       e.tool === "Bash" && rootForConstraint.objective.toLowerCase().includes("no bash")) {
@@ -3777,7 +4006,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       action: "deny",
       detail: `${rootForConstraint.id}: Bash denied by root constraint`,
     });
-    await persist();
+    // The deny stands whatever the stop reads. Its save only keeps the
+    // record, so it does not start once either stop holds, the row then
+    // waiting in memory for the next write, and its wait ends at the signal.
+    if (steps.stopped() !== null) steps.skip("constraint.save");
+    else await steps.orSignal(persist());
     return { deny: "Bash is not allowed by the current goal" };
   }
 
@@ -3813,10 +4046,20 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // awaited where the nudge's after hook started it, by then settled,
   // and started and left to settle on its own where no nudge ran. That
   // start holds on an unmetered budget rather than this hook's, which
-  // ends before the ask can answer.
+  // ends before the ask can answer. The ask's bound can pass the 5,000 ms
+  // the engine allows after the signal, so the wait on it ends there, and
+  // that wait begins through steps.begin. The unawaited start costs the hook
+  // no time, so it runs whatever the signal or the budget reads.
+  // From here on every other step begins through steps.begin: once the
+  // signal has aborted or the budget runs short, no further step starts and
+  // the answer goes back as it stands.
   if (askRecognition !== undefined) {
-    if (recognitionAsked !== null) await recognitionAsked;
-    else void recognitionAsk(e.tool, e, jevMode, { live: false, remainingMs: () => Infinity }).catch(() => undefined);
+    if (recognitionAsked !== null) {
+      if (steps.begin("recognition")) await steps.orSignal(recognitionAsked);
+    } else {
+      steps.mark("recognition");
+      void recognitionAsk(e.tool, e, jevMode, { live: false, remainingMs: () => Infinity }).catch(() => undefined);
+    }
   }
 
   // The rerun window a live pass opened: a main-loop call the model made
@@ -3825,7 +4068,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // a plugin-raised one count nothing. Under shadow and off nothing is
   // watched and nothing is read. A failure costs the outcome and never
   // the call's result.
-  if (modelMadeCall && !inSubagent && typeof (r as { deny?: unknown }).deny !== "string" && compactionPassOption === "live" && jevMode === "shadow") {
+  if (modelMadeCall && !inSubagent && typeof (r as { deny?: unknown }).deny !== "string" && compactionPassOption === "live" && jevMode === "shadow" && steps.begin("compaction.rerun")) {
     try {
       await compactionRerunAtCall(compactionPassDeps(), e.tool, toolCallInputOf(e));
     } catch { /* the window stands as it was; the result stands */ }
@@ -3848,23 +4091,28 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // and it is folded to one bracket-safe line here as every other context
   // line the plugin writes is. The fills are function replacements, so
   // no dollar sequence in a value is read as a replacement pattern.
-  if (modelMadeCall && !inSubagent && !bankedOnThisCall && typeof r.deny !== "string" && compactionHeld() !== null && Date.now() - compactionReminderAt() >= COMPACT_REMINDER_INTERVAL_MS) {
+  if (modelMadeCall && !inSubagent && !bankedOnThisCall && typeof r.deny !== "string" && compactionHeld() !== null && Date.now() - compactionReminderAt() >= COMPACT_REMINDER_INTERVAL_MS && steps.begin("compaction.reminder")) {
     setCompactionReminderAt(Date.now());
-    const located = await kitInstallPathOf();
-    let home: unknown;
-    try {
-      home = await host().getHome();
-    } catch {
-      home = undefined;
+    // The install path's read ends at the signal, after which the answer is
+    // ignored and the line is left off it.
+    const found = await steps.orSignal(kitInstallPathOf());
+    if (found !== null) {
+      const located = found.done;
+      let home: unknown;
+      try {
+        home = await host().getHome();
+      } catch {
+        home = undefined;
+      }
+      const command = checkpointCommandClause("installPath" in located ? located.installPath : null, home).clause;
+      const held = compactionHeld()!.percent;
+      const line = COMPACT_HOLD_REMINDER_TEXT
+        .replace("{percent}", () => String(held))
+        .replace("{valve}", () => String(COMPACT_VALVE_PERCENT))
+        .replace("{command}", () => bracketSafeText(oneLine(command)));
+      const prior = Array.isArray(r.context) ? r.context : [];
+      r = { ...r, context: [...prior, line] } as typeof r;
     }
-    const command = checkpointCommandClause("installPath" in located ? located.installPath : null, home).clause;
-    const held = compactionHeld()!.percent;
-    const line = COMPACT_HOLD_REMINDER_TEXT
-      .replace("{percent}", () => String(held))
-      .replace("{valve}", () => String(COMPACT_VALVE_PERCENT))
-      .replace("{command}", () => bracketSafeText(oneLine(command)));
-    const prior = Array.isArray(r.context) ? r.context : [];
-    r = { ...r, context: [...prior, line] } as typeof r;
   }
 
   // The checkpoint note reminder, on a main-loop call the model made that a
@@ -3892,7 +4140,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // waiting operator message, ahead of the rule's input and the ask scan:
   // the rule's below-floor and operator-recent conditions fail on exactly
   // those, and the fill read is a finite number or null.
-  if (modelMadeCall && !inSubagent && typeof r.deny !== "string" && checkpoint.mode === "live" && sess.isOwner && !checkpoint.restartWritten && !checkpoint.restartPending && !checkpoint.operatorOpenedTurn && Date.now() - checkpointNoteReminderAt() >= COMPACT_REMINDER_INTERVAL_MS) {
+  if (modelMadeCall && !inSubagent && typeof r.deny !== "string" && checkpoint.mode === "live" && sess.isOwner && !checkpoint.restartWritten && !checkpoint.restartPending && !checkpoint.operatorOpenedTurn && Date.now() - checkpointNoteReminderAt() >= COMPACT_REMINDER_INTERVAL_MS && steps.begin("checkpoint.reminder")) {
     const percent = checkpointPercentRead();
     if (percent !== null && percent >= CHECKPOINT_FLOOR_PERCENT && !sess.repromptLineOwed) {
       const now = Date.now();
@@ -3942,7 +4190,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // under one decision. A reader session owes nothing, as it drains
   // nothing. The owed item and the block live on the session beside
   // its state, never in it.
-  if (modelMadeCall && !inSubagent && typeof r.deny !== "string") {
+  if (modelMadeCall && !inSubagent && typeof r.deny !== "string" && steps.begin("pair.drafts")) {
     if (sess.pairDrafts !== null && currentGateTurnId() !== null && sess.pairDrafts.turnId === currentGateTurnId()) {
       const prior = Array.isArray(r.context) ? r.context : [];
       r = { ...r, context: [...prior, sess.pairDrafts.block] } as typeof r;
@@ -3978,11 +4226,12 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // record's text enters it. Both fills go in one pass, so an id holding
   // the text {minutes} stays as written, and through a function, so no
   // dollar sequence in a value is read as a replacement pattern. The line
-  // is attached before the save, and a save that throws withholds nothing.
+  // is attached before the save, and a save that throws, or whose wait the
+  // signal cuts, withholds nothing.
   // The notice acknowledges nothing: the request stays in the mailbox, and
   // the first idle tick still delivers it as a prompt, unless the session
   // has answered it with supervisor_shutdown by then.
-  if (modelMadeCall && !inSubagent && sess.isOwner && typeof r.deny !== "string" && sess.stopNotice !== null && !sess.stopNotice.shown) {
+  if (modelMadeCall && !inSubagent && sess.isOwner && typeof r.deny !== "string" && sess.stopNotice !== null && !sess.stopNotice.shown && steps.begin("stop.notice")) {
     const notice = sess.stopNotice;
     const minutes = Math.min(999, Math.max(0, Math.floor((Date.now() - notice.at) / 60_000)));
     const line = SUPERVISOR_STOP_NOTICE_TEXT.replace(/\{id\}|\{minutes\}/g, (fill) => (fill === "{id}" ? notice.id : String(minutes)));
@@ -3995,7 +4244,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       action: "supervisor_shutdown_noticed",
       detail: `mailbox record ${headPoints(notice.id, 200)} shown inside the running turn as context on ${e.tool}`,
     });
-    try { await persist(); } catch { /* persist could not read or write the store; the decision waits in memory */ }
+    try { await steps.orSignal(persist()); } catch { /* persist could not read or write the store; the decision waits in memory */ }
   }
 
   // Plan item 8.3: a record from a writer that may reach this persona
@@ -4033,7 +4282,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // owner's own next call. A reply the plugin sent is skipped the same way,
   // since its result goes back to the plugin and never to a model.
   // inSubagent and pluginReply are read at the top of this handler.
-  if (!inSubagent && !pluginReply && sess.isOwner && r.deny === undefined && Date.now() - lastBreakInCheckAt() >= urgentCheckMinMs) {
+  if (!inSubagent && !pluginReply && sess.isOwner && r.deny === undefined && Date.now() - lastBreakInCheckAt() >= urgentCheckMinMs && steps.begin("break.in")) {
     // One clock reading for the whole scan, so every record in it is
     // judged against the same instant.
     const scanAt = Date.now();
@@ -4041,7 +4290,12 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     try {
       const store = commonsStore();
       const persona = sess.persona;
-      const pending = (await listInboxRecords(store, persona))
+      // Every store read of the scan ends at the signal. A cut read, like a
+      // stop read true, ends the scan with break.in named as not run, the
+      // records not yet marked staying pending.
+      const listed = await steps.orSignal(listInboxRecords(store, persona));
+      if (listed === null) return r;
+      const pending = listed.done
         .filter((rec) => rec.status === "pending" && !rec.answers);
       // A quiet record takes neither leg: it is carried by the quiet carry
       // below, one per scan, and never on its wait. A cited record that is
@@ -4056,7 +4310,15 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // carried, so the claims are read up front for it only where the held
       // list is empty. Otherwise they are read at the pending carry below.
       let claimsRead = candidates.length > 0 || (quietPending.length > 0 && sess.state.monitor.quietHeld.length === 0);
-      let claims = claimsRead ? await readAllClaims(store, liveness(), sess.staleAfterMs) : [];
+      // The claims read deletes the stale entries it finds, so it starts only
+      // while neither stop holds.
+      let claims: Awaited<ReturnType<typeof readAllClaims>> = [];
+      if (claimsRead) {
+        if (steps.stopped() !== null) { steps.skip("break.in"); return r; }
+        const read = await steps.orSignal(readAllClaims(store, liveness(), sess.staleAfterMs));
+        if (read === null) return r;
+        claims = read.done;
+      }
       // A record whose writer persona cannot sit inside the bracket, or
       // whose id or text fails the record rule, is left pending here; the
       // tick's drain marks it skipped. The ground a record passes on is the
@@ -4073,12 +4335,28 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // One read and no wait: a record this scan cannot read stays pending,
       // and the drain gives it the full tries once the turn ends. The drain
       // cannot run while a turn is open, so a retried read here would charge
-      // each scan of the turn the waits again out of the hook's budget.
+      // each scan of the turn the waits again out of the hook's budget. A read
+      // the signal cut gives null too, and the scan's next stop read ends it.
       const textOf = async (rec: InboxRecord): Promise<InboxRecordWithText | null> => {
-        const back = await putBackText(host(), persona, rec, "inbox", 1);
-        return "record" in back ? back.record : null;
+        const read = await steps.orSignal(putBackText(host(), persona, rec, "inbox", 1));
+        return read !== null && "record" in read.done ? read.done.record : null;
+      };
+      // Each loop of the scan reads the stop before each record and ends once
+      // the signal has aborted or the budget runs short, as every step after
+      // the tool's answer does, so a record not yet read or marked stays
+      // pending for the next scan or the drain at the turn's end, and the
+      // stopped-early line names the scan. A record marked delivered before
+      // the stop stays marked. Each mark is a store write the stop is read
+      // just before, and its wait ends at the signal, after which the
+      // dispatch has gone on without the hook and the scan ends at its next
+      // stop read.
+      const scanStopped = (): boolean => {
+        if (steps.stopped() === null) return false;
+        steps.skip("break.in");
+        return true;
       };
       for (const rec of candidates) {
+        if (scanStopped()) break;
         if (rec.urgent !== true) continue;
         const ground = groundFor(rec);
         const withText = ground === null ? null : await textOf(rec);
@@ -4114,6 +4392,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // worker bracket carries no delegated authority under that instruction
       // whatever marker it arrives with.
       for (const rec of candidates) {
+        if (scanStopped()) break;
         if (rec.urgent === true) continue;
         const ground = groundFor(rec);
         // A coordinator-ground or architect-ground record never takes the
@@ -4128,11 +4407,15 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         break;
       }
       for (const rec of candidates) {
+        if (scanStopped()) break;
         const chosen = grounds.get(rec);
         if (chosen === undefined) continue;
         const ground = chosen.ground;
-        const existing = await store.get(rec.key);
+        const got = await steps.orSignal(store.get(rec.key));
+        if (got === null) break;
+        const existing = got.done;
         if (!existing) continue;
+        if (scanStopped()) break;
         const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
         parsed.status = "delivered";
         // The scan's own reading, the same instant the age test used, so the
@@ -4147,7 +4430,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         // Only a flagged record is stamped, so only a flagged record takes
         // the turn's answer as its reply in turn.complete.
         if (!waited) parsed.turnId = sess.state.monitor.lastTurnId;
-        await store.set(rec.key, parsed);
+        await steps.orSignal(store.set(rec.key, parsed));
         sess.state.decisions.push({
           timestamp: Date.now(),
           loop: "monitor",
@@ -4200,12 +4483,19 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         const heldUnread = new Set<(typeof held)[number]>();
         let carried = false;
         while (!carried) {
+          if (scanStopped()) break;
           const waiting = held.filter((each) => !heldUnread.has(each));
           if (waiting.length === 0) break;
           const entry = waiting.reduce((oldest, each) => (each.at < oldest.at ? each : oldest));
-          const rec = parseStoreRecord<InboxRecord>(await store.get(entry.key));
+          // A cut read is not a missing record, so it ends the scan with the
+          // entry still held.
+          const got = await steps.orSignal(store.get(entry.key));
+          if (got === null) break;
+          const rec = parseStoreRecord<InboxRecord>(got.done);
           const ruleProblem = rec === null ? null : deliveryRecordProblem(rec);
-          const back = rec === null || ruleProblem !== null ? null : await putBackText(host(), persona, rec, "inbox", 1);
+          const put = rec === null || ruleProblem !== null ? null : await steps.orSignal(putBackText(host(), persona, rec, "inbox", 1));
+          if (put === null && rec !== null && ruleProblem === null) break;
+          const back = put === null ? null : put.done;
           if (held.indexOf(entry) === -1) continue;
           if (back !== null && "fault" in back && back.cause === "host") {
             heldUnread.add(entry);
@@ -4231,8 +4521,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           // A held record still pending is one the take listed and could
           // not mark, so it is marked here, before the entry leaves the list.
           // The record is marked by then, so it is carried whether or not
-          // its entry still stands after the write's await.
-          if (rec.status === "pending") await store.set(entry.key, { ...rec, status: "delivered", deliveredAt: scanAt, ground: entry.ground });
+          // its entry still stands after the write's await. Once the signal
+          // has aborted or the budget runs short the entry is neither marked
+          // nor taken off the list.
+          if (scanStopped()) break;
+          if (rec.status === "pending") await steps.orSignal(store.set(entry.key, { ...rec, status: "delivered", deliveredAt: scanAt, ground: entry.ground }));
           const at = held.indexOf(entry);
           if (at !== -1) held.splice(at, 1);
           heldListChanged = true;
@@ -4247,26 +4540,35 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           quietCarried = true;
         }
         // The loop ends without a carry only once every entry still listed
-        // has been passed over this scan, so no held record waits ahead.
-        if (!carried) {
+        // has been passed over this scan, so no held record waits ahead, or
+        // once the signal has aborted or the budget runs short, which
+        // carries nothing from pending.
+        if (!carried && !scanStopped()) {
+          // A cut claims read leaves the claims unread, and the loop's first
+          // stop read ends the scan.
           if (!claimsRead && quietPending.length > 0) {
-            claims = await readAllClaims(store, liveness(), sess.staleAfterMs);
+            const read = await steps.orSignal(readAllClaims(store, liveness(), sess.staleAfterMs));
+            if (read !== null) claims = read.done;
             claimsRead = true;
           }
           // listInboxRecords returns its records oldest first.
           for (const rec of quietPending) {
+            if (scanStopped()) break;
             const ground = groundFor(rec);
             if (ground === null) continue;
             const withText = await textOf(rec);
             if (withText === null) continue;
-            const existing = await store.get(rec.key);
+            const got = await steps.orSignal(store.get(rec.key));
+            if (got === null) break;
+            const existing = got.done;
             if (!existing) continue;
             const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
             if (parsed.status !== "pending" || held.some((entry) => entry.id === rec.id)) continue;
+            if (scanStopped()) break;
             parsed.status = "delivered";
             parsed.deliveredAt = scanAt;
             parsed.ground = ground;
-            await store.set(rec.key, parsed);
+            await steps.orSignal(store.set(rec.key, parsed));
             sess.state.decisions.push({
               timestamp: Date.now(),
               loop: "monitor",
@@ -4279,17 +4581,24 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           }
         }
       } catch { /* the store refused a read or a write; a held entry stays for a later scan */ }
-      if (quietCarried || heldListChanged) {
+      // The save only keeps records: the marks above are already in the
+      // store, so once either stop holds it does not start, the change and
+      // the scan's decisions then waiting in memory for the next write, and
+      // the lines still ride the answer.
+      if ((quietCarried || heldListChanged || lines.length > 0) && steps.stopped() !== null) {
+        steps.skip("break.in.save");
+      } else if (quietCarried || heldListChanged) {
         // Attempted rather than depended on: a quiet record carried above is
         // already marked delivered, or its entry already out of the list, so
         // a throw here would show it never while its sender reads it
         // delivered. The change stands in memory and the first write that is
-        // not refused carries it. A scan that carried only urgent or waited
-        // lines takes the plain save, and a throw there falls to the catch
-        // below.
-        try { await persist(); } catch { /* persist could not read or write the store; the change waits in memory */ }
+        // not refused carries it, so the wait on it ends at the signal. A
+        // scan that carried only urgent or waited lines takes the plain
+        // save, whose wait ends at the signal too, and a throw there falls
+        // to the catch below.
+        try { await steps.orSignal(persist()); } catch { /* persist could not read or write the store; the change waits in memory */ }
       } else if (lines.length > 0) {
-        await persist();
+        await steps.orSignal(persist());
       }
       if (lines.length > 0) {
         const prior = Array.isArray(r.context) ? r.context : [];
