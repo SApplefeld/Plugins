@@ -19,7 +19,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: pointer
 - source: plugins/grimoire/skills/test-gates/SKILL.md:8
 - provenance: 27ac5d7 2026-08-27, the testing-discipline plan's Approach bullet "the skill is kit-wide; per-repo facts stay in memory", written so the skill states discipline and never a command. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: The skill is loaded across repos, so any command it carried would be wrong somewhere; the lane commands live in the project tier where `test-suite-invocation` already did. Line 68's duplicate read clause retires (C053); this sentence is the one statement. Since section 4 of `docs/plans/claude-kit_escaped-defect-fixtures_spec_v1.md` on 2026-10-21 it also carries C054's record duty, folded in as that section's trim.
 - passage: Lane commands are per-repo facts, recorded in that project's memory tier when a repo first defines its lanes and read from there.
 
@@ -48,7 +49,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:18
 - provenance: efcfa16 2026-08-27 review finding, as C035. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: 627ad10 section 32
 - reason: The act that makes the targeted lane honest; the doctrine's copy gives the reason and this one gives the act, and the definition is pinned on both. Flipped from keep at section 32's close, a respell forced by C036: C036's retirement of its host sentence left this act to open its own, so "and a change" became "A change"; the act is word for word. Landed as the proposal below.
 - proposed: A change to a family member runs the family's pin whatever file it sits in.
@@ -58,31 +60,32 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Run the finishing gate before the plan's handoff, on the lane the lane script prints.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
-- provenance: a321af3 2026-08-30 (the moment) and 9784239 2026-08-30 (the one-moment reading), gate-cadence plan; `docs/plans/claude-kit_gate-sized-to-delta_spec_v1.md` section 3, 2026-10-17, on the operator's ruling that day. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- provenance: a321af3 2026-08-30 (the moment) and 9784239 2026-08-30 (the one-moment reading), gate-cadence plan; `docs/plans/claude-kit_gate-sized-to-delta_spec_v1.md` section 3, 2026-10-17, on the operator's ruling that day. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Pinned phrase on both copies; the doctrine names the moments, this skill the mechanics, finishing-work the run inside its pass. Amended on 2026-11-04 by section 2 of docs/plans/claude-kit_lane-contention-key_spec_v1.md, which cut the pointer at the script's header to pay for C077 and C078 in the same bullet. Amended on 2026-11-13 by section 4 of docs/plans/claude-kit_lane-script-and-map-repairs_spec_v1.md, which added the stale-record sentence after kit issues 883, 715 and 726 each found a worker rebuilding by hand a lane the script had withheld under a whole verdict.
-- passage: **The whole gate** is the full suite. The finishing gate runs at finishing, before the plan's handoff, on the lane the lane script prints from the repository's lane map, `test/gate-lanes.json` in the kit. The script is `scripts/gate-lane.js` under the kit plugin root. It prints `lane: whole` where the map cannot bound the delta or the daily gate below has no fresh green run. A stale record alone still prints the targeted lane, under a label, and the finishing gate stays whole.
+- passage: **The whole gate** is the full suite. The finishing gate runs at finishing, before the plan's handoff, on the lane the lane script prints from the repository's lane map. The lane script prints `lane: whole` where the map cannot bound the delta or the daily gate below has no fresh green run. A stale record alone still prints the targeted lane, under a label, and the finishing gate stays whole.
 
 ### C041
 - key: Treat finishing's own run as the handoff gate, pay it once per plan, and take the targeted lane over every change after it; the run that ends green is the one paid, and a trunk red's fix comes in on the targeted lane.
 - class: mechanic
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
-- provenance: 9784239 2026-08-30, gate-cadence Section 6: a reader took "at finishing, before the plan's handoff" as two moments. `docs/archive/claude-kit_fewer-full-runs_spec_v1.md` section 1 added the once-per-plan and ends-green sentences, and `docs/archive/claude-kit_base-head-baseline_spec_v1.md` section 2 the trunk-red one, both 2026-10-06 on operator rulings. `docs/plans/claude-kit_gate-sized-to-delta_spec_v1.md` section 3 cut the gloss and the trunk-red pointer's lane clause, 2026-10-17. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 3 split its first passage in two on 2026-11-21, setting CH001 between them, and changed none of its words.
+- provenance: 9784239 2026-08-30, gate-cadence Section 6: a reader took "at finishing, before the plan's handoff" as two moments. `docs/archive/claude-kit_fewer-full-runs_spec_v1.md` section 1 added the once-per-plan and ends-green sentences, and `docs/archive/claude-kit_base-head-baseline_spec_v1.md` section 2 the trunk-red one, both 2026-10-06 on operator rulings. `docs/plans/claude-kit_gate-sized-to-delta_spec_v1.md` section 3 cut the gloss and the trunk-red pointer's lane clause, 2026-10-17. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 3 split its first passage in two on 2026-11-21, setting CH001 between them, and changed none of its words. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
 - verdict: rewrite
-- landed: 4520e999 section 2, with its fix round at ec9371b8
+- landed: 4520e999 section 2, with its fix round at ec9371b8; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: The parity test asserts this sentence on this skill; the doctrine's sentence was left as approved because it reads correctly under this gloss. The once-per-plan sentence is pinned alike on this skill and both doctrine copies. A red the trunk carries too is fixed on its own pull request, so re-running the gate after it would buy the second run the one-gate rule removed. The re-run takes a fresh report, so a fix touching a `whole` path sends it whole. Amended on 2026-11-04 by section 2 of docs/plans/claude-kit_lane-contention-key_spec_v1.md, which set C077 and C078 between the re-run sentence and the trunk-red sentence, so the passage now quotes the two runs on either side of them.
 - passage: Finishing and the handoff are one moment. A plan pays one green finishing run, and every change after it takes the targeted lane over its own delta.
 - passage: The one finishing gate is the run that ends green, so a red of the plan's own is fixed and the gate re-run on a fresh lane-script report.
-- passage: A red the integration branch's head carries too is the trunk's, and the base-head bullet below routes its fix. A gate whose only reds are the trunk's is the one paid once each of them is fixed or has become a spec.
 
 ### C044
 - key: Run the whole gate on a merge only where a code file conflicted or both sides changed one, reading each side's changed files against the merge base, and take the targeted lane over one side's changed files on any other merge, the receiving branch's own or else the side merged in.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
-- provenance: 9784239 2026-08-30, gate-cadence Section 6: post-merge lost its lane when the unconditional pre-push gate retired, and a merge's redness sits in files neither parent changed (the 27ac5d7 baseline's stale-stamp reds after merge ee7a336 are the recorded instance). The operator narrowed it on 2026-10-01, in the operator memory record `a-disjoint-code-merge-takes-targeted-lanes-not-the-whole-gate`, and confirmed on 2026-10-05 that a budget or fixture file is not a config file under it; section 1 of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md` landed both on 2026-10-06. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. The operator narrowed it to one side on 2026-11-13, in answer to ask `ask-task-mweoccor-et13-1794562293184`, and `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` landed that.
-- verdict: keep
+- provenance: 9784239 2026-08-30, gate-cadence Section 6: post-merge lost its lane when the unconditional pre-push gate retired, and a merge's redness sits in files neither parent changed (the 27ac5d7 baseline's stale-stamp reds after merge ee7a336 are the recorded instance). The operator narrowed it on 2026-10-01, in the operator memory record `a-disjoint-code-merge-takes-targeted-lanes-not-the-whole-gate`, and confirmed on 2026-10-05 that a budget or fixture file is not a config file under it; section 1 of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md` landed both on 2026-10-06. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. The operator narrowed it to one side on 2026-11-13, in answer to ask `ask-task-mweoccor-et13-1794562293184`, and `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` landed that. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Pinned on both doctrine copies and this skill. A merged tree holds code no parent ran only where a code file conflicted or both sides changed one. The code-file definition decides the lane on every merge, and it leaves out the budget and fixture files nearly every plan edits, since counting `test/size-budget.json` would send every merge to the whole gate. A test can differ on the merged tree only where it reads a file from each side, so either side's lane holds every test the merge can turn red, and every other test ran on the same bytes at its own side's gate. The finishing gate was always sized by the branch's own side. Under both sides, 21 of the 22 restacks since pull request 1155 read whole, 14 of them on a path one side alone changed (kit issue 1209).
-- passage: A merge takes the whole gate only where a code file conflicted or both sides changed one. Any other merge takes the targeted lane over the files one side changed. A test can differ on the merged tree only where it reads a file from each side, and either side's lane holds that test. The side is the receiving branch's own, which the lane script reads after the merge with `--base` naming the ref merged in. Where the map cannot bound that delta, the side merged in serves, read with `--base` naming the receiving branch's tip before the merge. Where the map bounds neither side, the whole gate stands in for that lane. A report that is whole on the daily record alone does not make that lane whole, and the commands it prints under its targeted-lane label are that lane. Each side's changed files are those `git diff --name-only <merge-base> <side>` lists, and both sides changed a code file only where the same one appears on both lists. A code file is one that runs or is loaded by what runs. That covers a source file, a script, a hook, a test file, a query or schema file, and a config file a hook, script or program reads to decide what it does, a settings file or a plugin manifest among them. Three kinds are not code files for this rule: markdown, a skill's `SKILL.md` and a probe included; plain text; and a budget or fixture file that only tests and the tool maintaining it read, as `test/size-budget.json` is. The targeted lane of each of those runs the tests that read it.
+- passage: A merge takes the whole gate only where a code file conflicted or both sides changed one. Any other merge takes the targeted lane over the files one side changed. Where the map cannot bound that delta, the side merged in serves, read with `--base` naming the receiving branch's tip before the merge. Where the map bounds neither side, the whole gate stands in for that lane. A code file is one that runs or is loaded by what runs. That covers a source file, a script, a hook, a test file, a query or schema file, and a config file a hook, script or program reads to decide what it does. Three kinds are not code files for this rule: markdown, a skill's `SKILL.md` and a probe included; plain text; and a budget or fixture file that only tests and the tool maintaining it read, as `test/size-budget.json` is.
 
 ### C045
 - key: Populate the contention lane with the tests whose subject is genuinely machine-shared state, such as a machine-global tier or a real shared lock, each saying so in its own text.
@@ -107,7 +110,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:20
 - provenance: 27ac5d7 2026-08-27, from the evening where every red was a contention flake re-run rather than moved. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: The repair the lane exists for; without it the main gate is retried until green, which is the incident. Amended on 2026-11-04 by section 2 of docs/plans/claude-kit_lane-contention-key_spec_v1.md, which cut the "which is the fix" aside to pay for C079 to C081 in the same bullet; the move still reads as the repair against the retry.
 - passage: A main-gate test that needs the box to itself moves here rather than the main gate being retried until it passes.
 - flag: weak-reason
@@ -117,7 +121,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:8
 - provenance: 27ac5d7 2026-08-27; the plan's Section 4 landed the kit repo's own lane commands in its project memory as the close-out's memory work. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: 627ad10 section 32
 - reason: no finding. Flipped from keep at section 32's close, a respell forced by C053: C053's retirement of the read clause left "record them there" with no referent, so the record duty names the tier itself; the duty is intact and the read stays with line 8. Landed as the proposal below. Folded into line 8 on 2026-10-21 by section 4 of `docs/plans/claude-kit_escaped-defect-fixtures_spec_v1.md` as that section's trim, so the record duty and the read share C001's sentence.
 - proposed: The lanes' commands are the per-repo facts named at the top: record them in that project's memory tier when a repo first defines its lanes.
@@ -127,9 +132,11 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Discriminate a red by following the protocol rather than by re-running the world.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:27
-- provenance: 27ac5d7 2026-08-27, the plan's Approach bullet of the same words, against the evening of four full re-runs. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
+- provenance: 27ac5d7 2026-08-27, the plan's Approach bullet of the same words, against the evening of four full re-runs. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - reason: no finding.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The red protocol is the procedure the doctrine's red-is-a-signal bullet sends a session to, only this file holds its steps, and this sentence opens it.
 - passage: A red is discriminated by protocol, not by re-running the world:
 - flag: weak-reason
 
@@ -159,40 +166,46 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Run the test solo, then its class, then a full re-run with no code change, then check the integration branch's head in a clean worktree or the recorded lane baseline.
 - class: mechanic
 - source: plugins/grimoire/skills/test-gates/SKILL.md:30
-- provenance: 27ac5d7 2026-08-27; the clean-tree rung was a review Major (no rung separated a regression you caused from a pre-existing red). Section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md` named the integration branch's head as the clean tree on 2026-10-06, on the operator's ruling of 2026-10-06 that a plan pays one whole gate and fixes a trunk red before its handoff. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
+- provenance: 27ac5d7 2026-08-27; the clean-tree rung was a review Major (no rung separated a regression you caused from a pre-existing red). Section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md` named the integration branch's head as the clean tree on 2026-10-06, on the operator's ruling of 2026-10-06 that a plan pays one whole gate and fixes a trunk red before its handoff. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored its bold lead on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the four sentences under the lead stay cut, and the passage quotes the text as it now reads.
 - verdict: rewrite
-- landed: 4520e999 section 2, with its fix round at ec9371b8
+- landed: 4520e999 section 2, with its fix round at ec9371b8; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: The protocol is this skill's; the doctrine's retained clause was re-synced to four rungs at efcfa16, and the qa-verifier's "run twice" is the surface that gives way. Amendment 2 note at section 32's close: "re-synced to four rungs at efcfa16" describes the doctrine before section 1, where the four rungs sat in the doctrine's gate bullet; section 1 removed them there, and at HEAD the doctrine's red-is-a-signal bullet (line 120) points at this skill's red protocol for them, so this skill is their only carrier, which strengthens the keep and A079.
-- passage: **Solo, then class, then a full re-run with no code change, then a clean tree.** Solo separates the test from its neighbors. The class run separates the fixture from the box. The unchanged full re-run separates the code from the machine. The same red at the base head the base-head bullet above defines separates a red that was there before you from one you caused.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The discriminating step is the procedure the doctrine's red-is-a-signal bullet sends a session to, and only this file holds it, so its lead stands as the protocol's second step.
+- passage: **Solo, then class, then a full re-run with no code change, then a clean tree.**
 - flag: stale
 
 ### C061
 - key: Name the red a flake or a regression, with a reason citing the discriminating output, before moving on.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:31
-- provenance: 27ac5d7 2026-08-27, the protocol's closing rung. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- provenance: 27ac5d7 2026-08-27, the protocol's closing rung. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Owner's rung; the doctrine's "A red is a signal" bullet is the principle, and a named flake is still filed as a finding under it, so the qa-verifier does not conflict.
-- passage: **Name it flake or regression, with the reason, before moving on.** The reason cites the discriminating output from step 1, never the timing or the feel of the failure.
+- passage: **Name it flake or regression, with the reason, before moving on.**
 
 ### C062
 - key: Record the suite's wall clock alongside the pass/fail counts at a baseline, and name the lane the baseline ran on; read the whole gate's clock against the daily gate's last run on the same machine, else the last `lane: whole` finishing Chapter, else the last with no verdict line.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:37
-- provenance: 27ac5d7 2026-08-27 (a review Major) and efcfa16 2026-08-27 (the lane name, an unscoped-baseline Critical); `docs/archive/claude-kit_base-head-baseline_spec_v1.md` section 2 added the whole gate's reading on 2026-10-06. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
+- provenance: 27ac5d7 2026-08-27 (a review Major) and efcfa16 2026-08-27 (the lane name, an unscoped-baseline Critical); `docs/archive/claude-kit_base-head-baseline_spec_v1.md` section 2 added the whole gate's reading on 2026-10-06. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored its first sentence on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the second sentence stays cut, and the passage quotes the text as it now reads.
 - verdict: rewrite
-- landed: 627ad10 section 32; 4520e999 section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, with its fix round at ec9371b8
+- landed: 627ad10 section 32; 4520e999 section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, with its fix round at ec9371b8; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: The two rules stay; the purpose clause moves here: a later run needs a figure to diff against rather than a recollection, and a lane to diff it on, because a targeted run's clock says nothing about a whole gate's. A targeted finishing gate's clock compares with no whole run, so the fallback names the last whole one.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The bold lead "Capture the clock with the baseline." states nothing a session can act on without this sentence under it.
 - proposed: Drop the purpose clause; the bullet reads as the two rules.
 - baseline-test: yes
-- passage: Record the suite's wall clock beside the baseline's pass/fail counts, and name the lane the baseline ran on. The whole gate's clock is read against the daily gate's last run on the same machine, else the last `lane: whole` finishing Chapter under `docs/archive/`, else the last one with no verdict line.
+- passage: Record the suite's wall clock beside the baseline's pass/fail counts, and name the lane the baseline ran on.
 
 ### C063
 - key: Route wall-clock growth past a few minutes as a finding, such as a fast lane for day-to-day edits, rather than absorbing it.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:37
 - provenance: 27ac5d7 2026-08-27, designed with C072 as one rule; the operator-tier record on this box (three same-tree runs at 1,913 s to 2,607 s with the quiet box slowest) is why C072 must bound it. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: 627ad10 section 32
 - reason: Reads as an absolute threshold; state that the growth is first established under the contention rule, then routed. Lands at line 82 as "Growth is established under the contention rule below before it is read. Established growth past a few minutes is a finding to route, a fast lane for day-to-day edits or the whole gate at the moments that earn it, never a fact of life to absorb."
 - proposed: C063 states its dependency: growth established under the contention rule, past a few minutes, is a finding to route.
@@ -233,10 +246,11 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Keep the deep evidence behind a figure, such as a scatter analysis or multi-run comparison, in memory or in the plan's Evidence section, and cite it from a journal line.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:40
-- provenance: 7ef71e3 2026-09-01, Decision 1 ("cited from the journal line, never restated in it"); the project memory holding the suite baseline was cut to a pointer and kept the scatter analysis it is the home for. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- provenance: 7ef71e3 2026-09-01, Decision 1 ("cited from the journal line, never restated in it"); the project memory holding the suite baseline was cut to a pointer and kept the scatter analysis it is the home for. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Part of the single owning site; removing it reopens restated evidence at every journal line.
-- passage: Deep evidence behind a figure, such as a scatter analysis, lives in memory or in that Evidence section, and a journal line cites it there.
+- passage: Deep evidence behind a figure lives in memory or in that Evidence section, and a journal line cites it there.
 
 ### C071
 - key: Record the box's process count and free memory, captured at the run, beside every wall-clock figure.
@@ -272,26 +286,29 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Treat the pre-suite poll as a sample and never a clearance, since it cannot see in-process agent fan-out or a neighbor starting after the sample.
 - class: rationale-example
 - source: plugins/grimoire/skills/test-gates/SKILL.md:42
-- provenance: 31faeb3 2026-08-28, review-and-record Section 10, from the coordinator's measured finding (three polls over two minutes returning three pictures of one stretch of work). Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- provenance: 31faeb3 2026-08-28, review-and-record Section 10, from the coordinator's measured finding (three polls over two minutes returning three pictures of one stretch of work). Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Pinned on this bullet as the rule's boundary rather than its reason; no machinery replaces the reading and the incident recurs on every shared box.
-- passage: The poll is a sample, never a clearance. It cannot see in-process agent fan-out, which spawns no engine, and it cannot see a neighbor that starts after the sample and before the suite. A clean poll is a basis for starting and never proof the box is empty. A machine-state sentence leaving the session names the poll and its age, or says "not polled this turn".
+- passage: The poll is a sample, never a clearance. It cannot see in-process agent fan-out, which spawns no engine, and it cannot see a neighbor that starts after the sample and before the suite. A clean poll is a basis for starting and never proof the box is empty.
 
 ### C077
 - key: Run a finishing-gate red's files alone to green after its fix, before the gate re-runs.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
-- provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 541 (2026-10-08), as that plan's `## Intent` records it.
-- verdict: keep
+- provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 541 (2026-10-08), as that plan's `## Intent` records it. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: After a whole-gate red was fixed, the next whole run surfaced a second red the first had hidden, and a third whole run was needed. A run of the red files alone takes seconds and shows every red those files still hold, so the re-run that follows is the one that ends green. The rule sits beside the re-run sentence C041 quotes, since both govern the moment between a red and the re-run.
-- passage: A fix to a finishing-gate red runs the red files alone to green before the gate re-runs. Each whole run otherwise surfaces one hidden red at a time.
+- passage: A fix to a finishing-gate red runs the red files alone to green before the gate re-runs.
 
 ### C078
 - key: Take the targeted lane the lane map's `always` list names, plus the tests of each script that loads a changed input, at a fix round or a section close, where the delta's only whole per-path lines read `is the lane gate's own input`.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
 - provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 749 (2026-10-23), where a one-line restore of the lane map went whole and the coordinator ruled the targeted lane by hand, as that plan's `## Intent` records it.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: The script reads the map, the script itself and the map's pin test as whole whatever the map says, printing `<path> is the lane gate's own input` (`plugins/grimoire/scripts/gate-lane.js`, the `SELF` check), so it cannot size such a delta. The doctrine's gate bullet gives a fix round and a section close the targeted lane whatever the delta touched, so the skill names which one. The `always` list holds the map's own pin, `test/gate-lanes.test.js`. It misses the tests of another script that loads an input, as `plugins/grimoire/scripts/gate-ledger.js` loads `readMap` from `gate-lane.js`, so the lane adds them. The script does not print that lane under the own-input reason, since that plan's Out of Scope leaves the printing to plan 885's design.
 - passage: A delta whose only whole per-path lines read `is the lane gate's own input` takes, at a fix round or a section close, the targeted lane the map's `always` list names, plus the tests of each script that loads a changed input. That list holds the map's own pin, the test that checks those inputs.
 
@@ -299,17 +316,19 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: List the contention lane's tests in the lane map's `contention` key, each a file under `test/contention/`.
 - class: mechanic
 - source: plugins/grimoire/skills/test-gates/SKILL.md:20
-- provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 398 (2026-09-11), where nothing told an empty lane from a lane nobody built; section 1 of that plan added the key and the script's refusal.
-- verdict: keep
+- provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 398 (2026-09-11), where nothing told an empty lane from a lane nobody built; section 1 of that plan added the key and the script's refusal. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: Whether a repository's lane is empty is a fact of that repository, and a skill shipped to every repository cannot hold it, so the lane map the script already reads holds it. A test under `test/contention/` sits outside the main gate's glob `test/*.test.js`, so it never runs beside the suite it must not share the box with. The script refuses an entry outside that folder as an unreadable map.
-- passage: The lane map's `contention` key lists its tests, each under `test/contention/`, outside the main gate's glob.
+- passage: The lane map's `contention` key lists its tests, each under `test/contention/`, outside the whole gate's glob.
 
 ### C080
 - key: Carry the lane script's `contention lane:` line, its serial command, `empty` or `none named`, into the finishing brief, or state there that the repository defines no lane where none prints.
 - class: mechanic
 - source: plugins/grimoire/skills/test-gates/SKILL.md:20
 - provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04, from kit issue 398 (2026-09-11); section 1 of that plan made `gate-lane.js report` print the line on every verdict.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: The finishing brief carries the lane's command or says the repository defines none, and the qa-verifier takes the command from the brief, never from the repository (finishing-work's step 1, "brief carries the contention lane's own command, or states that this repo defines none"). A printed line lets the brief copy the lane from the instrument rather than from memory. The three forms tell a lane with members from an empty one, and an empty one from a map that never named the lane.
 - passage: The lane script prints the lane's serial command, `empty` where the key names none, or `none named` where the map has no key. The finishing brief carries that line, or states that the repository defines no lane where none prints.
 
@@ -318,7 +337,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rationale-example
 - source: plugins/grimoire/skills/test-gates/SKILL.md:20
 - provenance: section 2 of `docs/plans/claude-kit_lane-contention-key_spec_v1.md` 2026-11-04; section 1 of that plan wrote `"contention": []` into `test/gate-lanes.json`. Reason rewritten by `docs/archive/claude-kit_suite-slots-per-machine_spec_v1.md` section 2 on 2026-11-21.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: The kit has no contention member, and `test/memory-database-install.test.js` stays in the main gate. The doctrine's one-heavy-process rule and the coordinator skill's rule on holders that share a test resource guard it, as `docs/architecture.md` states beside the `test/` folder. Naming the kit's reading lets a kit session tell the empty lane from a missing one without running the script.
 - passage: The kit's own map reads empty.
 
@@ -327,7 +347,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:33
 - provenance: docs/plans/claude-kit_heavy-process-claim-retirement_spec_v1.md section 1 2026-09-21, Decision 5; the operator retired the heavy-process claim everywhere on 2026-09-21 after three overlap rounds of four suites produced no red that passed solo. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: 658a62e7 section 1
 - reason: With the claim gone, a suite starts on a clean poll, and an overlap red is the one evidence that the retirement was wrong for some suite. The note goes to the kaizen inbox rather than project memory so the count taken on or after 2026-10-05 finds it wherever the suite lives; the second sentence says so because the kaizen bar otherwise routes a project-specific gotcha to memory.
 - passage: A red seen with another suite, build or embedding pass on the box that passes on a solo re-run is contention evidence. It goes to the kaizen inbox as a note stating which suite cannot share the box with what, whatever repository the suite belongs to.
@@ -336,31 +357,34 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Run the trunk's whole gate once a day with the slow suites admitted, skip a day whose diff holds no code file, route a red narrowed to one commit as a trunk red that day, and revert a commit with no fix draft by the next run.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:22
-- provenance: `docs/plans/claude-kit_daily-trunk-gate_spec_v1.md` section 3, from stage 4 of `docs/plans/claude-kit_review-verification_program_v1.md` and its decision 5, which fixes the cadence at once a day; the revert window of one run is the architect's default while the plan's Open Questions entry awaits the operator. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
-- landed: `docs/plans/claude-kit_daily-trunk-gate_spec_v1.md` section 3
+- provenance: `docs/plans/claude-kit_daily-trunk-gate_spec_v1.md` section 3, from stage 4 of `docs/plans/claude-kit_review-verification_program_v1.md` and its decision 5, which fixes the cadence at once a day; the revert window of one run is the architect's default while the plan's Open Questions entry awaits the operator. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text. Section 6 of that plan restored the cut text on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/plans/claude-kit_daily-trunk-gate_spec_v1.md` section 3; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: The finishing gate finds a trunk red only when the next plan finishes, on that plan's clock, and it admits the slow suites only where the changeset touches persona paths. A daily run on the trunk's tip finds the red the day it lands and names the commit that turned it red. The fix goes on the base-head bullet's trunk-red route, which already says why a trunk red is never left for later, so this bullet points there rather than restating it. The revert gives the fix one run first, since a revert is a pull request a person reviews.
-- passage: **The daily gate is the trunk's whole gate once a day, slow suites admitted, skipped where the day's diff holds no code file.** A red narrowed to one trunk commit takes the base-head bullet's trunk-red route that day. A commit with no fix draft by the next run is reverted by an architect plan, its work returning under a new plan.
+- reason: `docs/review-verification-program.md` states that test-gates gains the revert norm the daily run triggers, and these two sentences are the only text that states the route and the revert.
+- passage: **The daily gate is the trunk's whole gate once a day, slow suites admitted, skipped where the day's delta holds no code file.** A red narrowed to one trunk commit takes the base-head bullet's trunk-red route that day. A commit with no fix draft by the next run is reverted by an architect plan, its work returning under a new plan.
 
 ### A001
 - key: Rebuild before gating when a merge's diff touches the sources a local build artifact is stamped from, the kit repository's `plugins/grimoire/hooks/` among them.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:19
-- provenance: `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12, 2026-09-26: the doctrine's hook-merge sentence (the operating-instructions ledger's c1.C146), relocated on the operator's ruling of that day (batch row 16) and generalized so it holds in any repository with a stamped build artifact. The mechanism is the project memory merging-hook-edits-staleness-the-build-stamp. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12, 2026-09-26: the doctrine's hook-merge sentence (the operating-instructions ledger's c1.C146), relocated on the operator's ruling of that day (batch row 16) and generalized so it holds in any repository with a stamped build artifact. The mechanism is the project memory merging-hook-edits-staleness-the-build-stamp. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text. Section 6 of that plan restored the sentence naming the kit's hook sources on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the sentence on the stale stamp stays cut, and the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: Git merges lines while the stamp hashes bytes, so a stamp built before a merge no longer matches the merged sources, and the merge raises no conflict to say so; a gate run on the stale build reads the old artifact. The rule sits beside the merge rule (C044) and binds whichever lane that rule gives the merge, and the probe `lane-choice-after-a-merge-touching-hooks` reads it from the doctrine-plus-test-gates shape.
-- passage: A merge whose diff touches the sources a local build artifact is stamped from rebuilds before it gates. The merge leaves the stamp stale with no conflict to flag it. In the kit repository those sources are the files under `plugins/grimoire/hooks/`, rebuilt with `build.ps1` or `build.sh`.
+- reason: That probe is the one scenario pair the trial moved: without the sentence naming `plugins/grimoire/hooks/` as the kit's build sources, the reader did not know a hook is one and chose the targeted lane with no rebuild.
+- passage: A merge whose delta touches the sources a local build artifact is stamped from rebuilds before it gates. In the kit repository those sources are the files under `plugins/grimoire/hooks/`, rebuilt with `build.ps1` or `build.sh`.
 - ruled: move 2026-09-26
 
 ### B001
 - key: Read each red of the one finishing whole gate against the integration branch's head in a clean worktree, fix a trunk red before the handoff on its own branch and pull request, and run no plan-start whole gate.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:21
-- provenance: Section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, 2026-10-06, written by the ARCHITECT persona on the DEV-PLUGIN worker's question from the finishing pass of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md`, on the operator's ruling of 2026-10-06 that a plan pays one whole gate and fixes a trunk red before its handoff. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`.
-- verdict: keep
-- landed: 4520e999 section 2, with its fix round at ec9371b8 and section 3's at a7122a73
+- provenance: Section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, 2026-10-06, written by the ARCHITECT persona on the DEV-PLUGIN worker's question from the finishing pass of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md`, on the operator's ruling of 2026-10-06 that a plan pays one whole gate and fixes a trunk red before its handoff. Moved to this ledger from the testing-discipline ledger by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` on 2026-10-27, when its sentence moved unchanged from `testing-discipline` to `test-gates`. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 4520e999 section 2, with its fix round at ec9371b8 and section 3's at a7122a73; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: A baseline splits the reds a plan caused from the reds it inherited, and the exact answer is to run the red file on the trunk the branch merged, which is on disk at the moment it is needed. A plan-start whole gate costs a second full run and reads a trunk the branch has moved past, and a stored failure list is stale once a peer merges. The re-run costs nothing on a green gate. A trunk red left to the inbox stays red for every later plan, so the plan that finds it fixes it. The merge taking that fix in takes the targeted lane over the fix's files on the operator's ruling of 2026-10-06, the merge rule's one exception, since the fix's own pull request has just run them.
-- passage: **The whole gate's baseline is the base head.** No plan runs the whole gate at its start to record a baseline. The finishing gate runs once, after the plan's branch has taken in the integration branch. Where the gate reds any test file, add one worktree under the project's `.kit/` scratch path at the integration branch's commit that merge took in, built first where the project's tests read a build output. Where no merge took the integration branch in, as under Review-Only or Commit-and-Push on the trunk, the worktree sits at the effort's base ref, which finishing-work's base-ref paragraph derives. Run each red file there alone with the project's own test command, then remove the worktree. The re-run takes its own worktree because a whole gate reads the tree live, and the finishing pass is still editing the plan's tree. Each base-head result rides the Chapter's `Gate:` line beside the gate's own counts, as `base head <sha>: <file> <pass>/<fail>`. A file red on the branch alone is the plan's, fixed on the plan's branch. So is a file the base head does not hold, which rides the line as `absent` in place of its counts. A file red on both sides is the trunk's. The red protocol below still names it flake or regression, and then the session fixes it before the handoff, on a branch cut from the trunk with a pull request of its own. That fix takes the targeted lane over the failing file, and the plan's branch merges the trunk again once it lands. That merge takes the targeted lane over the files the fix changed, even where the plan changed one of them too, and any other file it brings across takes the merge rule the whole-gate bullet above states. A red whose fix is a design of its own becomes a spec instead. The handoff waits on that pull request or that spec. A trunk red never goes to the kaizen inbox or the backlog, since a red left for later stays red for every plan after this one.
+- passage: **The whole gate's baseline is the base head.** No plan runs the whole gate at its start to record a baseline. The finishing gate runs once, after the plan's branch has taken in the integration branch. Where the gate reds any test file, add one worktree under the repository's `.kit/` scratch path at the integration branch's commit that merge took in, built first where the repository's tests read a build output. Run each red file there alone with the repository's own test command, then remove the worktree. Each base-head result rides the Chapter's `Gate:` line beside the gate's own counts, as `base head <sha>: <file> <pass>/<fail>`. A file red on the branch alone is the plan's, fixed on the plan's branch. A file red on both sides is the trunk's. The red protocol below still names it flake or regression, and then the session fixes it before the handoff, on a branch cut from the trunk with a pull request of its own. A red whose fix is a design of its own becomes a spec instead. The handoff waits on that pull request or that spec. A trunk red never goes to the kaizen inbox or the backlog, since a red left for later stays red for every plan after this one.
 
 ### AE001
 - key: Record a defect that reached the trunk or a live run past a green gate in the repository's escaped-defect set, in the plan that fixes it: an entry where an offline check now sees it, and otherwise the reason none can.
@@ -376,7 +400,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: pointer
 - source: plugins/grimoire/skills/test-gates/SKILL.md:8
 - provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: The plan split authoring from gating, as its Approach bullet "Two skills replace one" records, so a reader here at an authoring moment needs the one path to the owner.
 - passage: Which tests a change earns and keeps lives in `skills/testing-discipline/SKILL.md` under the kit plugin root.
@@ -385,21 +410,19 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Map a repository's tests by run cost onto one ladder, as a per-repo fact held as `layers` in the committed lane map where there is one, with each rung's count and measured clock, or `cost: unmeasured`; the map sizes no lane.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:12
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the plan's finishing pass corrected the draft's "memory fact" and "what the lane map below reads when bounding a delta" to the as-built lane script, which holds the layers in the lane map and sizes no lane by them, the contradiction section 4 routed to that pass
-- verdict: keep
-- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1 and finishing pass
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the plan's finishing pass corrected the draft's "memory fact" and "what the lane map below reads when bounding a delta" to the as-built lane script, which holds the layers in the lane map and sizes no lane by them, the contradiction section 4 routed to that pass. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1 and finishing pass; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5
 - reason: The plan's Approach makes the layer map the lane map with a run-cost column. An allocation by layer on a Tests: line needs each layer's cost to be read rather than guessed, and a rung with no run reads unmeasured so no figure is invented for it.
-- passage: A repository's tests are mapped by what they cost to run, and the map is a per-repo fact beside the lane commands.
-- passage: It is held as `layers` in the repo's committed lane map where it has one, and as a project memory otherwise.
-- passage: The map is what the architect reads when allocating a section's tests by layer, and it sizes no lane.
-- passage: A rung with no measured clock reads `cost: unmeasured`.
+- passage: A repository's tests are mapped by what they cost to run, and the map is a per-repository fact beside the lane commands.
 
 ### AG023
 - key: Run the mutation audit as a lane under a prune plan or a reviewer's flag, never as a gate.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:23
 - provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: 25 min 10 s for the default run and 14 min 40 s with `disable-bail`, over 2,240 production lines on 2 cores
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: A run over one small library took a quarter hour or more, so the audit cannot sit on a gate a section pays at every close. The plan's Approach names it a lane that never gates.
 - passage: The audit lane is the mutation run below.
@@ -409,24 +432,25 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Carry the five slowest test files and the fixture time on the Chapter's Gate: line.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:38
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the full run of a sibling .NET repository on the operator's machine recorded under that plan's Evidence: 578 s summed test time against 687 s wall, with 64 classes building a database in a fixture the runner charges to no test
-- verdict: keep
-- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the full run of a sibling .NET repository on the operator's machine recorded under that plan's Evidence: 578 s summed test time against 687 s wall, with 64 classes building a database in a fixture the runner charges to no test. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text. Section 6 of that plan restored the sentence under the bold lead on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: The summed test time fell short of the wall clock by the fixture cost, which the runner's per-test log never shows, so the figure has to be measured by a timer the project owns. The slowest files are where that cost concentrates: the top 5 of 622 classes carried 40% of summed time.
+- reason: The bold lead states nothing a session can act on without the sentence under it, which names the files and the figures the gate line carries, and the testing-discipline skill points at this bullet for the gate line's clock.
 - passage: The gate line names the slowest files and the fixture time.
-- passage: A runner's per-test log charges fixture setup to no test, so a suite whose summed test time falls short of its wall clock is spending the difference in fixtures, and that cost is measured by a timer in the fixture base class or not at all.
-- passage: A test that reaches a full environment belongs on the daily gate's rung, not the finishing gate's.
+- passage: Beside the clock, the Chapter's `Gate:` line carries the five slowest test files by summed test time and the time spent in fixtures before any test ran, each with its figure.
 
 ### AG025
 - key: Carry tests added, tests retired and the test-line ratio on the Gate: line, reported and enforced by nothing.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:39
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records
-- verdict: keep
-- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text. Section 6 of that plan restored the sentence under the bold lead on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: The plan's Goal is a Chapter whose gate line lets the operator see whether the suite is getting better. Its Intent refused a blocking hook on the ratio, since an enforced figure is gamed, so the figures are read against the allocation rather than checked by a hook.
+- reason: The bold lead states nothing a session can act on without the sentence under it, which names the three figures the test ledger carries.
 - passage: The gate line carries the section's test ledger.
-- passage: The figures are reported for the reviewer to read against the section's `Tests:` allocation and are enforced by nothing, since a ratio a hook blocks on is gamed within a week.
+- passage: Tests added, tests retired, and test lines over production lines for the section's delta, counting only code files as the whole-gate bullet defines them.
 
 ### AG026
 - key: Read a mutation run's per-test kill sets rather than its score.
@@ -443,10 +467,12 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Run every audit with the tool's bail-at-first-failure off, and read no kill set from a run with it on.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:48
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: under the default 26 tests were credited with no kill and with `disable-bail` 15, and one hand-applied mutant at `InnovationHistory.cs:60` failed four of five tests the default run had credited with none
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: under the default 26 tests were credited with no kill and with `disable-bail` 15, and one hand-applied mutant at `InnovationHistory.cs:60` failed four of five tests the default run had credited with none. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: Bail stops a mutant at its first failing tests, so a later test is never credited and looks useless. Retiring tests on that data retires tests that work.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: The run credits every failing test, or its per-test data is wrong in a known direction.
 - passage: Stryker's `disable-bail` and its equivalents in other tools are on for every audit, and a kill set from a run without it is not read.
 
@@ -454,10 +480,12 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Scope a mutation run to one folder or one section's changed lines.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:50
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: 14 min 40 s for 2,240 production lines on 2 cores with fast tests
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: 14 min 40 s for 2,240 production lines on 2 cores with fast tests. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: The run's cost is the mutant count times the covering tests' clock, so a folder of fast tests takes a quarter hour and one whose tests build a database takes far longer. Scoping keeps a run inside a working session.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: The run is scoped, because its cost is the mutant count times the covering tests' clock.
 - passage: The audit runs over one folder under a prune plan, or over one section's changed lines with the tests that section added when a reviewer flags it, with the tool's incremental mode where it has one.
 
@@ -465,20 +493,24 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Read the audit's three lists as questions, never verdicts.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:52
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: eight kill-nothing tests covered zero mutants and two pinned a pure operator's refusal to mutate its input
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: eight kill-nothing tests covered zero mutants and two pinned a pure operator's refusal to mutate its input. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: Tests the pilot's lists would have retired pinned defects the mutator cannot produce, so a list entry starts a reading and never ends one.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: The audit produces three lists, and each list is a question, never a verdict.
 
 ### AG030
 - key: Ask of a test that kills no mutant whether the mutator can produce its defect, and open and read it where the mutator reaches.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:54
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: A record's shape and an enum's membership yield no mutant at all, so an empty kill set there says nothing about the test, while an empty kill set where the mutator reaches is the symptom AG013 in the testing-discipline ledger names.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: A test that kills no mutant asks whether the defect it names is one the mutator can produce.
 - passage: A test that kills nothing where the mutator reaches is opened and read.
 
@@ -486,21 +518,24 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - key: Ask of a test whose kill set another's contains whether it pins its own contract or localizes the red, and rule it under the duplicate class.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:55
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: 39 of 114 named tests have a kill set strictly inside another's
-- verdict: keep
-- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: 39 of 114 named tests have a kill set strictly inside another's. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
 - reason: A contained kill set is the duplicate symptom, and AG012 in the testing-discipline ledger keeps a fast test that localizes the red, so the list asks both questions and leaves the ruling to the class's owner.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: A test whose kill set another test's contains asks whether it pins a contract the other does not name, and whether its red localizes a defect the other's red only reports.
-- passage: Testing-discipline's duplicate class rules it.
 
 ### AG032
 - key: Strengthen a test whose named rule's boundary survives under its coverage rather than retire it.
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:56
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: `Speciate_AutoAdjustsThreshold_ToTargetSpeciesCount` asserted `BeGreaterThan(0.1)` while the rule's comparisons at `Speciator.cs:178` and `:182` survived under 17 and 18 covering tests
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence: `Speciate_AutoAdjustsThreshold_ToTargetSpeciesCount` asserted `BeGreaterThan(0.1)` while the rule's comparisons at `Speciator.cs:178` and `:182` survived under 17 and 18 covering tests. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: The test was named for the rule and pinned it too loosely to see a broken boundary, so the defect is in the assertion, and retiring the test would remove the one place the rule is named.
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: The testing-discipline skill sends a session to the mutation audit, and only this file holds its steps.
 - passage: A survivor on a line a section changed asks whether the section's tests check the behavior they are named for.
 - passage: A test named for a rule whose boundary comparison survives under its coverage has an assertion too loose to see the rule, and the repair is to strengthen it, not retire it.
 
@@ -509,7 +544,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: pointer
 - source: plugins/grimoire/skills/test-gates/SKILL.md:58
 - provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records; the mutation pilot on a sibling .NET repository (Neat library, Stryker.NET 5.0.0) recorded under that plan's Evidence
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: The identical-kill-set rule is an authoring rule and lives with Shared Setup (AG019 in the testing-discipline ledger), so the audit points there rather than restating it.
 - passage: A family of tests on one fixture with identical kill sets is read under testing-discipline's shared-setup rule.
@@ -519,7 +555,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: rule
 - source: plugins/grimoire/skills/test-gates/SKILL.md:60
 - provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - reason: A session copies the shape of the files it joins, so a suite still full of the old pattern teaches it to every new test, whatever the skill says.
 - passage: A prune plan runs the audit before the doctrine lands, or the suite keeps teaching the old pattern.
@@ -530,7 +567,8 @@ Created on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gat
 - class: pointer
 - source: plugins/grimoire/skills/test-gates/SKILL.md:50
 - provenance: `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1 2026-10-30, from the incident that plan's `## Intent` records: on 2026-10-29 a both-ways probe with no bound grew a test host to 21.1 GB on a 16 GB guest and took the machine down.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read trial; not ranked above the line by both readers
 - landed: `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1
 - reason: A mutant is a deliberate defect, and a deliberate defect can be a program that never halts. A mutation tool's run carries its own per-mutant timeout, as that plan's Approach states, so it needs nothing more, and the `test-hang-gate` guard passes the tool's own command. A hand-rolled mutation has no such timer, so the sentence routes it to the owner of the hang-limit rule (AK001 in the testing-discipline ledger) rather than restating it.
 - passage: A tool run is bounded by the tool's own per-mutant timeout, and a hand-rolled mutation run takes testing-discipline's hang-limit rule.

@@ -47,7 +47,7 @@ The set is closed, and capacity is never on it. The plan doc keeps the state acr
 
 **Before any BLOCKED at all, the expert ask goes out, and it goes ahead of the consult.** Send the blocker to the repo's live expert seat, and on declaring notify this machine's live coordinator seat, on the route, bounds and record rule the peer-sessions skill's Worker seat bullet states. With no live expert seat, go straight to the consult. The ask and the notice carry the same public-board cap as the declaration's first line. `docs/security-model.md` carries the readership analysis, and the coordinator skill owns the precondition it names.
 
-**Before any BLOCKED that turns on a decision, the consult runs too, after the ask and before the declaration.** The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead, what reaches me, and the one substitution step 4's review-round backstop grants.
+**Before any BLOCKED that turns on a decision, the consult runs too, after the ask and before the declaration.** The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead and what reaches me.
 
 When you stop, the message's very first characters are `BLOCKED: <exactly what you need from me>`, with no summary, bold or heading above it, and any shipped-work recap after the BLOCKED paragraph. The body is a decision brief in the doctrine's client-briefing register, decidable from the brief alone on my phone with no session context. The persona controller reads that leading prefix as a stop for my answer, so a `BLOCKED:` line mid-message, or one wrapped in bold or a heading, is no stop. Never write a progress update as a stop.
 

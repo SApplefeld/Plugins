@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the operating contract for autonomously executing an approved spec or plan held in docs/plans/. It owns the moments of a plan run: the completion contract that forbids ending a turn for progress, gates, context or dispatched agents; the closed blocker set and the expert ask, consult, and `BLOCKED:` declaration that a true blocker takes; the `WAITING:` stop shape for pending background dispatches and for a park; how a plan run is approved and what holds it to completion, and taking on a plan arriving mid-run; and the table of contents and one line per section-loop step that send a session to the reference file each step reads. The run's start-up reads and the steps themselves sit in the five reference files, each under its own heading below. Load class: `plan-run` - its own description says to use it when told to proceed, implement, build or continue an agreed plan, or when resuming a session with an In Progress plan doc, and it requires re-invocation through the Skill tool after any compaction during a run.
 
-Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358 (`skills.executing-work.c2.md`); lines 359-445 (`skills.executing-work.c3.md`); lines 446-529 (`skills.executing-work.c4.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Re-extracted at `aff63fa` over the hunks the finishing merge changed (`T` entries below). Amended by `docs/archive/claude-kit_review-tier-decay_spec_v1.md` on 2026-09-10 (`U` entries below). Amended by `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 on 2026-09-14 (`V` entries below). Amended by `docs/plans/claude-kit_goal-fit_spec_v1.md` sections 1, 2 and 3 on 2026-09-19 (c3.C125 below, amended in place, and the further entries below carrying its provenance). Amended on 2026-09-20 by the claim-class amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (W006 and W007 below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (T170 to T192 below, the entries amended in place carrying its provenance, and the retired entries naming it). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 8 on 2026-09-20 (T193 and T194 below). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 3 on 2026-09-22 (`P` entries below, with c3.C058 retired to P001), and by that plan's section 4 on 2026-09-22 (P001 below, amended in place for the voice reference field the Document Review Brief gained). Amended by `docs/plans/claude-kit_capacity-gate_spec_v1.md` on 2026-09-24, section 2's rule written up by section 4 (Z001 below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (Y001 and Y002 below, the entries amended in place, and the retired entries superseded by Y001). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (Y003 and Y004 below, with c4.C051, c4.C064 and V001 amended in place). Redrafted on 2026-09-26 by section 3 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e73b9ed3` with its fix round at `e50de2a1`, so every live entry's `passage:` line quotes the text at `e50de2a1`, the `flag:` lines record that pass's flags, and A001 below is the Chapter field that section added. Redrafted on 2026-10-01 by section 3 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its two drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-01 by section 3 of `docs/plans/claude-kit_jev-code-checks_spec_v1.md`, which placed the Jev promise check at steps 1, 2 and 4 (`B` entries below). Amended on 2026-10-05 by section 3 of `docs/plans/claude-kit_effort-defaults_spec_v1.md` (`G001` below), which amended c3.C063 to c3.C065, U010 and U012 in place; its section 1 retired the entries whose reason reads "Cut by the effort-defaults plan". Amended on 2026-10-05 by `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, whose section 2 split this skill into this file and five reference files: the live entries whose passage moved sit under those files' headings below, every live entry's `source:` line here is read at `1009405c` save seven whose cited line lay past the file's end before the split (W003, W004, W005, W021, Y003, Y004 and A001), which stay here as written while their passages sit in `references/findings.md` (W003, W004, W005) and `references/closing.md` (W021, Y003, Y004, A001), the retired entries stay as written, and the `I` entries below record the contents section and the section loop's skeleton, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c1.C022, W009, Y001 and I008 deleted with their passages, so the `superseded-by:` lines naming W009 (c1.C021) and Y001 (c1.C074 and c1.C079 to c1.C083) record a successor this amendment deleted; c1.C012, c1.C032, c1.C033, c1.C052, c1.C070, c1.C072, c1.C073, c1.C078, c1.C129, V001, V002, Y002, Y003, I003, I006 and I016 rewritten to their passages as they now read; and the keys or reasons of c1.C048, c1.C056, c1.C075, c1.C076, c1.C077, c1.C084, c1.C085, c1.C086, c1.C087, c1.C130, c1.C134, c4.C069 and W006 reworded where they stated the leash as present. Amended again by that section's fix round on 2026-10-06 (`J` entries below: J001 and J002, the goal template's persona-controller and completion-contract sentences; Y004 re-pointed to closing.md and rewritten to the split banked-moments sentence). At the plan's finishing pass, c1.C072 and J001 were re-synced to the goal template's reworded approval and persona controller sentences, and c1.C073's reason was re-pointed at the template's closing sentence, which retired its `stale` flag. Amended by `docs/archive/claude-kit_stacked-pr-base_spec_v1.md` section 3 on 2026-10-06 (`K` entries below: K001 to K004 under the closing.md heading and K005 under the starting.md heading, with the reasons of c4.C030 and c4.C031 amended in place). Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: W021 re-pointed to closing.md and rewritten to the Gate line's sentence form. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2: the brief's whole-worktree prohibition and workspace-constraints field became the working-class directive, and the findings.md Minor-list sentence gained the ownership sentence. Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C036, c1.C052 and c1.C060 retired with their cut passages kept as history, and W016 and W019 rewritten in place to the pointers that replaced their passages). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which pointed the blocker set's uncovered-decision member at the doctrine's intake bullet (AB001 under this heading) and widened the inbound-plan trace to the architect seat's authorship (c1.C076 rewritten to its passage as it now reads). Its fix round 1 on the same day pointed the intake gap check's routing sentences at that bullet (c1.C101 and c1.C102 rewritten to their passages as they now read).
+Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358 (`skills.executing-work.c2.md`); lines 359-445 (`skills.executing-work.c3.md`); lines 446-529 (`skills.executing-work.c4.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Re-extracted at `aff63fa` over the hunks the finishing merge changed (`T` entries below). Amended by `docs/archive/claude-kit_review-tier-decay_spec_v1.md` on 2026-09-10 (`U` entries below). Amended by `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 on 2026-09-14 (`V` entries below). Amended by `docs/plans/claude-kit_goal-fit_spec_v1.md` sections 1, 2 and 3 on 2026-09-19 (c3.C125 below, amended in place, and the further entries below carrying its provenance). Amended on 2026-09-20 by the claim-class amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (W006 and W007 below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (T170 to T192 below, the entries amended in place carrying its provenance, and the retired entries naming it). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 8 on 2026-09-20 (T193 and T194 below). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 3 on 2026-09-22 (`P` entries below, with c3.C058 retired to P001), and by that plan's section 4 on 2026-09-22 (P001 below, amended in place for the voice reference field the Document Review Brief gained). Amended by `docs/plans/claude-kit_capacity-gate_spec_v1.md` on 2026-09-24, section 2's rule written up by section 4 (Z001 below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (Y001 and Y002 below, the entries amended in place, and the retired entries superseded by Y001). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (Y003 and Y004 below, with c4.C051, c4.C064 and V001 amended in place). Redrafted on 2026-09-26 by section 3 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e73b9ed3` with its fix round at `e50de2a1`, so every live entry's `passage:` line quotes the text at `e50de2a1`, the `flag:` lines record that pass's flags, and A001 below is the Chapter field that section added. Redrafted on 2026-10-01 by section 3 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its two drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-01 by section 3 of `docs/plans/claude-kit_jev-code-checks_spec_v1.md`, which placed the Jev promise check at steps 1, 2 and 4 (`B` entries below). Amended on 2026-10-05 by section 3 of `docs/plans/claude-kit_effort-defaults_spec_v1.md` (`G001` below), which amended c3.C063 to c3.C065, U010 and U012 in place; its section 1 retired the entries whose reason reads "Cut by the effort-defaults plan". Amended on 2026-10-05 by `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, whose section 2 split this skill into this file and five reference files: the live entries whose passage moved sit under those files' headings below, every live entry's `source:` line here is read at `1009405c` save seven whose cited line lay past the file's end before the split (W003, W004, W005, W021, Y003, Y004 and A001), which stay here as written while their passages sit in `references/findings.md` (W003, W004, W005) and `references/closing.md` (W021, Y003, Y004, A001), the retired entries stay as written, and the `I` entries below record the contents section and the section loop's skeleton, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c1.C022, W009, Y001 and I008 deleted with their passages, so the `superseded-by:` lines naming W009 (c1.C021) and Y001 (c1.C074 and c1.C079 to c1.C083) record a successor this amendment deleted; c1.C012, c1.C032, c1.C033, c1.C052, c1.C070, c1.C072, c1.C073, c1.C078, c1.C129, V001, V002, Y002, Y003, I003, I006 and I016 rewritten to their passages as they now read; and the keys or reasons of c1.C048, c1.C056, c1.C075, c1.C076, c1.C077, c1.C084, c1.C085, c1.C086, c1.C087, c1.C130, c1.C134, c4.C069 and W006 reworded where they stated the leash as present. Amended again by that section's fix round on 2026-10-06 (`J` entries below: J001 and J002, the goal template's persona-controller and completion-contract sentences; Y004 re-pointed to closing.md and rewritten to the split banked-moments sentence). At the plan's finishing pass, c1.C072 and J001 were re-synced to the goal template's reworded approval and persona controller sentences, and c1.C073's reason was re-pointed at the template's closing sentence, which retired its `stale` flag. Amended by `docs/archive/claude-kit_stacked-pr-base_spec_v1.md` section 3 on 2026-10-06 (`K` entries below: K001 to K004 under the closing.md heading and K005 under the starting.md heading, with the reasons of c4.C030 and c4.C031 amended in place). Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: W021 re-pointed to closing.md and rewritten to the Gate line's sentence form. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2: the brief's whole-worktree prohibition and workspace-constraints field became the working-class directive, and the findings.md Minor-list sentence gained the ownership sentence. Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C036, c1.C052 and c1.C060 retired with their cut passages kept as history, and W016 and W019 rewritten in place to the pointers that replaced their passages). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which pointed the blocker set's uncovered-decision member at the doctrine's intake bullet (AB001 under this heading) and widened the inbound-plan trace to the architect seat's authorship (c1.C076 rewritten to its passage as it now reads). Its fix round 1 on the same day pointed the intake gap check's routing sentences at that bullet (c1.C101 and c1.C102 rewritten to their passages as they now read). Amended by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 on 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round: c1.C047 rewritten to its passage as it now reads, and R006 retired with the substitution clause the section deleted from the same sentence. The sentence stays on its line, so no line of the source moved.
 
 ### c1.C001
 - key: Load and follow this skill when told to proceed, implement, build or continue an agreed plan, or when resuming a session with an In Progress plan doc.
@@ -457,10 +457,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Read the consult skill for the consult's mechanics.
 - class: pointer
 - source: plugins/grimoire/skills/executing-work/SKILL.md:51
-- provenance: 1d9c467 2026-08-15, consult sections 3 to 5.
-- verdict: keep
-- reason: Survives verbatim at HEAD line 53 and no re-extracted claim restates it. A six-word owner citation at the moment is the pointer the map requires; line 485's fuller pointer is the c4 unit's.
-- passage: The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead, what reaches me, and the one substitution step 4's review-round backstop grants.
+- provenance: 1d9c467 2026-08-15, consult sections 3 to 5. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, which deleted the sentence's substitution clause (R006).
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
+- reason: No re-extracted claim restates it. A six-word owner citation at the moment is the pointer the map requires; line 485's fuller pointer is the c4 unit's.
+- passage: The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead and what reaches me.
 
 ### c1.C048
 - key: Open a stop message with the literal first characters `BLOCKED: <exactly what you need from me>`.
@@ -3007,9 +3008,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Let a design stop's own ruling stand in for this consult only on the conditions step 4's review-round backstop states.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:51
-- provenance: 9463de7 2026-09-09, review-loop provenance plan section 4: the five-round backstop, with the consult substitution a design stop's ruling grants; the commit records that the consult skill's trigger (b) now disagrees with this substitution and appends Section 8 to that plan for it.
-- verdict: keep
-- reason: New at HEAD, restating nothing in this range; the one substitution the paragraph admits, and step 4 owns its conditions. A session changing it reads the consult skill's trigger (b) first, since the two disagree by the installing commit's own account and that plan's Section 8 is where the reconciliation lands.
+- provenance: 9463de7 2026-09-09, review-loop provenance plan section 4: the five-round backstop, with the consult substitution a design stop's ruling grants; the commit records that the consult skill's trigger (b) now disagrees with this substitution and appends Section 8 to that plan for it. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
+- reason: The review-round backstop names no substitution for the pre-BLOCKED consult. A design stop's judge rules whether a mechanism serves the Goal, which cannot answer why a loop has not ended, so its ruling stands in for nothing at the backstop (T144 under this ledger's findings.md heading), and the consult skill's trigger (b) says a design stop's ruling stands in for no consult (S004 under that ledger).
 - passage: The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead, what reaches me, and the one substitution step 4's review-round backstop grants.
 
 ### R008
@@ -6279,7 +6281,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 
 This document is the reference file of the executing-work skill that carries steps 0, 1 and 2 of the section loop and the rules for delegating to subagents. It owns closing the previous boundary, confirming a section's approach, the Dispatch Brief template and the routing of a section to `implementer-opus` or the main thread, the capacity reading, the implementer status and escalation ladder, awaiting a dispatched agent and stopping one before replacing it, the evidence check of step 2 and its promises check, and the orchestrator's delegation rules, the disjoint-files rule and scout banding among them. Load class: `plan-run` - the main file's contents table and its skeleton lines for steps 0 to 2 tell a session to read it before a section opens and before any implementer is dispatched.
 
-Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, after its section 2 moved this text unchanged out of `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at `1009405c` rather than at the commit its id layer names. The `I` entries below record this file's title and opening line, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: step 0 left the file, so c1.C119, c1.C120, c1.C121, c1.C122, c1.C125 and c4.C053 are deleted with their passages; I020, c2.C048 and Z001 rewritten to their passages as they now read; and W013's reason reworded. Amended by `docs/plans/claude-kit_haiku-implementer-promotion_spec_v1.md` section 2 on 2026-10-10 (c2.C095, c2.C096 and R007 below, amended in place for the widened haiku band and the refusal stop). Amended by `docs/plans/claude-kit_fable-savings-beyond-reviewers_spec_v1.md` section 4 on 2026-10-13, which recorded section 1: R009 and R027 rewritten to their passages as they now read and R015 retired. Amended by `docs/plans/claude-kit_verification-instrument_spec_v1.md` section 1 on 2026-10-17: c3.C001 and c3.C002 rewritten to their passages as they now read, and F001 to F005 added under the plan's letter F for the inline start-of-work statement, the brief's `Verify:` field and step 2's instrument run. Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: R007, c2.C095, B002, R009, T166 and Z001 rewritten to their passages as they now read, defining the stall raise, naming the four statuses, pointing the self-surfacing gate at its definition, naming the files that hold step 3's roster, step 4 and the dispatch table, and making the promise check field required. Amended by `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 2 on 2026-10-27 (`AG` entries below). Amended by `docs/plans/claude-kit_opus-default-tier_spec_v1.md` section 1 on 2026-10-29, which made opus the default tier: c2.C096, R007 and R009 rewritten to their passages as they now read, and c2.C095's reason amended. Amended by `docs/plans/claude-kit_writer-tier-doctrine_spec_v1.md` section 1 on 2026-10-30: c2.C020's key narrowed to three tiers, c2.C095 and c2.C096 retired with the haiku field, and AI001 added under the plan's letter AI for the stale-line reading. Amended by `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1 on 2026-10-30: c2.C065 rewritten to its passage as it now reads, and AK001 added under the plan's letter AK for the probe wrapper clause. Amended by `docs/plans/claude-kit_author-named-exception_spec_v1.md` section 1 (AO001 to AO003 below). Amended by `docs/plans/claude-kit_docs-held-by-orchestrator_spec_v1.md` section 1: c2.C015, c2.C017 and c4.C092 rewritten to their passages as they now read, and AP001 added under the plan's letter AP for the brief's held-files field, and every other `source:` line keeps the line it was read at. Amended by `docs/plans/claude-kit_docs-guard-every-route_spec_v1.md` section 2: c2.C015, c2.C022 and AP001 rewritten to their passages as they now read, and DG001 added under the plan's letter DG for the Files in scope field's shape and the `dispatch-docs` guard beneath it; no line of the source moved. Amended by `docs/plans/claude-kit_briefs-carry-their-checks_spec_v1.md` section 1 on 2026-11-04: c2.C099 retired with the two sentences on a legacy spend-authorization line, cut to pay for the added text, and AW001 to AW006 added under the plan's letter AW for the Dispatch Brief's six added checks. Its finishing pass on 2026-11-09 rewrote AW003's reason and passage to the condition the tool shows, and dropped c2.C099's `passage:` line, whose sentences the section cut, moving no line. Section 1's edits moved later lines of the source, and every other `source:` line keeps the line it was read at. Amended by `docs/plans/claude-kit_readonly-agents-scratch_spec_v1.md` section 1 on 2026-11-14: BT001 for the Explore scout taken out of the tree-state bracket. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 5 on 2026-11-14: BV001 for the granted test's pointer at the adoption trigger, appended inside its bullet, so no `source:` line moved. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 8 on 2026-11-15: BV002 for the kept escape's read-back, appended to the build-and-test bullet, so every `source:` line at this document's line 134 or later moved down four lines. Amended by `docs/archive/claude-kit_suite-slots-per-machine_spec_v1.md` section 1 on 2026-11-21: CG001 below, under the plan's letter CG, for the box-budget clause's two sentences on a whole gate's wait and the slot the brief names, and c2.C049 rewritten in place, its key naming the discretion the clause still leaves. The clause grew by five lines, so every line of this document after line 145 moved down five lines, and every `source:` line keeps the line it was read at. Amended by `docs/archive/claude-kit_fable-underused-on-billed-sandboxes_spec_v1.md` section 2 on the operator's ruling of 2026-11-22, which moved the tier-escalation ladder to three failed review rounds in a row: R009, R011, R012, R013, R019, R022, R027 and Z001 rewritten to their passages as they now read, R026 re-quoted, and R007's reason reworded; its finishing pass rewrote R027 on the architect seat's rulings of 2026-11-22. The edits join existing lines, so no line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22 that Fable "reads the failures and writes the direction, and Opus writes the fix": the ladder rewritten whole, so R010, R011, R013, R014, R020, R022, R025 and Z001 are rewritten to their passages as they now read, R026 re-quoted, R007's reason reworded, R009, R012, R016 and R027 retired with `superseded-by:` lines, R017, R018, R019 and c2.C097 retired with their sentences cut, and CJ001 to CJ005 added under the plan's letter CJ for the consult at three failed rounds in a row, the repeat's question, the Opus fix from the ruling, the stop after it and the cap on returns. The Dispatch Brief template lost three lines and the ladder gained two, so every line from the template's end to the ladder moved up three lines and every line after the ladder moved up one. The `source:` lines of the live entries named here are read at the plan's tree, R007, R026 and Z001 re-pointed by its fix round 1, and each retired entry keeps the line it was read at. That fix round also rewrote the `proposed:` lines of R009 and R027 to the deletion the section made. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 on 2026-11-22, on the operator's rulings of that date that Opus writes every section and every fix and that the Sonnet and Haiku writers go: c2.C009, c2.C015, c2.C018, c2.C019, c2.C020, c2.C102, c2.C103 and AI001 rewritten in place to their passages as they now read, AO001, AO002 and AO003 retired with their sentences cut, and CJ006 and CJ007 added under the plan's letter CJ for a Fable-led session's dispatch of a section outside `docs/` and its hand-off of one it cannot brief. Each edit stays inside its line, so no line of the source moved. Its fix round 1 on the same day moved the stale-line reading from the dispatched-section bullet to step 1's lead paragraph, so it amends every section's line whatever its locus: AI001 rewritten in place to its passages as they now read, its `source:` line re-pointed to line 5, and CJ007's reason re-stated for the held `docs/` files the Fable-led thread also writes. The moved sentences stay inside their lines, so no line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 6 on 2026-11-22, on the operator's message of that date that the Sonnet and Haiku implementers go: the reasons of c2.C028, R007, W020, AG001, AG002 and AP001 reworded for the one implementer charter left. No line of the source moved.
+Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, after its section 2 moved this text unchanged out of `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at `1009405c` rather than at the commit its id layer names. The `I` entries below record this file's title and opening line, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: step 0 left the file, so c1.C119, c1.C120, c1.C121, c1.C122, c1.C125 and c4.C053 are deleted with their passages; I020, c2.C048 and Z001 rewritten to their passages as they now read; and W013's reason reworded. Amended by `docs/plans/claude-kit_haiku-implementer-promotion_spec_v1.md` section 2 on 2026-10-10 (c2.C095, c2.C096 and R007 below, amended in place for the widened haiku band and the refusal stop). Amended by `docs/plans/claude-kit_fable-savings-beyond-reviewers_spec_v1.md` section 4 on 2026-10-13, which recorded section 1: R009 and R027 rewritten to their passages as they now read and R015 retired. Amended by `docs/plans/claude-kit_verification-instrument_spec_v1.md` section 1 on 2026-10-17: c3.C001 and c3.C002 rewritten to their passages as they now read, and F001 to F005 added under the plan's letter F for the inline start-of-work statement, the brief's `Verify:` field and step 2's instrument run. Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: R007, c2.C095, B002, R009, T166 and Z001 rewritten to their passages as they now read, defining the stall raise, naming the four statuses, pointing the self-surfacing gate at its definition, naming the files that hold step 3's roster, step 4 and the dispatch table, and making the promise check field required. Amended by `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 2 on 2026-10-27 (`AG` entries below). Amended by `docs/plans/claude-kit_opus-default-tier_spec_v1.md` section 1 on 2026-10-29, which made opus the default tier: c2.C096, R007 and R009 rewritten to their passages as they now read, and c2.C095's reason amended. Amended by `docs/plans/claude-kit_writer-tier-doctrine_spec_v1.md` section 1 on 2026-10-30: c2.C020's key narrowed to three tiers, c2.C095 and c2.C096 retired with the haiku field, and AI001 added under the plan's letter AI for the stale-line reading. Amended by `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1 on 2026-10-30: c2.C065 rewritten to its passage as it now reads, and AK001 added under the plan's letter AK for the probe wrapper clause. Amended by `docs/plans/claude-kit_author-named-exception_spec_v1.md` section 1 (AO001 to AO003 below). Amended by `docs/plans/claude-kit_docs-held-by-orchestrator_spec_v1.md` section 1: c2.C015, c2.C017 and c4.C092 rewritten to their passages as they now read, and AP001 added under the plan's letter AP for the brief's held-files field, and every other `source:` line keeps the line it was read at. Amended by `docs/plans/claude-kit_docs-guard-every-route_spec_v1.md` section 2: c2.C015, c2.C022 and AP001 rewritten to their passages as they now read, and DG001 added under the plan's letter DG for the Files in scope field's shape and the `dispatch-docs` guard beneath it; no line of the source moved. Amended by `docs/plans/claude-kit_briefs-carry-their-checks_spec_v1.md` section 1 on 2026-11-04: c2.C099 retired with the two sentences on a legacy spend-authorization line, cut to pay for the added text, and AW001 to AW006 added under the plan's letter AW for the Dispatch Brief's six added checks. Its finishing pass on 2026-11-09 rewrote AW003's reason and passage to the condition the tool shows, and dropped c2.C099's `passage:` line, whose sentences the section cut, moving no line. Section 1's edits moved later lines of the source, and every other `source:` line keeps the line it was read at. Amended by `docs/plans/claude-kit_readonly-agents-scratch_spec_v1.md` section 1 on 2026-11-14: BT001 for the Explore scout taken out of the tree-state bracket. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 5 on 2026-11-14: BV001 for the granted test's pointer at the adoption trigger, appended inside its bullet, so no `source:` line moved. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 8 on 2026-11-15: BV002 for the kept escape's read-back, appended to the build-and-test bullet, so every `source:` line at this document's line 134 or later moved down four lines. Amended by `docs/archive/claude-kit_suite-slots-per-machine_spec_v1.md` section 1 on 2026-11-21: CG001 below, under the plan's letter CG, for the box-budget clause's two sentences on a whole gate's wait and the slot the brief names, and c2.C049 rewritten in place, its key naming the discretion the clause still leaves. The clause grew by five lines, so every line of this document after line 145 moved down five lines, and every `source:` line keeps the line it was read at. Amended by `docs/archive/claude-kit_fable-underused-on-billed-sandboxes_spec_v1.md` section 2 on the operator's ruling of 2026-11-22, which moved the tier-escalation ladder to three failed review rounds in a row: R009, R011, R012, R013, R019, R022, R027 and Z001 rewritten to their passages as they now read, R026 re-quoted, and R007's reason reworded; its finishing pass rewrote R027 on the architect seat's rulings of 2026-11-22. The edits join existing lines, so no line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22 that Fable "reads the failures and writes the direction, and Opus writes the fix": the ladder rewritten whole, so R010, R011, R013, R014, R020, R022, R025 and Z001 are rewritten to their passages as they now read, R026 re-quoted, R007's reason reworded, R009, R012, R016 and R027 retired with `superseded-by:` lines, R017, R018, R019 and c2.C097 retired with their sentences cut, and CJ001 to CJ005 added under the plan's letter CJ for the consult at three failed rounds in a row, the repeat's question, the Opus fix from the ruling, the stop after it and the cap on returns. The Dispatch Brief template lost three lines and the ladder gained two, so every line from the template's end to the ladder moved up three lines and every line after the ladder moved up one. The `source:` lines of the live entries named here are read at the plan's tree, R007, R026 and Z001 re-pointed by its fix round 1, and each retired entry keeps the line it was read at. That fix round also rewrote the `proposed:` lines of R009 and R027 to the deletion the section made. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 on 2026-11-22, on the operator's rulings of that date that Opus writes every section and every fix and that the Sonnet and Haiku writers go: c2.C009, c2.C015, c2.C018, c2.C019, c2.C020, c2.C102, c2.C103 and AI001 rewritten in place to their passages as they now read, AO001, AO002 and AO003 retired with their sentences cut, and CJ006 and CJ007 added under the plan's letter CJ for a Fable-led session's dispatch of a section outside `docs/` and its hand-off of one it cannot brief. Each edit stays inside its line, so no line of the source moved. Its fix round 1 on the same day moved the stale-line reading from the dispatched-section bullet to step 1's lead paragraph, so it amends every section's line whatever its locus: AI001 rewritten in place to its passages as they now read, its `source:` line re-pointed to line 5, and CJ007's reason re-stated for the held `docs/` files the Fable-led thread also writes. The moved sentences stay inside their lines, so no line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 6 on 2026-11-22, on the operator's message of that date that the Sonnet and Haiku implementers go: the reasons of c2.C028, R007, W020, AG001, AG002 and AP001 reworded for the one implementer charter left. No line of the source moved. Amended by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 on 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round and that the ladder's stop still goes to him: CJ004 rewritten to its key, provenance, reason and passage as they now read, the stop stated whole with the restart line it appends to the backstop's round file, and R019's reason reworded to name that stop's path. The sentences join the bullet's line, so no line of the source moved.
 
 ### I019
 - key: Title the reference file carrying steps 0, 1 and 2 of the section loop and the rules for delegating to subagents `Implementing a Section`.
@@ -7831,7 +7833,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - provenance: abe0481 2026-07-02, a finishing-review Major replaced the downgrade with the raise; docs/archive/claude-kit_fable-underused-on-billed-sandboxes_spec_v1.md section 2 2026-11-22, on the operator's ruling of 2026-11-22, moved the count to the third failed review in a row (R009); retired by docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, on the operator's ruling of 2026-11-22.
 - verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1
-- reason: Carries c2.C126. No section carries a fable tier, so none is exhausted at it; a section that fails after the consult's direction stops for the operator in the backstop's form (CJ004).
+- reason: Carries c2.C126. No section carries a fable tier, so none is exhausted at it; a section that fails after the consult's direction stops for the operator on the BLOCKED path (CJ004).
 - proposed: Delete "A fable-tier section exhausted after its third failed review in a row goes to me as a stall raise or to a Fable-led session, never to a lower-model main thread."
 
 ### R020
@@ -8300,14 +8302,14 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: The adopted ruling goes to the plan doc's `Standing Brief Amendments` block under step 4's adoption trigger, then into the brief of a fix round that `implementer-opus` writes.
 
 ### CJ004
-- key: Stop the section in the review-round backstop's form, with the consult's ruling attached and whatever the round's number, on a review round that fails after the consult's fix; read the ladder's consult as the one that stop runs, and restart the count of failed rounds in a row at the operator's answer.
+- key: Stop the section on the BLOCKED path, as a decision ask with the ladder consult's ruling attached and whatever the round's number, on a review round that fails after the consult's fix; name the stop as the completion contract's blocker for a decision the spec does not cover; read the ladder's consult as the pre-BLOCKED consult, let the operator's continue buy what a ruling to continue buys at the review-round backstop, hold the round's other fixes and write the interim board entry as that backstop does for its own stop, and at his answer restart the count of failed rounds in a row and append a restart line to the backstop's round file.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/implementing.md:173
-- provenance: docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, the architect's design named to the operator in the report of that plan's draft, under the operator's ruling of 2026-11-22.
-- verdict: keep
-- landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1
-- reason: A failure after the direction means the consultant and the writer together could not close the section, so the operator decides. The backstop's form ends no dispatch and discards no work. The sentence points at the backstop rather than restating its numbers, because `test/review-loop-provenance.test.js` holds those numbers to one carrier each. A second consult on the same rounds would put the same question to the same seat. The section can stop at its fourth round, before the backstop's own count, which that plan's Assumptions record.
-- passage: A review round that fails after that fix stops the section, whatever the round's number, as the review-round backstop in `references/findings.md` stops a section: a decision ask on the BLOCKED path that ends no dispatch and discards no work, with the consult's ruling attached. This ladder's consult is the consult that stop runs before its declaration, so no second consult is convened. My continue is the backstop's and buys the rounds it names, and the count of failed rounds in a row restarts at my answer.
+- provenance: docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, the architect's design named to the operator in the report of that plan's draft, under the operator's ruling of 2026-11-22. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round and that this stop still goes to him. Its finishing pass 2026-12-08 pointed the stop at the backstop's hold and interim board entry, which the stop had borrowed whole before that section stated it.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
+- reason: A failure after the direction means the consultant and the writer together could not close the section, so the operator decides. The stop states its own form because the review-round backstop convenes a consult rather than stopping. It names its member of the completion contract's closed blocker set by pointer at `SKILL.md`, as `references/findings.md` does for each stop it keeps, because a stop outside that set is wrong. A decision ask ends no dispatch and discards no work. A second consult on the same rounds would put the same question to the same seat. The backstop's hold and its interim board entry reach this stop by pointer, because the stop holds the section on an ask as the backstop's fork does: without them the round's other fixes would have no rule while the ask is out and the stop would leave no record in the plan doc. The sentence names what a continue buys by pointer at the backstop rather than restating its number, because `test/review-loop-provenance.test.js` holds that number to one carrier. The restart line keeps the backstop's count level with the operator's answer, so the backstop never convenes a consult on rounds he has just ruled on. The section can stop at its fourth round, before the backstop's own count, which the Assumptions of `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` record.
+- passage: A review round that fails after that fix stops the section, whatever the round's number. The stop is a decision ask on the BLOCKED path that ends no dispatch and discards no work, with the consult's ruling attached. It is the completion contract's blocker for a decision the spec does not cover, in `SKILL.md`. This ladder's consult is the completion contract's pre-BLOCKED consult, so no second consult is convened. My continue buys what a ruling to continue buys under the review-round backstop in `references/findings.md`. That backstop's hold on the round's other fixes and its interim board entry reach this stop too. The count of failed rounds in a row restarts at my answer, and the section appends `restart: <date>` to the backstop's round file, so the backstop's count restarts with it.
 
 ### CJ005
 - key: After two NEEDS_CONTEXT or BLOCKED returns, in any mix and on any question, take no further implementer dispatch until a consult has ruled, send a further such return to the operator with the ruling attached, and leave uncounted a BLOCKED that goes straight to the operator under the consult's trigger (b).
@@ -9568,7 +9570,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 
 This document is the reference file of the executing-work skill that carries step 4 of the section loop. It owns addressing a review's findings: the Minor list and close pass, the advisory disposition, the claim-class region, provenance and the held-finding judge, the add-decision line, the patch trial's reading of a patch and the design stop, the review-round backstop, the loop's end condition, the recurrence and adoption triggers, the fix-delta bar, the close gate and the out-of-scope route. Load class: `plan-run` - the main file's contents table and its skeleton line for step 4 tell a session to read it when a review returns and before any fix.
 
-Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, after its section 2 moved this text unchanged out of `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at `1009405c` rather than at the commit its id layer names. The `I` entries below record this file's title and opening line, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: T135, T137, T138 and T139 rewritten to their passages as they now read, and the reasons of T059, T074, T093, T130, T135 and T137 reworded. Amended by `docs/plans/claude-kit_reviewers-on-opus_spec_v1.md` section 2 on 2026-10-13, which recorded section 1's move of the scope adjudicator to Opus: T047, T091 and T093 rewritten to their passages as they now read, and Q001 added for the ungated-judge route. Amended by `docs/plans/claude-kit_fable-savings-beyond-reviewers_spec_v1.md` section 4 on 2026-10-13, which recorded section 1: c3.C137 rewritten to its passage as it now reads, c3.C138 and S082 retired, and A001 through A003 added under the plan's letter A for the fix writer rule. Amended by `docs/plans/claude-kit_review-convergence_spec_v1.md` section 1 on 2026-10-16: S080 rewritten to its passage as it now reads, and E006 to E008 added under the plan's letter E for the repost, `APPROACH:` and class-finding readings. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_finding-verifier-vote_spec_v1.md` section 3 on 2026-10-20: T186, S069 and S070 rewritten to their passages as they now read, and AC001 to AC005 added under the plan's letter AC for the finding verifier's paragraph. Amended by `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 2 on 2026-10-27 (`AG` entries below). Amended by `docs/plans/claude-kit_fold-admits-owed-surfaces_spec_v1.md` section 1 on 2026-11-04 (`AR` entries below, and S080 and E007 rewritten in place). Amended by `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` section 2 on 2026-11-10 (`BA` entries below, T048, T088 and c3.C125 rewritten in place, and T049, T050 and T163 retired). Amended by `docs/plans/claude-kit_finishing-resumes-from-disk_spec_v1.md` section 1 on 2026-11-11: BJ001 added under the plan's letter BJ for the round ledger the backstop reads its count from, appended inside the paragraph at line 45 so no line of the source moved. Its fix round 1 on the same day rewrote BJ001 to its passage as it now reads and added BJ002 for the restart line, appended inside the paragraph at line 47, so no `source:` line moved. Its finishing pass, fix round 1 on the same day, keyed the restart to the stop's answer, the operator's or a seat's direction: T126, T127 and BJ002 rewritten to their passages as they now read, each edit inside its paragraph, so no `source:` line moved. Amended by `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 3 on 2026-11-13, which puts the worth test in front of the out-of-scope route: c3.C155 and c3.C156 rewritten to their passages as they now read, and BP001 added under the plan's letter BP for the fourth destination. The new bullet moved every line below it down one. The two rewritten entries and BP001 carry the line at the write, and the `source:` lines of the other entries citing them are not re-pointed. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 5 on 2026-11-14: c3.C125 rewritten to its passage as it now reads, and BV001 and BV002 added under the plan's letter BR for the fold's and the draw's pointers at the adoption trigger, each appended inside its paragraph, so no `source:` line moved. Amended by `docs/plans/claude-kit_regrowth-cut-2026-11_spec_v1.md` section 5 on 2026-11-16, a regrowth cut from base `bc6f0e57a`: T007 and c3.C125 re-read to their shrunk passages as they now read. No line of the source moved. Amended by `docs/archive/claude-kit_fable-underused-on-billed-sandboxes_spec_v1.md` section 2 on the operator's ruling of 2026-11-22, which moved the tier-escalation ladder to three failed review rounds in a row: S080 and E007 rewritten to their passage as it now reads, the rule-text section's consult at its third failed round in a row. No line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22 that Opus writes every section and every fix: A001 and A002 retired into CJ001, A003 and T112 retired with their sentences cut, T149 and T150 retired into CJ003, T111, S080 and E007 rewritten to their passages as they now read, T151 re-quoted, and CJ001 to CJ003 added under the plan's letter CJ for the Opus fix writer, the Fable-led session's fix rounds and the one consult the ladder and the backstop share. Its fix round 1 rewrote T111 and T142 to their passages as they now read and gave CJ003 a second passage, naming the ladder's consult as the pre-BLOCKED consult's second substitution. No line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 2 on 2026-11-24, on kit issue 1490, which makes a ruling the plan's author gives on a question the run put to it an adopted change: c3.C125's passage split at the new sentences, which it no longer spans, and CN001 added under the plan's letter CN for the author's ruling, its quoted words, what it cannot release and the self-written plan. The sentences join the paragraph's existing line, so no line of the source moved. Amended by that section's first review round on 2026-11-24, on the plan author's ruling in record DEV-GRIMOIRE-26f0f525-3492-4e3a-8bf4-9535f5b06f0d-44: CN001's key, provenance, reason and passage name each section-body bullet the ruling retires or rewrites. The clause joins the same line. Amended by that section's close pass on 2026-11-24: CN001's key, reason and passage define the plan's author from the provenance line of the plan's `## Intent` record. The sentence joins the same line. Amended by `docs/archive/claude-kit_review-patch-trial_spec_v1.md` section 2 on 2026-11-28: CP002 added under the plan's letter CP for the trial's rule that a patch is read only once its finding is in a fix round, with its outcome file and the removal of the folders that file names. Its paragraph moved every later line of the source down by 2, and no `source:` line is re-pointed.
+Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, after its section 2 moved this text unchanged out of `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at `1009405c` rather than at the commit its id layer names. The `I` entries below record this file's title and opening line, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: T135, T137, T138 and T139 rewritten to their passages as they now read, and the reasons of T059, T074, T093, T130, T135 and T137 reworded. Amended by `docs/plans/claude-kit_reviewers-on-opus_spec_v1.md` section 2 on 2026-10-13, which recorded section 1's move of the scope adjudicator to Opus: T047, T091 and T093 rewritten to their passages as they now read, and Q001 added for the ungated-judge route. Amended by `docs/plans/claude-kit_fable-savings-beyond-reviewers_spec_v1.md` section 4 on 2026-10-13, which recorded section 1: c3.C137 rewritten to its passage as it now reads, c3.C138 and S082 retired, and A001 through A003 added under the plan's letter A for the fix writer rule. Amended by `docs/plans/claude-kit_review-convergence_spec_v1.md` section 1 on 2026-10-16: S080 rewritten to its passage as it now reads, and E006 to E008 added under the plan's letter E for the repost, `APPROACH:` and class-finding readings. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_finding-verifier-vote_spec_v1.md` section 3 on 2026-10-20: T186, S069 and S070 rewritten to their passages as they now read, and AC001 to AC005 added under the plan's letter AC for the finding verifier's paragraph. Amended by `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 2 on 2026-10-27 (`AG` entries below). Amended by `docs/plans/claude-kit_fold-admits-owed-surfaces_spec_v1.md` section 1 on 2026-11-04 (`AR` entries below, and S080 and E007 rewritten in place). Amended by `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` section 2 on 2026-11-10 (`BA` entries below, T048, T088 and c3.C125 rewritten in place, and T049, T050 and T163 retired). Amended by `docs/plans/claude-kit_finishing-resumes-from-disk_spec_v1.md` section 1 on 2026-11-11: BJ001 added under the plan's letter BJ for the round ledger the backstop reads its count from, appended inside the paragraph at line 45 so no line of the source moved. Its fix round 1 on the same day rewrote BJ001 to its passage as it now reads and added BJ002 for the restart line, appended inside the paragraph at line 47, so no `source:` line moved. Its finishing pass, fix round 1 on the same day, keyed the restart to the stop's answer, the operator's or a seat's direction: T126, T127 and BJ002 rewritten to their passages as they now read, each edit inside its paragraph, so no `source:` line moved. Amended by `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 3 on 2026-11-13, which puts the worth test in front of the out-of-scope route: c3.C155 and c3.C156 rewritten to their passages as they now read, and BP001 added under the plan's letter BP for the fourth destination. The new bullet moved every line below it down one. The two rewritten entries and BP001 carry the line at the write, and the `source:` lines of the other entries citing them are not re-pointed. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 5 on 2026-11-14: c3.C125 rewritten to its passage as it now reads, and BV001 and BV002 added under the plan's letter BR for the fold's and the draw's pointers at the adoption trigger, each appended inside its paragraph, so no `source:` line moved. Amended by `docs/plans/claude-kit_regrowth-cut-2026-11_spec_v1.md` section 5 on 2026-11-16, a regrowth cut from base `bc6f0e57a`: T007 and c3.C125 re-read to their shrunk passages as they now read. No line of the source moved. Amended by `docs/archive/claude-kit_fable-underused-on-billed-sandboxes_spec_v1.md` section 2 on the operator's ruling of 2026-11-22, which moved the tier-escalation ladder to three failed review rounds in a row: S080 and E007 rewritten to their passage as it now reads, the rule-text section's consult at its third failed round in a row. No line of the source moved. Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22 that Opus writes every section and every fix: A001 and A002 retired into CJ001, A003 and T112 retired with their sentences cut, T149 and T150 retired into CJ003, T111, S080 and E007 rewritten to their passages as they now read, T151 re-quoted, and CJ001 to CJ003 added under the plan's letter CJ for the Opus fix writer, the Fable-led session's fix rounds and the one consult the ladder and the backstop share. Its fix round 1 rewrote T111 and T142 to their passages as they now read and gave CJ003 a second passage, naming the ladder's consult as the pre-BLOCKED consult's second substitution. No line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 2 on 2026-11-24, on kit issue 1490, which makes a ruling the plan's author gives on a question the run put to it an adopted change: c3.C125's passage split at the new sentences, which it no longer spans, and CN001 added under the plan's letter CN for the author's ruling, its quoted words, what it cannot release and the self-written plan. The sentences join the paragraph's existing line, so no line of the source moved. Amended by that section's first review round on 2026-11-24, on the plan author's ruling in record DEV-GRIMOIRE-26f0f525-3492-4e3a-8bf4-9535f5b06f0d-44: CN001's key, provenance, reason and passage name each section-body bullet the ruling retires or rewrites. The clause joins the same line. Amended by that section's close pass on 2026-11-24: CN001's key, reason and passage define the plan's author from the provenance line of the plan's `## Intent` record. The sentence joins the same line. Amended by `docs/archive/claude-kit_review-patch-trial_spec_v1.md` section 2 on 2026-11-28: CP002 added under the plan's letter CP for the trial's rule that a patch is read only once its finding is in a fix round, with its outcome file and the removal of the folders that file names. Its paragraph moved every later line of the source down by 2, and no `source:` line is re-pointed. Amended by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 on 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round: T073, T074, T076, T096, T105, T106, T117, T124, T126, T127, T129, T132, T134, T135, T137, T138, T139, T140, T141, T144, T145, T155, T156, T157, T160, T179, T188, BJ002 and CJ003 rewritten to their passages as they now read, and T101, T142, T143, T146, T147, T148, T151, T152, T153, T154 and BA002 retired with the sentences the section deleted, and the reason of T061 reworded, since the backstop no longer holds a finding for an expert ask. The backstop's paragraphs went from eight to seven, so every later line of the source moved up by 2, and no `source:` line is re-pointed. Its fix round 1 and close pass on the same day rewrote T126, T127, T130, T137, T138, T139, T155 and CJ003 to their passages as they now read, keyed T137 and T157 to the count's firing, named the backstop's consult as the pre-BLOCKED consult in T155, and moved change history out of the reasons of T117, T142, T151 and T153. Each edit sits inside its paragraph, so no line of the source moved.
 
 ### I023
 - key: Title the reference file carrying step 4 of the section loop `Addressing Review Findings`.
@@ -10491,7 +10493,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - source: plugins/grimoire/skills/executing-work/references/findings.md:27
 - provenance: f26619c 2026-09-08, stating the answer window the expert paragraph lacks; line touched by 0103483 2026-09-09 and by 6983398 2026-09-10 without changing this clause. Folds S055's window; the close-no-section bar is T062, which shares this supersession.
 - verdict: keep
-- reason: The completion contract's expert paragraph omits the window, and the design stop and the backstop inherit it whole.
+- reason: The completion contract's expert paragraph omits the window, and the design stop inherits it whole.
 - passage: An expert ask still unanswered when the section is otherwise ready for its close gate falls to the adjudicator, dispatched before that gate runs, so no section closes with a finding held.
 
 ### T062
@@ -10590,28 +10592,31 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Take an ask bucket to the operator on the BLOCKED path with the judge's recommendation folded into the brief's own recommendation.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:29
-- provenance: f26619c 2026-09-08; line touched by 0103483 2026-09-09 and by 6983398 2026-09-10 without changing this clause.
-- verdict: keep
+- provenance: f26619c 2026-09-08; line touched by 0103483 2026-09-09 and by 6983398 2026-09-10 without changing this clause. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: An operator-decision gate whose bound lists the four shapes that reach it.
-- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`, the backstop's line leading where both fire.
+- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`.
 
 ### T074
 - key: Use the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`, never a composed one.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:29
-- provenance: f26619c 2026-09-08; the precedence under the backstop's line is 9463de7 2026-09-09; line touched by 0103483 2026-09-09 and by 6983398 2026-09-10 without changing this clause.
-- verdict: keep
-- reason: The persona controller reads one leading line, and the precedence under the backstop's line is 9463de7's; its why (T075) lives here: the first line is carried onto a coordinator board while the body is addressed to the operator alone, so a line composed from a finding about the diff would carry reviewer-authored text about untrusted content onto both surfaces.
-- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`, the backstop's line leading where both fire.
+- provenance: f26619c 2026-09-08; the precedence under the backstop's line is 9463de7 2026-09-09; line touched by 0103483 2026-09-09 and by 6983398 2026-09-10 without changing this clause. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The persona controller reads one leading line; its why (T075) lives here: the first line is carried onto a coordinator board while the body is addressed to the operator alone, so a line composed from a finding about the diff would carry reviewer-authored text about untrusted content onto both surfaces.
+- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`.
 
 ### T076
 - key: Carry the finding, the judge's recommendation and the evidence in the declaration's body, under the public-board cap that path already carries.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:29
-- provenance: f26619c 2026-09-08, as T075's key (shares its supersession of S066, whose own proposal keeps this clause as a sentence); line touched by 6983398 2026-09-10 without changing this clause.
-- verdict: keep
+- provenance: f26619c 2026-09-08, as T075's key (shares its supersession of S066, whose own proposal keeps this clause as a sentence); line touched by 6983398 2026-09-10 without changing this clause. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The body rule survives while the rationale retires; the cap it names is the completion contract's, so the clause is a pointer with the body's contents stated.
-- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`, the backstop's line leading where both fire.
+- passage: It goes to me on the BLOCKED path, the finding, the evidence and the judge's recommendation in the body, under the fixed first line `BLOCKED: section <n> holds a new-requirement Major; the judge recommends an ask`.
 
 ### T077
 - key: Hold the section at this step on an ask: do not close it and do not run steps 5 through 8 until the answer arrives.
@@ -10732,10 +10737,11 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Run no fix round on the held mechanism while the ask is out.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:35
-- provenance: 9f1ed1b 2026-09-09, the design stop's install; carried unchanged by 6983398 2026-09-10. Shares R131's supersession with T094.
-- verdict: keep
+- provenance: 9f1ed1b 2026-09-09, the design stop's install; carried unchanged by 6983398 2026-09-10. Shares R131's supersession with T094. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: A stop is worth nothing if the repair it interrupts proceeds while the ask is out; the rule is the hold's other half.
-- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`, the backstop's line leading where both fire.
+- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`.
 - flag: weak-reason
 
 ### T097
@@ -10760,9 +10766,10 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Send the ask to a live seat anyway under the expert paragraph's never-gates rule, and record its answer beside the ruling in force.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9f1ed1b 2026-09-09, the design stop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: Without it a zero window reads as skipping the expert ask the completion contract orders before any BLOCKED; the seat's window is real only where other findings keep the section working.
+- provenance: 9f1ed1b 2026-09-09, the design stop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The zero-window paragraph went with the stop it served: the backstop now convenes a consult rather than declaring, so no hold waits on its declaration and the design stop's own paragraph orders the adjudicator's dispatch.
 - passage: The live seat's ask still goes out under the never-gates rule, and the adjudicator is dispatched at once, before the declaration, unless one is already in flight on that mechanism.
 
 ### T102
@@ -10799,19 +10806,21 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Hold the section at this step on an ask and take it to the operator on the BLOCKED path.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:35
-- provenance: 9f1ed1b 2026-09-09, the design stop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
+- provenance: 9f1ed1b 2026-09-09, the design stop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The ask is the one bucket that disposes of nothing, and the design is the operator's to settle there; the hold is what the Stop hook cannot supply.
-- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`, the backstop's line leading where both fire.
+- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`.
 
 ### T106
 - key: Use the fixed first line `BLOCKED: section <n> hit a design stop; the judge recommends an ask`.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:35
-- provenance: 9f1ed1b 2026-09-09, the design stop's install; the backstop-leads carve-out is 9463de7 2026-09-09; carried unchanged by 6983398 2026-09-10. Shares R135's supersession with T105.
-- verdict: keep
-- reason: The first line travels to the outcome note and a coordinator board, so it is fixed rather than composed; the carve-out exists because the Stop hook releases on exactly one leading line.
-- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`, the backstop's line leading where both fire.
+- provenance: 9f1ed1b 2026-09-09, the design stop's install; the backstop-leads carve-out is 9463de7 2026-09-09; carried unchanged by 6983398 2026-09-10. Shares R135's supersession with T105. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The first line travels to the outcome note and a coordinator board, so it is fixed rather than composed, and the Stop hook releases on exactly one leading line.
+- passage: An ask holds the section and goes to me under `BLOCKED: section <n> hit a design stop; the judge recommends an ask`.
 
 ### T108
 - key: On a refuse, write the fix within the form the clause the judge named asks for; that fix, not the record, disposes of the finding, and on an exclusion ground there is no fix to write and the Major is justified-not-fixed.
@@ -10880,13 +10889,14 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: After it, a refuse moots a reversal, a declare runs the reversal's consult before the fix round, and an ask takes the completion contract's pre-BLOCKED consult.
 
 ### T117
-- key: Stop on the BLOCKED path at the adjudication of the fifth review round that still leaves the terminal condition unmet, rather than opening the fix round it owed.
+- key: Convene the consult skill's `consultant` at the adjudication of the fifth review round that still leaves the terminal condition unmet, before opening the fix round it owed.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:39
-- provenance: 9463de7 2026-09-09, section 4 of the review-loop-provenance plan, the bound the operator ruled, landed as a paragraph cut from 2832 to 2388 words in its ninth round; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The bound is the operator's own ruling on where a runaway loop reaches them; its single carrier is pinned at test/review-loop-provenance.test.js Subject 3, which holds the text rather than the behavior.
-- passage: **The fifth review round is the operator's backstop.** A section whose adjudication after five review rounds still leaves the terminal condition below unmet stops on the BLOCKED path instead of opening its owed fix round.
+- provenance: 9463de7 2026-09-09, section 4 of the review-loop-provenance plan, the bound the operator ruled, landed as a paragraph cut from 2832 to 2388 words in its ninth round; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, given after his answer at this stop had been yes each time he could recall.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The count is the one stop that fires on a loop no content stop catches, and a session inside such a loop cannot see it; the consultant is the fresh-context judge that can say why the loop has not ended. Its single carrier is pinned at test/review-loop-provenance.test.js Subject 3, which holds the text rather than the behavior.
+- passage: **The fifth review round is the backstop, and a consult answers it.** A section whose adjudication after five review rounds still leaves the terminal condition below unmet convenes the consult skill's `consultant` before it opens its owed fix round.
 
 ### T118
 - key: Take the fix and close instead of stopping where the round's only owed work is a fix that would owe no further round under the fix-delta bar.
@@ -10896,7 +10906,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - verdict: rewrite
 - landed: 289ad1a2c finishing
 - reason: Naming both the prose-only clause (W003) and the below-bar judgment is what keeps a section one below-bar fix from closing from stopping at the bound.
-- passage: Where the only owed work is a fix owing no further round under the fix-delta bar's prose-only clause or its below-bar judgment, the section takes the fix and closes, unless the written fix owes a round after all, which it then takes, counted against this bound.
+- passage: Where the only owed work is a fix owing no further round under the fix-delta bar's prose-only clause or its below-bar judgment, the section takes the fix and closes, unless the written fix owes a round after all, taken and counted against this bound.
 
 ### T120
 - key: Where the written fix turns out to owe a round after all, let the exemption lapse at that reading, take and count the round, and meet this bound at the higher count.
@@ -10906,190 +10916,213 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - verdict: rewrite
 - landed: 289ad1a2c finishing
 - reason: The exemption rests on a prediction about a fix that does not exist yet; the lapse is what stops a wrong one from carrying the section past the bound with nothing left to stop it.
-- passage: unless the written fix owes a round after all, which it then takes, counted against this bound.
+- passage: unless the written fix owes a round after all, taken and counted against this bound.
 
 ### T124
 - key: Revise the opening bound at the lead word `fifth` in this paragraph's first sentence, and the post-continue bound at the one backticked word in the `What a restart buys` sentence.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:41
-- provenance: 9463de7 2026-09-09, the backstop's install; the single-carrier pin is 950723b 2026-09-09 (test/review-loop-provenance.test.js Subject 3); carried unchanged by 6983398 2026-09-10.
+- provenance: 9463de7 2026-09-09, the backstop's install; the single-carrier pin is 950723b 2026-09-09 (test/review-loop-provenance.test.js Subject 3); carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
 - verdict: rewrite
 - landed: 3a09c25 section 4
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The pin requires "five review rounds" exactly once across the skill tree beside its lead ordinal and the backticked carrier exactly once, so a reviser who misses either home fails the suite; the four sentences on the homes compress to one naming the two carriers and the pin, losing no instruction.
 - proposed: Compress the two-numbers passage to one sentence naming the two carriers (the lead ordinal beside "five review rounds", the backticked word before "further rounds") and the pin that holds them single.
 - baseline-test: yes
-- passage: `test/review-loop-provenance.test.js` holds the ladder's two numbers, this stop's lead ordinal and the backticked word below, to one carrier each.
+- passage: `test/review-loop-provenance.test.js` holds the ladder's two numbers, the backstop's lead ordinal and the backticked word below, to one carrier each.
 
 ### T126
-- key: Treat the stop as a decision ask and never a kill: end no dispatch, discard no work, close nothing, and leave the stopping round's fixes unrun until the stop is answered.
+- key: Treat a fork the backstop sends up as a decision ask and never a kill: end no dispatch, discard no work, close nothing, and leave the round's other fixes unrun while that ask or the tier-escalation ladder's stop is out, and with no ask out until the consult's ruling.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The stop reaches the operator with the section standing as the last fix round left it; no hook distinguishes a decision ask from a kill, so the freeze is stated here.
-- passage: The stop is a decision ask, never a kill: it ends no dispatch, discards no work and closes nothing, and the stopping round's fixes wait for its answer, save the two classes below.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The fork reaches the operator with the section standing as the last fix round left it; no hook distinguishes a decision ask from a kill, so the hold is stated here. With no ask out, the consult convenes before the owed fix round opens and its ruling goes into that round's brief, so the fixes wait for the ruling and for nothing else. The ladder's stop is the same kind of ask, and at the fifth round it governs with no consult convened, so the hold names it rather than leaving the fixes waiting on a ruling that never comes. The hold covers the round's other fixes only: the Criticals the next sentence names never wait, ask or no ask.
+- passage: It is a decision ask, never a kill: it ends no dispatch, discards no work and closes nothing.
+- passage: While that ask or the ladder's stop is out, the round's other fixes wait for my answer, else for the ruling.
 
 ### T127
-- key: Restart the count at the stop's answer, the operator's or a seat's direction under the standing delegation, and where an ask bucket rode with the declaration, at the answer that settles both rather than at a reply leaving the finding held.
+- key: Adopt a ruling to continue as the ladder's ruling is adopted, and restart the count at it, and at the operator's answer to a fork the ruling sent up.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison from "the paragraph above" to "the design-stop paragraph above".
-- verdict: keep
-- reason: A reply that leaves the held finding held has not released the section, so the count must not restart on it; the rewording only names which paragraph's restart the comparison means.
-- passage: The count restarts at that answer, mine or a seat's direction under the delegation above. Where an ask bucket's declaration rode with this one, it restarts at the answer settling both.
+- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison from "the paragraph above" to "the design-stop paragraph above". Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The ruling changes what the fix round is built from, so it takes the adoption trigger's entry like the ladder's; a ruling or an answer that continues the loop is the event the count measures from, and an ask bucket owed on the same adjudication holds the section by its own rule.
+- passage: A ruling to continue is adopted as the ladder's ruling is: into the plan doc's `Standing Brief Amendments` block under the adoption trigger below, then into the fix round's brief.
+- passage: My answer restarts the count as a ruling does, and a continue buys the same further rounds.
 
 ### T129
-- key: A continue past the opening bound buys the section `three` further rounds, and each adjudication from the third of those onward that leaves the terminal condition unmet declares again.
+- key: A continue past the opening bound buys the section `three` further rounds, each adjudication from the third of those onward that leaves the terminal condition unmet convenes the consult again, and a ruling that the loop cannot end as the plan reads is a fork sent to the operator whatever trigger (b) reads, never a continue.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: 9463de7 2026-09-09, the ladder the operator ruled; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The post-continue bound narrows rather than repeats, so a section that keeps failing to close reaches the operator each round; its carrier is the second number the pin holds single.
-- passage: A continue buys the section `three` further rounds, and from the third of those each adjudication leaving the terminal condition unmet declares again.
+- provenance: 9463de7 2026-09-09, the ladder the operator ruled; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The post-continue bound narrows rather than repeats, so a section that keeps failing to close takes a fresh ruling each time; its carrier is the second number the pin holds single. A loop with no standard to converge on cannot be continued into ending, so that ruling goes where a fork goes. It goes up even where trigger (b) would leave it to the consultant, who has already ruled the loop cannot end.
+- passage: A continue buys the section `three` further rounds, and from the third of those each adjudication leaving the terminal condition unmet convenes the consult again. Each later continue buys the same.
+- passage: A ruling that the loop cannot end as the plan reads, a mechanism the plan set no standard for being one case, is a fork the next paragraph sends me whatever trigger (b) reads, never a continue.
 
 ### T130
 - key: Carry the ladder's stage and the round count as restarted in the interim board entry at every firing.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The stage lives nowhere durable otherwise, and a section resuming after a stop cannot infer it from a journal nothing tells it to query.
-- passage: It carries each owed round left unrun with its reason, and at every firing the ladder's stage and the restarted count.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1's close pass 2026-12-08, which keyed the entry's timing to the count's firing in the sentence before (T137), so this sentence no longer repeats it.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The stage lives nowhere durable otherwise, and a section resuming after a stop cannot infer it from a journal nothing tells it to query. The entry is written at every firing (T137), so the sentence names what it carries and not when.
+- passage: It carries each owed round left unrun with its reason, the ladder's stage and the restarted count.
 
 ### T132
 - key: Do not fire the stop where that round's adjudication met the terminal condition, and put no ceiling on the rounds beneath it.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: A section closing on the bound closes like any other, and the terminal condition alone ends the rounds beneath it; the bound is a backstop and not a cap on repair.
-- passage: A section whose adjudication after five review rounds still leaves the terminal condition below unmet stops on the BLOCKED path instead of opening its owed fix round.
+- passage: A section whose adjudication after five review rounds still leaves the terminal condition below unmet convenes the consult skill's `consultant` before it opens its owed fix round.
 
 ### T134
-- key: Fix such a finding before the declaration goes out, or raise it unfixed with the reason where its fix cannot be written without the answer this stop waits on.
+- key: Fix such a finding before the fork's ask goes out, or raise it unfixed with the reason where its fix cannot be written without the answer that ask waits on.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:45
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R151's supersession with T133.
-- verdict: keep
-- reason: The route's two branches are a fix before the close and a raise to the operator, and this stop closes no section, so the fix lands before the declaration or rides in it with the reason.
-- passage: Each is fixed before the declaration goes out, or raised unfixed where its fix needs my answer.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R151's supersession with T133. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The route's two branches are a fix before the close and a raise to the operator, and the ask closes no section, so the fix lands before the ask or rides in it with the reason.
+- passage: Each is fixed before the ask goes out, or raised unfixed where its fix needs my answer.
 
 ### T135
 - key: Name a round that fix's delta owes under the fix-delta bar as owed-and-unrun, and take it first when the run resumes.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:45
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: This stop opens no round, so a round the bar owes is the one debt the frozen section carries into its resumption; nothing else names it.
-- passage: A round that fix's delta owes, and a fix a design stop's refuse sent back, are named owed-and-unrun and taken first when the run resumes.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The fork's ask opens no round, so a round the bar owes is the one debt the held section carries into its resumption; nothing else names it.
+- passage: A round such a fix's delta owes is named owed-and-unrun and taken first when the run resumes.
 
 ### T137
-- key: Write an owed round left unrun to the plan doc with its reason before the declaration goes out, never onto the body alone.
+- key: Write an owed round left unrun to the plan doc with its reason each time the count or the tier-escalation ladder's stop fires, before any consult or ask, never into a brief or an ask alone.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:47
-- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison to name the provenance paragraph.
-- verdict: keep
-- reason: The declaration's first line carries none of the record and the section resumes from the plan doc, so a record living only in the declaration dies with it.
-- passage: Before declaring, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
+- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison to name the provenance paragraph. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The section resumes from the plan doc, so a record living only in a consult brief or an ask dies with it. The entry is keyed to the count's firing rather than to the consult, so a firing the ladder's own stop governs, where no consult is convened, still leaves its record. The ladder's stop is named as a trigger too, because it can fire before the count does and its ask holds the section as the backstop's fork does.
+- passage: When the count or the ladder's stop fires, before any consult or ask, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
 
 ### T138
 - key: Record this stop in an interim board entry rather than the Chapter's `Review Findings:` field.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:47
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The stop fires at step 4 and the section's Chapter does not exist until step 6; a Chapter written early carries a `Completed:` line that registers the section complete to the external engine.
-- passage: Before declaring, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
+- passage: When the count or the ladder's stop fires, before any consult or ask, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
 
 ### T139
 - key: Give that entry the closure-drought ritual's own shape, appended below `## Chapters` and carrying no `Completed:` line at all.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:47
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R155's supersession with T138.
-- verdict: keep
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R155's supersession with T138. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The curating-docs machine contract parses `Completed:` as completion; the parser enforces the hazard, not the instruction, so the shape stays in prose.
-- passage: Before declaring, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
+- passage: When the count or the ladder's stop fires, before any consult or ask, write an interim board entry to the plan doc in the closure-drought ritual's shape, with no `Completed:` line and never as an early Chapter.
 
 ### T140
-- key: Where the section does later close, carry the same record on its Chapter's `Review Findings:` field.
+- key: Where the section does later close, carry the same record and the consult's ruling on its Chapter's `Review Findings:` field.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:47
-- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on "the durable record catching up"); carried unchanged by 6983398 2026-09-10.
-- verdict: keep
+- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on "the durable record catching up"); carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The Chapter is the durable record catching up rather than a second home; without it the interim entry and the Chapter read as two competing records of one stop.
-- passage: If the section later closes, its Chapter's `Review Findings:` field carries the same record.
+- passage: If the section later closes, its Chapter's `Review Findings:` field carries the same record and the ruling.
 
 ### T141
-- key: Run both the pre-BLOCKED expert ask and the pre-BLOCKED consult, the stop sitting in the completion contract's closed blocker set.
+- key: Send a fork the ruling leaves that is the operator's, or a consultant that cannot run or returns NEEDS_CONTEXT twice, to the operator on the BLOCKED path with the ruling attached, as the completion contract's blocker for a decision the spec does not cover.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:49
-- provenance: 9463de7 2026-09-09, the backstop's install; the closed blocker set is 1d9c467 2026-08-15; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The stop is a material decision the spec does not cover, whether the mechanism under repair should continue, so the set's two pre-BLOCKED instruments are owed as for any member.
-- passage: The stop is in the completion contract's closed blocker set, so the pre-BLOCKED expert ask and consult both run.
+- provenance: 9463de7 2026-09-09, the backstop's install; the closed blocker set is 1d9c467 2026-08-15; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: Which fork is the operator's is the consult skill's trigger (b) and the doctrine's intake bullet, so the paragraph points at them rather than restating a test; a consultant that rules nothing leaves the loop unruled, and only the operator then stands outside the session that cannot see its own loop.
+- passage: A fork the ruling leaves that is mine, by the consult skill's trigger (b) and the doctrine's intake bullet, goes to me on the BLOCKED path with the ruling attached, as that trigger sends one. A consultant that cannot run, or returns `NEEDS_CONTEXT` twice, sends the section to me the same way, saying which. Each such stop is the completion contract's blocker for a decision the spec does not cover, in `SKILL.md`.
 
 ### T142
 - key: Let a design stop's ruling on the mechanism this declaration's phase analysis names stand as the pre-BLOCKED consult, one of the step's two substitutions, and dispatch no second one.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install, which wrote the matching substitution clause at line 53 and appended section 8 to the plan for the consult skill's trigger (b); carried unchanged by 6983398 2026-09-10; amended in place by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22, which made the ladder's consult the second substitution (CJ003).
-- verdict: rewrite
+- provenance: 9463de7 2026-09-09, the backstop's install, which wrote the matching substitution clause at line 53 and appended section 8 to the plan for the consult skill's trigger (b); carried unchanged by 6983398 2026-09-10; amended in place by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 on the operator's ruling of 2026-11-22, which made the ladder's consult the second substitution (CJ003). Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1
-- reason: The judge already tested the framing of the question being put, on fresh context and without the querent's lean, so a second consult on the same mechanism would only add the lean back. The ladder's consult is the other substitution (CJ003), so this ruling is no longer the only one.
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: A design stop's judge rules whether a mechanism serves the Goal, which cannot answer why a loop has not ended, so its ruling does not stand in for the backstop's consult; T144 states that it stands in for nothing, and CJ003 carries the ladder's consult, the one consult that serves.
 - passage: This step takes two substitutions for that consult. A design stop ruling in this section on the mechanism the phase analysis names stands as it.
 
 ### T143
 - key: Leave the consult owed where the judge ruled on some other mechanism, or returned NEEDS_CONTEXT twice and so ruled on nothing.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:49
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R157's supersession with T142.
-- verdict: keep
-- reason: The contract's consult tests the framing of the question actually being put, and no ruling about another mechanism has tested this one; the bound is what keeps the substitution from widening.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R157's supersession with T142. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The step names no substitutions to bound: the backstop always convenes its consult, save where the ladder's consult on the same adjudication is that consult (CJ003).
 - passage: A ruling on another mechanism, a double NEEDS_CONTEXT, or an ask bucket's ruling leaves the consult owed.
 
 ### T144
-- key: Where one adjudication fires this stop and the design stop together, convene the design stop first and let this declaration wait on its ruling.
+- key: Where one adjudication fires this stop and the design stop together, convene the design stop first, and let its ruling stand in for none of this consult.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:49
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. goal-fit section 3 2026-09-19, the add-decision trigger.
-- verdict: keep
-- reason: The stopping round is one whose own owed fix fired the design stop whenever both fire, and its judge must never receive the querent's lean, which a consultant dispatched beside it would carry.
-- passage: Where both stops fire on one adjudication, the design stop convenes first and this declaration waits on its ruling.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. goal-fit section 3 2026-09-19, the add-decision trigger. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The stopping round is one whose own owed fix fired the design stop whenever both fire, and its judge must never receive the querent's lean, which a consultant dispatched beside it would carry. Its judge rules whether a mechanism serves the Goal, which cannot answer why a loop has not ended, so it stands in for nothing here.
+- passage: A design stop on this adjudication convenes first, and its ruling stands in for nothing here.
 
 ### T145
-- key: Where a judge is still in flight, leave this declaration waiting rather than dispatching a second consult beside it.
+- key: Where a design stop's judge is still in flight on the same adjudication, dispatch no consultant beside it.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:49
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R158's supersession with T144.
-- verdict: keep
-- reason: A second consult beside a judge still out on the mechanism is the lean arriving by another door; the wait's closing edge is the zero window T146 states.
-- passage: Where both stops fire on one adjudication, the design stop convenes first and this declaration waits on its ruling.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Shares R158's supersession with T144. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: A consultant beside a judge still out on the mechanism is the lean arriving by another door (T144).
+- passage: A design stop on this adjudication convenes first, and its ruling stands in for nothing here.
 
 ### T146
 - key: Treat the window on every hold this stop carries, a design stop's mechanism and a new-requirement Major's alike, as zero.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: This stop freezes the stopping round's fixes and reaches no close gate, so no other work is in flight for a window to run against; one window rule for one seat rather than two to choose between.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The zero-window paragraph went with the stop it served: no declaration is owed at the count, so no hold waits on one.
 - passage: Every hold this stop carries has a zero window.
 
 ### T147
 - key: Send the live seat's ask under the never-gates rule, dispatch the adjudicator at once and before the declaration, and record a later seat answer beside its ruling.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: It is the zero window in acts: the expert ask still goes out, the adjudicator's ruling is the consult in force, and a late seat answer is recorded rather than adopted.
+- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The zero-window paragraph went with the stop it served; the expert ask and the adjudicator's dispatch keep the routes the completion contract and the design-stop paragraph give them.
 - passage: The live seat's ask still goes out under the never-gates rule, and the adjudicator is dispatched at once, before the declaration, unless one is already in flight on that mechanism.
 
 ### T148
 - key: Where an adjudicator is already in flight on the same mechanism, take the window as that dispatch's own return rather than zero.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison to name the design-stop paragraph. Shares R159's supersession with T146.
-- verdict: keep
-- reason: A zero window read literally there would put a second judge on one question; the departure is the design stop's own ordering arriving at this bound.
+- provenance: 9463de7 2026-09-09, the backstop's install; 6983398 2026-09-10 reworded its comparison to name the design-stop paragraph. Shares R159's supersession with T146. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The zero-window paragraph went with the stop it served, so there is no window for an in-flight dispatch to replace.
 - passage: The live seat's ask still goes out under the never-gates rule, and the adjudicator is dispatched at once, before the declaration, unless one is already in flight on that mechanism.
 
 ### T149
@@ -11116,73 +11149,82 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Move neither count while the section waits, a round nobody ran being a round no ladder counts.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10; re-quoted by docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, whose CJ003 rewrote the sentence around this clause.
-- verdict: keep
-- reason: A counting bound for the wait; nothing counts rounds mechanically, and a count that moved on a frozen section would fire a ladder on a round that never ran.
+- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10; re-quoted by docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, whose CJ003 rewrote the sentence around this clause. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, with the zero-window paragraph it sat in.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The count convenes a consult and declares no BLOCKED, so no section waits on a declaration there, and a sentence holding both counts still during such a wait has nothing to govern.
 - passage: and neither count moves while the section waits.
 
 ### T152
 - key: On a new-requirement Major still held when this stop fires, dispatch the adjudicator before the declaration, wait on its ruling, and carry that ruling in the body.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:51
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The held Major takes the same one window and no other, so no hold is ever declared unruled and no second window rule is needed for one.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The zero-window paragraph went with the stop it served; a held new-requirement Major keeps the held-finding paragraph's own route.
 - passage: Every hold this stop carries has a zero window. The live seat's ask still goes out under the never-gates rule, and the adjudicator is dispatched at once, before the declaration, unless one is already in flight on that mechanism.
 
 ### T153
 - key: Where no design stop fired, run the pre-BLOCKED consult the completion contract orders; no other ruling in this step stands in for it.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:49
-- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on "The substitution is this declaration's alone"); 6983398 2026-09-10 reworded its comparison to name the design-stop paragraph.
-- verdict: keep
-- reason: It is the closing bound on T142's grant: a new-requirement Major's bucket ruled on scope, not on the framing of the backstop's question, so the consult is still owed.
+- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on "The substitution is this declaration's alone"); 6983398 2026-09-10 reworded its comparison to name the design-stop paragraph. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The backstop's own consult, convened at the count, is the pre-BLOCKED consult (T155), so no bound on what stands in for it has anything to guard; T144 states that a design stop's ruling stands in for nothing here.
 - passage: A ruling on another mechanism, a double NEEDS_CONTEXT, or an ask bucket's ruling leaves the consult owed.
 
 ### T154
 - key: Use the fixed first line `BLOCKED: section <n> hit the review-round backstop; phase analysis attached`, `<n>` being the section's number and nothing more.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install; the first-line cap is the completion contract's; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The line travels to an outcome note and a coordinator board; a slot filled with the section's title would put composed text on the one line the literal is fixed to keep clean, and the Stop hook enforces the prefix alone.
+- provenance: 9463de7 2026-09-09, the backstop's install; the first-line cap is the completion contract's; carried unchanged by 6983398 2026-09-10. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The backstop declares no BLOCKED at its count, so it carries no fixed first line; a fork its consult sends up takes the completion contract's path (T141).
 - passage: The declaration's first line is fixed: `BLOCKED: section <n> hit the review-round backstop; phase analysis attached`, `<n>` being the section's number and nothing more.
 
 ### T155
-- key: Where one adjudication owes this declaration and an ask bucket's together, lead with this line and carry the ask in the body.
+- key: Take this consult as the completion contract's pre-BLOCKED consult for an ask bucket's declaration on the same adjudication and for each stop sent to the operator below, a fork or a failed consultant, convening no second one, still sending the expert ask before the declaration, and carry the ruling in that declaration's body.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The Stop hook releases on one leading line and the bound is what stopped the section; the provenance and design-stop paragraphs each carry the matching carve-out and point here.
-- passage: It leads any ask bucket's declaration owed on the same adjudication, which rides in the body.
+- provenance: 9463de7 2026-09-09, the backstop's install (traced by `git log -S` on the clause); carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The completion contract orders a consult before any BLOCKED that turns on a decision, and this consult has already ruled on the same rounds, so a second would rule on a question already answered. A consultant that cannot run or returns NEEDS_CONTEXT twice was already tried on this brief, so a further one adds no ruling. The expert ask asks whether an answer already exists, which the consult does not, so it still goes out. The ask goes to the operator and holds the section by its own rule, so the ruling rides in its body rather than reaching him in a second turn.
+- passage: For an ask bucket's declaration on this adjudication and for each stop below, this consult is the completion contract's pre-BLOCKED consult, so no second runs: the expert ask still precedes the declaration, which carries the ruling.
 
 ### T156
-- key: Make the body the phase analysis: rounds grouped by generator, each round's Majors with provenance counts, which were fix-introduced, and your read of a cause the kit's rules missed.
+- key: Make the consult's brief the phase analysis, rounds grouped by generator, each round's Majors with provenance counts, which were fix-introduced, and your read of a cause the kit's rules missed, and ask why the loop has not ended and in what form it should continue.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The operator decides from the body alone, hours later and without session context; the grouping is what makes a missed cause visible.
-- passage: The body is the phase analysis: the rounds grouped by generator, whether the spec, a fix delta or a reviewer's new requirement, each round's Majors with provenance counts and which were fix-introduced, and the orchestrator's read of any cause the kit's rules missed.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The consultant rules from the brief alone, on fresh context; the grouping is what makes a missed cause visible, and the question is the one the operator-tier record on non-converging rounds says such a loop needs answered.
+- passage: The consult's brief carries the phase analysis: the rounds grouped by generator, whether the spec, a fix delta or a reviewer's new requirement, each round's Majors with provenance counts and which were fix-introduced, and the orchestrator's read of any cause the kit's rules missed.
+- passage: Its question is why the loop has not ended and in what form it should continue.
 
 ### T157
-- key: Before declaring, log `memq log kit.review.cap fail "<plan slug> section <n>: <rounds> rounds"`, the slug being the plan file's stem, with the provenance totals alone under `--detail`.
+- key: Each time the count fires, before any consult, log `memq log kit.review.cap fail "<plan slug> section <n>: <rounds> rounds"`, the slug being the plan file's stem, with the provenance totals alone under `--detail`.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The memq CLI records what it is handed and enforces neither the logging nor the summary shape; the stem-not-path rule keeps the repo-relative standard on this leg.
-- passage: Before declaring, log `memq log kit.review.cap fail "<plan slug> section <n>: <rounds> rounds"`, the slug being the plan file's stem, with the provenance totals alone under `--detail`.
+- provenance: 9463de7 2026-09-09, the backstop's install; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The memq CLI records what it is handed and enforces neither the logging nor the summary shape; the stem-not-path rule keeps the repo-relative standard on this leg. The line is the one record of how often the count fires, so the ladder's stop, which shares the board entry before it, never writes it.
+- passage: Where the count fired, log `memq log kit.review.cap fail "<plan slug> section <n>: <rounds> rounds"`, the slug being the plan file's stem, with the provenance totals alone under `--detail`.
 
 ### T160
-- key: In finishing-work's pass form use `BLOCKED: the finishing pass hit the review-round backstop; phase analysis attached` and the journal summary `"<plan slug>: <rounds> rounds"`.
+- key: On finishing-work's pass, read the count from `.kit/scratch/<plan-slug>/finishing/rounds.md`, append the restart line to that file, adopt the ruling the same way, and log the summary `"<plan slug>: <rounds> rounds"`.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/references/findings.md:53
-- provenance: 9463de7 2026-09-09, the backstop's install, with the matching sentence in finishing-work; carried unchanged by 6983398 2026-09-10.
-- verdict: keep
-- reason: The pass closes no section and has none to name, so the unit slot changes; this is the one place the pass form's literal is stated in this document and finishing-work points here.
-- passage: Finishing-work's pass form uses `BLOCKED: the finishing pass hit the review-round backstop; phase analysis attached` and the summary `"<plan slug>: <rounds> rounds"`.
+- provenance: 9463de7 2026-09-09, the backstop's install, with the matching sentence in finishing-work; carried unchanged by 6983398 2026-09-10. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The pass closes no section and has none to name, so its round file and the summary's unit slot change; this is the one place the pass form is stated in this document, and finishing-work points here.
+- passage: The finishing pass takes this rule through `finishing-work`'s pointer, reading its count from `.kit/scratch/<plan-slug>/finishing/rounds.md`, appending the restart line to that file, adopting the ruling the same way and logging the summary `"<plan slug>: <rounds> rounds"`.
 
 ### U013
 - key: Count rounds rather than findings, a round being the roster step 3's round rule dispatched, the advisory lenses included where they ran, and a fix-delta-owed round counting like any other.
@@ -11199,7 +11241,7 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - source: plugins/grimoire/skills/executing-work/references/findings.md:41
 - provenance: docs/archive/claude-kit_review-tier-decay_spec_v1.md 2026-09-10, stage 2 of the lean-kit program carrying its decision 6
 - verdict: keep
-- reason: Completion is read against whatever roster the round dispatched, so a later round's one lens returning completes it. A wedge stays an environment fault rather than a round, which is what keeps its re-dispatch from inflating the count toward the operator's bound.
+- reason: Completion is read against whatever roster the round dispatched, so a later round's one lens returning completes it. A wedge stays an environment fault rather than a round, which is what keeps its re-dispatch from inflating the count toward the backstop's bound.
 - passage: counted once its roster returns. A lens re-dispatched after the wedge hallmark completes its own round rather than opening another.
 
 ### T162
@@ -11288,13 +11330,14 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: Adopt its `CONFIRM`, `REFUSE` or `ASK` after checking on your own surface that its `GROUNDS` names a positive ground, as the held-finding paragraph below checks a bucket's.
 
 ### T179
-- key: Fix a cited security Critical the relevance ruling confirms before the section closes or raise it to the operator, never frozen by the round backstop; disposition one the ruling refuses as refuse on the judge's ground; read a Critical carrying no citation as an advisory Major.
+- key: Fix a cited security Critical the relevance ruling confirms before the section closes or raise it to the operator, never held by the round backstop's ask; disposition one the ruling refuses as refuse on the judge's ground; read a Critical carrying no citation as an advisory Major.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md
-- provenance: docs/plans/claude-kit_reviewer-reranking_spec_v1.md section 1 2026-09-20.
-- verdict: keep
+- provenance: docs/plans/claude-kit_reviewer-reranking_spec_v1.md section 1 2026-09-20. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: The one route the plan keeps from the old fast lane, behind a judge rather than on the lens's word. The citation binds the lens to the project's threat model, and `threat: absent` counts as one so a project that has written no model keeps its blocking route, the operator's 2026-09-20 decision. This sentence is the one the section's structural predicate exempts, which test/review-loop-provenance.test.js slices out before it runs.
-- passage: The one blocking case is a security Critical whose `threat:` field cites the `## Threat model` section, `threat: absent` counting as a citation, and it takes the ruling whatever the lean. Where the ruling confirms a cited security Critical, it is fixed before the section closes or raised to me, and never frozen by the round backstop below. A refused one is dispositioned refuse on the judge's ground, and an uncited one is read as an advisory Major.
+- passage: The one blocking case is a security Critical whose `threat:` field cites the `## Threat model` section, `threat: absent` counting as a citation, and it takes the ruling whatever the lean. Where the ruling confirms a cited security Critical, it is fixed before the section closes or raised to me, and never waits on the round backstop's ask below. A refused one is dispositioned refuse on the judge's ground, and an uncited one is read as an advisory Major.
 
 ### T180
 - key: On `ASK`, disposition a Major or an uncited Critical defer with the judge's recommendation as the backlog entry's reason, and take the blocking case's raise branch under `## Operator Verification` for a cited Critical.
@@ -11369,13 +11412,14 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: A Critical from a correctness lens takes no line.
 
 ### T188
-- key: Never freeze a Critical from a correctness lens with the rest at the review-round backstop; it keeps the fix-before-close route.
+- key: Never hold a Critical from a correctness lens with the round's other fixes while the review-round backstop's fork is out; it keeps the fix-before-close route.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md
-- provenance: docs/plans/claude-kit_reviewer-reranking_spec_v1.md section 1 2026-09-20.
-- verdict: keep
+- provenance: docs/plans/claude-kit_reviewer-reranking_spec_v1.md section 1 2026-09-20. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
 - reason: T133's blast-radius reason holds for the correctness class: a frozen Critical is a shipped defect waiting on an unrelated answer. Supersedes T133.
-- passage: A Critical from a correctness lens, and the cited Critical the advisory paragraph sends here once confirmed, never freeze with the rest.
+- passage: A Critical from a correctness lens, and the cited Critical the advisory paragraph sends here once confirmed, never wait with them.
 
 ### T189
 - key: Never let a Critical from a correctness lens take the out-of-scope route: fix it before the section closes whatever its scope, or raise it to the operator, and never park it, defer it into an appended section, or carry it past this section.
@@ -11626,10 +11670,11 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - key: Let direction from another seat on the role skill's chain, under the standing delegation, answer the review-round backstop where it directs a fix round on the plan's own branch inside the plan's scope and outside the delegation's exclusions, give it what an operator's continue buys, and name it in the close-out.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:43
-- provenance: `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` section 2, 2026-11-10, answering kit issue 765, where the backstop called the stop the operator's and left a delegated seat's direction unanswered; the sender wording follows the operator's ruling of 2026-11-09 recorded in `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md`. Reworded by `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` finishing pass 2026-11-10, on the finishing reviews' findings.
-- verdict: rewrite
+- provenance: `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` section 2, 2026-11-10, answering kit issue 765, where the backstop called the stop the operator's and left a delegated seat's direction unanswered; the sender wording follows the operator's ruling of 2026-11-09 recorded in `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md`. Reworded by `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` finishing pass 2026-11-10, on the finishing reviews' findings. Retired by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: retire
 - landed: 289ad1a2c finishing
-- reason: The role skill's chain bullet routes an act to the operator by the act and never by the sender's seat, and a fix round on the plan's own branch sits on the doctrine's stop-for-a-yes closed list. So the sentence names no rank, and a direction to anything past a fix round inside the plan routes where the delegation's exclusions send it. The restart and the close-out record keep the bound counted and visible, as an operator's answer is (T127).
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The consultant answers the stop (T117). A seat's direction kept a wait on another session, and a seat that directed the plan shares the session's view of the loop, so the plan refused it as an answer.
 - passage: Direction from another seat on the role skill's chain, under the standing delegation, answers this stop where it directs a fix round on the plan's own branch, inside the plan's scope and outside the delegation's exclusions. It buys what a continue below buys, and the close-out names it.
 
 ### BA003
@@ -11663,14 +11708,15 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: Each review dispatch appends `round <r>: <lenses> dispatched <date>` to `.kit/scratch/<plan-slug>/rounds-section-<s>.md`, `<r>` being the round's number and `<s>` the section's. A re-dispatched lens's line carries its round's number. The backstop's count is the number of distinct round numbers in that file, never its line count or memory.
 
 ### BJ002
-- key: At the answer that restarts the backstop's count, the operator's or a seat's direction under the standing delegation, append `restart: <date>` to the section's round file, and read the count only over the rounds after the file's last restart line.
+- key: At a consult's ruling to continue, or the operator's answer to a fork it sent up, append `restart: <date>` to the section's round file, and read the count only over the rounds after the file's last restart line.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:47
-- provenance: `docs/plans/claude-kit_finishing-resumes-from-disk_spec_v1.md` section 1 fix round 1 2026-11-11, on the review's Major that the count restarts at the answer while nothing wrote the restart into the file. The plan's finishing pass, fix round 1 on the same day, keyed the line to the answer that restarts the count, on the finishing review's Major that a seat's direction under the standing delegation answered the stop and wrote no restart line, so the file's count declared again at once.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_finishing-resumes-from-disk_spec_v1.md` section 1 fix round 1 2026-11-11, on the review's Major that the count restarts at the answer while nothing wrote the restart into the file. The plan's finishing pass, fix round 1 on the same day, keyed the line to the answer that restarts the count, on the finishing review's Major that a seat's direction under the standing delegation answered the stop and wrote no restart line, so the file's count declared again at once. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_finishing-resumes-from-disk_spec_v1.md` section 1
-- reason: The count is read from the file (BJ001), so a restart held only in context is lost to a compaction, and a session counting after a continue would re-declare at once. A line in the same file carries the restart to whoever reads the count. A seat's direction under the standing delegation buys what a continue buys (BA002 under this heading), so it restarts the count and writes the line as the operator's answer does.
-- passage: At that answer, append `restart: <date>` to the section's round file. The count then reads only the rounds after the file's last restart line.
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The count is read from the file (BJ001), so a restart held only in context is lost to a compaction, and a session counting after a continue would convene the consult again at once. A line in the same file carries the restart to whoever reads the count.
+- passage: The section appends `restart: <date>` to its round file and goes on. The count then reads only the rounds after the file's last restart line.
 
 ### BP001
 - key: Record a surface that serves another goal and passes on no ground of the worth test as one `Seen, not built:` line on the Chapter's `Decisions / Surprises` line, naming the surface, the fault and why no ground holds, and give it no backlog line, issue or spec.
@@ -11733,15 +11779,16 @@ Written on 2026-10-05 by section 3 of `docs/plans/claude-kit_skill-compaction-fi
 - passage: On a Fable-led session, a fix round that changes a file outside `docs/` goes to `implementer-opus`, the finishing pass's fix rounds among them.
 
 ### CJ003
-- key: Where step 1's ladder fires with the review-round backstop, take the ladder's consult as the consult the backstop runs before its declaration.
+- key: Where step 1's ladder convened its consult on the same adjudication, take that consult as the backstop's and convene no second, and where the ladder's own stop fires on that adjudication, let it govern and convene none.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/references/findings.md:55
-- provenance: docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, on the operator's ruling of 2026-11-22; its fix round 1 on the same day named the substitution in the pre-BLOCKED consult's paragraph at line 53 as well.
-- verdict: keep
+- provenance: docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md section 1 2026-11-22, on the operator's ruling of 2026-11-22; its fix round 1 on the same day named the substitution in the pre-BLOCKED consult's paragraph at line 53 as well. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1
-- reason: The backstop runs its consult before the declaration goes out, and the ladder's remedy is a consult on the same rounds, so the two are one consult; a consult the operator's answer released would contradict that order. Neither count moves while the section waits (T151). The paragraph listing the step's substitutions names this one beside the design stop's (T142), so neither paragraph reads as the other's exception.
-- passage: Where step 1's ladder also fires, its consult is the consult this stop runs, and neither count moves while the section waits.
-- passage: Where the stop follows the consultant's direction under step 1's ladder, the ladder's consult stands as it.
+- landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 1
+- reason: The ladder's remedy is a consult on the same rounds, so the two are one consult. The ladder's own stop, a round failing after that consult's fix, already sends the section to the operator with the ruling attached, so a second consult would rule on a question he now holds.
+- passage: Where step 1's ladder convened its consult on this adjudication, that consult is this one and no second convenes.
+- passage: Where the ladder's own stop fires on this adjudication, that stop governs and this consult never convenes.
 
 ### CN001
 - key: Write a ruling the plan's author gives on a question this run put to it to the `Standing Brief Amendments` block as an adopted change, quoting its words, naming the record or peer message that carried it and naming each section-body bullet the ruling retires or rewrites; let the entry state what the plan asks for or keeps out and release nothing the peer-sessions skill holds for the operator's word; take the plan's author as the seat that wrote it, the architect persona for a plan it queued and otherwise the session the provenance line of its `## Intent` record names; and, running a plan you wrote yourself, write no such entry.
