@@ -253,7 +253,7 @@ import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as clo
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps } from "./drains";
 import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type RecallDeps } from "./recall";
 import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type TickContext } from "./controller-tick";
-import { TOOL_STEP, noteRoutineWithheld, persistAnswering, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
+import { TOOL_STEP, noteRoutineWithheld, persistAnswering, rootBashRefusal, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
 import { serveTurnComplete, type TurnCompleteContext } from "./turn-complete";
 import { channelBodyOf, readMidTurnMessages, repromptText, noteRepromptQueued, noteRepromptRefused, noteRepromptNoLine, coverRepromptThroughTurnEnd, liftHeldAsksForReprompt, repromptIsOwed, closeRepromptWindow, type MidTurnMessage } from "./mid-turn-reprompt";
 import { OPERATOR_LINE_PAUSED_TEXT, OPERATOR_LINE_RESUMED_TEXT } from "./effort-texts";
@@ -7697,8 +7697,11 @@ export const register: Register = async (on, options) => {
     // throws refuses it too, journaled under its guard's name. Where the
     // handler fell before it called next(e), the redactor's refusal on the
     // call's own input runs next, since that refusal is one the caller must
-    // read whatever else failed. After it, in any mode, a failure on a call
-    // that never reached next(e) refuses it where the hold on a routine's
+    // read whatever else failed. After it, on a session not armed off, a Bash
+    // call that never reached next(e) is refused where the root goal's
+    // objective says "no bash", as serveToolCall refuses it. After that, in
+    // any mode, a failure on a call that never reached next(e) refuses it
+    // where the hold on a routine's
     // turn refuses the model's call, with the hold's own text. After that,
     // in every guards mode, a tool this
     // plugin registered, one whose name opens with `mcp__personas__`, whose
@@ -7730,8 +7733,9 @@ export const register: Register = async (on, options) => {
     // from its start, so a deadline read here would stop every catch. The
     // signal is read before each awaited step. Its journal lines are skipped
     // once the signal has aborted and their waits end at the signal. A
-    // deciding step, the guards' match, the redactor's refusal, the routine
-    // hold and the replay, starts only while the signal is live, and the
+    // deciding step, the guards' match, the redactor's refusal, the root
+    // goal's limit on Bash, the routine hold and the replay, starts only
+    // while the signal is live, and the
     // hold's agent-list wait ends at the signal; past either the handler
     // returns the signalled deny, the engine having gone on without it. A
     // deny already decided stands, and a replay once started is scrubbed
@@ -7774,6 +7778,18 @@ export const register: Register = async (on, options) => {
           try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget.remainingMs); } catch { return withheldToolResult(); }
         }
         if (refusal !== null) return { deny: refusal };
+      }
+      // Where the handler fell before it called next(e), the root goal's limit
+      // on Bash may not have run either, so it runs here with the test
+      // serveToolCall makes. Its deny decision is pushed in memory alone.
+      if (!next.called && arming !== "off" && e.tool === "Bash") {
+        if (!steps.decide("catch.root.bash")) return signalledDeny();
+        const rootRefusal = rootBashRefusal(sess.state.goals, e.tool);
+        if (rootRefusal !== null) {
+          toolErrorsThisTurn += 1;
+          sess.state.decisions.push({ timestamp: Date.now(), loop: "goal", action: "deny", detail: rootRefusal.detail });
+          return { deny: rootRefusal.deny };
+        }
       }
       // Where the handler fell before it called next(e), the hold on a
       // routine's turn may not have run either, so it runs here with the test

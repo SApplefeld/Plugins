@@ -193,6 +193,19 @@ export function toolCallSignalledDeny(matched: readonly string[]): ToolCallResul
   return { deny: `the tool.call hook's budget ran out before the call reached its tool${matched.length > 0 ? `, with ${matched.join(", ")} matched` : ""}, and the dispatch went on without it` };
 }
 
+// The root goal's limit on Bash: a Bash call is refused where the root's
+// objective, in lower case, holds the words "no bash". It returns null where
+// the call is allowed, and otherwise the root's id, the deny the caller
+// returns and the detail of the one deny decision the caller records. Each
+// caller records that decision its own way, since the .catch handler in
+// hooks/index.ts writes nothing to the store.
+export function rootBashRefusal(goals: readonly GoalNode[], tool: unknown): { rootId: string; deny: string; detail: string } | null {
+  if (tool !== "Bash") return null;
+  const root = goals.find((g) => g.parentId === null);
+  if (root === undefined || !root.objective.toLowerCase().includes("no bash")) return null;
+  return { rootId: root.id, deny: "Bash is not allowed by the current goal", detail: `${root.id}: Bash denied by root constraint` };
+}
+
 // A tool's or a step's name as the debug log carries it: one line, bracket-safe
 // and bounded, as the catch handler in hooks/index.ts logs a persona tool's.
 function stepLogText(name: unknown): string {
@@ -3996,22 +4009,25 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
 
   // Goal constraint: deny Bash if the ROOT objective says so (R10).
   if (!steps.decide("constraint")) { steps.skip(TOOL_STEP); return toolCallSignalledDeny([]); }
-  const rootForConstraint = sess.state.goals.find((g) => g.parentId === null);
-  if (rootForConstraint &&
-      e.tool === "Bash" && rootForConstraint.objective.toLowerCase().includes("no bash")) {
+  const rootRefusal = rootBashRefusal(sess.state.goals, e.tool);
+  if (rootRefusal !== null) {
     setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
     sess.state.decisions.push({
       timestamp: Date.now(),
       loop: "goal",
       action: "deny",
-      detail: `${rootForConstraint.id}: Bash denied by root constraint`,
+      detail: rootRefusal.detail,
     });
     // The deny stands whatever the stop reads. Its save only keeps the
     // record, so it does not start once either stop holds, the row then
     // waiting in memory for the next write, and its wait ends at the signal.
+    // A save that throws leaves the row in memory too and the deny standing
+    // here, so the .catch handler does not refuse the call again. A save cut
+    // at the signal is a timed-out call, which the .catch handler refuses and
+    // records a second time.
     if (steps.stopped() !== null) steps.skip("constraint.save");
-    else await steps.orSignal(persist());
-    return { deny: "Bash is not allowed by the current goal" };
+    else try { await steps.orSignal(persist()); } catch { /* persist could not read or write the store; the row waits in memory */ }
+    return { deny: rootRefusal.deny };
   }
 
   // The recognition ask of a main-loop call, started once whichever site
