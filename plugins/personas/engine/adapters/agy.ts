@@ -362,9 +362,13 @@
 // ends it, runs no listener, and agy can then outlive it. Ending a process
 // tree is `taskkill /PID <id> /T /F` from <SystemRoot>\System32 on Windows,
 // since agy runs each hook through `cmd /c`, and the process alone
-// elsewhere. Where taskkill cannot run or fails, the process the adapter
-// started is ended alone: on the `.cmd` route that is cmd.exe, and agy and
-// the hooks below it can go on running.
+// elsewhere. Where taskkill cannot run or fails, it is run again after a
+// pause, as TASKKILL_PAUSES_MS sets. On the `.cmd` route the runs go on while
+// cmd.exe runs, and cmd.exe is never ended alone before the stand-in's exit,
+// since agy and the hooks below it would go on running out of reach. A
+// process started directly is ended alone after TASKKILL_TRIES runs. At the
+// stand-in's exit the runs go on for TASKKILL_WAIT_MS, and only then is the
+// started process ended alone, where agy below cmd.exe can go on running.
 //
 // exited. When agy exits and the adapter did not end it, exited carries
 // agy's exit code; a code outside 0 to 255, or none, as for a process a
@@ -442,8 +446,14 @@ const ABNORMAL_EXIT = 1;
 // The code exited carries when the adapter ends agy on the gate, the code
 // the contract gives a refused engine.
 const REFUSED_EXIT = 2;
-// The longest the stand-in's exit waits on taskkill.
-const TASKKILL_WAIT_MS = 5_000;
+// The longest the stand-in's exit waits on taskkill for one process it
+// started.
+export const TASKKILL_WAIT_MS = 5_000;
+// The most taskkill runs one ending of a process started directly makes, and
+// the pauses before each run after one that failed, the last held for every
+// later run.
+export const TASKKILL_TRIES = 3;
+const TASKKILL_PAUSES_MS = [250, 500, 1_000] as const;
 // The longest `agy --version` runs before it is ended, the length its read
 // output reaches before no further chunk is kept, and the most of its text
 // its engine.log line keeps.
@@ -712,6 +722,10 @@ interface Agy {
   reading: boolean;
   // Whether the adapter ended it, so its exit is not reported as agy's own.
   endedByAdapter: boolean;
+  // Whether it was started through cmd.exe, as the `.cmd` route starts agy.
+  wrapped: boolean;
+  // Whether a taskkill loop is ending its tree.
+  ending: boolean;
   // Resolves with its exit code once it has exited and its pipes closed.
   closed: Promise<number | null>;
 }
@@ -784,17 +798,37 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
     proc.reading = false;
     proc.endedByAdapter = true;
     const { child } = proc;
-    if (child.exitCode === null && child.signalCode === null) {
+    if (child.exitCode === null && child.signalCode === null && !proc.ending) {
       const root = process.env.SystemRoot;
-      if (WINDOWS && child.pid !== undefined && root !== undefined && root !== "") {
-        const killer = spawn(join(root, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true });
-        // Where taskkill cannot run or fails, the process the adapter
-        // started is ended alone: on the `.cmd` route that is cmd.exe, and
-        // agy and its hooks can go on running.
-        killer.on("error", () => child.kill());
-        killer.on("close", (code) => {
-          if (code !== 0) child.kill();
-        });
+      const pid = child.pid;
+      if (WINDOWS && pid !== undefined && root !== undefined && root !== "") {
+        proc.ending = true;
+        const taskkill = join(root, "System32", "taskkill.exe");
+        // A taskkill that cannot run or fails is run again while the started
+        // process runs, after the pauses TASKKILL_PAUSES_MS lists. taskkill
+        // reads the process table through WMI, which refuses calls for a
+        // spell on a loaded machine. A process started through cmd.exe is
+        // never ended alone: agy below it would go on running out of any
+        // later taskkill's reach, holding cmd.exe's pipes so that its close
+        // never comes. So its runs go on until cmd.exe ends, which is all a
+        // later taskkill can reach, or the stand-in exits. A process started
+        // directly is ended alone after TASKKILL_TRIES runs, which ends it.
+        const killTree = (run: number) => {
+          if (child.exitCode !== null || child.signalCode !== null) return;
+          const killer = spawn(taskkill, ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true });
+          let failed = false;
+          const fail = () => {
+            if (failed) return;
+            failed = true;
+            if (proc.wrapped || run < TASKKILL_TRIES) setTimeout(() => killTree(run + 1), TASKKILL_PAUSES_MS[Math.min(run, TASKKILL_PAUSES_MS.length) - 1]);
+            else child.kill();
+          };
+          killer.on("error", fail);
+          killer.on("close", (code) => {
+            if (code !== 0) fail();
+          });
+        };
+        killTree(1);
       } else child.kill("SIGKILL");
     }
     return proc.closed;
@@ -802,15 +836,41 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
 
   // Ends `child`'s process tree before this call returns, for the stand-in's
   // own exit, when no later turn of the event loop comes. taskkill is waited
-  // on for at most TASKKILL_WAIT_MS.
+  // on for at most TASKKILL_WAIT_MS over all its runs.
   const endTreeNow = (child: ChildProcessWithoutNullStreams) => {
     if (child.exitCode !== null || child.signalCode !== null) return;
     const root = process.env.SystemRoot;
     try {
       if (WINDOWS && child.pid !== undefined && root !== undefined && root !== "") {
-        const killer = spawnSync(join(root, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true, timeout: TASKKILL_WAIT_MS });
-        // As in endTree, a taskkill that fails ends the started process alone.
-        if (killer.status !== 0) child.kill();
+        // As in endTree, a taskkill that fails is run again after the pauses
+        // TASKKILL_PAUSES_MS lists, until TASKKILL_WAIT_MS has passed. Only
+        // then is the started process ended alone, since nothing later comes.
+        const until = Date.now() + TASKKILL_WAIT_MS;
+        const pause = new Int32Array(new SharedArrayBuffer(4));
+        let ended = false;
+        for (let run = 1; !ended && Date.now() < until; run += 1) {
+          if (run > 1) Atomics.wait(pause, 0, 0, Math.min(TASKKILL_PAUSES_MS[Math.min(run - 1, TASKKILL_PAUSES_MS.length) - 1], Math.max(0, until - Date.now())));
+          // exitCode cannot change inside the exit event, so whether the
+          // process still runs is asked of the system before each run, by
+          // signal 0, which reads no WMI and throws ESRCH for a process that
+          // has exited. ESRCH ends the loop: a later taskkill would only
+          // report the process not found until the wait ran out. Any other
+          // error, such as EPERM for a process that runs and cannot be
+          // opened, leaves the taskkill run to try.
+          try {
+            process.kill(child.pid, 0);
+          } catch (error) {
+            if ((error as NodeJS.ErrnoException).code === "ESRCH") {
+              ended = true;
+              break;
+            }
+          }
+          const left = until - Date.now();
+          if (left <= 0) break;
+          const killer = spawnSync(join(root, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true, timeout: left });
+          ended = killer.status === 0;
+        }
+        if (!ended) child.kill();
       } else child.kill("SIGKILL");
     } catch {
       // The stand-in is exiting; nothing is left to report to.
@@ -852,7 +912,7 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
       for (const [name, value] of held) process.env[name] = value;
     }
     let done: (code: number | null) => void = () => {};
-    const proc: Agy = { child, reading: true, endedByAdapter: false, closed: new Promise((resolve) => { done = resolve; }) };
+    const proc: Agy = { child, reading: true, endedByAdapter: false, wrapped: how.verbatim, ending: false, closed: new Promise((resolve) => { done = resolve; }) };
     child.on("error", () => {
       // A process that could not start, or a signal it could not take, ends
       // in its close, which reports its code.
@@ -1546,7 +1606,7 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
       return "failed";
     }
     let done: (code: number | null) => void = () => {};
-    const proc: Agy = { child, reading: false, endedByAdapter: false, closed: new Promise((resolve) => { done = resolve; }) };
+    const proc: Agy = { child, reading: false, endedByAdapter: false, wrapped: false, ending: false, closed: new Promise((resolve) => { done = resolve; }) };
     signInReads.add(proc);
     let failed = false;
     child.on("error", () => { failed = true; });
