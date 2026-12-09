@@ -28,10 +28,10 @@
 // backslash becomes a forward slash, and an absolute path under the repository
 // becomes relative to it, by kit-plan-lib's normalizePlanArg. A relative plan
 // path is read against the repository's top level. Both files are read through
-// kit-read-lib: each must resolve, links followed, inside the repository's real
-// top level, and the entry under that top level's own docs/changelog/, so
-// neither `..` nor a link, the folder's own included, takes a read outside
-// them. Each file read is a regular file under a size ceiling. A plan that
+// kit-read-lib: each must lie inside the repository's real top level, and the
+// entry under that top level's own docs/changelog/, with no link anywhere below
+// that top level, the folder's own included. A link is refused by its kind
+// before anything resolves it, and `..` takes no read outside them. Each file read is a regular file under a size ceiling. A plan that
 // fails this exits 2, and an entry that fails it is a fault the check prints.
 // The check tells whether an entry or a reason is on record. It cannot tell
 // whether the plan's change is visible.
@@ -98,7 +98,7 @@
 const fs = require('fs');
 const path = require('path');
 const { gitRun } = require('../hooks/kit-git-lib.js');
-const { normalizePlanArg } = require('../hooks/kit-plan-lib.js');
+const { normalizePlanArg, linkBelowRoot } = require('../hooks/kit-plan-lib.js');
 const { CHAPTERS_HEADING, CHAPTER_HEADING, BLOCK_HEADING } = require('./plan-contract.js');
 const { safePath } = require('./kit-size.js');
 const { readFileBounded, containedRealPath } = require('../hooks/kit-read-lib.js');
@@ -193,11 +193,14 @@ function lastChapter(text) {
 }
 
 // The text of the repository-relative file `rel` as { text }, or { fault }
-// naming why it was not read: absent, resolving outside the repository's real
-// top level or, where `under` is given, outside that folder of it, not a
-// regular file, past `ceiling` bytes, or changed while it was read.
+// naming why it was not read: absent, holding a link below the repository or
+// resolving outside its real top level or, where `under` is given, outside
+// that folder of it, not a regular file, past `ceiling` bytes, or changed while
+// it was read. The link is read by its kind before the lstat below, which
+// passes through a linked parent folder and would visit its target.
 function readInside(repo, rel, ceiling, under) {
     const full = path.join(repo, rel);
+    if (linkBelowRoot(repo, full)) return { fault: 'does not resolve inside the repository' };
     try {
         fs.lstatSync(full);
     } catch (err) {

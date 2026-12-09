@@ -366,9 +366,13 @@ function assembleState(parts, message) {
 
 // The in-progress plan under the project root as `{ rel, text }`, or null.
 // A plan is in progress where its header's Status row reads so under the plan
-// library's reading. Where several do, the most recently modified wins.
+// library's reading. Where several do, the most recently modified wins. A
+// docs/plans holding a link below cwd is refused by its kind before the
+// listing opens it, as no plan, since the open follows a link and a link to an
+// unreachable host would hold the session start.
 function inProgressPlan(cwd) {
     const dir = path.join(cwd, PLANS_DIR);
+    if (planLib.linkBelowRoot(cwd, dir)) return null;
     const listing = readLib.listBoundedNames(dir, PLANS_LISTED_MAX,
         (entry) => entry.isFile() && entry.name.endsWith('.md'));
     const found = [];
@@ -635,13 +639,19 @@ function rewriteShown(file, change) {
 // failed write that leaves the file as it was. `{ ok: true }`, with
 // `reset: true` where the write reset a file past the ceiling, or a named
 // omission `{ ok: false, reason }`: no session id of the harness's shape, or
-// any of rewriteShown's own. Never throws.
+// any of rewriteShown's own. Never throws. A scratch folder or a lock file that
+// is a link is refused by its kind as a failed lock before anything is created
+// or written through it, since those follow a link and a link to an unreachable
+// host would hold the session start; a link at the shown file itself keeps its
+// own omission.
 function appendShown(cwd, sessionId, entries, prune) {
     if (!planLib.isSessionIdShaped(sessionId)) return { ok: false, reason: 'no session id' };
     if (!Array.isArray(entries) || entries.length === 0) return { ok: false, reason: 'nothing judged' };
     const file = shownFilePath(cwd);
+    const dir = path.dirname(file);
+    if (planLib.linkBelowRoot(path.dirname(dir), file + '.lock')) return { ok: false, reason: 'lock failed' };
     try {
-        compact.ensureScratchDirIgnored(path.dirname(file));
+        compact.ensureScratchDirIgnored(dir);
     } catch {
         return { ok: false, reason: 'lock failed' };
     }

@@ -113,6 +113,7 @@ const fs = require('fs');
 const path = require('path');
 const { gitRun } = require('../hooks/kit-git-lib.js');
 const { readFileBounded, containedRealPath } = require('../hooks/kit-read-lib.js');
+const { linkBelowRoot } = require('../hooks/kit-plan-lib.js');
 const { safePath } = require('./kit-size.js');
 
 const MAP_FILE = path.join('test', 'gate-lanes.json');
@@ -337,10 +338,13 @@ function splitZ(text) {
 }
 
 // The text of <root>/<rel>: ABSENT where nothing is at the path, null where it
-// cannot be read whole from inside the root, a link out of it included.
+// cannot be read whole from inside the root, a path holding a link below it
+// included. The link is read by its kind before the lstat below, which passes
+// through a linked parent folder and would visit its target.
 const ABSENT = Symbol('absent');
 function readContained(root, rel, ceilingBytes) {
     const full = path.join(root, rel);
+    if (linkBelowRoot(root, full)) return null;
     try {
         fs.lstatSync(full);
     } catch (err) {

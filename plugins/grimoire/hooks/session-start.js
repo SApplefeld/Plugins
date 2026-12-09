@@ -34,7 +34,7 @@ const {
     readFileBounded, containedRealPath, listBoundedNames
 } = require('./kit-read-lib.js');
 const {
-    isSessionIdShaped, planHeadText, classifyPlanStatus, lastActivePhrase
+    isSessionIdShaped, planHeadText, classifyPlanStatus, lastActivePhrase, linkBelowRoot
 } = require('./kit-plan-lib.js');
 const { sameSessionId } = require('./kit-compact-lib.js');
 
@@ -111,9 +111,12 @@ const SEAT_STATE_INLINE_MAX_CHARS = 4000;
 // Whether cwd is the grimoire repo itself, keyed on the plugin manifest the
 // repo carries at a fixed path. One check here is kit-repo-scoped: the
 // plugin-view comparison, whose subject is this kit's own install against this
-// kit's own checkout.
+// kit's own checkout. A path holding a link below cwd answers false, read by
+// linkBelowRoot before existsSync, since existsSync follows a link to its
+// target and a clone's link can name a host that does not answer.
 function isKitRepo(cwd) {
-    return fs.existsSync(path.join(cwd, 'plugins', 'grimoire', '.claude-plugin', 'plugin.json'));
+    const manifest = path.join(cwd, 'plugins', 'grimoire', '.claude-plugin', 'plugin.json');
+    return !linkBelowRoot(cwd, manifest) && fs.existsSync(manifest);
 }
 
 // Read Hook Input from stdin.
@@ -132,9 +135,10 @@ function readStdin() {
 // backlog line cannot inject instructions into session context.
 //
 // null when the file says nothing: absent, not a regular file, unreadable,
-// resolving out of the checkout, or read whole and holding no active items. A
-// link out of the checkout is refused here rather than inside the shared
-// reader, which follows a link by design: docs/backlog.md is repository data in
+// holding a link below the checkout or resolving out of it, or read whole and
+// holding no active items. A link is refused here, through containedRealPath,
+// rather than inside the shared reader, which follows a link by design:
+// docs/backlog.md is repository data in
 // whatever directory the session opened, and a link out of the tree would put a
 // foreign file's item count and oldest date into session context. A bounded
 // read never returns null,
@@ -765,18 +769,24 @@ function main() {
     // the directory would not give up, sets plansBounded: what falls off the end
     // of a capped listing can be an in-progress plan, and a recovery inventory
     // quietly missing one is the failure this whole block exists to prevent.
-    const planFiles = listBoundedNames(plansDir, MAX_PLAN_FILES, (d) => {
-        const lower = d.name.toLowerCase();
-        return lower.endsWith('.md') && lower !== 'readme.md';
-    });
+    // A docs/plans/ holding a link below cwd is refused by its kind before the
+    // listing opens it, since the open visits the link's target. The refusal
+    // sets the bound, so the inventory says it went unread rather than empty.
+    const planFiles = linkBelowRoot(cwd, plansDir)
+        ? { names: [], bounded: true }
+        : listBoundedNames(plansDir, MAX_PLAN_FILES, (d) => {
+            const lower = d.name.toLowerCase();
+            return lower.endsWith('.md') && lower !== 'readme.md';
+        });
     let plansBounded = planFiles.bounded;
     for (const file of planFiles.names) {
         try {
             // The head read goes through kit-plan-lib's planHeadText, which
             // applies the shared kind-and-size rule before it opens
-            // anything: a directory entry is judged by an lstat first, and
-            // only a regular file (or a link resolving in-repo to one) is
-            // opened. Opening these entries directly would leave the one
+            // anything: a path holding a link below the checkout is refused
+            // before anything resolves it, a directory entry is judged by an
+            // lstat, and only a regular file is opened. Opening these
+            // entries directly would leave the one
             // reader here that a FIFO can wedge, and this hook blocks
             // session start, so a FIFO named anything.md in a cloned repo's
             // docs/plans/ would hold every session start in that checkout

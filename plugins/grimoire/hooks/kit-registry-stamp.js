@@ -109,7 +109,7 @@ let readRegistryEntryText, stampRegistryFields,
     coordinatorRoot, coordinatorDir, field, sanitize, displayPath,
     namesNetworkShare,
     containedRealPath, listBoundedNames, DIR_SCAN_MAX_ENTRIES,
-    HEARTBEAT_THROTTLE_MS;
+    linkBelowRoot, HEARTBEAT_THROTTLE_MS;
 try {
     ({
         readRegistryEntryText, stampRegistryFields,
@@ -119,6 +119,7 @@ try {
     } = require('./kit-compact-lib.js'));
     ({ namesNetworkShare } = require('./kit-network-lib.js'));
     ({ containedRealPath, listBoundedNames, DIR_SCAN_MAX_ENTRIES } = require('./kit-read-lib.js'));
+    ({ linkBelowRoot } = require('./kit-plan-lib.js'));
     ({ HEARTBEAT_THROTTLE_MS } = require('./seat-stop.js'));
 } catch (err) {
     if (require.main !== module) throw err;
@@ -391,14 +392,13 @@ function stampRegistryStatus(sessionId, takeover) {
 // A scope's real path where it is one machine's directory under the coordinator
 // root, and null otherwise. Two screens, and each catches what the other cannot.
 //
-// Containment is judged on the real path through the shared link-resolving
-// screen rather than on the spelling, because a lexical test reads a link's own
-// name and never where it goes, so a link planted under the root would carry
-// the scan wherever it points. One residual is left standing rather than
-// claimed away: resolving a link is itself a touch, so a junction aimed at an
-// unreachable share still costs this the connection's timeout at the resolve.
-// What the screen buys is that the scan does not then proceed there, which is
-// the reach the lexical test did not have.
+// Containment is judged through the shared path check rather than on the
+// spelling alone, because a lexical test reads a link's own name and never
+// where it goes, so a link planted under the root would carry the scan
+// wherever it points. A machine directory that is a link is refused by its
+// kind, read by linkBelowRoot's lstat before anything resolves it, so a
+// junction aimed at an unreachable share is refused without touching that
+// share.
 //
 // Depth is the second screen and it is what stops the audit reporting on a
 // scope nobody asked about. The root holds one directory per machine and the
@@ -429,6 +429,9 @@ function machineDirScope(raw) {
         || lexRel.includes('/') || lexRel.includes('\\')) {
         return { dir: null, reason: SCOPE_REFUSAL };
     }
+    // A machine directory that is a link is refused by its kind before any
+    // other read of it, so nothing here resolves a link to learn its target.
+    if (linkBelowRoot(root, raw)) return { dir: null, reason: SCOPE_REFUSAL };
     if (presence(raw) === 'absent') {
         return {
             dir: null,

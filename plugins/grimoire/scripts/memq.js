@@ -225,7 +225,8 @@
 // kit-network-lib.js for namesNetworkShare and
 // screenRecordedPath, both re-exported under this file's own names; kit-plan-lib.js for
 // isSessionIdShaped, the one definition of what a harness session id looks
-// like; kit-read-lib.js for the bounded directory listing every kit walk
+// like, and linkBelowRoot, the one test for a link below a root;
+// kit-read-lib.js for the bounded directory listing every kit walk
 // over a directory nobody here controls goes through; and kit-compact-lib.js
 // for shownText, scrub and scrubAfterStrip, the parts of the one renderer that
 // takes the OS account name out of what this CLI prints: a whole value rendered
@@ -277,7 +278,7 @@ const crypto = require('crypto');
 // MODULE, the throw rides on unchanged, since a consumer that loaded this file
 // with these unbound would answer undefined where it now fails loudly.
 let namesNetworkShare, screenRecordedPath;
-let isSessionIdShaped;
+let isSessionIdShaped, linkBelowRoot;
 let listBoundedNames, DIR_SCAN_MAX_ENTRIES;
 let scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE;
 let memoryDatabase;
@@ -290,7 +291,7 @@ let jevJudge;
 let libraryLoadFailed = false;
 try {
     ({ namesNetworkShare, screenRecordedPath } = require('../hooks/kit-network-lib.js'));
-    ({ isSessionIdShaped } = require('../hooks/kit-plan-lib.js'));
+    ({ isSessionIdShaped, linkBelowRoot } = require('../hooks/kit-plan-lib.js'));
     ({ listBoundedNames, DIR_SCAN_MAX_ENTRIES } = require('../hooks/kit-read-lib.js'));
     ({ scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE } = require('../hooks/kit-compact-lib.js'));
     memoryDatabase = require('./memory-database.js');
@@ -1850,14 +1851,18 @@ function projectSpaceRoot(cwd) {
 // and cannot be read says so on one line. The file is read with no spawn, and
 // never from a working directory on a network share, which a store pin lets a
 // verb reach without the walk this read would make: an open there can hang for
-// the SMB timeout, so such a run takes the variable or no space.
+// the SMB timeout, so such a run takes the variable or no space. A link below
+// the checkout top is refused by its kind before the open, as no space, since
+// the open follows a link and a .kit link to an unreachable host would hold it.
 function projectSpace(cwd) {
     const variable = process.env.KIT_MEMORY_SPACE;
     if (typeof variable === 'string' && variable.trim() !== '') {
         return acceptedSpace(variable.trim(), 'KIT_MEMORY_SPACE');
     }
     if (namesNetworkShare(cwd)) return null;
-    const file = path.join(projectSpaceRoot(cwd), MEMORY_SPACE_FILE);
+    const root = projectSpaceRoot(cwd);
+    const file = path.join(root, MEMORY_SPACE_FILE);
+    if (linkBelowRoot(root, file)) return null;
     let text;
     try {
         text = readHead(file, SPACE_FILE_READ_CAP);

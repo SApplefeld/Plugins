@@ -61,9 +61,9 @@
 // that first needed them. kit-git-lib.js holds the same shape for the spawn
 // boundary.
 //
-// Node core modules, plus one rule borrowed from kit-plan-lib.js rather than
-// spelled a second time here: normalizePlanArg's containment test, which
-// containedRealPath answers to. CommonJS, no third-party dependencies.
+// Node core modules, plus two rules borrowed from kit-plan-lib.js rather than
+// spelled a second time here: linkBelowRoot's link walk and normalizePlanArg's
+// containment test, which containedRealPath answers to. CommonJS, no third-party dependencies.
 //
 // readFileBounded never throws: a missing file, a path that is not a regular
 // file, and a read that fails all degrade to a null the caller reads. readFully
@@ -75,7 +75,7 @@
 'use strict';
 
 const fs = require('fs');
-const { normalizePlanArg } = require('./kit-plan-lib.js');
+const { normalizePlanArg, linkBelowRoot } = require('./kit-plan-lib.js');
 
 // How many entries one directory listing may examine. A directory nothing here
 // controls can hold any number of them, and a walk that reads every one is
@@ -230,22 +230,30 @@ function readFileBounded(filePath, ceilingBytes, options) {
     }
 }
 
-// The real path of `filePath` when it still lies inside `rootDir` once every
-// link on both paths is resolved, and null when it does not or cannot be
-// resolved at all.
+// The real path of `filePath` when it lies inside `rootDir` and holds no link
+// below it, and null when it does not or cannot be resolved at all.
 //
 // The containment judgment readFileBounded leaves to its callers, spelled once
 // here rather than at each of them. A hook reads what the checkout it opened in
 // supplies, and a link is repository data like any other: a docs/backlog.md
 // pointing out of the tree would otherwise put a foreign file's item count and
-// oldest date into session context, out of a repository nobody has read. The
-// root is resolved too, so a checkout reached through a link of its own is not
-// judged foreign to itself.
+// oldest date into session context, out of a repository nobody has read.
+//
+// A link below the root is refused by its kind, read by kit-plan-lib's
+// linkBelowRoot before anything resolves it, one pointing back inside the root
+// included. The kind comes first because a resolve visits the link's target, and
+// a target on a network host that does not answer holds the hook for the
+// connection's timeout. The root is still resolved, so a checkout reached
+// through a link of its own is not judged foreign to itself.
 //
 // The containment test itself is kit-plan-lib's normalizePlanArg, the same rule
 // that decides whether a plan path escapes its repo, so the two cannot
-// come to disagree about what inside means. Never throws.
+// come to disagree about what inside means. After the walk it refuses a path
+// that a link raced in below the root sends outside it, and one whose real
+// path holds a control character.
+// Never throws.
 function containedRealPath(rootDir, filePath) {
+    if (linkBelowRoot(rootDir, filePath)) return null;
     try {
         const root = fs.realpathSync(rootDir);
         const real = fs.realpathSync(filePath);

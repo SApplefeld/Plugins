@@ -3,9 +3,10 @@
 // What lives here is what several surfaces of the kit take from one place, so
 // no two of them can come to answer one question two ways: the plan-path
 // normalizer and the plan-doc kind rule every reader of a plan path answers
-// to, the Status-row readings of a plan doc's head, the session-id shape
-// test, the transcript-age phrase, the stored-path
-// clamp, the stat errno classification, and the authorization-sentence screen.
+// to, the walk that finds a link below a repository root, the Status-row
+// readings of a plan doc's head, the session-id shape test, the transcript-age
+// phrase, the stored-path clamp, the stat errno classification, and the
+// authorization-sentence screen.
 //
 // This file requires Node core modules alone, and no kit library. That is what lets kit-read-lib.js
 // and kit-compact-lib.js each destructure it at their own load:
@@ -103,7 +104,7 @@ function isSessionIdShaped(value) {
 //                  its own
 //
 // One classification, and the callers are wherever that question is asked: in
-// this library a link is resolved or refused (resolvePlanLink), and in
+// this library a plan path's refusal is classed (resolvePlanLink), and in
 // kit-compact-lib.js a file is removed or left alone (clearMarkerFile). The rule is what is shared rather than the list: spelled per
 // site instead, two callers of one rule routed ENOTDIR to opposite answers.
 function pathErrnoClass(code) {
@@ -112,38 +113,67 @@ function pathErrnoClass(code) {
     return 'transient';
 }
 
+// Whether `filePath` holds a link anywhere below `rootDir`, read without
+// resolving one: true where it does, and true where the path is not below the
+// root at all, the root itself included. Every reader of a path a repository
+// supplies asks this before it resolves anything, because a resolve visits each
+// link's target before any containment test can run, and a link the clone
+// planted can name a network host that holds the read for its timeout and may
+// be handed the user's network credentials.
+//
+// The relative path is taken on the two values as given, with no resolve, so
+// the root may itself be a link and a checkout reached through one reads as
+// before. The walk then lstats one component at a time from the root down,
+// since an lstat of the whole path passes through a linked parent folder, and
+// it stops at the first link without touching anything beyond it. An lstat
+// that fails answers false: a path that is not there is the caller's to judge,
+// as it was before this was asked. Every link counts, one resolving back inside
+// the root included, since telling a safe link from an unsafe one would mean
+// judging its text by hand. Never throws.
+function linkBelowRoot(rootDir, filePath) {
+    let rel;
+    try {
+        rel = path.relative(rootDir, filePath);
+    } catch {
+        return true;
+    }
+    if (rel === '' || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return true;
+    let at = rootDir;
+    for (const part of rel.split(path.sep)) {
+        at = path.join(at, part);
+        try {
+            if (fs.lstatSync(at).isSymbolicLink()) return true;
+        } catch {
+            return false;
+        }
+    }
+    return false;
+}
+
 // The size of the plan doc at a repo-relative plan path: 0 when nothing is
 // there, and null when nothing at that path can be read as a plan doc. This is
 // the one kind rule every reader of a plan path takes.
 //
-// A regular file answers its size and an absent path 0. Beyond a regular file
-// there is one non-regular kind that is genuinely readable: a link
-// whose target resolves, still inside the repo, to a regular file is a plan doc.
-// Refusing it would leave a checkout that links a plan doc with no reader able
-// to open it, over a file the operator can open by hand.
+// A regular file answers its size and an absent path 0. A path that holds a
+// link below the repo is refused before its own lstat, by linkBelowRoot's rule
+// and for its reason: the link's kind is read, and nothing resolves it. That
+// refuses a plan doc a checkout links in, an in-repo target included; the
+// operator can still open that file by hand.
 //
-// The link is resolved with realpathSync and the result held to
-// normalizePlanArg's own containment rule, so a link out of the repo is refused
-// exactly as a plan argument naming that path would be. The repo root is
-// resolved too, so a checkout reached through a link of its own is not judged
-// foreign to itself. The resolved path is then stat'ed rather than lstat'ed, so
-// a chain ending anywhere but a regular file is refused. A dangling link, a link
-// cycle, and a resolution that fails for any other reason all keep the refusal.
-//
-// A directory, a junction, a FIFO or a device at the plan path stays refused
-// too: none can ever be opened as a plan doc, and a FIFO would block the open
-// on a hook path where blocking is not recoverable.
+// A directory, a FIFO or a device at the plan path stays refused too: none can
+// ever be opened as a plan doc, and a FIFO would block the open on a hook path
+// where blocking is not recoverable.
 //
 // The size is returned rather than judged here because a caller may hold a
 // bound of its own: planHeadText reads a fixed 2 KB head and needs none.
 //
 // The lstat is spelled here because this function needs a distinction a
-// single null answer would erase: a kind that is not a regular file and an
-// lstat that failed. Only the first of those may be resolved through, since a failed
-// lstat has told us nothing about the path and following it would hand back
-// the very open the check exists to withhold.
+// single null answer would erase: an absent path, which is 0, and an lstat
+// that failed for any other reason, which has told us nothing about the path
+// and is refused.
 function planFileSize(cwd, planRel) {
     const full = path.join(cwd, planRel);
+    if (linkBelowRoot(cwd, full)) return null;
     let st;
     try {
         st = fs.lstatSync(full);
@@ -154,23 +184,23 @@ function planFileSize(cwd, planRel) {
     return resolvePlanLink(cwd, full).size;
 }
 
-// The link-resolution half of planFileSize's rule, spelled once so the two
-// questions asked of it cannot answer differently: the size when the link
-// resolves, inside the repo, to a regular file, and otherwise how the refusal
-// was reached. planFileSize takes the size and discards the rest; a caller
-// reporting the path's state to an operator needs the rest, because a refusal
-// that never clears and one that may clear on its own look identical from a
-// bare null.
+// planFileSize's kind rule with the refusal's class kept, spelled once so the
+// two questions asked of it cannot answer differently: the size of a regular
+// file, and otherwise how the refusal was reached. planFileSize takes the size
+// and discards the rest; a caller reporting the path's state to an operator
+// needs the rest, because a refusal that never clears and one that may clear on
+// its own look identical from a bare null.
 //
-// A dangling link raises ENOENT from realpathSync, which pathErrnoClass calls
-// 'absent'. That is the wrong word here and is mapped to a determinate refusal
-// instead: something IS at the plan path, it simply cannot be opened as a plan
-// doc, and it will not start being openable without a hand fixing it.
+// It resolves nothing. A path holding a link below the repo, and any kind that
+// is not a regular file, is a determinate refusal: something is at the plan
+// path, it cannot be opened as a plan doc, and it will not become openable
+// without a hand fixing it. An lstat that fails is classed by pathErrnoClass,
+// with 'absent' read as determinate, since a caller asks this of a path it has
+// already found something at.
 function resolvePlanLink(cwd, full) {
+    if (linkBelowRoot(cwd, full)) return { size: null, cls: 'determinate' };
     try {
-        const real = fs.realpathSync(full);
-        if (normalizePlanArg(fs.realpathSync(cwd), real) === null) return { size: null, cls: 'determinate' };
-        const st = fs.statSync(real);
+        const st = fs.lstatSync(full);
         return st.isFile() ? { size: st.size, cls: null } : { size: null, cls: 'determinate' };
     } catch (err) {
         const cls = pathErrnoClass(err && err.code);
@@ -428,5 +458,7 @@ function lastActivePhrase(transcriptPath) {
 // caller that first needed it. A path arriving from data, such as the
 // transcript path a hook payload names, is the untrusted-path channel
 // storablePathValue guards. A hand copy in a caller would match this file's
-// screen the day it was written and drift from it silently after.
-module.exports = { normalizePlanArg, pathErrnoClass, resolvePlanLink, planHeadText, planStatusReadings, classifyPlanStatus, isSessionIdShaped, lastActivePhrase, storablePathValue, safeForAuthorization };
+// screen the day it was written and drift from it silently after. linkBelowRoot
+// is exported on the same ground: kit-read-lib's containment check and every
+// caller that stats a repository path before that check read a link the same way.
+module.exports = { normalizePlanArg, pathErrnoClass, resolvePlanLink, linkBelowRoot, planHeadText, planStatusReadings, classifyPlanStatus, isSessionIdShaped, lastActivePhrase, storablePathValue, safeForAuthorization };

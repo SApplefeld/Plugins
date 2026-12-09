@@ -29,9 +29,11 @@
 // after it so no invocation can block a session on a credential prompt. The
 // only GIT_* names the child carries are the guard's own: the prompt refusal,
 // the on-demand fetch refusal, and the environment-config pins that hold
-// core.fsmonitor and core.hooksPath inert. Those two pins close two named
-// routes by which a repository nobody has vetted runs its own code on a read,
-// and the fetch refusal keeps a read in a partial clone from reaching the
+// core.fsmonitor and core.hooksPath inert and set safe.bareRepository to
+// explicit. The first two pins close two named routes by which a repository
+// nobody has vetted runs its own code on a read, the third keeps a folder
+// shaped like a bare repository from answering unless a call names it, and
+// the fetch refusal keeps a read in a partial clone from reaching the
 // remote, where the repository's transport settings run. The class is wider
 // than these, and gitChildEnv's comment names what stays open.
 //
@@ -64,7 +66,7 @@ const MAX_OUTPUT_BYTES = 1024 * 1024;
 
 // The environment a git child runs under: this process's environment with every
 // GIT_* key removed case-insensitively, plus the terminal-prompt refusal, the
-// on-demand fetch refusal and the two config pins below. None of the stripped
+// on-demand fetch refusal and the three config pins below. None of the stripped
 // variables is needed, since every call below passes `-C <repoDir>` to name
 // the repository it means.
 //
@@ -80,12 +82,22 @@ const MAX_OUTPUT_BYTES = 1024 * 1024;
 // because a Windows process environment cannot hold an empty value and a
 // GIT_CONFIG_VALUE_<i> absent while GIT_CONFIG_COUNT names it is a fatal parse
 // error on every call. hooksPath names a fresh path under the temp directory
-// that nothing creates, so git finds no hooks to run. Both are set after the
-// strip, so an ambient GIT_CONFIG_COUNT cannot displace them. The channel
-// exists in git 2.31 and later; an older git ignores it silently and this
-// guard degrades to the strip alone, with nothing here to say so.
+// that nothing creates, so git finds no hooks to run. All three pins are set
+// after the strip, so an ambient GIT_CONFIG_COUNT cannot displace them. The
+// channel exists in git 2.31 and later; an older git ignores it silently and
+// this guard degrades to the strip alone, with nothing here to say so.
 //
-// Two keys are pinned by name, and the class they belong to is not closed.
+// The third pin is safe.bareRepository=explicit. A clone can track plain files
+// shaped like a bare repository (HEAD, objects/, refs/) in any subfolder, and
+// git asked from inside that subfolder would answer from those files. Under the
+// pin git refuses, with a nonzero exit, a bare repository it was not handed by
+// name with --git-dir or GIT_DIR. A linked worktree is not a bare repository,
+// and a fetch from or push to a bare remote hands git the remote's path by
+// name, so both run as before. Git 2.38 is the oldest that knows the setting;
+// an older git ignores it silently and answers from such a folder.
+//
+// Two of the pinned keys close a command by name, and the class they belong to
+// is not closed.
 // Some other keys git documents as a command or program also make git run a
 // command on the verbs the hooks use. A repo-local filter.<name>.clean runs on
 // a plain status in a repository with no remote, for a path the repository's
@@ -105,7 +117,7 @@ const MAX_OUTPUT_BYTES = 1024 * 1024;
 // under the variable: branch-reaper-nudge's fetch and plan-cleanup's run
 // against whatever repository they are pointed at, where those transport
 // settings run under these pins exactly as without them. So the coverage is
-// the two named keys and the on-demand fetch rather than the class. The
+// the two named command keys and the on-demand fetch rather than the class. The
 // hooksPath pin also reaches an operator's global hooks, since the
 // environment channel cannot tell a repo-local hooksPath from a global one;
 // on the read verbs here that costs nothing. HOME and
@@ -125,11 +137,13 @@ function gitChildEnv() {
     // The spawn working directory above is what closes the route for the git
     // call itself; this closes it one level down.
     env.NoDefaultCurrentDirectoryInExePath = '1';
-    env.GIT_CONFIG_COUNT = '2';
+    env.GIT_CONFIG_COUNT = '3';
     env.GIT_CONFIG_KEY_0 = 'core.fsmonitor';
     env.GIT_CONFIG_VALUE_0 = 'false';
     env.GIT_CONFIG_KEY_1 = 'core.hooksPath';
     env.GIT_CONFIG_VALUE_1 = path.join(os.tmpdir(), 'kit-git-no-hooks-' + crypto.randomUUID());
+    env.GIT_CONFIG_KEY_2 = 'safe.bareRepository';
+    env.GIT_CONFIG_VALUE_2 = 'explicit';
     return env;
 }
 

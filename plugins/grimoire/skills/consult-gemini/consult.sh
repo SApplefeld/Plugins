@@ -54,7 +54,8 @@ here=$(dirname -- "$(readlink -f -- "$0")")
 
 # Every git call runs under the guard of the kit's hooks' library, hooks/kit-git-lib.js beside this skill's folder:
 # git starts from the library's own folder, never a repository's, under gitChildEnv's environment, which carries no
-# ambient GIT_* variable, refuses a fetch on demand and pins core.fsmonitor and core.hooksPath inert.
+# ambient GIT_* variable, refuses a fetch on demand, pins core.fsmonitor and core.hooksPath inert, and sets
+# safe.bareRepository to explicit.
 git_lib=$(cygpath -w -- "$here/../../hooks/kit-git-lib.js" 2>/dev/null)
 kit_git() {
 	node -e '
