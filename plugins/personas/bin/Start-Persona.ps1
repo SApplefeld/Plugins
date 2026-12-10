@@ -122,6 +122,12 @@ $script:AdoptStartToleranceSeconds = 2
 # to learn when it has gone.
 $script:AdoptWatchSeconds = 10
 
+# The pauses before the second and the third read of the machine's process list, where the read
+# before each one failed (Read-KeeperProcessList). Windows can cancel every Win32_Process query on a
+# busy machine for some seconds, so the three tries span 20 seconds of waiting.
+$script:ProcessListFirstPauseSeconds = 5
+$script:ProcessListSecondPauseSeconds = 15
+
 # What every capture file of this wrapper carries in its name: the process id, and the moment the
 # process started. Windows hands a process id out again once the process holding it is gone, so a
 # name built from the id alone can be the name a survivor of an earlier wrapper is still writing
@@ -773,6 +779,44 @@ function Stop-KeeperFamilyMember {
 
 <#
 .SYNOPSIS
+Reads the machine's whole process list with up to three tries, and throws where all three fail.
+
+.DESCRIPTION
+Each try is one Get-CimInstance Win32_Process read of the names in Property, bounded at 30 seconds.
+A try that throws is followed by a pause and another try: ProcessListFirstPauseSeconds before the
+second, ProcessListSecondPauseSeconds before the third. Windows can cancel every such query on a busy
+machine for some seconds, and a caller that decided on one cancelled read would decide on a list it
+never saw.
+
+A read answered on the second or third try is one keeper.log line, SCAN read again, carrying the
+first failed try's message and the try that answered, so the log shows how long the reads failed. A
+read answered on the first try writes nothing. Where the third try throws too, its error is thrown
+and nothing is written here, since the caller's own catch logs it.
+
+Returns the records as one array, empty where the list holds none.
+#>
+function Read-KeeperProcessList {
+    param([Parameter(Mandatory)][string[]]$Property)
+    $pauses = @($script:ProcessListFirstPauseSeconds, $script:ProcessListSecondPauseSeconds)
+    $firstFailure = $null
+    for ($read = 1; $read -le 3; $read++) {
+        try {
+            $processes = @(Get-CimInstance Win32_Process -Property $Property -OperationTimeoutSec 30 -ErrorAction Stop)
+        } catch {
+            if ($read -eq 3) { throw }
+            if ($null -eq $firstFailure) { $firstFailure = $_.Exception.Message }
+            Start-Sleep -Seconds $pauses[$read - 1]
+            continue
+        }
+        if ($read -gt 1) { Write-KeeperLog "SCAN read again: $firstFailure, answered on read $read" }
+        # The comma keeps the array whole through the function's output, so the caller gets one array,
+        # an empty one included, rather than its records one by one or $null.
+        return , $processes
+    }
+}
+
+<#
+.SYNOPSIS
 Looks for a supervisor already running for this persona and opens a handle to it, or returns nothing.
 
 .DESCRIPTION
@@ -803,6 +847,8 @@ process list is then scanned again. Without a handle its exit code cannot be rea
 hands no run to the policy and does not count as a launch. The watch writes one keeper.log line as
 it starts and one as it ends. A match whose handle cannot be opened and whose record is already
 gone or changed on the second read is no match. A process list that cannot be read is no match.
+The list is read by Read-KeeperProcessList, which tries up to three times before it counts as one
+that cannot be read.
 
 A scan that finds no match logs nothing. Every other no match is one keeper.log line: SCAN failed
 for a list that cannot be read, ADOPT skipped for a record with no start time or one that changed
@@ -819,7 +865,7 @@ function Open-KeeperLiveSupervisor {
     )
     while ($true) {
         try {
-            $processes = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CommandLine, CreationDate -ErrorAction Stop)
+            $processes = Read-KeeperProcessList -Property ProcessId, ParentProcessId, CommandLine, CreationDate
             $match = Find-KeeperLiveSupervisor -Processes $processes -Executable $Executable -Arguments $Arguments
         } catch {
             Write-KeeperLog "SCAN failed: $($_.Exception.Message)"
@@ -974,14 +1020,15 @@ Says whether a fleet supervisor serving the given roster is live on this machine
 
 .DESCRIPTION
 The machine's process list is read and each command line is handed to
-Test-KeeperFleetSupervisorCommandLine (bin/keeper-functions.ps1), which says what counts. A process
-list that cannot be read within 30 seconds is one SCAN failed line and $false, since a hand-off to a
+Test-KeeperFleetSupervisorCommandLine (bin/keeper-functions.ps1), which says what counts. The list
+is read by Read-KeeperProcessList, which tries up to three times, each try bounded at 30 seconds. A
+process list whose three tries all fail is one SCAN failed line and $false, since a hand-off to a
 fleet supervisor nobody saw could leave the persona with nothing to start it.
 #>
 function Test-KeeperFleetSupervisorLive {
     param([Parameter(Mandatory)][string]$RosterPath)
     try {
-        $processes = @(Get-CimInstance Win32_Process -Property ProcessId, CommandLine -OperationTimeoutSec 30 -ErrorAction Stop)
+        $processes = Read-KeeperProcessList -Property ProcessId, CommandLine
     } catch {
         Write-KeeperLog "SCAN failed: $($_.Exception.Message)"
         return $false
