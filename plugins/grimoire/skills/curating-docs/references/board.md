@@ -8,7 +8,7 @@ Every plan a session writes or runs has one item on its machine's DevOps board. 
 
 ## Machine Records
 
-Two operator-tier records name a machine's DevOps board, the hostname lowercased in both names, and the operator sets both. The switch record, `<hostname>-board-updates-granted`, arms the role skill's board grant and carries nothing. The value record, `machine-devops-board-<hostname>`, names this machine in its `machine:` field, and its body holds four lines: `board:` a short name of 1 to 16 letters and digits, `organization:` the organization's address, `project:` the project's name, and `type:` the work item type a plan's item takes. A machine where either record is absent or not live, or where the value record names another machine or holds a line that is absent, empty or malformed, has no DevOps board.
+Two operator-tier records name a machine's DevOps board, the hostname lowercased in both names, and the operator sets both. The switch record, `<hostname>-board-updates-granted`, arms the role skill's board grant and carries nothing. The value record, `machine-devops-board-<hostname>`, names this machine in its `machine:` field, and its body holds four lines: `board:` a short name of 1 to 16 letters and digits, `organization:` the organization's address, `project:` the project's name, and `type:` the work item type a plan's item takes. The body may hold four more: `assignee:` the identity a new item is assigned to, and `team:`, `lane-board:` and `lane:` together, the team, its board and the row of that board a new item is placed in. A machine where either record is absent or not live, or where the value record names another machine, lacks one of its four lines, holds a line that is empty or malformed, optional lines among them, or holds one or two of the three lane lines alone, has no DevOps board. The script sets the assignee and the lane on the create call alone.
 
 ## Header Line
 
@@ -48,7 +48,7 @@ The script prints one line and exits with its code. The caller acts on the line:
 | `board: owed <verb>` | 3 | Goes on, and tells its machine's coordinator in one message naming the plan's path and branch, the item where there is one, and the owed verb with each flag and value it took, such as `--to landed` or `--text` and its text. An owed update holds no ending. An owed create stays the session's while it holds the plan: its own next `link`, `comment` or `move` on the plan's path takes `create`'s steps again |
 | `board: usage` | 4 | The call itself is at fault, and the reason line on stderr names the fault |
 
-A `move` line carries its word after the verb, such as `board: owed move started`. `create --print` creates the item as `create` does and writes no file, and its one line is the header line the plan would take: `Board Item: <board> <id>` at exit 0, or `Board Item: owed <board>` at exit 3 where the call failed. On a plan whose line already names an item, or reads `none`, it calls nothing and prints `board: ok create` or `board: none` at exit 0. On a machine with no DevOps board it calls nothing and prints `Board Item: none` for a plan with no line, or the plan's owed line as it stands, at exit 0. An owed line means the call may still have reached the DevOps board. So a `comment` run again after an owed line can add the same comment twice, and a `create` run again can make a second item the plan never records.
+A `move` line carries its word after the verb, such as `board: owed move started`. A lane the board does not hold in exactly one row, a row field that is not a lane field, or a board read that fails, is an owed create and makes no item. `create --print` creates the item as `create` does and writes no file, and its one line is the header line the plan would take: `Board Item: <board> <id>` at exit 0, or `Board Item: owed <board>` at exit 3 where the call failed. On a plan whose line already names an item, or reads `none`, it calls nothing and prints `board: ok create` or `board: none` at exit 0. On a machine with no DevOps board it calls nothing and prints `Board Item: none` for a plan with no line, or the plan's owed line as it stands, at exit 0. An owed line means the call may still have reached the DevOps board. So a `comment` run again after an owed line can add the same comment twice, and a `create` run again can make a second item the plan never records.
 
 ## Coordinator's Pass
 
@@ -61,7 +61,8 @@ The rule never reaches any of these acts, and the list is closed:
 - an item for a section, a task or a finding;
 - a write to any item but the plan's own;
 - a delete of an item;
-- a change to an item's assignee, area, iteration or priority;
+- a change to an item's assignee or lane after its creation;
+- a change to an item's area, iteration or priority;
 - a read of the DevOps board for any use but the script's own verbs;
 - a write through a connector or an MCP tool;
 - a write by a session whose machine has no DevOps board;

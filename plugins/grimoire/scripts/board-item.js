@@ -21,8 +21,10 @@
 //      the plan's item, or its owed line, is on another one; nothing is called
 //   3  board: owed <verb>, where the board update could not be made: the
 //      board was not reached, a text was refused, check met an owed line
-//      naming this machine's board, or the board answered but its item type
-//      has no state for the item or the word, which the board's owner can add
+//      naming this machine's board, the lane board answered but holds no
+//      single row for the record's lane or no lane field, or the board
+//      answered but its item type has no state for the item or the word,
+//      which the board's owner can add
 //   4  board: usage, for a usage fault, a plan path that is a symbolic link
 //      among them
 //
@@ -40,12 +42,20 @@
 // lowercased: the switch `<hostname>-board-updates-granted`, which carries
 // nothing, and the value record `machine-devops-board-<hostname>`, whose
 // front matter names the machine and whose body holds four lines, `board:`,
-// `organization:`, `project:` and `type:`. Only a live record counts: a read
-// that writes any stderr line, as memq does for an archived record or a
-// snapshot copy, reads as not live, and one that prints nothing as absent.
-// Either record absent or not live, a value record of another machine, or any
-// of the four lines absent, empty or malformed leaves the machine with no
-// board, and the reason names the line.
+// `organization:`, `project:` and `type:`. The body may also hold `assignee:`,
+// the identity a new item is assigned to, and `team:`, `lane-board:` and
+// `lane:` together, the team, its board and the row of that board a new item
+// is placed in. Only a live record counts: a read that writes any stderr
+// line, as memq does for an archived record or a snapshot copy, reads as not
+// live, and one that prints nothing as absent. Either record absent or not
+// live, a value record of another machine, any of the four lines absent,
+// empty or malformed, any line repeated, an optional line present and empty
+// or malformed, or one or two of the three lane lines alone leaves the
+// machine with no board, and the reason names the line.
+//
+// Where the record names a lane, create reads the lane board for the name of
+// the field it keeps a card's row in, and a read that fails or finds not
+// exactly one row named the lane is the owed line, with no create call.
 //
 // The plan's header holds `Board Item: <board> <id>`, `Board Item: none` or
 // `Board Item: owed <board>`, above its first `## ` heading, the owed line
@@ -74,8 +84,9 @@
 // false` and `--output json`, and `--project` where the command takes one, so
 // no CLI default and no account's reach picks the board. A missing az, a
 // failed sign-in, a non-zero exit, or output that is not the JSON expected is
-// the owed line. The script never deletes an item and never sets its
-// assignee, area, iteration or priority. It prints no token and no
+// the owed line. The script never deletes an item and never sets an item's
+// area, iteration or priority, and it sets an assignee and a lane only on the
+// create call, from the machine's record. It prints no token and no
 // environment value, and writes the organization's address to no file.
 
 'use strict';
@@ -103,6 +114,11 @@ const FALLBACK = { ready: 'InProgress', abandoned: 'Completed' };
 // GET {organization}/{project}/_apis/wit/workitemtypes/{type}/states.
 const STATES_AREA = 'wit';
 const STATES_RESOURCE = 'workItemTypeStates';
+// The `az devops invoke` names of the board read, GET
+// {organization}/{project}/{team}/_apis/work/boards/{id}, whose answer holds
+// the board's rows and the name of the field that holds a card's row.
+const BOARD_AREA = 'work';
+const BOARD_RESOURCE = 'boards';
 const API_VERSION = '7.1';
 
 const TITLE_CAP = 120;
@@ -122,18 +138,40 @@ const ORG_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 const RECORD_NAME = /^[A-Za-z0-9_.-]+$/;
 const HEADER_LINE = /^[A-Z][A-Za-z ]*: /;
 const RECORD_LINES = ['board', 'organization', 'project', 'type'];
+// The value record's optional lines. The three lane lines name a team, its
+// board and the row of that board a new item is placed in, and stand
+// together: all present or all absent.
+const LANE_LINES = ['team', 'lane-board', 'lane'];
+const OPTIONAL_LINES = ['assignee'].concat(LANE_LINES);
+const RECORD_LINE = /^(board|organization|project|type|assignee|team|lane-board|lane):(.*)$/;
+// A board row's name: 1 to 64 characters, opening with a letter or digit.
+// It admits an apostrophe, so it goes to az only as the value of a TEXT_FLAGS
+// flag, never as a plain word.
+const LANE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._'-]{0,63}$/;
+// The identity a new item is assigned to: 1 to 128 characters, opening with a
+// letter or digit, and admitting `@` so an email address can be named.
+const ASSIGNEE = /^[A-Za-z0-9][A-Za-z0-9 ._'@-]{0,127}$/;
+// The reference name of the field a board keeps a card's row in, in the shape
+// Azure DevOps gives a board's lane field. The create sets the field a
+// board's answer names, so this pin is what keeps it from setting any other
+// field, such as an area, an iteration, a priority or an assignee.
+const ROW_FIELD = /^WEF_[0-9A-Fa-f]+_Kanban\.Lane$/;
+// A field name from a board's answer that a reason may print.
+const SHOWN_FIELD = /^[A-Za-z0-9_.]{1,128}$/;
 
 // The characters one word of an az command line may hold, the AZ_WORD rule of
 // plugins/grimoire/scripts/landing-protection.js. None is an operator, an
 // expansion or a quote to cmd.exe, inside double quotes or outside them.
 const AZ_WORD = /^[A-Za-z0-9 ._\/:=-]+$/;
-// The flags whose value is text: the value always goes inside double quotes,
-// where cmd.exe acts on no character this rule lets through. It refuses `"`,
+// The flags whose value is text, an assignee and a `<field>=<row>` pair among
+// them, since each may hold an apostrophe that AZ_WORD refuses: the value
+// always goes inside double quotes, where cmd.exe acts on no character this
+// rule lets through. It refuses `"`,
 // which would end the quotes, `%` and `!`, which cmd.exe expands inside them,
 // and control characters. It refuses a leading `@`, which az reads as a file
 // to load, and a leading `-`, which az reads as a flag, and a trailing `\`,
 // which would escape the closing quote.
-const TEXT_FLAGS = ['--title', '--description', '--discussion', '--state'];
+const TEXT_FLAGS = ['--title', '--description', '--discussion', '--state', '--assigned-to', '--fields'];
 const AZ_TEXT = /^(?![@-])[^"%!\x00-\x1f\x7f]*[^"%!\\\x00-\x1f\x7f]$/;
 const CMD_RUNNABLE_PATH = /^[^%"&^@<>|\x00-\x1f]+$/;
 
@@ -207,8 +245,10 @@ function parseArgs(argv) {
 
 // ------------------------------------------------------------------ records --
 
-// The machine's board, { board: { name, organization, project, type } }, or
-// { board: null, fault: { record, line, why } } naming what left it with none.
+// The machine's board, { board: { name, organization, project, type,
+// assignee, lane: { team, board, name } } }, the last two only where the
+// record names them, or { board: null, fault: { record, line, why } } naming
+// what left it with none.
 // `read(name)` answers like spawnSync: { status, stdout, stderr }.
 function machineBoard(deps) {
     const host = String(deps.host || '').toLowerCase();
@@ -253,7 +293,7 @@ function machineBoard(deps) {
     if (machine[0].slice('machine:'.length).trim().toLowerCase() !== host) return fault('value', 'machine', 'another machine');
     const body = {};
     for (const l of lines.slice(close + 1)) {
-        const m = /^(board|organization|project|type):(.*)$/.exec(l);
+        const m = RECORD_LINE.exec(l);
         if (!m) continue;
         if (Object.prototype.hasOwnProperty.call(body, m[1])) return fault('value', m[1], 'malformed');
         body[m[1]] = m[2].trim();
@@ -267,7 +307,20 @@ function machineBoard(deps) {
     if (organization === null) return fault('value', 'organization', 'malformed');
     if (!AZURE_NAME.test(body.project)) return fault('value', 'project', 'malformed');
     if (!AZURE_NAME.test(body.type)) return fault('value', 'type', 'malformed');
-    return { board: { name: body.board, organization, project: body.project, type: body.type } };
+    const has = (key) => Object.prototype.hasOwnProperty.call(body, key);
+    for (const key of OPTIONAL_LINES) {
+        if (has(key) && body[key] === '') return fault('value', key, 'empty');
+    }
+    const laneAbsent = LANE_LINES.find((key) => !has(key));
+    if (laneAbsent !== undefined && LANE_LINES.some(has)) return fault('value', laneAbsent, 'absent');
+    if (has('assignee') && !ASSIGNEE.test(body.assignee)) return fault('value', 'assignee', 'malformed');
+    if (has('team') && !AZURE_NAME.test(body.team)) return fault('value', 'team', 'malformed');
+    if (has('lane-board') && !AZURE_NAME.test(body['lane-board'])) return fault('value', 'lane-board', 'malformed');
+    if (has('lane') && !LANE_NAME.test(body.lane)) return fault('value', 'lane', 'malformed');
+    const board = { name: body.board, organization, project: body.project, type: body.type };
+    if (has('assignee')) board.assignee = body.assignee;
+    if (has('lane')) board.lane = { team: body.team, board: body['lane-board'], name: body.lane };
+    return { board };
 }
 
 // The organization's address as az takes it, or null. It is https, with no
@@ -380,11 +433,34 @@ function azJson(deps, words) {
 const scope = (board) => ['--organization', board.organization, '--detect', 'false', '--output', 'json'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// The new item's id, or null.
-function createItem(deps, board, title, description) {
-    const out = azJson(deps, ['boards', 'work-item', 'create', '--title', title, '--type', board.type,
-        '--description', description, '--project', board.project].concat(scope(board)));
+// The new item's id, or null. The record's assignee and, where `field` names
+// the board's row field, its lane are set here and on no other call.
+function createItem(deps, board, title, description, field) {
+    const words = ['boards', 'work-item', 'create', '--title', title, '--type', board.type,
+        '--description', description, '--project', board.project];
+    if (board.assignee !== undefined) words.push('--assigned-to', board.assignee);
+    if (field !== undefined) words.push('--fields', field + '=' + board.lane.name);
+    const out = azJson(deps, words.concat(scope(board)));
     return isObject(out) && Number.isSafeInteger(out.id) && out.id > 0 ? String(out.id) : null;
+}
+
+// { field }, the name of the field the record's lane board keeps a card's row
+// in, or { why } where the read fails, the answer names no such field, the
+// field it names is not a lane field, or not exactly one of its rows is named
+// the record's lane.
+function laneField(deps, board) {
+    const failed = { why: 'the board read failed or names no single row for the lane' };
+    const out = azJson(deps, ['devops', 'invoke', '--area', BOARD_AREA, '--resource', BOARD_RESOURCE,
+        '--route-parameters', 'project=' + board.project, 'team=' + board.lane.team, 'id=' + board.lane.board,
+        '--api-version', API_VERSION].concat(scope(board)));
+    if (!isObject(out) || !isObject(out.fields) || !isObject(out.fields.rowField) || !Array.isArray(out.rows)) return failed;
+    const field = out.fields.rowField.referenceName;
+    if (typeof field !== 'string' || field === '') return failed;
+    if (!ROW_FIELD.test(field)) {
+        const shown = SHOWN_FIELD.test(field) ? field : '(a name with other characters)';
+        return { why: 'the board\'s row field ' + shown + ' is not a lane field' };
+    }
+    return out.rows.filter((row) => isObject(row) && row.name === board.lane.name).length === 1 ? { field } : failed;
 }
 
 // The item's state name, or null.
@@ -428,8 +504,9 @@ function targetState(states, word) {
 //   cmd.exe /d /s /c ""<az path>" <word> "<text>" ..."
 //
 // Every word passes AZ_WORD, and is quoted where it holds a space or `=`. The
-// value of a TEXT_FLAGS flag passes AZ_TEXT instead and is always quoted. A
-// word that passes neither starts nothing.
+// value of a TEXT_FLAGS flag, an assignee or a `<field>=<row>` pair among
+// them, passes AZ_TEXT instead and is always quoted. A word that passes
+// neither starts nothing.
 function azRunner() {
     const quoted = (words) => {
         const out = [];
@@ -504,10 +581,14 @@ function memqReader() {
 // -------------------------------------------------------------------- verbs --
 
 // Create's steps on a plan: the item where the machine has a board, else
-// `none`, else `owed <board>` where the call failed. The header line is written
-// unless `print`. Answers the value written.
+// `none`, else `owed <board>` where the board read or the create call failed.
+// Where the record names a lane, the board is read for its row field before
+// the create, and a failed read makes no create call. The header line is
+// written unless `print`. Answers { value, why }: the value written, and the
+// reason the create failed where it did.
 function makeItem(plan, machine, deps, a) {
     let value;
+    let why = 'the create call failed';
     if (machine.board === null) {
         value = 'none';
     } else {
@@ -524,11 +605,13 @@ function makeItem(plan, machine, deps, a) {
             } catch { /* not a well-formed escape: the address as given */ }
         }
         const description = boardText([path.basename(plan.file), a.repo, link].filter((p) => p !== undefined).join(' '), COMMENT_CAP);
-        const id = title === '' ? null : createItem(deps, machine.board, title, description);
+        const read = title === '' || machine.board.lane === undefined ? {} : laneField(deps, machine.board);
+        if (read.why !== undefined) why = read.why;
+        const id = title === '' || read.why !== undefined ? null : createItem(deps, machine.board, title, description, read.field);
         value = id === null ? 'owed ' + machine.board.name : machine.board.name + ' ' + id;
     }
     if (!a.print) writeItem(plan, value);
-    return value;
+    return { value, why };
 }
 
 // The answer for a plan reading `owed` before create's steps, or null where
@@ -556,10 +639,10 @@ function create(a, deps) {
     if (held !== null && a.print && machine.board === null) return result(0, plan.lines[plan.item.at], held.reason, { fault: machine.fault });
     if (held !== null) return held;
     if (plan.title === null) return usage('the plan has no # title above its first ## heading');
-    const value = makeItem(plan, machine, deps, a);
+    const { value, why } = makeItem(plan, machine, deps, a);
     const failed = value.startsWith('owed');
     const code = failed ? 3 : 0;
-    const reason = value === 'none' ? 'the machine has no board' : failed ? 'the create call failed' : 'the item was created';
+    const reason = value === 'none' ? 'the machine has no board' : failed ? why : 'the item was created';
     if (a.print) return result(code, 'Board Item: ' + value, reason, value === 'none' ? { fault: machine.fault } : {});
     if (value === 'none') return noneLine(reason, machine.fault);
     return failed ? owed(a, reason) : result(0, 'board: ok create', reason);
@@ -596,10 +679,10 @@ function act(a, deps) {
         const held = owedElsewhere(item, machine);
         if (held !== null) return held;
         if (plan.title === null) return usage('the plan has no # title above its first ## heading');
-        const value = makeItem(plan, machine, deps, {});
-        if (value === 'none') return noneLine('the machine has no board', machine.fault);
-        if (value.startsWith('owed')) return owed(a, 'the create call failed');
-        item = itemValue(value);
+        const made = makeItem(plan, machine, deps, {});
+        if (made.value === 'none') return noneLine('the machine has no board', machine.fault);
+        if (made.value.startsWith('owed')) return owed(a, made.why);
+        item = itemValue(made.value);
     }
     const board = machine.board;
     if (a.verb === 'link' || a.verb === 'comment') {

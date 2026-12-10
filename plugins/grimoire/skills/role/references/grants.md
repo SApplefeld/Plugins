@@ -55,7 +55,8 @@ The scoping is hostname-keyed. The switch is the operator-tier record `<hostname
 - an item for a section, a task or a finding;
 - a write to any item but the plan's own;
 - a delete of an item;
-- a change to an item's assignee, area, iteration or priority;
+- a change to an item's assignee or lane after its creation;
+- a change to an item's area, iteration or priority;
 - a read of the DevOps board for any use but the script's own verbs;
 - a write through a connector or an MCP tool;
 - a write by a session whose machine has no DevOps board;
