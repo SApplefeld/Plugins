@@ -33,7 +33,7 @@ import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type Heartbea
 import { cacheTick, type CacheClockState } from "./cache-clock";
 import { checkpointRestartUntaken, withdrawCheckpointRequest, type CheckpointMemory } from "./checkpoint-restart";
 import type { ExpectedTurn, SubmitOutcome } from "./channel-text";
-import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsWinner, orphanLivenessFiles, readAllClaims, readAllEntries, type CommonsStore, type LivenessReader, type StoreRetryState } from "./commons";
+import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsEntriesLackingLiveness, commonsWinner, livenessLackChanged, orphanLivenessFiles, readAllClaims, readAllEntries, type CommonsStore, type LivenessLack, type LivenessReader, type StoreRetryState } from "./commons";
 import { compactionPassStep, type CompactionPassDeps, type CompactionPassOption } from "./compaction-pass";
 import { backoffFactor, bumpWindow, effectiveWindowCount, estimateTokens, fnv1aHash, shouldRunClassify } from "./cost-ledger";
 import { splitOf } from "./decision-journal";
@@ -1642,6 +1642,26 @@ function bodyRemoverFor(ctx: TickContext, site: string): (names: string[]) => Pr
   };
 }
 
+// The most entries one liveness_commons_lack decision names; the rest are
+// counted.
+const LIVENESS_LACK_NAMED = 5;
+
+// One entry of the liveness_commons_lack decision: its session id, the
+// persona names its claims hold joined by `+` (or else the last part of its
+// working folder, or `unknown`) and the whole minutes since its last stamp,
+// or its key and `unreadable` where its value is not an entry. Every value
+// comes from another session's store entry, so each passes oneLine and
+// bracketSafeText, and no full folder path, other claim or other field is
+// named.
+function livenessLackName(lack: LivenessLack, now: number): string {
+  const safe = (text: string): string => bracketSafeText(oneLine(text));
+  if (lack.sessionId === undefined || lack.personas === undefined) return `${safe(lack.key)} unreadable`;
+  const folder = lack.workdir?.split(/[\\/]/).filter((part) => part !== "").pop();
+  const who = lack.personas.length > 0 ? lack.personas.map(safe).join("+") : folder === undefined ? "unknown" : safe(folder);
+  const age = lack.lastSeen === undefined ? "unknown" : `${Math.max(0, Math.floor((now - lack.lastSeen) / 60_000))} min ago`;
+  return `${safe(lack.sessionId)} ${who} last stamped ${age}`;
+}
+
 // The idle part of the tick: everything that needs no turn open, run
 // after the always part where this session owns the persona and no turn
 // is open.
@@ -2404,6 +2424,31 @@ export async function idleTick(ctx: TickContext): Promise<void> {
               detail: `commons keys lacking recordBodies: ${lacking}, so record text stays inline (persona: ${sess.persona})`,
             });
           }
+        }
+      } catch { /* read again at the next summary */ }
+      // The commons entries lacking the liveness mark, each an older build's
+      // write that keeps every stamp writing the store (hooks/commons.ts
+      // livenessTurnedOver), with no wait before the first reading. Recorded
+      // again only when the set of lacking keys changes, or after a reload
+      // of the plugin, which clears the module's memory of the last set and
+      // so records an unchanged set again. Every set, the empty
+      // one among them, is noted as the last seen, so a set that empties and
+      // returns is recorded again; an empty set is never recorded. The first
+      // LIVENESS_LACK_NAMED entries in key order are named (livenessLackName)
+      // and the rest counted. A store read that throws leaves the line to a
+      // later summary.
+      try {
+        const livenessLacking = await commonsEntriesLackingLiveness(ctx.commonsStore());
+        if (livenessLackChanged(livenessLacking.map((lack) => lack.key)) && livenessLacking.length > 0) {
+          const now = Date.now();
+          const named = headItems(livenessLacking, LIVENESS_LACK_NAMED).map((lack) => livenessLackName(lack, now)).join("; ");
+          const more = livenessLacking.length > LIVENESS_LACK_NAMED ? ` and ${livenessLacking.length - LIVENESS_LACK_NAMED} more` : "";
+          sess.state.decisions.push({
+            timestamp: now,
+            loop: "worker",
+            action: "liveness_commons_lack",
+            detail: `commons entries lacking the liveness mark: ${livenessLacking.length}, so every stamp writes the store: ${named}${more} (persona: ${sess.persona})`,
+          });
         }
       } catch { /* read again at the next summary */ }
 

@@ -241,7 +241,7 @@ import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, PROMPT_WITHHELD, 
 import { ROUTINE_LEAD_TEXT } from "./routines";
 import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
-import { TURN_PLAN_EDITS_MAX as TURN_PLAN_EDITS_MAXFromModule, namesPlanDocument, planPathUnderCwd as planPathUnderCwdFromModule, reactivateAskedEntry, isPlanEntry, PLAN_CHECKOUT_TIMEOUT_MS, closingLeafObjective, closingLeafOf, isClosingLeaf, closingLeafLine, planStatusText } from "./plan-route";
+import { TURN_PLAN_EDITS_MAX as TURN_PLAN_EDITS_MAXFromModule, namesPlanDocument, planPathUnderCwd as planPathUnderCwdFromModule, reactivateAskedEntry, isPlanEntry, PLAN_CHECKOUT_TIMEOUT_MS, closingLeafObjective, closingLeafOf, isClosingLeaf, closingLeafLine, planHolderLine, planStatusText } from "./plan-route";
 import { MEMQ_WRITE_TIMEOUT_MS, type RecallInjection, recallGetNamesOf as recallGetNamesOfFromModule, RECOGNITION_CHECK_EVERY_MS, type NudgePrepared, nudgeToolPayload } from "./recall-text";
 import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
 import { isWorkTool, isNudgeCountWork, type StepWatch, stepWatchOf, nextStepToolsValue, stepEffortRewrite, TURN_TOOL_RING_MAX, type TurnToolFlags, freshTurnToolFlags, RECAP_TIMEOUT_MS, RECAP_RECENT_MS, RECAP_OPERATOR_MS, recapTimeOf, recapAgeText } from "./turn-state-text";
@@ -6425,17 +6425,23 @@ export const register: Register = async (on, options) => {
         const planLine = planDocumentLine(sess.state, g);
         // Each arm's closing sentence. A plan's closing leaf reads the
         // sentence naming its wait, since goal_done on it is refused
-        // while the plan document reads a Status short of Complete;
-        // every other entry reads the arm's own goal_done sentence.
-        // Declared here, above
+        // while the plan document reads a Status short of Complete; a
+        // plan holder, an entry carrying its own planPath, reads the
+        // sentence saying it is the whole plan, since goal_done on it
+        // completes the plan; every other entry reads the arm's own
+        // goal_done sentence. Declared here, above
         // architectLine, for the reason planLine is.
         const leafPlan = sess.state.goals.find((p) => p.id === g.parentId);
         const idleGapCloseLine = leafPlan?.planPath && isClosingLeaf(sess.state, g)
           ? `${closingLeafLine(leafPlan.planPath)}\n`
-          : `Otherwise take the next concrete step and mark it finished with goal_done.\n`;
+          : g.planPath
+            ? `${planHolderLine(g.planPath)}\n`
+            : `Otherwise take the next concrete step and mark it finished with goal_done.\n`;
         const idleTimeoutCloseLine = leafPlan?.planPath && isClosingLeaf(sess.state, g)
           ? `${closingLeafLine(leafPlan.planPath)}\n`
-          : `Re-read the objective and take the next concrete step toward it, then report that step done with goal_done.\n`;
+          : g.planPath
+            ? `${planHolderLine(g.planPath)}\n`
+            : `Re-read the objective and take the next concrete step toward it, then report that step done with goal_done.\n`;
         // R8: nudge text appends goal_done instruction, and both arms
         // close with NUDGE_STATUS_LINE_TEXT, the status line the
         // nudge count reads at the nudged turn's end, followed by

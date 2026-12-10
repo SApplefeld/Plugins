@@ -23,7 +23,7 @@ import type { AgentState, AskEntry, AutonomyLevel, GoalNode, TaskItem } from "./
 import { ASKS_OPEN_MAX, TURN_BUDGET_REASON, bracketSafeText, envNotable, hasStartableWork, headPoints, oneLine, openAskEntries, openGoals, planHolderOf, recordShownMemory, stallPartsText } from "./agent-state";
 import { REGISTRY_CHECK_SOURCE, TURN_END_SOURCE } from "./follow-ups";
 import { DONE_HOLD_REASON, goalContextText } from "./goal-persona";
-import { closingLeafLine, isClosingLeaf } from "./plan-route";
+import { closingLeafLine, isClosingLeaf, planHolderLine } from "./plan-route";
 import { STRETCH_SOURCE } from "./stretch-distillation";
 
 // The marker opening a follow-up line, by the entry's source. A
@@ -254,11 +254,15 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
     const goalPart = goalContextText(root);
     // The block's closing sentence. A plan's closing leaf reads the sentence
     // naming its wait, since goal_done on it is refused while the plan
-    // document reads a Status short of Complete; every other entry reads the
-    // goal_done one.
+    // document reads a Status short of Complete; a plan holder, an entry
+    // carrying its own planPath, reads the sentence saying it is the whole
+    // plan, since goal_done on it completes the plan; every other entry reads
+    // the goal_done one.
     const closeLine = parent?.planPath && isClosingLeaf(state, activeNode)
       ? closingLeafLine(parent.planPath)
-      : `Close this step with goal_done, whose description says what the call does next.`;
+      : activeNode.planPath
+        ? planHolderLine(activeNode.planPath)
+        : `Close this step with goal_done, whose description says what the call does next.`;
     const goalBlock =
       `[GOAL TREE]\n` +
       `Active: ${activeNode.kind} ${activeNode.id}${roundText} | ${oneLine(activeNode.objective)}\n` +

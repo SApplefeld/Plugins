@@ -193,7 +193,19 @@ export function isClosingLeaf(state: Pick<AgentState, "goals">, node: GoalNode):
 // Complete. The path is store text reaching the model inside a line the plugin
 // composes, so it is folded onto one line and its brackets are neutralized.
 export function closingLeafLine(planPath: string): string {
-  return `This entry is a plan's closing leaf, which closes itself once the plan document ${bracketSafeText(oneLine(planPath))} reads Complete and its checkout is clean and pushed: goal_done on it is refused while that document reads a Status short of Complete and closes the leaf once the document reads Complete, so the step is to carry that document to Complete.`;
+  return `This entry is a plan's closing leaf, which closes itself once the plan document ${bracketSafeText(oneLine(planPath))} reads Complete and its checkout is clean and pushed and its pull request is no longer a draft: goal_done on it is refused while that document reads a Status short of Complete and closes the leaf once the document reads Complete, so the step is to carry that document to Complete.`;
+}
+
+// The closing sentence a plan holder reads in place of the one that asks for
+// goal_done, in the [GOAL TREE] block and in both idle nudges. A plan holder
+// is an entry that itself carries planPath: a task under a plan, a plan's
+// closing leaf and a plan entry with no planPath are not one. goal_done on a
+// plan holder completes the whole plan, and no goal tool reopens a complete
+// entry, so the sentence tells the worker the entry is the plan and not a
+// step. The path reaches the model as closingLeafLine's does: on one line,
+// its brackets neutralized.
+export function planHolderLine(planPath: string): string {
+  return `This entry is the whole plan ${bracketSafeText(oneLine(planPath))}, not one step of it, and it completes by itself once that document reads Complete with its checkout clean and pushed and its pull request no longer a draft. Take the plan's next step and close no step with goal_done here: goal_done on this entry marks the whole plan finished, which nothing undoes, so call it only once the plan is finished, handed off or abandoned.`;
 }
 
 // A plan document's Status value as the walk up and goal_done quote it: one

@@ -116,7 +116,7 @@ export interface StoreRetryState {
  * rejects with the store's own last error, unchanged. For STORE_RETRY_OFF_MS
  * after a call fails, a call is tried once and its refusal counts as a
  * failure too. A clock read earlier than the last failure leaves the retry
- * on. This module keeps no state of its own, so `state` carries all of it.
+ * on. The wrapper keeps no state of its own, so `state` carries all of it.
  */
 export function retryingStoreOf(
   store: CommonsStore,
@@ -381,7 +381,7 @@ export const LIVENESS_FULL_READ_EVERY = 20;
  * What livenessTurnedOver remembers between its reads in one session: the
  * `commons:` keys it has read carrying `livenessFile`, and the reads since
  * the memo last forgot them. Process memory only; the caller owns the
- * object, since this module keeps no state of its own.
+ * object, since the turnover read keeps no state of its own.
  */
 export interface LivenessTurnoverMemo {
   seen: Set<string>;
@@ -423,6 +423,81 @@ export async function livenessTurnedOver(store: CommonsStore, memo?: LivenessTur
   } catch {
     return false;
   }
+}
+
+// The claim a persona's owner holds is `persona:<name>`, as PERSONA_PREFIX
+// in hooks/operator.ts spells it; spelled here because this module imports
+// nothing at run time.
+const PERSONA_CLAIM_PREFIX = "persona:";
+
+/**
+ * One `commons:` key whose value lacks the liveness mark, as
+ * commonsEntriesLackingLiveness answers it. A value with a string
+ * `sessionId` and an array `claims` reads as an entry and carries its
+ * `sessionId` and `personas`, the names its claims hold under `persona:` in
+ * claim order, with `workdir` where the value holds it as a string and
+ * `lastSeen` where it holds a finite number. Any other value carries its
+ * key alone.
+ */
+export interface LivenessLack {
+  key: string;
+  sessionId?: string;
+  personas?: string[];
+  workdir?: string;
+  lastSeen?: number;
+}
+
+/**
+ * The `commons:` keys whose values fail carriesLivenessFile, in sorted key
+ * order, each with what names its session (LivenessLack). These are the
+ * entries that keep livenessTurnedOver answering no. A value that does
+ * not read as an entry, a string `sessionId` and an array `claims` as
+ * readAllEntries tests, is answered with its key alone. A `lastSeen` is
+ * taken only where it is a finite number. Every key is read, with no memo.
+ * Throws where a store read throws.
+ */
+export async function commonsEntriesLackingLiveness(store: CommonsStore): Promise<LivenessLack[]> {
+  const keys = (await store.keys()).filter((key) => key.startsWith(COMMONS_PREFIX)).sort();
+  const lacking: LivenessLack[] = [];
+  for (const key of keys) {
+    const value = await store.get(key);
+    if (carriesLivenessFile(value)) continue;
+    const entry = value !== null && typeof value === "object"
+      ? (value as { sessionId?: unknown; claims?: unknown; workdir?: unknown; lastSeen?: unknown })
+      : null;
+    if (entry === null || typeof entry.sessionId !== "string" || !Array.isArray(entry.claims)) {
+      lacking.push({ key });
+      continue;
+    }
+    const personas: string[] = [];
+    for (const claim of entry.claims as unknown[]) {
+      const resource = claim !== null && typeof claim === "object" ? (claim as { resource?: unknown }).resource : undefined;
+      if (typeof resource === "string" && resource.startsWith(PERSONA_CLAIM_PREFIX)) personas.push(resource.slice(PERSONA_CLAIM_PREFIX.length));
+    }
+    const lack: LivenessLack = { key, sessionId: entry.sessionId, personas };
+    if (typeof entry.workdir === "string") lack.workdir = entry.workdir;
+    if (typeof entry.lastSeen === "number" && Number.isFinite(entry.lastSeen)) lack.lastSeen = entry.lastSeen;
+    lacking.push(lack);
+  }
+  return lacking;
+}
+
+// The sorted lacking keys the controller tick last recorded, as JSON, null
+// before the first. Module memory, so a reload of the hook code clears it.
+let livenessLackRecorded: string | null = null;
+
+/**
+ * Whether the sorted `keys` differ from the list of lacking keys last
+ * recorded, and if so, notes them as recorded. Every list, the empty one
+ * among them, is noted, so a set that empties and returns answers yes
+ * again. The controller tick records the liveness-lack decision only when
+ * this answers true.
+ */
+export function livenessLackChanged(keys: readonly string[]): boolean {
+  const sorted = JSON.stringify([...keys].sort());
+  if (sorted === livenessLackRecorded) return false;
+  livenessLackRecorded = sorted;
+  return true;
 }
 
 // How long a liveness file whose session has no commons key stays on disk
