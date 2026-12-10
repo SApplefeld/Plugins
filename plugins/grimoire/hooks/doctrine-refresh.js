@@ -64,6 +64,11 @@
 //      UTF-16 draws no offer either: the harness reads it as UTF-8, so nothing
 //      in it loads, and the hook names re-saving it as UTF-8 as the remedy
 //      instead, after which the import check reads it as any UTF-8 file.
+//      In a cloud session (see inCloudSession) the home folder does not outlast
+//      the session, so an added import would last one session: where the offer
+//      would be made, the hook says instead that the doctrine is not loaded
+//      always-on there and names the operating-instructions skill that loads
+//      it, as the expected state, with no edit to offer.
 //
 // SAFETY: fails OPEN and silent. Missing skill, unreadable/unwritable paths, an
 // up-to-date file with the import already present, or any error -> exit 0, no
@@ -88,6 +93,8 @@ const SESSION_START_SOURCES = ['startup', 'resume'];
 const SIGNPOST_FILE = 'grimoire.local.json';       // the kaizen signpost, which the doctor writes
 const PLUGIN_NAME = 'grimoire';                    // the plugin half of an install record key
 const ONE_SESSION_DATA_DIR = 'grimoire-inline';    // the last part of CLAUDE_PLUGIN_DATA for a one-session load
+const CLOUD_ENV_VAR = 'CLAUDE_CODE_REMOTE';        // set by Claude Code in a cloud session
+const CLOUD_ENV_VALUE = 'true';                    // its value there; it is unset on the local CLI
 // Ceiling on the install record read. The harness writes a few hundred bytes
 // per installed plugin, so this binds only on a file something arranged.
 const INSTALL_RECORD_MAX_BYTES = 1024 * 1024;
@@ -163,6 +170,13 @@ function loadedForOneSession() {
     const data = process.env.CLAUDE_PLUGIN_DATA;
     if (typeof data !== 'string' || !data) return false;
     return data.replace(/[\\/]+$/, '').split(/[\\/]/).pop() === ONE_SESSION_DATA_DIR;
+}
+
+// True where this session runs in a Claude Code cloud environment:
+// CLAUDE_CODE_REMOTE is exactly the string "true". Any other value, and an
+// unset variable, is a workstation session. hook-canary.js keeps a hand copy.
+function inCloudSession() {
+    return process.env[CLOUD_ENV_VAR] === CLOUD_ENV_VALUE;
 }
 
 // True where the install record under claudeDir holds an installed copy of
@@ -381,7 +395,8 @@ function main() {
     //    unless step 0 kept a temp file in place of a missing CLAUDE.md, whose
     //    line already names it. A CLAUDE.md saved as UTF-16 gets the re-save
     //    remedy in place of the offer, since its text cannot be read for the
-    //    token the way the harness reads it.
+    //    token the way the harness reads it. A cloud session gets the skill's
+    //    name in place of the offer, since its home does not outlast it.
     let userClaudeMd = null;
     let utf16 = false;
     try {
@@ -397,13 +412,21 @@ function main() {
             `their personal config. Once it is UTF-8, the next session's import check reads it again and ` +
             `offers the line where it is missing.`);
     } else if (!migrated.kept && (userClaudeMd === null || !userClaudeMd.includes(IMPORT_TOKEN))) {
-        lines.push(
-            `Kit doctrine not wired in: the operating doctrine is installed and auto-refreshed at ` +
-            `~/.claude/${DOCTRINE_FILE}, but ~/.claude/CLAUDE.md does not import it, so it is not loading ` +
-            `always-on here. Offer to add the single line "${IMPORT_TOKEN}" to ~/.claude/CLAUDE.md ` +
-            `(creating the file if absent), and act ONLY on the user's explicit approval - it is their ` +
-            `personal config. Once added, the doctrine loads always-on and stays current automatically. ` +
-            `If the user declines, do not raise it again this session.`);
+        if (inCloudSession()) {
+            lines.push(
+                `Kit doctrine in a cloud session: this session runs in a cloud environment whose home folder ` +
+                `does not outlast it, so the operating doctrine is not loaded always-on here; load the ` +
+                `grimoire:operating-instructions skill before non-trivial work. This line describes the expected ` +
+                `state of a cloud session and is not to be reported to the user or repaired.`);
+        } else {
+            lines.push(
+                `Kit doctrine not wired in: the operating doctrine is installed and auto-refreshed at ` +
+                `~/.claude/${DOCTRINE_FILE}, but ~/.claude/CLAUDE.md does not import it, so it is not loading ` +
+                `always-on here. Offer to add the single line "${IMPORT_TOKEN}" to ~/.claude/CLAUDE.md ` +
+                `(creating the file if absent), and act ONLY on the user's explicit approval - it is their ` +
+                `personal config. Once added, the doctrine loads always-on and stays current automatically. ` +
+                `If the user declines, do not raise it again this session.`);
+        }
     }
     if (!lines.length) return;                        // current, or declined quietly, and wired: silent
 

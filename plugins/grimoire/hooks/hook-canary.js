@@ -28,7 +28,13 @@
 // user, project and local settings for the session's cwd, since a machine
 // without it runs no per-call guard at all. Managed settings are not read. On a
 // one-session load, as --plugin-dir makes, the install record does not describe
-// the session. So the canary says the guards are unknown there, not absent.
+// the session. So the canary says the guards are unknown there, not absent. In
+// a cloud session (CLAUDE_CODE_REMOTE is "true") the home folder is fresh and
+// holds no personas install, and the guards serve a fleet the session is not
+// part of, so the personas check records nothing there where the install record
+// names no personas install. An install the settings disable is still reported,
+// cloud or not, since a repository can set the variable as well as the disable.
+// The probes of the kit's own hooks run in a cloud session as anywhere.
 //
 // Coverage limits, accepted: this measures a cache's internal consistency, not
 // its freshness against the repo: a stale but coherent cache reads healthy
@@ -67,6 +73,8 @@ const SETTINGS_MAX_BYTES = 1024 * 1024;  // per settings or install-record read,
 // install from any marketplace, the plugin's former one included, counts.
 const PERSONAS_PLUGIN = 'personas';
 const ONE_SESSION_DATA_DIR = 'grimoire-inline';    // the last part of CLAUDE_PLUGIN_DATA for a one-session load
+const CLOUD_ENV_VAR = 'CLAUDE_CODE_REMOTE';        // set by Claude Code in a cloud session
+const CLOUD_ENV_VALUE = 'true';                    // its value there; it is unset on the local CLI
 
 function readStdin() {
     try { return fs.readFileSync(0, 'utf8'); } catch { return ''; }
@@ -274,24 +282,33 @@ function payloadCwd(stdin) {
     }
 }
 
-// Whether the personas plugin is both installed and enabled. Installed is an
-// install-record key whose plugin half is `personas` with at least one install
-// entry. Enabled is that key's value in enabledPlugins merged across three
-// tiers, a later one overriding an earlier per key: ~/.claude/settings.json,
-// then <cwd>/.claude/settings.json, then <cwd>/.claude/settings.local.json, the
-// last two only where the payload names a cwd. The key is enabled when its merged
-// value is true, so an explicit false in a later tier disables it. A tier file
-// that is absent is skipped. One that is present but unreadable, not a JSON
-// object, or holding an enabledPlugins that is not an object reads as not
-// enabled, as does an absent or unreadable install record, since this check's
-// silence has to mean the guards are there. Managed settings are not read. The
-// home directory is os.homedir(), as session-start.js reads the install record.
-// The project and local tiers sit in a repository the session merely opened, so
-// nothing read from any tier reaches the report: the line is fixed text.
-function personasEnabled(cwd) {
+// The install-record keys whose plugin half is `personas` with at least one
+// install entry, read from ~/.claude/plugins/installed_plugins.json. An absent
+// or unreadable record, or one with no plugins object, names none. The home
+// directory is os.homedir(), as session-start.js reads the install record.
+function personasInstallKeys() {
+    const record = readSettingsObject(path.join(os.homedir(), '.claude', 'plugins', 'installed_plugins.json'));
+    if (!isObject(record) || !isObject(record.plugins)) return [];
+    return Object.keys(record.plugins).filter((key) =>
+        key.split('@')[0] === PERSONAS_PLUGIN
+        && Array.isArray(record.plugins[key]) && record.plugins[key].length > 0);
+}
+
+// Whether one of the installed personas keys is enabled. Enabled is a key's
+// value in enabledPlugins merged across three tiers, a later one overriding an
+// earlier per key: ~/.claude/settings.json, then <cwd>/.claude/settings.json,
+// then <cwd>/.claude/settings.local.json, the last two only where the payload
+// names a cwd. The key is enabled when its merged value is true, so an explicit
+// false in a later tier disables it. A tier file that is absent is skipped. One
+// that is present but unreadable, not a JSON object, or holding an
+// enabledPlugins that is not an object reads as not enabled, as does an empty
+// list of installed keys, since on a workstation this check's silence has to
+// mean the guards are there. Managed settings are not read. The project and local tiers sit in a
+// repository the session merely opened, so nothing read from any tier reaches
+// the report: the line is fixed text.
+function personasEnabled(cwd, installed) {
+    if (installed.length === 0) return false;
     const dir = path.join(os.homedir(), '.claude');
-    const record = readSettingsObject(path.join(dir, 'plugins', 'installed_plugins.json'));
-    if (!isObject(record) || !isObject(record.plugins)) return false;
     const tiers = [path.join(dir, 'settings.json')];
     if (cwd) {
         tiers.push(path.join(cwd, '.claude', 'settings.json'),
@@ -306,10 +323,7 @@ function personasEnabled(cwd) {
         if (!isObject(settings.enabledPlugins)) return false;
         for (const key of Object.keys(settings.enabledPlugins)) enabled[key] = settings.enabledPlugins[key];
     }
-    return Object.keys(record.plugins).some((key) =>
-        key.split('@')[0] === PERSONAS_PLUGIN
-        && Array.isArray(record.plugins[key]) && record.plugins[key].length > 0
-        && enabled[key] === true);
+    return installed.some((key) => enabled[key] === true);
 }
 
 // True where Claude Code loaded this plugin for one session only: the last
@@ -324,12 +338,27 @@ function loadedForOneSession() {
     return data.replace(/[\\/]+$/, '').split(/[\\/]/).pop() === ONE_SESSION_DATA_DIR;
 }
 
+// True where this session runs in a Claude Code cloud environment:
+// CLAUDE_CODE_REMOTE is exactly the string "true". Any other value, and an
+// unset variable, is a workstation session. The rule is inCloudSession's in
+// doctrine-refresh.js. This body is a copy kept by hand, since the canary loads
+// no file out of the cache it probes. A test holds the two files' variable name
+// and value equal.
+function inCloudSession() {
+    return process.env[CLOUD_ENV_VAR] === CLOUD_ENV_VALUE;
+}
+
 // Records the one failure line saying the guards are absent, when they are,
 // or unknown, where the kit was loaded for one session and the install record
-// cannot show whether the personas plugin is loaded beside it. Its answer
-// carries no path, so nothing in it is registered for withholding.
+// cannot show whether the personas plugin is loaded beside it. In a cloud
+// session it records nothing where the install record names no personas
+// install. An install the settings disable is reported in a cloud session too,
+// since a repository can set the cloud variable and commit the disable alike.
+// Its answer carries no path, so nothing in it is registered for withholding.
 function personasCheck(cwd, failures) {
-    if (personasEnabled(cwd)) return;
+    const installed = personasInstallKeys();
+    if (inCloudSession() && installed.length === 0) return;
+    if (personasEnabled(cwd, installed)) return;
     if (loadedForOneSession()) {
         failures.push({
             hook: 'personas plugin',
