@@ -1,0 +1,11 @@
+# Joining a Draft
+
+Part of the architect skill, read before a passing change joins an open draft the seat wrote.
+
+## Batches by Area
+
+A passing change of one or two sections joins an open draft in its area before it gets a pull request of its own. The draft is one the seat wrote, in the same repository as the change, and its area is the part of the system its pull request title names in its prefix. Before a change joins a draft, the seat reads the draft's branch. Where the level lets the seat queue on its own, it joins the change only on the coordinator persona's answer that no worker has taken the draft and that its entry, where it has one, is held. That hold ends when the fresh `[QUEUE]` record arrives or the seat tells the coordinator persona it has left the draft as it was.
+
+The change goes in as new sections on the draft's branch. Each new section opens with its why in one paragraph, and the change's rulings are appended to the draft's Rulings. The draft's Goal gains one sentence for the change, its brief is brought level, and its Test Reserve rises by what the new sections need. Its title and file name stay. The new sections take the review they would have taken as a plan of their own. The amended draft's queue record rides the seat's autonomy level, as Answering Records states for a newly written plan. Where the level lets the seat queue on its own, it sends a fresh `[QUEUE]` record naming the new anchor, and that record says it takes the place of the draft's earlier one and the worker drops the earlier entry. At a lower level a change joins only a draft the coordinator's answer says is not yet queued. Such a draft has no entry and takes no hold. It waits for the operator's yes as it did, and it is then queued at the anchor the seat's report of the amended draft names. A change whose area holds only queued drafts takes its own plan. The batch is one entry on the seat's goal tree while it is worked, of kind task, since the draft keeps the one plan entry it has. Its objective names the repository, the branch, the draft and the change, and it closes with `goal_done` in the turn that reports the amended draft.
+
+A batch holds at most ten sections in all, so one worker finishes it in one run. A change that would carry it past ten takes its own plan, and so does a larger passing change, and one with no such draft open.

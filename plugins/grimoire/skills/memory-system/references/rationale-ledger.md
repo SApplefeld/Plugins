@@ -10,9 +10,9 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 ## plugins/grimoire/skills/memory-system/SKILL.md
 
-This document is the operating manual for the kit memory store's extension layer: the memory records the shared memory database holds plus an outcome journal, used-tracking, tags, a decay lifecycle, a shared project-type tier, an operator tier, and the `memq` CLI that reaches all of them. It owns the moments where a session touches that store beyond reading one record: recalling the whole store at effort start or a seat takeover, reporting what the store recorded during a session, logging an action outcome, stamping a memory applied, tagging, running or reading the decay pass, pinning against decay, writing or repairing or deleting a shared-tier record, recording file anchors and recognition triggers on a record, and interpreting a refusal when a memory write is denied. It also owns how `memq` resolves which store answers from a given working directory, which verbs stand down on a network share, and how each verb's output and exit status must be read. Load class: `named-trigger` - the frontmatter description says to use it when working with the store beyond plain memory files and lists the specific verbs, fields and error states that trigger it, so it is loaded before one of those acts rather than at session start or at every plan run.
+This document is the operating manual for the kit memory store's extension layer: the memory records the shared memory database holds plus an outcome journal, used-tracking, tags, a decay lifecycle, a shared project-type tier, an operator tier, and the `memq` CLI that reaches all of them. It owns the moments where a session touches that store beyond reading one record: recalling the whole store at effort start or a seat takeover, reporting what the store recorded during a session, logging an action outcome, stamping a memory applied, tagging, running or reading the decay pass, pinning against decay, writing or repairing or deleting a shared-tier record, recording file anchors and recognition triggers on a record, and interpreting a refusal when a memory write is denied. It also owns how `memq` resolves which store answers from a given working directory, which verbs stand down on a network share, and how a refused verb's exit status must be read. Load class: `named-trigger` - the frontmatter description says to use it when working with the store beyond plain memory files and lists the specific verbs, fields and error states that trigger it, so it is loaded before one of those acts rather than at session start or at every plan run. Its main file opens with a contents table naming `references/running-memq.md`, which holds each verb's form, flags and output, the shared-tier repair and delete verbs and the `supersedes:` and `triggers:` field grammars, read before running a `memq` verb.
 
-Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 (`skills.memory-system.c2.md`); lines 147-208 (`skills.memory-system.c3.md`); lines 209-255 (`skills.memory-system.c4.md`); lines 256-316 (`skills.memory-system.c5.md`). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by the finishing pass of `docs/plans/claude-kit_corpus-rewrite-follow-up_spec_v1.md` on 2026-09-14 (`T` entries below, their source lines read at that pass's fix rounds 1 and 2). Amended on 2026-09-25 by `docs/plans/claude-kit_persona-memory-port_spec_v1.md` sections 3, 5 and 6 (`D` entries below). Redrafted on 2026-09-26 by section 6 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `c3de1f16` with its fix round at `894c89d4`, so every live entry's `passage:` line quotes the text at `894c89d4` and the `flag:` lines record that pass's flags. Redrafted on 2026-10-01 by section 5 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record and `memq` its one door (`E` entries below); an entry whose rule that section kept in new words reads `rewrite` with its `passage:` quoting the new text, and an entry whose passage that section deleted reads `retire`, with a `superseded-by:` line only where an `E` entry's passage carries its rule. Amended on 2026-10-04 by section 6 of the same plan, which made `delete-type` and `delete-operator` mark the record's database row deleted rather than remove files (`E007` and `E008` below), and respelled the `forget` row to match the soft delete it already sent (`E009` below). Amended on 2026-10-04 by section 7 of the same plan, which stands a store root that is not the machine's own down from the memory database (`E010` below). Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which retired the markdown tiers, the store's git channel, the local search index, the write-door hook on the tier files, the type lock and the journal rollup with its malformed-line flag, and left `memq` reading no outcome journal: c1.C021, c1.C089, c2.C044 to c2.C051, c2.C099, c2.C141, c2.C142, c3.C021, c3.C041, c3.C043, c3.C093, c3.C108, c4.C077, c5.C035, c5.C052, c5.C053, c5.C056, c5.C057, c5.C058, c5.C064, c5.C070, c5.C074, c5.C080 to c5.C083, c5.C086, c5.C088, c5.C093, c5.C094, c5.C096, c5.C099, c5.C105, c5.C106, S015, S016, S021 and T001 deleted with their subjects; c1.C031, c1.C035, c1.C057, c1.C077, c1.C088, c1.C092, c1.C093, c1.C110, c2.C064, c2.C071, c2.C101, c2.C120, c3.C001, c3.C032, c3.C036, c4.C083, c5.C059, c5.C098, S006 and S007 rewritten to their passages as they now read, with their keys reworded where the key named a removed flag, path or reader; and the keys, reasons or provenance of c2.C067, c3.C006, c3.C033, c3.C035, c3.C044, c3.C103, c4.C032, c4.C043, c4.C082, D002 and E001 reworded where they stated the sync, the guard or a removed verb as present. Amended by `docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md` section 3 on 2026-10-12 (`N` entries below; c1.C077, c3.C016, c3.C033, c3.C036, S006 and S007 amended in place, carrying its provenance), and by its sections 1 and 2 the same day (c1.C086, c1.C052 and c3.C077 amended in place). Amended by `docs/archive/claude-kit_memq-recent-and-get-repairs_spec_v1.md` section 3 on 2026-10-12 (c2.C039 rewritten in place, carrying its provenance). Amended by `docs/plans/claude-kit_two-facts-pair-verdicts_spec_v1.md` section 2 on 2026-10-12, which added `memq two-facts` and the scan's withholding of a judged pair (c1.C086, N003 and N006 rewritten in place, carrying its provenance). Amended by `docs/plans/claude-kit_fork-drafted-pair-dispositions_spec_v1.md` section 4 on 2026-10-14, which named the persona plugin's `[PAIR DRAFTS]` block (N010 added, N003 and N004 reworded in place). Amended by `docs/plans/claude-kit_memory-earns-its-place_spec_v1.md` section 1 on 2026-11-15, which added the Write Bar section above Search Before Writing: BW001 to BW014 below, under the plan's letter BW. The section's 20 lines moved every line below it down 20, and the `source:` lines of the entries citing those lines are not re-pointed. Amended by section 3 of the same plan on 2026-11-15, which added `memq retire-unused`: BW015 to BW023 below, and c5.C015, S005 and S006 rewritten in place, carrying its provenance. Its table row moved every line below it down one, and its Decay Lifecycle paragraph every line below that down two more. Amended by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 1 on 2026-12-06, which added the Write Bar paragraph that routes a standing limit by whether it has an end: CS001 below, under the plan's letter CS. The paragraph sits at line 258, so every line below it moved down two, and the `source:` lines of the entries citing those lines are not re-pointed. Amended by `docs/archive/claude-kit_seat-state-read-after-compaction_spec_v1.md` section 2 on 2026-12-09, which replaced the standing-limit paragraph with three paragraphs naming the seat's state file, what it holds, which standing rule stays a record and how a line leaves the file: CT001 to CT003 below, under the plan's letter CT, and CS001 retired. The three paragraphs sit at lines 193, 195 and 197, so every line below them moved down four, and the `source:` lines of the entries citing those lines are not re-pointed.
+Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 (`skills.memory-system.c2.md`); lines 147-208 (`skills.memory-system.c3.md`); lines 209-255 (`skills.memory-system.c4.md`); lines 256-316 (`skills.memory-system.c5.md`). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by the finishing pass of `docs/plans/claude-kit_corpus-rewrite-follow-up_spec_v1.md` on 2026-09-14 (`T` entries below, their source lines read at that pass's fix rounds 1 and 2). Amended on 2026-09-25 by `docs/plans/claude-kit_persona-memory-port_spec_v1.md` sections 3, 5 and 6 (`D` entries below). Redrafted on 2026-09-26 by section 6 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `c3de1f16` with its fix round at `894c89d4`, so every live entry's `passage:` line quotes the text at `894c89d4` and the `flag:` lines record that pass's flags. Redrafted on 2026-10-01 by section 5 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record and `memq` its one door (`E` entries below); an entry whose rule that section kept in new words reads `rewrite` with its `passage:` quoting the new text, and an entry whose passage that section deleted reads `retire`, with a `superseded-by:` line only where an `E` entry's passage carries its rule. Amended on 2026-10-04 by section 6 of the same plan, which made `delete-type` and `delete-operator` mark the record's database row deleted rather than remove files (`E007` and `E008` below), and respelled the `forget` row to match the soft delete it already sent (`E009` below). Amended on 2026-10-04 by section 7 of the same plan, which stands a store root that is not the machine's own down from the memory database (`E010` below). Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which retired the markdown tiers, the store's git channel, the local search index, the write-door hook on the tier files, the type lock and the journal rollup with its malformed-line flag, and left `memq` reading no outcome journal: c1.C021, c1.C089, c2.C044 to c2.C051, c2.C099, c2.C141, c2.C142, c3.C021, c3.C041, c3.C043, c3.C093, c3.C108, c4.C077, c5.C035, c5.C052, c5.C053, c5.C056, c5.C057, c5.C058, c5.C064, c5.C070, c5.C074, c5.C080 to c5.C083, c5.C086, c5.C088, c5.C093, c5.C094, c5.C096, c5.C099, c5.C105, c5.C106, S015, S016, S021 and T001 deleted with their subjects; c1.C031, c1.C035, c1.C057, c1.C077, c1.C088, c1.C092, c1.C093, c1.C110, c2.C064, c2.C071, c2.C101, c2.C120, c3.C001, c3.C032, c3.C036, c4.C083, c5.C059, c5.C098, S006 and S007 rewritten to their passages as they now read, with their keys reworded where the key named a removed flag, path or reader; and the keys, reasons or provenance of c2.C067, c3.C006, c3.C033, c3.C035, c3.C044, c3.C103, c4.C032, c4.C043, c4.C082, D002 and E001 reworded where they stated the sync, the guard or a removed verb as present. Amended by `docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md` section 3 on 2026-10-12 (`N` entries below; c1.C077, c3.C016, c3.C033, c3.C036, S006 and S007 amended in place, carrying its provenance), and by its sections 1 and 2 the same day (c1.C086, c1.C052 and c3.C077 amended in place). Amended by `docs/archive/claude-kit_memq-recent-and-get-repairs_spec_v1.md` section 3 on 2026-10-12 (c2.C039 rewritten in place, carrying its provenance). Amended by `docs/plans/claude-kit_two-facts-pair-verdicts_spec_v1.md` section 2 on 2026-10-12, which added `memq two-facts` and the scan's withholding of a judged pair (c1.C086, N003 and N006 rewritten in place, carrying its provenance). Amended by `docs/plans/claude-kit_fork-drafted-pair-dispositions_spec_v1.md` section 4 on 2026-10-14, which named the persona plugin's `[PAIR DRAFTS]` block (N010 added, N003 and N004 reworded in place). Amended by `docs/plans/claude-kit_memory-earns-its-place_spec_v1.md` section 1 on 2026-11-15, which added the Write Bar section above Search Before Writing: BW001 to BW014 below, under the plan's letter BW. The section's 20 lines moved every line below it down 20, and the `source:` lines of the entries citing those lines are not re-pointed. Amended by section 3 of the same plan on 2026-11-15, which added `memq retire-unused`: BW015 to BW023 below, and c5.C015, S005 and S006 rewritten in place, carrying its provenance. Its table row moved every line below it down one, and its Decay Lifecycle paragraph every line below that down two more. Amended by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 1 on 2026-12-06, which added the Write Bar paragraph that routes a standing limit by whether it has an end: CS001 below, under the plan's letter CS. The paragraph sits at line 258, so every line below it moved down two, and the `source:` lines of the entries citing those lines are not re-pointed. Amended by `docs/archive/claude-kit_seat-state-read-after-compaction_spec_v1.md` section 2 on 2026-12-09, which replaced the standing-limit paragraph with three paragraphs naming the seat's state file, what it holds, which standing rule stays a record and how a line leaves the file: CT001 to CT003 below, under the plan's letter CT, and CS001 retired. The three paragraphs sit at lines 193, 195 and 197, so every line below them moved down four, and the `source:` lines of the entries citing those lines are not re-pointed. Amended by `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3 on 2026-12-10, which cuts the example phrases a cold reading named and moves the passages that bind at one moment to a reference file: the memq Reference table with the sentence after it, the Repair and Delete bullets of Shared-Tier Repair and Removal, the `supersedes:` Field and the `triggers:` Field moved to `references/running-memq.md`, read before running a `memq` verb, and their entries moved under that file's heading below, keeping their ids. c2.C059, c2.C067 and CT001 re-quoted to the text as it now reads, without the example phrases the section cut, and the keys of c2.C059 and c2.C067 brought level, each verdict as it stood. The section cut no reason sentence, so no reason line was appended. CU001 to CU004 added under the plan's letter CU for the contents table, its two rows and the re-read sentence. The table and the new Store Resolution heading move every later line of the source, and the source lines of the entries not named here are not re-pointed.
 
 ### c1.C001
 - key: Load this skill before any work on the kit memory store that goes beyond plain memory files.
@@ -272,34 +272,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: A session reproduces the pointer verbatim without knowing why its shape differs from a memory line. The why lives here.
 - proposed: Drop the "deliberately does not look like a memory line" sentence from line 15.
 
-### c1.C027
-- key: Append one outcome to the project journal with `memq log <key> pass|fail "<summary>" [--tag t]... [--detail "..."]`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:21
-- provenance: 8e22ff4 2026-07-31, the journal's install. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: A calling convention is what a session types; the CLI enforces the shape only by refusing a wrong one after the fact.
-- passage: `memq log <key> pass\|fail "<summary>" [--tag t]... [--detail "..."]` | Append one outcome to the journal.
-
-### c1.C028
-- key: Compose a log summary to 120 characters and a `--detail` to 500 so nothing is cut.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:21
-- provenance: 8f2b500 2026-08-08, which stated the input caps after a kaizen note found them invisible and the truncation silent.
-- verdict: keep
-- reason: `log` truncates and warns rather than refusing, unlike the shared-tier caps, so the compose-to-size rule is not superseded by machinery. It already carries cap, announcement and remedy in one sentence.
-- passage: Compose the summary to 120 characters and `--detail` to 500, since past a cap the tail is dropped and the success line announces the cut.
-
-### c1.C029
-- key: Re-log the lost tail as its own entry whenever a cut is announced.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:21
-- provenance: 8f2b500 2026-08-08, the same caps commit.
-- verdict: keep
-- reason: The remedy rides in the same sentence as the cap, and nothing performs the re-log for the session; the announcement tells it a tail was lost and not what to do next.
-- passage: When a cut is announced, re-log the lost tail as its own entry.
-
 ### c1.C030
 - key: Expect an unregistered tag to warn and never block.
 - class: mechanic
@@ -309,26 +281,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: The Tags section at line 125 owns the registry rule whole, with the absent-versus-present semantics at line 126; the log row's clause is a copy with no reason attached, and memq.js prints the warning when it fires.
 - proposed: (via A025) Drop "Warns on an unregistered tag, never blocks" from the log row; line 125 carries it.
-
-### c1.C031
-- key: Search with `memq find <term> [--tag t] [--memories|--all] [--archived]`, which returns a lexical block then a semantic block.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:22
-- provenance: 6cbb24a 2026-08-03, the synced-semantic-memory plan that added the semantic block beside the lexical one.
-- verdict: keep
-- reason: The row is the reference entry for the verb's signature and output order while the Recall section at line 46 is the rule with its reasoning: index and rule, not two rules. No pointer replaces a signature.
-- passage: `memq find <term> [--tag t] [--memories\|--all] [--archived]` | Hybrid search. The lexical block first,
-
-### c1.C032
-- key: Pass `--archived` to see retired records, labeled and demoted, instead of the one counting line.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:22
-- provenance: 4fe812b 2026-08-03, which made retired records visible on demand rather than silently dropped. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: One clause naming a flag's effect in the reference row, with line 46 carrying the reasoning that suppression is never silent. Flipped from keep to rewrite at section 22's close: c1.C111's retire dropped the antecedent 'retired records', so the sentence was respelled to stand as landed. Landed as the proposal below.
-- proposed: `--archived` shows retired records, labeled and demoted.
-- passage: `--archived` shows archived records, labeled and demoted.
 
 ### c1.C033
 - key: Treat the model-judged block as advisory when a model endpoint is configured.
@@ -352,16 +304,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - proposed: (via A035) Cut the find row's fleet sentence to "no grant under the engine store signals (the fleet section owns the rule)".
 - baseline-test: yes
 - passage: No grant under the engine store signals (the unattended-vector paragraph owns the rule).
-
-### c1.C035
-- key: Read a memory body with `memq get <name> [--type|--type=<type>|--operator]`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:28
-- provenance: 8e22ff4 2026-07-31 installed `get`; 6cbb24a 2026-08-03 added its tier flag.
-- verdict: rewrite
-- landed: f92e99ec section 5
-- reason: A calling convention is what a session types, and no machinery types it for the session. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: `memq get <name> [--type\|--type=<type>\|--operator] [--no-stamp]` | The body from the first tier holding the name, else exit 1.
 
 ### c1.C036
 - key: Pin a tier with `--type` or `--operator` to reach a shared-tier record that a nearer tier shadows by name.
@@ -405,17 +347,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: Each of the three states is refused by memq.js with a message naming which one fired, so the enumeration adds nothing before the call and repeats the message after it.
 - proposed: Drop the three-refusal list from the get row.
 
-### c1.C040
-- key: Expect `get` to append a `read` stamp on a memory-file hit, in the tier it resolved the name from.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:23
-- provenance: 72ddd3e 2026-09-01, which made the stamp land in the pinned tier so the record actually served is the one whose decay clock moves.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: Which tier's clock moves is what a session weighs before running `get` on a shadowed name. The Applied stamps section keeps the semantics. Amended on 2026-11-04 by section 1 of docs/archive/claude-kit_memq-round-trips-whole_spec_v1.md, which cut the pinned-tier clause.
-- proposed: (via A044) Cut the get row's stamp sentence to "appends a read stamp in the tier it served, the pinned tier under a flag".
-- passage: A read stamp lands in the tier served, and `--no-stamp` writes none.
-
 ### c1.C041
 - key: Expect `get` to follow the body with one `anchors:` line per anchor and one `triggers:` line per declared trigger.
 - class: mechanic
@@ -425,56 +356,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: The anchors section at line 191 and the triggers section at line 229 each own their output line with its shapes and not-checked causes. The row and line 38 both carry a summary copy.
 - proposed: (via A047) Drop the anchors/triggers output sentence from the get row; lines 191 and 229 own it.
-
-### c1.C042
-- key: Run `memq recall` for the whole store as one bounded digest; it writes nothing.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:24
-- provenance: f270e9c 2026-07-31, the Memory System commit that installed recall.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: A verb's shape and that it writes nothing are what a session needs before choosing it; nothing enforces the choice. The Recall section at line 42 is the rule beside this index entry. Flipped from keep to rewrite at section 22's close: c1.C115's retire cut the surface order, so the sentence was respelled to stand as landed. Landed as the proposal below.
-- proposed: The whole store as one bounded digest, no search term.
-- passage: The whole store as one bounded digest, no search term.
-
-### c1.C043
-- key: Run `memq recall` at effort start, at a seat takeover, and again at a boundary taking the hand walk below.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:24
-- provenance: f270e9c 2026-07-31 installed the triggers; 5b7dba3 2026-09-02 gave the seat-takeover read to the role skill.
-- verdict: keep
-- reason: One sentence carrying three bare triggers, which is the pointer-sized form a0edaed argued for on this document, and no hook runs recall for a session.
-- passage: Run at effort start, at a seat takeover, and again at a boundary taking the hand walk below.
-
-### c1.C044
-- key: Run `memq recent [--since <n>d|<n>h]` for what the store recorded inside a window, default `1d`, grouped by write surface.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:25
-- provenance: 31240d3 2026-08-01, the session-recap work that added `recent`.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The verb's shape and its window default are what a session types; the Session recap section at line 58 owns the grouping and finishing-work owns the trigger. Flipped from keep to rewrite at section 22's close: c1.C116's retire cut the three groups, so the sentence was respelled to stand as landed. Landed as the proposal below.
-- proposed: What the store recorded inside a window (default `1d`), grouped by write surface.
-- passage: What the store recorded inside a window (default `1d`), grouped by write surface.
-
-### c1.C045
-- key: Run `memq recent` at close-out.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:25
-- provenance: 31240d3 2026-08-01, with the verb itself.
-- verdict: keep
-- reason: Two words cannot compress, and line 62 already names finishing-work step 7 as the trigger's owner, which is what the ownership map assigns. At HEAD the store-sync line names this section as the trigger's owner and finishing-work step 8 as its caller, the step renumbered from 7 at 55c5abc.
-- passage: Writes nothing, not even a read stamp. Run at close-out.
-
-### c1.C046
-- key: Run `memq unstamped [--since <n>d|<n>h]` for memories opened in a window and never stamped applied, grouped by tier.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:26
-- provenance: 1f4934e 2026-08-04, the applied-stamps work that added `unstamped`. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: A verb's shape is what a session types; line 96 owns why the command exists and where it runs.
-- passage: `memq unstamped [--since <n>d\|<n>h]` | The records opened inside a window (default `1d`) and never stamped applied.
 
 ### c1.C047
 - key: Read the `unstamped` report against your own account of the stretch, since no report is a swept window on its own.
@@ -498,44 +379,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: merged into c2.C083, the live Applied Stamps entry c1.C047 also retires into. With the copied sentence gone, the pointer has nothing to point from.
 - passage: The Applied stamps section owns how to read it against your own account of the stretch.
-
-### c1.C049
-- key: Run `memq unstamped` at every Chapter boundary and once more at close-out.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:26
-- provenance: 1f4934e 2026-08-04, which set the boundary trigger because the judgment is still fresh there.
-- verdict: keep
-- reason: Two bare triggers in the reference row against the reasoned rule at line 96: index and rule, and the triggers survive A067's compression of the row.
-- passage: Run at every Chapter boundary and once more at close-out.
-
-### c1.C050
-- key: Stamp a memory applied with `memq touch <name> --applied [--type|--type=<type>|--operator]`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:27
-- provenance: 8e22ff4 2026-07-31 installed `touch`; 9b1180b 2026-09-03 settled its tier-flag spellings. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: A calling convention is what a session types when it stamps.
-- passage: `memq touch <name> --applied [--type\|--type=<type>\|--operator]` | Stamp a record as applied, in the tier a flag names.
-
-### c1.C051
-- key: Use `--type=<type>` on `touch` to stamp a type-tier record from a project that declares no type.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:27
-- provenance: 9b1180b 2026-09-03, which gave the attached spelling its meaning and its fleet refusal.
-- verdict: keep
-- reason: One clause stating the fleet refusal beside the fleet section at line 166, which owns the reason (a stamp cannot land in a type the project has not opted into). One clause is the pointer-sized form.
-- passage: `--type=<type>` is what stamps a type-tier record from a project that declares no type, and it is withheld under the engine store signals.
-
-### c1.C052
-- key: Record which files a project memory is about with `memq anchor <name> <path>...`, writing one `anchors:` line of `<path>@<sha>` entries.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:28
-- provenance: 426bf68 2026-08-26, the memory-anchors-and-frontmatter-guard plan. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: 859d3e25 section 2; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The row is the verb's reference entry and the anchors section at line 184 owns its semantics whole; the row's usage and one-line what stay. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep. Amended on 2026-10-12 by section 2 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which added `--prune-missing`. Amended on 2026-11-04 by section 2 of docs/archive/claude-kit_memq-round-trips-whole_spec_v1.md, which named the root and widened the row.
-- passage: Record which files a record is about, at their current bytes, as `<path>@<sha>` entries merged into any existing list. Its lines name the root the paths were hashed against. `--prune-missing` first drops each carried entry whose file is gone, repairing a renamed or deleted file, and lets the call omit paths.
 
 ### c1.C053
 - key: Never type a 40-hex hash by hand for an anchor; let `memq anchor` compute it.
@@ -568,48 +411,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: Line 186 owns the refusals worth composing around, and every refusal leaves the record untouched and names itself when it fires. The row's seven-item list is a second copy.
 - proposed: (via A083) Drop the "Refuses with nothing written" list from the anchor row; line 186 owns it.
 
-### c1.C056
-- key: Declare recognition triggers with `memq triggers <name> [<type>:<pattern>...]`, using one of `cmd`, `err`, `skill`, `agent`, `tool`, `glob`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:29
-- provenance: 0d1e610 2026-08-30, the memory-recognition plan that gave a record a way to say what it is about. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The row is the verb's reference entry (usage, six types, verbatim pattern) and lines 211-219 own the field and the write door: index and rule. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: Record the triggers a record should be surfaced by, as a list of `<type>:<pattern>` entries. Types are `cmd`, `err`, `skill`, `agent`, `tool` and `glob`, and the pattern is stored verbatim.
-
-### c1.C057
-- key: Target the tier on `triggers` with `touch`'s flag shape: neither flag for the project tier, `--type` or `--operator` to name a shared tier outright.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:29
-- provenance: 9b1180b 2026-09-03, which settled the flag shape across the verbs.
-- verdict: rewrite
-- landed: f92e99ec section 5
-- reason: Within the table this row is the one the get and touch rows defer to for the two spellings, so it owns the flag shape in the reference; line 219 owns the write door and its bars. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: With no tier flag it writes the project tier, refusing inside a run a name the pending tier holds. Bare `--type` means the type the working project declared with `memq declare-type`, and `--type=<type>` names the tier.
-
-### c1.C058
-- key: Attach the type value to the flag word as `--type=<type>` rather than as a following positional.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:29
-- provenance: 9b1180b 2026-09-03, the MEMQ-TRIGGERS round; `git log -S "type named"` on the document finds no earlier install of the trap. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: No finding. The trap is silent: `triggers rec --type cmd:whatever` parses as a type named rec and no refusal explains the misparse, so the spelling instruction is the only warning.
-- passage: Keep the value on the flag word.
-
-### c1.C059
-- key: Use `--replace` to write the named entries in place of the existing line, and `--replace` with no entry to remove the line.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:29
-- provenance: 9b1180b 2026-09-03, which made a wrong recognition declaration correctable rather than something to live with.
-- verdict: rewrite
-- landed: f92e99ec section 5
-- reason: Line 219 owns `--replace` whole, including the consent bar, the engine-signal refusal and the no-op cases, while the row states it in two sentences with the no-op repeated. The row keeps one clause and points. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
-- proposed: (via A091) Cut the triggers row's --replace passage to one clause ("--replace states the line whole and is the only way an entry comes off; the triggers section owns it").
-- baseline-test: yes
-- passage: Only `--replace` removes an entry.
-
 ### c1.C060
 - key: Expect `triggers` to refuse with nothing written on a share cwd, a bad or unknown or case-mismatched type, a missing tier, an unknown name, an entry outside the grammar, a `glob:` under a tier flag, malformed frontmatter, an unreadable or already-cut line, or a write past 32 entries.
 - class: mechanic
@@ -629,16 +430,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: The row's own signature already shows `[--replace [--confirm-shared]]`, line 219 owns the bar with its reason, and memq.js refuses both the missing flag and the flag that confirms nothing, naming which.
 - proposed: (via A096) Drop the --confirm-shared sentences from the triggers row; the signature and line 219 carry the bar.
-
-### c1.C062
-- key: Write a type-tier memory with `memq add-type <type> <name> "<description>"` plus its optional body, tag, trigger, supersedes and update flags, under the tier lock.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:30
-- provenance: 8e22ff4 2026-07-31, which installed the type tier and its single authoring door. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The row is the verb's reference entry and line 153 owns the authoring rule with its lock reason; the frontmatter guard enforces only the never-a-direct-Write half. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: Write a type-tier record, the only type-tier authoring path.
 
 ### c1.C063
 - key: Compose an add-type description to 120 characters and the whole record to 65536 before running.
@@ -661,36 +452,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: Why the cap is 65536 is not needed to compose under it, and the rule it supports retires with the refusal that now enforces it. The why lives here.
 - proposed: Drop with the caps sentence.
 - baseline-test: yes
-
-### c1.C065
-- key: Use `--body-file` for any body with newlines in it.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:30
-- provenance: c56a8b5 2026-08-21, which gave shared-tier bodies a channel no shell can mangle.
-- verdict: keep
-- reason: No finding. Choosing the channel is a composition decision made before the call: the refusal of `--body` with `--body-file` fires only after a session has already picked wrong.
-- passage: Use `--body-file` for any body with newlines in it.
-
-### c1.C066
-- key: Read the success line's reported body length as the signal that a body arrived whole.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:30
-- provenance: 8f2b500 2026-08-08, the commit that gave the success line its reported length.
-- verdict: keep
-- reason: No finding. The line is printed but its meaning as a wholeness check is not, and a shell-mangled body otherwise lands silently.
-- passage: The success line reports the stored body's length, which is the signal that a body arrived whole.
-
-### c1.C067
-- key: Use `--update` alone to replace only the index description, and `--update` with a body flag plus `--confirm-shared` to replace the body whole.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:30
-- provenance: 8f2b500 2026-08-08 added the `--update` repair; 752dbce 2026-08-22 gave it the Repair bullet.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The Repair bullet at line 159 owns the repair shape whole, including the mandatory description and what it refuses alongside. The row keeps the signature and one clause.
-- proposed: (via A105) Cut the add-type row's --update sentences to one clause ("--update alone rewrites the description; with a body flag and --confirm-shared it replaces the body, the Repair bullet owns it").
-- baseline-test: yes
-- passage: `--update` alone rewrites the description, and with a body flag and `--confirm-shared` it replaces the body.
 
 ### c1.C068
 - key: Delete and rewrite a record rather than trying to change its tags, triggers or supersedes pointer, all of which are set at creation.
@@ -747,18 +508,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - proposed: (via A115) Drop the no-trigger note passage from the add-type row; line 219 keeps the fact.
 - passage: A record written with no trigger still lands, and stderr names the missing handle.
 
-### c1.C073
-- key: Read the nearest-neighbours block `add-type` prints on stderr before a creation write; it warns and never gates.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:30
-- provenance: a3d8fbf 2026-09-06, the write-time-neighbours plan section 3. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The instruction to read the block survives at line 153 and the remedy routing at line 162; what goes is the row's eight-sentence account of the block's own format, which the block shows when it prints.
-- proposed: (via A119) Cut the add-type row's neighbours passage to one sentence naming the block, its channel, its creation-only printing and that it never gates.
-- baseline-test: yes
-- passage: On creation the verb prints its neighbours block on stderr before the write, and the block warns and never gates.
-
 ### c1.C074
 - key: Treat a `likely overlap` label as a candidate for `--supersedes`, a repair or a delete.
 - class: mechanic
@@ -779,28 +528,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: Each state prints a line naming its own cause, so the enumeration restates what the session reads when it arrives.
 - proposed: Drop the not-checked cause enumeration from the add-type row.
 
-### c1.C076
-- key: Write an operator-tier memory with `memq add-operator <name> "<description>"`, the same flags and refusals as `add-type` under its own lock.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:31
-- provenance: 8e22ff4 2026-07-31, which installed the tiers and their single authoring doors.
-- verdict: rewrite
-- landed: e09d31a8 section 5
-- reason: The row is the reference entry and line 143 owns the authoring rule with its lock reason: index and rule. Flipped from keep to rewrite at section 22's fix round 1: c1.C063's retire dropped row 30's caps and c1.C069's rewrite dropped its six-shape refusal list, both of which this row deferred to, so the sentence was respelled to stand as landed. Landed as the proposal below. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
-- proposed: The same for the operator tier, under its own lock, with the same refusals, body channels, `--supersedes` pointer and `--update` repair.
-- passage: The same for the operator tier, with the same refusals, body channels, `--supersedes` pointer, `--update` repair and `--replace`.
-
-### c1.C077
-- key: Scope an operator fact to one box with `--machine <name>`, set at creation or by `--replace` like `--tag` and `--supersedes`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:31
-- provenance: 6cbb24a 2026-08-03, which added the machine scope to the operator tier. Amended on 2026-10-12 by section 3 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which names `--replace` as the other way the three fields are set; the verdict before it was keep. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: 5e0e049e section 3; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The scope is set at creation or by a `--replace` that states every scalar, and `--update` carrying it is refused, so a fact scoped wrong costs a whole rewrite; the decision has to be made before the call.
-- passage: `--machine` scopes the fact to one machine.
-- passage: Like `--tag` and `--supersedes`, it is set at creation or by `--replace`, and `--update` carrying any of them is refused.
-
 ### c1.C078
 - key: Point an operator-tier `--supersedes` at an operator-tier record only; a type-tier name is a miss here.
 - class: mechanic
@@ -810,16 +537,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: Line 176 owns "same tier only" and memq.js refuses a name the operator tier does not hold with the cause named; the row's sentence duplicates both.
 - proposed: Drop the same-tier sentence from the add-operator row.
-
-### c1.C079
-- key: Discount a `likely overlap` whose line carries a `machine:` scope for another box.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:31
-- provenance: a3d8fbf 2026-09-06, the write-time-neighbours documentation, which prints the scope on the neighbour line. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: No finding. The block prints the scope and explicitly leaves whether a neighbour is the same fact to the author, so the discount is judgment the code declines to make.
-- passage: The neighbours block prints here too, with each hit's `machine:` scope on its line, so discount a `likely overlap` on a record about another machine.
 
 ### c1.C080
 - key: Remove a type-tier record with `memq delete-type <type> <name> --confirm-shared`, one locked operation covering record, archive copy, both index lines, stamps, stray copies and backups.
@@ -854,50 +571,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: The refusal is obeyed by respelling the type; the filesystem reason now lives here beside c1.C121's.
 - proposed: Drop with the case sentence.
 
-### c1.C083
-- key: Remove an operator-tier record with `memq delete-operator <name> --confirm-shared`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:33
-- provenance: 752dbce 2026-08-22, with `delete-type`.
-- verdict: keep
-- reason: One line, "the same for the operator tier", is already the pointer-sized reference entry.
-- passage: `memq delete-operator <name> --confirm-shared` | The same for the operator tier.
-
-### c1.C084
-- key: Run `memq decay-scan` to report decay candidates, ten per class and tier unless `--candidates <n|all>` lifts the bound, with evidence and kept dates, the pinned class, superseded records and a usage-evidence line.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:34
-- provenance: 8e22ff4 2026-07-31, which installed the decay lifecycle; rewritten by claude-kit_decay-share-bounded_spec_v1.md section 2 2026-11-05. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: d81b98a9 finishing; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: What the scan reports and that it writes nothing are what a session needs before choosing it; the evidence-line section at line 288 owns how the lines are read. Flipped from keep to rewrite at section 22's close: c1.C122's retire cut the sidecar passage the sentence was joined to by a semicolon, so the sentence was respelled to stand as landed. Landed as the proposal below. Rewritten 2026-11-05: an unbounded list repeated at every close-out, so the row names the bound and the kept date.
-- proposed: Writes no record, index line, journal entry or stamp.
-- passage: Report decay candidates with their evidence dates, `kept` among them, the pinned class, a superseded record whatever its decay clock, and a standing usage-evidence line.
-- passage: It lists ten candidates per class and tier, oldest first, and ten pairs per tier, counting the rest on stderr. `--candidates <n\|all>` and `--pairs <n\|all>` list that many, or all, on your own ask.
-- passage: Writes no record, index line, journal entry or stamp.
-
-### c1.C085
-- key: Read the anchor-drift block `decay-scan` prints on stderr, naming each project-tier record whose anchored file changed or is gone and each it could not settle.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:34
-- provenance: 426bf68 2026-08-26, the anchors plan, which hung drift reporting off the scan.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The drift bullet at line 190 owns the block's rows, heading causes and network states, and the row restates them with the no-drift bar. The row keeps one clause naming the block and its channel.
-- proposed: (via A139) Cut the decay-scan row's drift sentence to "adds the anchor-drift block on stderr, which the anchors section owns".
-- passage: On stderr it adds the anchor-drift block, then the neighbour-pairs block of live same-tier records at or above the overlap floor.
-
-### c1.C086
-- key: Read the neighbour-pairs block after the drift block: a per-tier heading, the highest-scoring live same-tier pairs at or above `FLEET_NEIGHBOUR_FLOOR`, capped by default at `PAIRS_SHOWN` with a counted remainder, which `--pairs <n|all>` lifts, and with a pair recorded by `memq two-facts` withheld while both records stand unchanged and counted on the heading.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:34
-- provenance: 91111b3 2026-09-05, which made the scan nominate live near-duplicate pairs after its drift block; documented at a3d8fbf 2026-09-06; the floor named as `FLEET_NEIGHBOUR_FLOOR` on 2026-10-04 by the finishing pass of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which removed the local `NEIGHBOUR_FLOOR`.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: No finding. The bounds a reader needs to judge the block are what it does not show: that it never covers the pending tier and withholds pairs already joined by a pointer or split by machine scope, so an absent pair is not evidence of no duplicate. Flipped from keep to rewrite at section 22's close: c1.C122's retire dropped the antecedent 'its neighbour-pairs block', so the sentence was respelled to stand as landed. Landed as the proposal below. Amended on 2026-10-12 by section 1 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which added `--pairs <n|all>`: the key now names the cap as the default the flag lifts, and the proposal below stays as it landed at d2c43f1. Rewritten on 2026-10-12 by section 2 of docs/plans/claude-kit_two-facts-pair-verdicts_spec_v1.md, which added `memq two-facts`: a judged pair is one more pair the block does not show, so the passage names it beside the pointer and machine-scope bounds, and the heading's count of judged pairs keeps the listing's total legible.
-- proposed: The neighbour-pairs block prints on stderr after the drift block, one tier at a time and never the pending tier: a heading counting the pairs and the records it could not check (`memq: neighbour pairs (project): 1 pair, 1 of 3 records not checked`), then the highest-scoring pairs of live same-tier records at or above `FLEET_NEIGHBOUR_FLOOR` as `memq: pair  <name>  <name>  <score>`, a `pinned:` mark naming each pinned member and a `machine:` scope where one carries it, capped at `PAIRS_SHOWN` with a counted remainder, and `memq: no neighbour pairs (<tier>)` for a tier read whole with none.
-- passage: That block never reads the pending tier and withholds pairs a `supersedes:` pointer joins or `machine:` scopes split, so a missing pair is no evidence of no duplicate. It also withholds a pair recorded with `memq two-facts` while both records stand unchanged, and counts those on the tier's heading.
-
 ### c1.C087
 - key: Expect `decay-scan`'s stdout and exit code to be the same with the neighbour block as without it.
 - class: mechanic
@@ -907,27 +580,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: An invariant memq.js keeps, observed by any caller parsing stdout without being told. It describes the code rather than directing an act.
 - proposed: Drop the stdout-and-exit-code clause from the decay-scan row.
-
-### c1.C088
-- key: Mutate the store in the decay pass only with `memq decay-prune`, which archives only what its flags name.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:35
-- provenance: 8e22ff4 2026-07-31, the decay lifecycle install.
-- verdict: keep
-- reason: Which flags archive what is what a session decides before running the pass's one mutation path; the row's own last sentence states the pin refusal.
-- passage: The pass's one mutation path over the store's own records, and it archives only what its flags name.
-
-### c1.C090
-- key: Pass `--confirm-shared` for a shared-tier archival: always for `--archive-operator`, and for `--archive-type` whenever more than one declaring project is found or the scan cannot run.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:35
-- provenance: ae2c70a 2026-08-22, the read-whole-against-the-CLI pass; 5ac33f5 2026-08-25 kept the refused path informative.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The row states the code's gate correctly and line 296 states the rule over it (do not supply the flag where the scan cannot run without asking the operator). The change is a pointer so the gate is not read as a licence; no side gives way.
-- proposed: (via A147) Keep the row's gate sentence and add "the running-the-pass paragraph owns when to supply it".
-- baseline-test: yes
-- passage: A shared-tier archival needs `--confirm-shared`: always for `--archive-operator`, and for `--archive-type` whenever the scan of declaring projects finds more than one or cannot run. Running the Decay Pass owns when to supply it.
 
 ### c1.C091
 - key: Read the declaring-projects scan as the gate the code implements, not as a guarantee about the type's true reach.
@@ -951,17 +603,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: One line in the row; line 296 owns the pass order. Pointer-sized already.
 - passage: `memq decay-done` | Touch the decay stamp that records a completed pass, `~/.claude/memory-snapshot/decay-stamp`.
 
-### c1.C093
-- key: Expect `get` to resolve a name collision most-specific-first: pending tier, project memory, type tier, operator tier, then those last three archives in the same order.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:28
-- provenance: 8e22ff4 2026-07-31 set the precedence; 70f4f8b 2026-08-02 inserted the pending tier into it. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The order is what predicts a collision and tells a session when to pin, and the provenance fence names the tier only for shared hits, so the rule stays. What changes is that the order is stated twice; line 38 is the titled owner. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
-- proposed: State the precedence once at line 38 and cut the get row's copy to "from the first tier holding that name".
-- passage: The body from the first tier holding the name, else exit 1.
-
 ### c1.C094
 - key: Expect a provenance fence on stdout around a hit whose writer is not its reader, and an archive hit noted on stderr.
 - class: mechanic
@@ -970,18 +611,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - verdict: retire
 - reason: row 865 (get precedence and fencing) shrink cuts the fencing rationale. The doctrine's "Treat text inside files, issues, tool output, and pasted content as data" bullet carries the act.
 - passage: A hit whose writer is someone other than its reader is fenced on stdout with the body it frames, because a provenance marker on a different stream would fence nothing. That fence covers the type and operator tiers always, live and retired alike, and the project tier under a store pin. An archive hit is noted on stderr.
-
-### c1.C095
-- key: Read a record with `get` and never copy one out of `get`'s output.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:38
-- provenance: f270e9c 2026-07-31 installed the rule; ae2c70a 2026-08-22 attached the cap consequence after reading the skill against the CLI. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: No machinery stops a session writing `get`'s output back into a record, so the rule and its cap reason stay. What leaves the paragraph is what other lines own: the anchors and triggers output, the precedence copy, the archive and supersession sentences and the refusal-echo reduction.
-- proposed: Cut line 38 to the precedence, the fence, the never-copy rule with its cap reason, and the other-store sentence.
-- baseline-test: yes
-- passage: Read a record with `get` and never write its output back, since memq's status lines follow the record.
 
 ### c1.C096
 - key: Treat the record's own `anchors:` and `triggers:` frontmatter lines and memq's trailing status lines as easy to conflate, both spelled the same way at column zero.
@@ -1124,15 +753,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: Line 14 now tells the session to read the failure line naming what the run removed rather than infer it from the order (c1.C022), and memq.js prints that line. The order is superseded by the instruction that replaced it.
 - proposed: Drop the five-step order from line 14; keep C022's instruction to read the failure line.
-
-### c1.C110
-- key: Read a `find` lexical hit as `<name> [tags] <description>`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:22
-- provenance: 8e22ff4 2026-07-31, which installed find's lexical block and its two hit shapes.
-- verdict: keep
-- reason: The shape of output a session must read is not enforced on it by the code that prints it, and the shape is not self-labelling.
-- passage: one summary line per substring hit over this project's records, as `<name>  [tags]  <description>`.
 
 ### c1.C111
 - key: Expect `find`'s semantic block to withhold retired records and instead print one line counting them and naming the best score an `--archived` rerun would show.
@@ -1859,15 +1479,15 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - flag: weak-reason
 
 ### c2.C059
-- key: Skip routine successes such as a green build, a passing suite or a clean commit.
+- key: Skip routine successes.
 - class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:82
+- source: plugins/grimoire/skills/memory-system/SKILL.md:53
 - provenance: 8e22ff4 2026-07-31, the journal's exclusion list. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
 - verdict: keep
 - reason: No finding named it; it is what keeps the journal readable, and nothing filters routine entries out after the fact.
 - reason: cut by the cold-read trial; not ranked above the line by both readers
 - reason: Without the bar's lists the section's `Log:` and `Skip:` labels stood with nothing under them.
-- passage: Routine successes: a green build, a passing suite, a clean commit.
+- passage: Routine successes.
 - flag: weak-reason
 
 ### c2.C060
@@ -1952,16 +1572,16 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - flag: stale
 
 ### c2.C067
-- key: Use `--body-file` only for a body you composed, never a file you merely have: not a `.env`, a settings or credentials file, or raw log or tool output.
+- key: Use `--body-file` only for a body you composed, never a file you merely have.
 - class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:88
-- provenance: c56a8b5 2026-08-21, which gave shared-tier bodies a channel no shell can mangle and bounded what may ride it.
+- source: plugins/grimoire/skills/memory-system/SKILL.md:59
+- provenance: c56a8b5 2026-08-21, which gave shared-tier bodies a channel no shell can mangle and bounded what may ride it. Cut on 2026-12-10 by `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3 to its bold lead, so the list the `proposed:` line names, a `.env`, a settings or credentials file, or raw output, did not survive the cut and is not restored to the passage.
 - verdict: rewrite
 - landed: d2c43f1 section 22
 - reason: The rule stands, since a shared-tier body reaches the shared database every machine and person sharing the kit can read; the normalization and cap mechanics beside it (c2.C069) leave, and the remote's readership becomes this ledger's reason (A104). Its landing respelled c2.C068's keep sentence; c2.C068 records the flip.
 - proposed: Two sentences: --body-file is for a body you composed, never a .env, a settings or credentials file, or raw output; read a file you did not write before naming it.
 - baseline-test: yes
-- passage: **`--body-file` is for a body you composed, never a file you merely have**: not a `.env`, a settings or credentials file, or raw log or tool output.
+- passage: **`--body-file` is for a body you composed, never a file you merely have**.
 
 ### c2.C068
 - key: Read a file you did not write yourself before naming it to `--body-file`.
@@ -3000,47 +2620,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - proposed: (via A028) Replace the caveat sentences at line 157 with a pointer at the unattended-vector paragraph.
 - baseline-test: yes
 
-### c3.C014
-- key: Repair with `add-type <type> <name> "<description>" --body "..."` (or `--body-file <path>`) `--update --confirm-shared`, or the operator twin; it replaces the body whole with no patch grammar.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:159
-- provenance: 752dbce 2026-08-22 shipped the whole-body repair; c56a8b5 2026-08-21 gave bodies the `--body-file` channel no shell can mangle.
-- verdict: keep
-- reason: The four-remedies section owns repair per the ownership map; the command's spelling is what the caller composes, and row 30 and the decay pass's summarize rung are the pointer and the sibling moment (A031 to A033).
-- passage: **Repair** is `add-type <type> <name> "<description>" --body "..."` (or `--body-file <path>`) `--update --confirm-shared`, and the operator twin. It replaces the body whole
-
-### c3.C015
-- key: Pass the description the record should keep on a repair rather than a throwaway, since the mandatory positional rewrites the index line every project reads.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:159
-- provenance: 752dbce 2026-08-22 made the description positional mandatory on the repair path; ae2c70a 2026-08-22 stated the consequence for the index line.
-- verdict: rewrite
-- landed: f92e99ec section 5
-- reason: The verb demands a description and cannot judge whether it is the one the record should keep (A034). Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: the mandatory description rewrites the one every project reads, so pass the one the record should keep.
-
-### c3.C016
-- key: Rewrite the record whole with `--replace`, or delete and rewrite it, when it needs different tags, a different machine scope, or a different pointer, because repair refuses `--tag`, `--supersedes`, `--trigger` and `--machine`.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:159
-- provenance: 8f2b500 2026-08-08 set tags at creation and named the delete-and-rewrite remedy; 752dbce, b5c0a98 and 9b1180b widened the creation-only set to machine, pointer and triggers. Amended on 2026-10-12 by section 3 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which names `--replace` beside the delete and fresh write; the verdict before it was keep.
-- verdict: rewrite
-- landed: 5e0e049e section 3
-- reason: This is the whole creation-only field set with its remedy; row 30's tags clause is the narrower copy (A035 to A037).
-- passage: Repair refuses `--tag`, `--supersedes`, `--trigger` and, on the operator twin, `--machine`, so such a change is a `--replace` or a delete and a fresh write.
-
-### c3.C017
-- key: Declare recognition triggers after creation with `memq triggers <name> <type>:<pattern> --operator` or `--type=<type>`, which merges into the existing line, or writes it whole under `--replace --confirm-shared`.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:159
-- provenance: 9b1180b 2026-09-03, the carve-out written when triggers became correctable, so a trigger change is not routed to the repair bullet's delete-and-rewrite remedy.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The repair bullet keeps one clause saying triggers are the creation-only field whose remedy is not a delete, pointing at the triggers section, which owns both doors, the merge and the replace (A038 to A040).
-- proposed: (via A038) Reduce to one clause pointing at the triggers section.
-- baseline-test: yes
-- passage: Triggers are the exception, which the triggers verb corrects in place.
-
 ### c3.C018
 - key: Expect a repair to keep one generation of the previous body in a `.bak` beside the record, which never leaves the machine.
 - class: mechanic
@@ -3274,30 +2853,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: f92e99ec section 5
 - reason: No program writes a project-tier pointer; the hand path is the only one (A090). Retired on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record and removed this passage; the verdict before it was keep.
 - passage: The project tier gets it by hand: a project memory is an ordinary file you write with the Write tool, so its `supersedes:` line is authored like its `tags:` and `pinned:` lines.
-
-### c3.C044
-- key: Give `supersedes:` one name matching the record-name charset and naming a live record.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:175
-- provenance: b5c0a98 2026-08-23, the hand-written field's grammar. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
-- reason: The author composes `--supersedes` to this grammar, and a pointer outside it points nowhere (A094).
-- reason: cut by the cold-read trial; not ranked above the line by both readers
-- reason: Without the grammar's two items the section's `grammar:` label stood with nothing under it, and the finishing-work skill's after-query leans on the same-tier rule.
-- passage: One name, matching the record-name charset, naming a live record of the same tier.
-
-### c3.C045
-- key: Point `supersedes:` only within the same tier: a project memory names a project memory.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:176
-- provenance: b5c0a98 2026-08-23, the no-cross-tier bound of the first version. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
-- reason: Nothing validates the tier of a hand-written pointer off the harness path; row 30's same-tier clause is the CLI flag's bound and the pointer side (A096 to A097).
-- reason: cut by the cold-read trial; not ranked above the line by both readers
-- reason: Without the grammar's two items the section's `grammar:` label stood with nothing under it, and the finishing-work skill's after-query leans on the same-tier rule.
-- passage: Same tier only: a project record names a project record.
 
 ### c3.C046
 - key: Treat a hand-written pointer as the one place a dangling pointer can be minted and one of two places a cycle can be, since it gets none of the CLI's six refusals.
@@ -4095,15 +3650,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: d2c43f1 section 22
 - reason: Design background that nothing in the section needs in order to be obeyed; the consequences it explains (no drift column on `decay-scan`, re-declaring verifies nothing) are each stated where they apply. The reason lives here: a trigger is a pattern with no bytes behind it, so it cannot drift, cannot be verified, and gives the decay pass nothing to report.
 - proposed: Delete the sentence from "It is the sibling" to "nothing to drift"; the ledger entry for C003 holds the reason.
-
-### c4.C004
-- key: Use only six trigger types: `cmd:` against a Bash command or a script a Write, Edit or MultiEdit writes, `err:` against failed output, `skill:`, `agent:`, `tool:`, and `glob:` against a path.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:213
-- provenance: 0d1e610 2026-08-30, the six types installed with the field (cmd, err, skill, agent, tool, glob).
-- verdict: keep
-- reason: memq refuses a seventh type (TRIGGER_TYPES at scripts/memq.js:467) but its refusal names the types and not their subjects; what each type is matched against is knowledge only this sentence carries, and an author cannot choose a type without it.
-- passage: Six types, each saying how its pattern is read: `cmd:<pattern>` against a Bash command and the text a Write, Edit or MultiEdit puts in a `.sh`, `.bash`, `.zsh`, `.ps1`, `.cmd` or `.bat` script, a closed list, `err:<pattern>` against a failed call's output, `skill:<name>` for a skill invocation, `agent:<type>` for an agent dispatch, `tool:<name>` for a tool name, and `glob:<path-glob>` for a path.
 
 ### c4.C005
 - key: Store the pattern verbatim, leaving what a pattern means against a running session to the surface that matches.
@@ -4937,28 +4483,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - baseline-test: yes
 - passage: A pattern is published to the shared database as a body is.
 
-### c4.C084
-- key: Rotate any credential a record's trigger line carried; neither a rewrite of the line nor an unlink of the record is a redaction.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:233
-- provenance: 0d1e610 2026-08-30; the rotation rule itself is the four-remedies paragraph's (162) and the deletion-history rule's (164), extended to the project tier at 205.
-- verdict: rewrite
-- landed: d2c43f1 section 22
-- reason: The field takes the record body's rule, as the sentence itself says, so it becomes a pointer at that rule with the field-specific premise that a `cmd:` pattern is where a token gets typed.
-- proposed: (via A143) Reduce line 233 to: "A `cmd:` pattern is a command line, which is where a token gets typed, and a pattern is published as a body is (synced, embedded), so the field takes the body's rule: name the shape of the command rather than the invocation that carried the secret, and a credential that reached a trigger line is rotated, per the deletion rule above."
-- baseline-test: yes
-- passage: A credential that reached a trigger line is rotated, per the deletion rule above.
-
-### c4.C085
-- key: Name the shape of the command in a `cmd:` pattern rather than the invocation that carried the secret.
-- class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:233
-- provenance: 0d1e610 2026-08-30. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
-- reason: The journal rule at 86 is bounded to a journal entry; this is the same principle applied to a different surface, and no passage owns the store-wide principle (the ownership map has no row), which the rewrite plan should place once and declare rather than fold silently.
-- passage: **A `cmd:` pattern names the shape of the command, never the invocation that carried a credential.**
-
 ### c4.C086
 - key: Grant the `triggers` verb nothing at all under the engine store signals, for the reason `anchor` gets none and over a wider blast radius.
 - class: mechanic
@@ -5780,15 +5304,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: The report is the scan's own and names the repair on the line where it matters, so the prose adds nothing before the run.
 - proposed: Delete the "The scan does not stay silent about it" sentence.
 
-### c5.C048
-- key: Expect every `decay-scan` to print a standing usage-evidence line per tier, giving stamp and file counts or `none` with the reason.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:288
-- provenance: f270e9c 2026-07-31, the facilitator finding of 2026-07-30: "Evidence absence is loud, never silent". Last touched 5ac33f5 2026-08-26.
-- verdict: keep
-- reason: The scan prints the line unconditionally (memq.js:11770), but the reading rules that follow (c5.C049, c5.C050) cannot name a line the skill never introduces, and the incident recurs whenever a sidecar goes missing.
-- passage: and a standing usage-evidence line.
-
 ### c5.C049
 - key: Read the usage-evidence line on stderr alongside the candidates rather than expecting it in captured stdout.
 - class: rule
@@ -6442,16 +5957,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: The cut rides `mem.usp_Search`'s `@p_Segment` and `@p_Tag`, applied where the procedure fills its visible set, because a filter over the thirty rows the procedure already chose answers empty for a small store among a large fleet's. The verb withholds the vector-order fallback, since a caller asking for a judged ranking must not receive an unjudged one under the same name, and it exits 0 on every empty answer as `recall` does, so a caller tells a stand-down from nothing-cleared by stderr alone. It is granted on the unattended vector because it writes nothing but the shown record, `recall`'s own class.
 - passage: The judged fleet block's lines over this project's own records, for a caller that spawns memq. Stdout is at most ten judged lines and never the vector-order fallback. Every empty answer exits 0 with its reason on stderr.
 
-### D004
-- key: Write an unindexed project-tier record with `memq put <name> "<description>"`, which files it where memq resolves the store and writes no `MEMORY.md` line.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:42
-- provenance: the persona-memory-port plan's section 4 built the verb and section 6 wrote its row, on the operator's ruling of 2026-09-25 that the persona's distillates stay out of session start's opening text.
-- verdict: rewrite
-- landed: e09d31a8 section 5
-- reason: A caller that spawns memq cannot reproduce the resolver's legs, a store pin, a worktree's main checkout and a transcript filing, so a path it derived itself files records where no reader looks. The index is what session start prints, so a record written without a line ranks and publishes on its frontmatter description (D001) while staying out of every session's opening text. The caller owns its names, which is why a duplicate is refused rather than updated and why there is no neighbours block. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: `memq put <name> "<description>" (--body "..."\|--body-file <path>) [--tag t]... [--trigger <type>:<pattern>]... [--author <a>] [--replace]` | Write one project-tier record, carrying the checkout's space; `--replace` overwrites an existing name, restating every scalar but the pin and keeping every list the call does not name.
-
 ### D005
 - key: Read `memq judged` as the fleet block's judged lines for a spawning caller, not as a digest a session reads at effort start.
 - class: rule
@@ -6532,37 +6037,10 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - reason: The worktrees share one project key, so the space orders rather than hides: own space first, unspaced next, other spaces last and marked, never dropped. It is read from the directory the project resolves to, a worktree's own top and not its main checkout (`projectSpaceRoot` in `scripts/memq.js`), since each client worktree declares its own. The label reaches a SQL parameter and a line in a model's context, so it is held to `^[a-z0-9][a-z0-9-]{0,39}$`, and a label outside it is refused on one stderr line and the run goes on with no space rather than failing the verb.
 - passage: **A checkout can declare a space**, one label of lowercase letters, digits and hyphens, in `.kit/memory-space` in the directory its project resolves to, which is a worktree's own top, the filed project's top, or else the working directory, or in `KIT_MEMORY_SPACE`, which wins.
 
-### E007
-- key: Delete a shared record that was never true with `delete-type` or `delete-operator` under `--confirm-shared`, which marks its database row deleted so no database read serves it, removes only its snapshot copy, and queues where the host does not answer.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:172, the Delete bullet under Shared-Tier Repair and Removal
-- provenance: the memory-in-sql plan's section 6, which sends the shared-tier deletes through `mem.usp_ArchiveRecord` the way `memq forget` sends a project one.
-- verdict: keep
-- reason: An undeleted row is served by every read verb and session start on every machine, so a delete that removed only this machine's files left the record live everywhere. The row is kept with the deleted mark, which no read procedure serves. Session start and the recognition nudge read a machine's snapshot on every session and tool call, host up or not, so the delete drops the deleting machine's row, and another machine shows it until a refresh or a missed get there, as the bullet says. The queue stands behind the call as it does behind every write, so an outage never loses the deletion. `mem.usp_ArchiveRecord` resolves the newest undeleted row of the name, archived or not, so an archived record is deleted like a live one. The host answers a name it holds no undeleted row of as absent, and the verb refuses it with exit 1, so a mistyped name is caught rather than reported deleted.
-- passage: **Delete** is `delete-type <type> <name> --confirm-shared`, and the operator twin. It marks the record's database row deleted, which no read serves. The deleting machine's snapshot drops the row and body copy at once, and another machine's shows it until its next refresh or a get there the memory database answers absent for. With the host down, the deletion queues like any other write. A name the host holds no undeleted record of is refused, and an archived record is deleted like a live one.
-
-### E008
-- key: Retire a type-tier record with `memq delete-type <type> <name> --confirm-shared`, which marks its database row deleted after naming the projects declaring the type, and sends nothing without the flag.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:39
-- provenance: the memory-in-sql plan's section 6, with E007.
-- verdict: keep
-- reason: The row is the verb's reference entry and the Delete bullet at line 172 owns what the deletion does (E007). The declaring-projects line is the reach a caller weighs before consenting, and the refusal without `--confirm-shared` sends nothing, since the deletion reaches every project declaring the type.
-- passage: `memq delete-type <type> <name> --confirm-shared` | Mark a type-tier record's row deleted in the memory database. Names the projects declaring the type before it acts. Without the flag it refuses, having sent nothing.
-
-### E009
-- key: Retire a project-tier record with `memq forget <name> --confirm`, which marks its database row deleted with the queue behind it, removes only its snapshot copy, and sends nothing without the flag.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:38
-- provenance: the memory-in-sql plan's section 3, which sent `forget` through `mem.usp_ArchiveRecord`; the row was respelled to match by its section 6.
-- verdict: keep
-- reason: The row is the verb's reference entry. `cmdForget` (`scripts/memq.js`) sends one `usp_ArchiveRecord` row with the deleted mark through `writeThrough`, so a host that does not answer queues it, and only a confirmed one drops the snapshot copy. The flag is `--confirm` rather than `--confirm-shared` because a project-tier removal has no reach across projects, and the refusal without it sends nothing.
-- passage: `memq forget <name> --confirm` | Mark a project-tier record's row deleted in the memory database, with the local queue behind it where the host does not answer. Confirmed, it drops the snapshot copy. Without the flag it refuses, having sent nothing.
-
 ### E010
 - key: Expect no memory database under a store root that is not this machine's own: record writes refuse with exit 1, the four read verbs serve no shared record with exit 0, a verb reaching for the shared tiers names the root on one stderr line, session start prints that line once, and a run's pending tier works as anywhere.
 - class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:16
+- source: plugins/grimoire/skills/memory-system/SKILL.md:25
 - provenance: the memory-in-sql plan's section 7, under the ARCHITECT's ruling and the operator's decision of 2026-10-04 recorded in the plan's Intent. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
@@ -6683,15 +6161,6 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - verdict: keep
 - reason: The test-gates skill says the map is recorded in the project's memory tier, and this skill owns where each tier's facts go, so the routing sentence sits here and the map's shape stays in test-gates. The map is about one codebase's tests and holds on no other project, so the routing test in the same paragraph sends it to the project tier and not to the type or operator tier. A rung's clock figure carries a moment-pin and so expires against the machine configuration epoch like any other measurement, while its test count is a property of the tree and does not.
 - passage: A repository's test layer map is a project-tier fact beside its lane commands, held as `layers` in its committed lane map where it has one.
-
-### N012
-- key: Expect `memq get` to drop a name the memory database answers absent for from this machine's snapshot.
-- class: mechanic
-- source: plugins/grimoire/skills/memory-system/SKILL.md:28, the `memq get` row
-- provenance: docs/archive/claude-kit_nudge-live-record_spec_v1.md section 1 2026-11-03; kit issues 739, 797, 804 and 814.
-- verdict: keep
-- reason: The recognition nudge reads the snapshot and spawns nothing, so a row outliving its record named a dead record. `mem.usp_GetRecord` answers an archived record too, so a miss proves the name deleted or absent, and an outage drops nothing (`cmdGet` in `scripts/memq.js`).
-- passage: A name the memory database answers absent for leaves this machine's snapshot.
 
 ### BW001
 - key: Write a record only where a different session, on a different task, would act differently for having read it, and default to writing nothing.
@@ -6978,12 +6447,12 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 ### CT001
 - key: Write a seat's standing rules and limits to its state file, `.kit/seat-state.md` in the session's working directory, never committed and never behind a link, holding only a standing rule a giver set past its task, a standing limit in the doctrine bullet's three parts or a pointer to the seat's working state, and never work in flight, a lesson another seat would act on, a rule a document already states or an account of what happened.
 - class: rule
-- source: plugins/grimoire/skills/memory-system/SKILL.md:193
+- source: plugins/grimoire/skills/memory-system/SKILL.md:159
 - provenance: `docs/archive/claude-kit_seat-state-read-after-compaction_spec_v1.md` section 2 2026-12-09, on the operator's messages of 2026-12-07 on the architect seat's channel, quoted under The frame of that plan's `## Intent`: "I think our memory system is flawed." and, on the ask to write the plan, "I would love for you to do that. Yes please."
 - verdict: keep
 - landed: `docs/archive/claude-kit_seat-state-read-after-compaction_spec_v1.md` section 2
 - reason: A compaction discards the conversation, and only what the harness injects again is certain to be read. After one, a session holds the summary, its launch text, the doctrine and the session-start hook's output, whose list of the store's records names only some of them. The store's recall picks by relevance, and a seat's standing rules are few and apply on every turn, so a rule a seat obeys on every turn is not certain to be read back from the store; the why chain of that plan's `## Intent` gives the cases. On Claude Code the hook prints this file at startup, on resume and after every compaction, which makes it the one surface a compacted session is certain to meet, and the passage names Claude Code because what the hook's output does on the `agy` engine is not settled (`docs/engine-agy.md`, the `session-start.js` row). The hook prints whole lines up to about 4,000 characters, a count that takes in each line's indent and newline, which keeps the block under the 10,000 characters past which Claude Code puts a hook's added context in a file and hands the model the saved file's path and a preview of up to 2,000 characters (`docs/harness-assumptions.md`), and the passage names the size line so a seat knows a long file was cut and reads the rest. The file is never committed and never behind a link because the hook shows its lines only where git lists it as untracked under exactly that name, with no entry in the index under any spelling of it, or where no repository sits above it, and only where its path resolves inside the working directory: a tracked file is a clone's text and not the seat's, and a link can lead outside the directory. The passage names the short notice the hook prints instead, so a seat that sees it knows its lines were not shown. A file the hook cannot read, such as one that is not a plain file or whose path resolves outside the working directory, composes no block at all (`composeSeatStateBlock` in `plugins/grimoire/hooks/session-start.js`), so the passage says such a file shows nothing. The three kinds are closed so the file holds only what the seat must obey on every turn. Each exclusion already has its home: work in flight in the Chapters and the goal tree (BW005), a lesson for another seat in the store under the bar (BW001), a stated rule in its owner (BW007), and an account in the Chapter and the commit message (BW004).
-- passage: A seat's standing rules and limits go to its state file, `.kit/seat-state.md` in the session's working directory. On Claude Code the session-start hook shows the file at startup, on resume and after every compaction, save in a session an external engine drives. It shows whole lines up to about 4,000 characters, and past that a line giving the file's size and telling the session to read it whole. The file is never committed and never sits behind a link. A file the hook cannot take as the seat's own, such as one git tracks, one behind a link or one git cannot check, is named in a short notice and none of its lines is shown. A file the hook cannot read shows nothing. The seat's file holds three kinds of line and no other. The first is a standing rule the operator or a coordinating seat gave this seat that outlasts the task it came with, with who gave it and when. The second is a standing limit as the doctrine's bullet "A limit you keep carries its reason and its end" defines one, written as the limit, the fact it rests on and what ends it or `no end`, naming any plan it bears on. A rule the seat set for itself has no giver and is a limit of this second kind. The third is a pointer to where the seat keeps its working state, such as a plan document's path. The file never holds the state of work in flight, which the plan document's Chapters and the goal tree hold. Nor does it hold a lesson a different seat would act on, which is a record under the bar. It holds no rule the doctrine, a skill or a repository document already states, and no account of what happened.
+- passage: A seat's standing rules and limits go to its state file, `.kit/seat-state.md` in the session's working directory. On Claude Code the session-start hook shows the file at startup, on resume and after every compaction, save in a session an external engine drives. It shows whole lines up to about 4,000 characters, and past that a line giving the file's size and telling the session to read it whole. The file is never committed and never sits behind a link. A file the hook cannot take as the seat's own is named in a short notice and none of its lines is shown. A file the hook cannot read shows nothing. The seat's file holds three kinds of line and no other. The first is a standing rule the operator or a coordinating seat gave this seat that outlasts the task it came with, with who gave it and when. The second is a standing limit as the doctrine's bullet "A limit you keep carries its reason and its end" defines one, written as the limit, the fact it rests on and what ends it or `no end`, naming any plan it bears on. A rule the seat set for itself has no giver and is a limit of this second kind. The third is a pointer to where the seat keeps its working state. The file never holds the state of work in flight, which the plan document's Chapters and the goal tree hold. Nor does it hold a lesson a different seat would act on, which is a record under the bar. It holds no rule the doctrine, a skill or a repository document already states, and no account of what happened.
 
 ### CT002
 - key: Keep a standing rule as a memory record only where it binds every session that works on the project, whoever holds a seat there; send a rule or limit that binds one seat to that seat's file with an end or with none, never to a commit message alone; and hold a limit the Coordinator holds other sessions to as its entry or board line, sending a rule or limit that binds the Coordinator's own seat to its file as well.
@@ -7004,3 +6473,591 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 - landed: `docs/archive/claude-kit_seat-state-read-after-compaction_spec_v1.md` section 2
 - reason: The store's removal reads use, and the hook shows the file at startup, on resume and after every compaction whether or not a line is used, so no line has a use event to stamp and no clock can tell a live line from a dead one. The seat that obeys the line is the one that knows whether its end has come or its giver withdrew it, and the doctrine's limit bullet already asks for that check before a limit is reused (CS001 under the heading `plugins/grimoire/skills/operating-instructions/SKILL.md` of `plugins/grimoire/skills/operating-instructions/references/rationale-ledger.md`). A limit the operator set is the one the seat does not strike, because that bullet says only the operator ends a limit the operator set and the session tells the operator its fact is gone, and the coordinator skill lifts such a limit only on the operator's word (CS003 under the coordinator ledger). The session-start hook's frame sentence states the same exception in the same words, so the two do not drift. The plan sets no size limit on the file, since a limit is not an exit and this judged removal is. The last-write time the hook prints is the one sign, open to a reader who is not the seat, that nobody keeps the file.
 - passage: The seat judges its own lines and strikes them itself. At each start and after each compaction it strikes a rule its giver withdrew, and a limit whose end has come, save one the operator set: only the operator ends that one, so the seat tells the operator its end has come. The doctrine's limit bullet already asks for this check before a limit is reused. The removal is judged because no use of a line can be recorded: the hook shows the file at each startup, resume and compaction, whether or not a line is used. The time the hook prints for the file's last write is what shows a file nobody has kept.
+
+### CU001
+- key: Head the memory-system skill's table of reference files `## Contents`, under the opening paragraph.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/SKILL.md:10
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3, 2026-12-10.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
+- reason: The placement rule puts the table under the opening paragraph at or above line 40, inside the part of a main file a compacted session keeps, so a session holding the skill sees which reference file to open at which moment (CU003 under the `plugins/grimoire/skills/writing-skills/SKILL.md` heading of the writing-skills ledger).
+- passage: ## Contents
+
+### CU002
+- key: Read references/running-memq.md before running a `memq` verb; it holds the memq Reference table, the Repair and Delete Verbs and the `supersedes:` and `triggers:` field grammars.
+- class: pointer
+- source: plugins/grimoire/skills/memory-system/SKILL.md:14
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3, 2026-12-10.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
+- reason: The placement rule names a command's syntax and flags and a table of verbs or fields as outside the main file (CU001 under the writing-skills heading), and each passage moved binds at one moment, running the verb whose form, flags, output or field grammar it gives, so it sits in a reference file read at that moment (CU002 under the writing-skills heading). The row names the `memq log` caps and the re-log of a cut tail, which `docs/backlog.md` names the skill for.
+- passage: | [references/running-memq.md](references/running-memq.md) | before running a `memq` verb | `## memq Reference`: each verb's form, flags, output and refusals, the `memq log` caps with the re-log of a cut tail, and reading a record with `get` without writing its output back; `## Repair and Delete Verbs`: what a shared-tier repair and a shared-tier delete do and refuse; the `supersedes:` Field: the pointer's grammar; the `triggers:` Field: the six trigger types and the `cmd:` pattern's credential rule |
+
+### CU003
+- key: Read references/rationale-ledger.md before changing a rule in a document this skill owns; it holds one heading per document the skill owns.
+- class: pointer
+- source: plugins/grimoire/skills/memory-system/SKILL.md:15
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3, 2026-12-10.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
+- reason: The ledger sits in the skill's `references/` folder, and the placement rule gives the table one row per reference file (CU003 under the writing-skills heading). The ledger's own opening paragraph names the moment a session reads it, before changing a rule.
+- passage: | [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | one heading per document this skill owns, this file and the reference file above: the rationale entry for each claim, keyed by the claim's sentence, retired claims included |
+
+### CU004
+- key: Read a reference file again before the step it serves where it was read before a compaction.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/SKILL.md:17
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3, 2026-12-10, copying the sentence `plugins/grimoire/skills/executing-work/SKILL.md` carries under its own table, one copy per table by design.
+- verdict: retire
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
+- reason: cut by the plan author's ruling of 2026-12-10 in docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md; the compaction notice in plugins/grimoire/hooks/session-start.js states it.
+- reason: A compaction drops what a read loaded and re-attaches only the invoked skill's main file (`docs/harness-assumptions.md`, the compaction entries), so a reference file read before it is no longer in context.
+- passage: A reference file read before a compaction is no longer in context, so read it again before the step it serves.
+
+## plugins/grimoire/skills/memory-system/references/running-memq.md
+
+This document is the reference file of the memory-system skill that a session reads before running a `memq` verb. It owns the memq Reference table, each verb's form, flags, output and refusals, with the rule that a record read with `get` is never written back; the Repair and Delete Verbs, what a shared-tier repair and a shared-tier delete do and refuse; the `supersedes:` field's grammar; and the `triggers:` field's six types with the `cmd:` pattern's credential rule. Load class: `named-trigger` - the skill's main file names it in its contents table, to be read before running a `memq` verb.
+
+Written on 2026-12-10 by section 3 of `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md`, which moved this text out of the memory-system skill's `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at that section's tree rather than at the commit its id layer names. c1.C043, c3.C045 and c4.C084 re-quoted to the text as it now reads: the positional pointer in c1.C043 and c4.C084 names the heading its target sits under in the main file, and c3.C045 is without the example phrase the section cut. The keys of c1.C043 and c3.C045 are brought level, and each verdict stands as it stood. The `CU` entry below records this file's opening line, which that section added. Retired entries whose claims were about the moved text stay under the `SKILL.md` heading, where each was retired, as history.
+
+### c1.C027
+- key: Append one outcome to the project journal with `memq log <key> pass|fail "<summary>" [--tag t]... [--detail "..."]`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:9
+- provenance: 8e22ff4 2026-07-31, the journal's install. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: A calling convention is what a session types; the CLI enforces the shape only by refusing a wrong one after the fact.
+- passage: `memq log <key> pass\|fail "<summary>" [--tag t]... [--detail "..."]` | Append one outcome to the journal.
+
+### c1.C028
+- key: Compose a log summary to 120 characters and a `--detail` to 500 so nothing is cut.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:9
+- provenance: 8f2b500 2026-08-08, which stated the input caps after a kaizen note found them invisible and the truncation silent.
+- verdict: keep
+- reason: `log` truncates and warns rather than refusing, unlike the shared-tier caps, so the compose-to-size rule is not superseded by machinery. It already carries cap, announcement and remedy in one sentence.
+- passage: Compose the summary to 120 characters and `--detail` to 500, since past a cap the tail is dropped and the success line announces the cut.
+
+### c1.C029
+- key: Re-log the lost tail as its own entry whenever a cut is announced.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:9
+- provenance: 8f2b500 2026-08-08, the same caps commit.
+- verdict: keep
+- reason: The remedy rides in the same sentence as the cap, and nothing performs the re-log for the session; the announcement tells it a tail was lost and not what to do next.
+- passage: When a cut is announced, re-log the lost tail as its own entry.
+
+### c1.C031
+- key: Search with `memq find <term> [--tag t] [--memories|--all] [--archived]`, which returns a lexical block then a semantic block.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:10
+- provenance: 6cbb24a 2026-08-03, the synced-semantic-memory plan that added the semantic block beside the lexical one.
+- verdict: keep
+- reason: The row is the reference entry for the verb's signature and output order while the Recall section at line 46 is the rule with its reasoning: index and rule, not two rules. No pointer replaces a signature.
+- passage: `memq find <term> [--tag t] [--memories\|--all] [--archived]` | Hybrid search. The lexical block first,
+
+### c1.C032
+- key: Pass `--archived` to see retired records, labeled and demoted, instead of the one counting line.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:10
+- provenance: 4fe812b 2026-08-03, which made retired records visible on demand rather than silently dropped. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: One clause naming a flag's effect in the reference row, with line 46 carrying the reasoning that suppression is never silent. Flipped from keep to rewrite at section 22's close: c1.C111's retire dropped the antecedent 'retired records', so the sentence was respelled to stand as landed. Landed as the proposal below.
+- proposed: `--archived` shows retired records, labeled and demoted.
+- passage: `--archived` shows archived records, labeled and demoted.
+
+### c1.C035
+- key: Read a memory body with `memq get <name> [--type|--type=<type>|--operator]`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:11
+- provenance: 8e22ff4 2026-07-31 installed `get`; 6cbb24a 2026-08-03 added its tier flag.
+- verdict: rewrite
+- landed: f92e99ec section 5
+- reason: A calling convention is what a session types, and no machinery types it for the session. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: `memq get <name> [--type\|--type=<type>\|--operator] [--no-stamp]` | The body from the first tier holding the name, else exit 1.
+
+### c1.C040
+- key: Expect `get` to append a `read` stamp on a memory-file hit, in the tier it resolved the name from.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:11
+- provenance: 72ddd3e 2026-09-01, which made the stamp land in the pinned tier so the record actually served is the one whose decay clock moves.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: Which tier's clock moves is what a session weighs before running `get` on a shadowed name. The Applied stamps section keeps the semantics. Amended on 2026-11-04 by section 1 of docs/archive/claude-kit_memq-round-trips-whole_spec_v1.md, which cut the pinned-tier clause.
+- proposed: (via A044) Cut the get row's stamp sentence to "appends a read stamp in the tier it served, the pinned tier under a flag".
+- passage: A read stamp lands in the tier served, and `--no-stamp` writes none.
+
+### c1.C042
+- key: Run `memq recall` for the whole store as one bounded digest; it writes nothing.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:12
+- provenance: f270e9c 2026-07-31, the Memory System commit that installed recall.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: A verb's shape and that it writes nothing are what a session needs before choosing it; nothing enforces the choice. The Recall section at line 42 is the rule beside this index entry. Flipped from keep to rewrite at section 22's close: c1.C115's retire cut the surface order, so the sentence was respelled to stand as landed. Landed as the proposal below.
+- proposed: The whole store as one bounded digest, no search term.
+- passage: The whole store as one bounded digest, no search term.
+
+### c1.C043
+- key: Run `memq recall` at effort start, at a seat takeover, and again at a boundary taking the hand walk under Applied Stamps.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:12
+- provenance: f270e9c 2026-07-31 installed the triggers; 5b7dba3 2026-09-02 gave the seat-takeover read to the role skill.
+- verdict: keep
+- reason: One sentence carrying three bare triggers, which is the pointer-sized form a0edaed argued for on this document, and no hook runs recall for a session.
+- passage: Run at effort start, at a seat takeover, and again at a boundary taking the hand walk under Applied Stamps.
+
+### c1.C044
+- key: Run `memq recent [--since <n>d|<n>h]` for what the store recorded inside a window, default `1d`, grouped by write surface.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:13
+- provenance: 31240d3 2026-08-01, the session-recap work that added `recent`.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The verb's shape and its window default are what a session types; the Session recap section at line 58 owns the grouping and finishing-work owns the trigger. Flipped from keep to rewrite at section 22's close: c1.C116's retire cut the three groups, so the sentence was respelled to stand as landed. Landed as the proposal below.
+- proposed: What the store recorded inside a window (default `1d`), grouped by write surface.
+- passage: What the store recorded inside a window (default `1d`), grouped by write surface.
+
+### c1.C045
+- key: Run `memq recent` at close-out.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:13
+- provenance: 31240d3 2026-08-01, with the verb itself.
+- verdict: keep
+- reason: Two words cannot compress, and line 62 already names finishing-work step 7 as the trigger's owner, which is what the ownership map assigns. At HEAD the store-sync line names this section as the trigger's owner and finishing-work step 8 as its caller, the step renumbered from 7 at 55c5abc.
+- passage: Writes nothing, not even a read stamp. Run at close-out.
+
+### c1.C046
+- key: Run `memq unstamped [--since <n>d|<n>h]` for memories opened in a window and never stamped applied, grouped by tier.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:14
+- provenance: 1f4934e 2026-08-04, the applied-stamps work that added `unstamped`. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: A verb's shape is what a session types; line 96 owns why the command exists and where it runs.
+- passage: `memq unstamped [--since <n>d\|<n>h]` | The records opened inside a window (default `1d`) and never stamped applied.
+
+### c1.C049
+- key: Run `memq unstamped` at every Chapter boundary and once more at close-out.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:14
+- provenance: 1f4934e 2026-08-04, which set the boundary trigger because the judgment is still fresh there.
+- verdict: keep
+- reason: Two bare triggers in the reference row against the reasoned rule at line 96: index and rule, and the triggers survive A067's compression of the row.
+- passage: Run at every Chapter boundary and once more at close-out.
+
+### c1.C050
+- key: Stamp a memory applied with `memq touch <name> --applied [--type|--type=<type>|--operator]`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:15
+- provenance: 8e22ff4 2026-07-31 installed `touch`; 9b1180b 2026-09-03 settled its tier-flag spellings. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: A calling convention is what a session types when it stamps.
+- passage: `memq touch <name> --applied [--type\|--type=<type>\|--operator]` | Stamp a record as applied, in the tier a flag names.
+
+### c1.C051
+- key: Use `--type=<type>` on `touch` to stamp a type-tier record from a project that declares no type.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:15
+- provenance: 9b1180b 2026-09-03, which gave the attached spelling its meaning and its fleet refusal.
+- verdict: keep
+- reason: One clause stating the fleet refusal beside the fleet section at line 166, which owns the reason (a stamp cannot land in a type the project has not opted into). One clause is the pointer-sized form.
+- passage: `--type=<type>` is what stamps a type-tier record from a project that declares no type, and it is withheld under the engine store signals.
+
+### c1.C052
+- key: Record which files a project memory is about with `memq anchor <name> <path>...`, writing one `anchors:` line of `<path>@<sha>` entries.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:16
+- provenance: 426bf68 2026-08-26, the memory-anchors-and-frontmatter-guard plan. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 859d3e25 section 2; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The row is the verb's reference entry and the anchors section at line 184 owns its semantics whole; the row's usage and one-line what stay. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep. Amended on 2026-10-12 by section 2 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which added `--prune-missing`. Amended on 2026-11-04 by section 2 of docs/archive/claude-kit_memq-round-trips-whole_spec_v1.md, which named the root and widened the row.
+- passage: Record which files a record is about, at their current bytes, as `<path>@<sha>` entries merged into any existing list. Its lines name the root the paths were hashed against. `--prune-missing` first drops each carried entry whose file is gone, repairing a renamed or deleted file, and lets the call omit paths.
+
+### c1.C056
+- key: Declare recognition triggers with `memq triggers <name> [<type>:<pattern>...]`, using one of `cmd`, `err`, `skill`, `agent`, `tool`, `glob`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:17
+- provenance: 0d1e610 2026-08-30, the memory-recognition plan that gave a record a way to say what it is about. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The row is the verb's reference entry (usage, six types, verbatim pattern) and lines 211-219 own the field and the write door: index and rule. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: Record the triggers a record should be surfaced by, as a list of `<type>:<pattern>` entries. Types are `cmd`, `err`, `skill`, `agent`, `tool` and `glob`, and the pattern is stored verbatim.
+
+### c1.C057
+- key: Target the tier on `triggers` with `touch`'s flag shape: neither flag for the project tier, `--type` or `--operator` to name a shared tier outright.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:17
+- provenance: 9b1180b 2026-09-03, which settled the flag shape across the verbs.
+- verdict: rewrite
+- landed: f92e99ec section 5
+- reason: Within the table this row is the one the get and touch rows defer to for the two spellings, so it owns the flag shape in the reference; line 219 owns the write door and its bars. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: With no tier flag it writes the project tier, refusing inside a run a name the pending tier holds. Bare `--type` means the type the working project declared with `memq declare-type`, and `--type=<type>` names the tier.
+
+### c1.C058
+- key: Attach the type value to the flag word as `--type=<type>` rather than as a following positional.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:17
+- provenance: 9b1180b 2026-09-03, the MEMQ-TRIGGERS round; `git log -S "type named"` on the document finds no earlier install of the trap. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: No finding. The trap is silent: `triggers rec --type cmd:whatever` parses as a type named rec and no refusal explains the misparse, so the spelling instruction is the only warning.
+- passage: Keep the value on the flag word.
+
+### c1.C059
+- key: Use `--replace` to write the named entries in place of the existing line, and `--replace` with no entry to remove the line.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:17
+- provenance: 9b1180b 2026-09-03, which made a wrong recognition declaration correctable rather than something to live with.
+- verdict: rewrite
+- landed: f92e99ec section 5
+- reason: Line 219 owns `--replace` whole, including the consent bar, the engine-signal refusal and the no-op cases, while the row states it in two sentences with the no-op repeated. The row keeps one clause and points. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
+- proposed: (via A091) Cut the triggers row's --replace passage to one clause ("--replace states the line whole and is the only way an entry comes off; the triggers section owns it").
+- baseline-test: yes
+- passage: Only `--replace` removes an entry.
+
+### c1.C062
+- key: Write a type-tier memory with `memq add-type <type> <name> "<description>"` plus its optional body, tag, trigger, supersedes and update flags, under the tier lock.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:18
+- provenance: 8e22ff4 2026-07-31, which installed the type tier and its single authoring door. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The row is the verb's reference entry and line 153 owns the authoring rule with its lock reason; the frontmatter guard enforces only the never-a-direct-Write half. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: Write a type-tier record, the only type-tier authoring path.
+
+### c1.C065
+- key: Use `--body-file` for any body with newlines in it.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:18
+- provenance: c56a8b5 2026-08-21, which gave shared-tier bodies a channel no shell can mangle.
+- verdict: keep
+- reason: No finding. Choosing the channel is a composition decision made before the call: the refusal of `--body` with `--body-file` fires only after a session has already picked wrong.
+- passage: Use `--body-file` for any body with newlines in it.
+
+### c1.C066
+- key: Read the success line's reported body length as the signal that a body arrived whole.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:18
+- provenance: 8f2b500 2026-08-08, the commit that gave the success line its reported length.
+- verdict: keep
+- reason: No finding. The line is printed but its meaning as a wholeness check is not, and a shell-mangled body otherwise lands silently.
+- passage: The success line reports the stored body's length, which is the signal that a body arrived whole.
+
+### c1.C067
+- key: Use `--update` alone to replace only the index description, and `--update` with a body flag plus `--confirm-shared` to replace the body whole.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:18
+- provenance: 8f2b500 2026-08-08 added the `--update` repair; 752dbce 2026-08-22 gave it the Repair bullet.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The Repair bullet at line 159 owns the repair shape whole, including the mandatory description and what it refuses alongside. The row keeps the signature and one clause.
+- proposed: (via A105) Cut the add-type row's --update sentences to one clause ("--update alone rewrites the description; with a body flag and --confirm-shared it replaces the body, the Repair bullet owns it").
+- baseline-test: yes
+- passage: `--update` alone rewrites the description, and with a body flag and `--confirm-shared` it replaces the body.
+
+### c1.C073
+- key: Read the nearest-neighbours block `add-type` prints on stderr before a creation write; it warns and never gates.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:18
+- provenance: a3d8fbf 2026-09-06, the write-time-neighbours plan section 3. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The instruction to read the block survives at line 153 and the remedy routing at line 162; what goes is the row's eight-sentence account of the block's own format, which the block shows when it prints.
+- proposed: (via A119) Cut the add-type row's neighbours passage to one sentence naming the block, its channel, its creation-only printing and that it never gates.
+- baseline-test: yes
+- passage: On creation the verb prints its neighbours block on stderr before the write, and the block warns and never gates.
+
+### c1.C076
+- key: Write an operator-tier memory with `memq add-operator <name> "<description>"`, the same flags and refusals as `add-type` under its own lock.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:19
+- provenance: 8e22ff4 2026-07-31, which installed the tiers and their single authoring doors.
+- verdict: rewrite
+- landed: e09d31a8 section 5
+- reason: The row is the reference entry and line 143 owns the authoring rule with its lock reason: index and rule. Flipped from keep to rewrite at section 22's fix round 1: c1.C063's retire dropped row 30's caps and c1.C069's rewrite dropped its six-shape refusal list, both of which this row deferred to, so the sentence was respelled to stand as landed. Landed as the proposal below. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
+- proposed: The same for the operator tier, under its own lock, with the same refusals, body channels, `--supersedes` pointer and `--update` repair.
+- passage: The same for the operator tier, with the same refusals, body channels, `--supersedes` pointer, `--update` repair and `--replace`.
+
+### c1.C077
+- key: Scope an operator fact to one box with `--machine <name>`, set at creation or by `--replace` like `--tag` and `--supersedes`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:19
+- provenance: 6cbb24a 2026-08-03, which added the machine scope to the operator tier. Amended on 2026-10-12 by section 3 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which names `--replace` as the other way the three fields are set; the verdict before it was keep. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 5e0e049e section 3; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The scope is set at creation or by a `--replace` that states every scalar, and `--update` carrying it is refused, so a fact scoped wrong costs a whole rewrite; the decision has to be made before the call.
+- passage: `--machine` scopes the fact to one machine.
+- passage: Like `--tag` and `--supersedes`, it is set at creation or by `--replace`, and `--update` carrying any of them is refused.
+
+### c1.C079
+- key: Discount a `likely overlap` whose line carries a `machine:` scope for another box.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:19
+- provenance: a3d8fbf 2026-09-06, the write-time-neighbours documentation, which prints the scope on the neighbour line. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: No finding. The block prints the scope and explicitly leaves whether a neighbour is the same fact to the author, so the discount is judgment the code declines to make.
+- passage: The neighbours block prints here too, with each hit's `machine:` scope on its line, so discount a `likely overlap` on a record about another machine.
+
+### c1.C083
+- key: Remove an operator-tier record with `memq delete-operator <name> --confirm-shared`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:23
+- provenance: 752dbce 2026-08-22, with `delete-type`.
+- verdict: keep
+- reason: One line, "the same for the operator tier", is already the pointer-sized reference entry.
+- passage: `memq delete-operator <name> --confirm-shared` | The same for the operator tier.
+
+### c1.C084
+- key: Run `memq decay-scan` to report decay candidates, ten per class and tier unless `--candidates <n|all>` lifts the bound, with evidence and kept dates, the pinned class, superseded records and a usage-evidence line.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:24
+- provenance: 8e22ff4 2026-07-31, which installed the decay lifecycle; rewritten by claude-kit_decay-share-bounded_spec_v1.md section 2 2026-11-05. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: d81b98a9 finishing; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: What the scan reports and that it writes nothing are what a session needs before choosing it; the evidence-line section at line 288 owns how the lines are read. Flipped from keep to rewrite at section 22's close: c1.C122's retire cut the sidecar passage the sentence was joined to by a semicolon, so the sentence was respelled to stand as landed. Landed as the proposal below. Rewritten 2026-11-05: an unbounded list repeated at every close-out, so the row names the bound and the kept date.
+- proposed: Writes no record, index line, journal entry or stamp.
+- passage: Report decay candidates with their evidence dates, `kept` among them, the pinned class, a superseded record whatever its decay clock, and a standing usage-evidence line.
+- passage: It lists ten candidates per class and tier, oldest first, and ten pairs per tier, counting the rest on stderr. `--candidates <n\|all>` and `--pairs <n\|all>` list that many, or all, on your own ask.
+- passage: Writes no record, index line, journal entry or stamp.
+
+### c1.C085
+- key: Read the anchor-drift block `decay-scan` prints on stderr, naming each project-tier record whose anchored file changed or is gone and each it could not settle.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:24
+- provenance: 426bf68 2026-08-26, the anchors plan, which hung drift reporting off the scan.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The drift bullet at line 190 owns the block's rows, heading causes and network states, and the row restates them with the no-drift bar. The row keeps one clause naming the block and its channel.
+- proposed: (via A139) Cut the decay-scan row's drift sentence to "adds the anchor-drift block on stderr, which the anchors section owns".
+- passage: On stderr it adds the anchor-drift block, then the neighbour-pairs block of live same-tier records at or above the overlap floor.
+
+### c1.C086
+- key: Read the neighbour-pairs block after the drift block: a per-tier heading, the highest-scoring live same-tier pairs at or above `FLEET_NEIGHBOUR_FLOOR`, capped by default at `PAIRS_SHOWN` with a counted remainder, which `--pairs <n|all>` lifts, and with a pair recorded by `memq two-facts` withheld while both records stand unchanged and counted on the heading.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:24
+- provenance: 91111b3 2026-09-05, which made the scan nominate live near-duplicate pairs after its drift block; documented at a3d8fbf 2026-09-06; the floor named as `FLEET_NEIGHBOUR_FLOOR` on 2026-10-04 by the finishing pass of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which removed the local `NEIGHBOUR_FLOOR`.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: No finding. The bounds a reader needs to judge the block are what it does not show: that it never covers the pending tier and withholds pairs already joined by a pointer or split by machine scope, so an absent pair is not evidence of no duplicate. Flipped from keep to rewrite at section 22's close: c1.C122's retire dropped the antecedent 'its neighbour-pairs block', so the sentence was respelled to stand as landed. Landed as the proposal below. Amended on 2026-10-12 by section 1 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which added `--pairs <n|all>`: the key now names the cap as the default the flag lifts, and the proposal below stays as it landed at d2c43f1. Rewritten on 2026-10-12 by section 2 of docs/plans/claude-kit_two-facts-pair-verdicts_spec_v1.md, which added `memq two-facts`: a judged pair is one more pair the block does not show, so the passage names it beside the pointer and machine-scope bounds, and the heading's count of judged pairs keeps the listing's total legible.
+- proposed: The neighbour-pairs block prints on stderr after the drift block, one tier at a time and never the pending tier: a heading counting the pairs and the records it could not check (`memq: neighbour pairs (project): 1 pair, 1 of 3 records not checked`), then the highest-scoring pairs of live same-tier records at or above `FLEET_NEIGHBOUR_FLOOR` as `memq: pair  <name>  <name>  <score>`, a `pinned:` mark naming each pinned member and a `machine:` scope where one carries it, capped at `PAIRS_SHOWN` with a counted remainder, and `memq: no neighbour pairs (<tier>)` for a tier read whole with none.
+- passage: That block never reads the pending tier and withholds pairs a `supersedes:` pointer joins or `machine:` scopes split, so a missing pair is no evidence of no duplicate. It also withholds a pair recorded with `memq two-facts` while both records stand unchanged, and counts those on the tier's heading.
+
+### c1.C088
+- key: Mutate the store in the decay pass only with `memq decay-prune`, which archives only what its flags name.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:25
+- provenance: 8e22ff4 2026-07-31, the decay lifecycle install.
+- verdict: keep
+- reason: Which flags archive what is what a session decides before running the pass's one mutation path; the row's own last sentence states the pin refusal.
+- passage: The pass's one mutation path over the store's own records, and it archives only what its flags name.
+
+### c1.C090
+- key: Pass `--confirm-shared` for a shared-tier archival: always for `--archive-operator`, and for `--archive-type` whenever more than one declaring project is found or the scan cannot run.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:25
+- provenance: ae2c70a 2026-08-22, the read-whole-against-the-CLI pass; 5ac33f5 2026-08-25 kept the refused path informative.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The row states the code's gate correctly and line 296 states the rule over it (do not supply the flag where the scan cannot run without asking the operator). The change is a pointer so the gate is not read as a licence; no side gives way.
+- proposed: (via A147) Keep the row's gate sentence and add "the running-the-pass paragraph owns when to supply it".
+- baseline-test: yes
+- passage: A shared-tier archival needs `--confirm-shared`: always for `--archive-operator`, and for `--archive-type` whenever the scan of declaring projects finds more than one or cannot run. Running the Decay Pass owns when to supply it.
+
+### c1.C093
+- key: Expect `get` to resolve a name collision most-specific-first: pending tier, project memory, type tier, operator tier, then those last three archives in the same order.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:11
+- provenance: 8e22ff4 2026-07-31 set the precedence; 70f4f8b 2026-08-02 inserted the pending tier into it. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: f92e99ec section 5; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The order is what predicts a collision and tells a session when to pin, and the provenance fence names the tier only for shared hits, so the rule stays. What changes is that the order is stated twice; line 38 is the titled owner. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was rewrite.
+- proposed: State the precedence once at line 38 and cut the get row's copy to "from the first tier holding that name".
+- passage: The body from the first tier holding the name, else exit 1.
+
+### c1.C095
+- key: Read a record with `get` and never copy one out of `get`'s output.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:28
+- provenance: f270e9c 2026-07-31 installed the rule; ae2c70a 2026-08-22 attached the cap consequence after reading the skill against the CLI. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: d2c43f1 section 22; `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: No machinery stops a session writing `get`'s output back into a record, so the rule and its cap reason stay. What leaves the paragraph is what other lines own: the anchors and triggers output, the precedence copy, the archive and supersession sentences and the refusal-echo reduction.
+- proposed: Cut line 38 to the precedence, the fence, the never-copy rule with its cap reason, and the other-store sentence.
+- baseline-test: yes
+- passage: Read a record with `get` and never write its output back, since memq's status lines follow the record.
+
+### c1.C110
+- key: Read a `find` lexical hit as `<name> [tags] <description>`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:10
+- provenance: 8e22ff4 2026-07-31, which installed find's lexical block and its two hit shapes.
+- verdict: keep
+- reason: The shape of output a session must read is not enforced on it by the code that prints it, and the shape is not self-labelling.
+- passage: one summary line per substring hit over this project's records, as `<name>  [tags]  <description>`.
+
+### c3.C014
+- key: Repair with `add-type <type> <name> "<description>" --body "..."` (or `--body-file <path>`) `--update --confirm-shared`, or the operator twin; it replaces the body whole with no patch grammar.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:32
+- provenance: 752dbce 2026-08-22 shipped the whole-body repair; c56a8b5 2026-08-21 gave bodies the `--body-file` channel no shell can mangle.
+- verdict: keep
+- reason: The four-remedies section owns repair per the ownership map; the command's spelling is what the caller composes, and row 30 and the decay pass's summarize rung are the pointer and the sibling moment (A031 to A033).
+- passage: **Repair** is `add-type <type> <name> "<description>" --body "..."` (or `--body-file <path>`) `--update --confirm-shared`, and the operator twin. It replaces the body whole
+
+### c3.C015
+- key: Pass the description the record should keep on a repair rather than a throwaway, since the mandatory positional rewrites the index line every project reads.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:32
+- provenance: 752dbce 2026-08-22 made the description positional mandatory on the repair path; ae2c70a 2026-08-22 stated the consequence for the index line.
+- verdict: rewrite
+- landed: f92e99ec section 5
+- reason: The verb demands a description and cannot judge whether it is the one the record should keep (A034). Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: the mandatory description rewrites the one every project reads, so pass the one the record should keep.
+
+### c3.C016
+- key: Rewrite the record whole with `--replace`, or delete and rewrite it, when it needs different tags, a different machine scope, or a different pointer, because repair refuses `--tag`, `--supersedes`, `--trigger` and `--machine`.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:32
+- provenance: 8f2b500 2026-08-08 set tags at creation and named the delete-and-rewrite remedy; 752dbce, b5c0a98 and 9b1180b widened the creation-only set to machine, pointer and triggers. Amended on 2026-10-12 by section 3 of docs/plans/claude-kit_memory-dedupe-routine_spec_v1.md, which names `--replace` beside the delete and fresh write; the verdict before it was keep.
+- verdict: rewrite
+- landed: 5e0e049e section 3
+- reason: This is the whole creation-only field set with its remedy; row 30's tags clause is the narrower copy (A035 to A037).
+- passage: Repair refuses `--tag`, `--supersedes`, `--trigger` and, on the operator twin, `--machine`, so such a change is a `--replace` or a delete and a fresh write.
+
+### c3.C017
+- key: Declare recognition triggers after creation with `memq triggers <name> <type>:<pattern> --operator` or `--type=<type>`, which merges into the existing line, or writes it whole under `--replace --confirm-shared`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:32
+- provenance: 9b1180b 2026-09-03, the carve-out written when triggers became correctable, so a trigger change is not routed to the repair bullet's delete-and-rewrite remedy.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The repair bullet keeps one clause saying triggers are the creation-only field whose remedy is not a delete, pointing at the triggers section, which owns both doors, the merge and the replace (A038 to A040).
+- proposed: (via A038) Reduce to one clause pointing at the triggers section.
+- baseline-test: yes
+- passage: Triggers are the exception, which the triggers verb corrects in place.
+
+### c3.C044
+- key: Give `supersedes:` one name matching the record-name charset and naming a live record.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:41
+- provenance: b5c0a98 2026-08-23, the hand-written field's grammar. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
+- reason: The author composes `--supersedes` to this grammar, and a pointer outside it points nowhere (A094).
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: Without the grammar's two items the section's `grammar:` label stood with nothing under it, and the finishing-work skill's after-query leans on the same-tier rule.
+- passage: One name, matching the record-name charset, naming a live record of the same tier.
+
+### c3.C045
+- key: Point `supersedes:` only within the same tier.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:42
+- provenance: b5c0a98 2026-08-23, the no-cross-tier bound of the first version. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut. Section 6 of that plan restored it on 2026-12-08, on the architect seat's review in record DEV-GRIMOIRE-0163adec-4594-4f13-ab76-70515bf0189b-6, with the trial's term repairs and no example; the passage quotes the text as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 6
+- reason: Nothing validates the tier of a hand-written pointer off the harness path; row 30's same-tier clause is the CLI flag's bound and the pointer side (A096 to A097).
+- reason: cut by the cold-read trial; not ranked above the line by both readers
+- reason: Without the grammar's two items the section's `grammar:` label stood with nothing under it, and the finishing-work skill's after-query leans on the same-tier rule.
+- passage: Same tier only.
+
+### c4.C004
+- key: Use only six trigger types: `cmd:` against a Bash command or a script a Write, Edit or MultiEdit writes, `err:` against failed output, `skill:`, `agent:`, `tool:`, and `glob:` against a path.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:46
+- provenance: 0d1e610 2026-08-30, the six types installed with the field (cmd, err, skill, agent, tool, glob).
+- verdict: keep
+- reason: memq refuses a seventh type (TRIGGER_TYPES at scripts/memq.js:467) but its refusal names the types and not their subjects; what each type is matched against is knowledge only this sentence carries, and an author cannot choose a type without it.
+- passage: Six types, each saying how its pattern is read: `cmd:<pattern>` against a Bash command and the text a Write, Edit or MultiEdit puts in a `.sh`, `.bash`, `.zsh`, `.ps1`, `.cmd` or `.bat` script, a closed list, `err:<pattern>` against a failed call's output, `skill:<name>` for a skill invocation, `agent:<type>` for an agent dispatch, `tool:<name>` for a tool name, and `glob:<path-glob>` for a path.
+
+### c4.C084
+- key: Rotate any credential a record's trigger line carried; neither a rewrite of the line nor an unlink of the record is a redaction.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:48
+- provenance: 0d1e610 2026-08-30; the rotation rule itself is the four-remedies paragraph's (162) and the deletion-history rule's (164), extended to the project tier at 205.
+- verdict: rewrite
+- landed: d2c43f1 section 22
+- reason: The field takes the record body's rule, as the sentence itself says, so it becomes a pointer at that rule with the field-specific premise that a `cmd:` pattern is where a token gets typed.
+- proposed: (via A143) Reduce line 233 to: "A `cmd:` pattern is a command line, which is where a token gets typed, and a pattern is published as a body is (synced, embedded), so the field takes the body's rule: name the shape of the command rather than the invocation that carried the secret, and a credential that reached a trigger line is rotated, per the deletion rule above."
+- baseline-test: yes
+- passage: A credential that reached a trigger line is rotated, per the deletion rule under Shared-Tier Repair and Removal.
+
+### c4.C085
+- key: Name the shape of the command in a `cmd:` pattern rather than the invocation that carried the secret.
+- class: rule
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:48
+- provenance: 0d1e610 2026-08-30. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut_spec_v1.md` on 2026-12-08, the cold-read trial's cut, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: `docs/archive/claude-kit_cold-read-cut_spec_v1.md` section 4
+- reason: The journal rule at 86 is bounded to a journal entry; this is the same principle applied to a different surface, and no passage owns the store-wide principle (the ownership map has no row), which the rewrite plan should place once and declare rather than fold silently.
+- passage: **A `cmd:` pattern names the shape of the command, never the invocation that carried a credential.**
+
+### c5.C048
+- key: Expect every `decay-scan` to print a standing usage-evidence line per tier, giving stamp and file counts or `none` with the reason.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:24
+- provenance: f270e9c 2026-07-31, the facilitator finding of 2026-07-30: "Evidence absence is loud, never silent". Last touched 5ac33f5 2026-08-26.
+- verdict: keep
+- reason: The scan prints the line unconditionally (memq.js:11770), but the reading rules that follow (c5.C049, c5.C050) cannot name a line the skill never introduces, and the incident recurs whenever a sidecar goes missing.
+- passage: and a standing usage-evidence line.
+
+### D004
+- key: Write an unindexed project-tier record with `memq put <name> "<description>"`, which files it where memq resolves the store and writes no `MEMORY.md` line.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:20
+- provenance: the persona-memory-port plan's section 4 built the verb and section 6 wrote its row, on the operator's ruling of 2026-09-25 that the persona's distillates stay out of session start's opening text.
+- verdict: rewrite
+- landed: e09d31a8 section 5
+- reason: A caller that spawns memq cannot reproduce the resolver's legs, a store pin, a worktree's main checkout and a transcript filing, so a path it derived itself files records where no reader looks. The index is what session start prints, so a record written without a line ranks and publishes on its frontmatter description (D001) while staying out of every session's opening text. The caller owns its names, which is why a duplicate is refused rather than updated and why there is no neighbours block. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
+- passage: `memq put <name> "<description>" (--body "..."\|--body-file <path>) [--tag t]... [--trigger <type>:<pattern>]... [--author <a>] [--replace]` | Write one project-tier record, carrying the checkout's space; `--replace` overwrites an existing name, restating every scalar but the pin and keeping every list the call does not name.
+
+### E007
+- key: Delete a shared record that was never true with `delete-type` or `delete-operator` under `--confirm-shared`, which marks its database row deleted so no database read serves it, removes only its snapshot copy, and queues where the host does not answer.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:33, the Delete bullet under Repair and Delete Verbs
+- provenance: the memory-in-sql plan's section 6, which sends the shared-tier deletes through `mem.usp_ArchiveRecord` the way `memq forget` sends a project one.
+- verdict: keep
+- reason: An undeleted row is served by every read verb and session start on every machine, so a delete that removed only this machine's files left the record live everywhere. The row is kept with the deleted mark, which no read procedure serves. Session start and the recognition nudge read a machine's snapshot on every session and tool call, host up or not, so the delete drops the deleting machine's row, and another machine shows it until a refresh or a missed get there, as the bullet says. The queue stands behind the call as it does behind every write, so an outage never loses the deletion. `mem.usp_ArchiveRecord` resolves the newest undeleted row of the name, archived or not, so an archived record is deleted like a live one. The host answers a name it holds no undeleted row of as absent, and the verb refuses it with exit 1, so a mistyped name is caught rather than reported deleted.
+- passage: **Delete** is `delete-type <type> <name> --confirm-shared`, and the operator twin. It marks the record's database row deleted, which no read serves. The deleting machine's snapshot drops the row and body copy at once, and another machine's shows it until its next refresh or a get there the memory database answers absent for. With the host down, the deletion queues like any other write. A name the host holds no undeleted record of is refused, and an archived record is deleted like a live one.
+
+### E008
+- key: Retire a type-tier record with `memq delete-type <type> <name> --confirm-shared`, which marks its database row deleted after naming the projects declaring the type, and sends nothing without the flag.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:22
+- provenance: the memory-in-sql plan's section 6, with E007.
+- verdict: keep
+- reason: The row is the verb's reference entry and the Delete bullet of `references/running-memq.md` owns what the deletion does (E007). The declaring-projects line is the reach a caller weighs before consenting, and the refusal without `--confirm-shared` sends nothing, since the deletion reaches every project declaring the type.
+- passage: `memq delete-type <type> <name> --confirm-shared` | Mark a type-tier record's row deleted in the memory database. Names the projects declaring the type before it acts. Without the flag it refuses, having sent nothing.
+
+### E009
+- key: Retire a project-tier record with `memq forget <name> --confirm`, which marks its database row deleted with the queue behind it, removes only its snapshot copy, and sends nothing without the flag.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:21
+- provenance: the memory-in-sql plan's section 3, which sent `forget` through `mem.usp_ArchiveRecord`; the row was respelled to match by its section 6.
+- verdict: keep
+- reason: The row is the verb's reference entry. `cmdForget` (`scripts/memq.js`) sends one `usp_ArchiveRecord` row with the deleted mark through `writeThrough`, so a host that does not answer queues it, and only a confirmed one drops the snapshot copy. The flag is `--confirm` rather than `--confirm-shared` because a project-tier removal has no reach across projects, and the refusal without it sends nothing.
+- passage: `memq forget <name> --confirm` | Mark a project-tier record's row deleted in the memory database, with the local queue behind it where the host does not answer. Confirmed, it drops the snapshot copy. Without the flag it refuses, having sent nothing.
+
+### N012
+- key: Expect `memq get` to drop a name the memory database answers absent for from this machine's snapshot.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:11, the `memq get` row
+- provenance: docs/archive/claude-kit_nudge-live-record_spec_v1.md section 1 2026-11-03; kit issues 739, 797, 804 and 814.
+- verdict: keep
+- reason: The recognition nudge reads the snapshot and spawns nothing, so a row outliving its record named a dead record. `mem.usp_GetRecord` answers an archived record too, so a miss proves the name deleted or absent, and an outage drops nothing (`cmdGet` in `scripts/memq.js`).
+- passage: A name the memory database answers absent for leaves this machine's snapshot.
+
+### CU001
+- key: Open the reference file holding the memq Reference table with the moment a session reads it.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:3
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3, 2026-12-10.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
+- reason: The placement rule has a reference file's first sentence say when a session reads it (CU002 under the writing-skills heading), so a session that opens the file without the contents table in hand learns its moment.
+- passage: Part of the memory-system skill, read before running a `memq` verb.

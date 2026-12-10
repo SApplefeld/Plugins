@@ -7,6 +7,12 @@ description: "The kit's rulebook for authoring and amending behavior-shaping pro
 
 A skill is behavior-shaping prose, not documentation. If it does not change what an agent does under pressure, it is decoration.
 
+## Contents
+
+| File | When to read it | What it holds |
+|---|---|---|
+| [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | `## plugins/grimoire/skills/writing-skills/SKILL.md`: the rationale entry for each claim of this file, keyed by the claim's sentence, retired claims included |
+
 ## When to Create a Skill
 
 - **Create when** the technique is non-obvious, recurs across efforts, and is general. A single project's convention goes in that project's CLAUDE.md.
@@ -16,7 +22,11 @@ A skill is behavior-shaping prose, not documentation. If it does not change what
 
 ## Anatomy
 
-- One SKILL.md in the kit's voice: direct, opinionated, anti-dogma. Add a reference file only when the body outgrows the kit's other skills, gated the way csharp-style and sql-style gate theirs.
+- One SKILL.md in the kit's voice: direct, opinionated, anti-dogma.
+- **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; and, for an ordered procedure, every step's number and name. A step stays whole or moves whole. A moved step leaves its number, its name and a link to the file that holds it, and that line states no rule of its own. Four things are named as outside the main file: a command's syntax and flags, a table of verbs or fields, the recovery path of a step that failed, and a case of a step that arises under one commit model or one seat.
+- **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and it is named for that moment. It sits directly in the skill's `references/` folder. Its first sentence says when a session reads it. A passage needed at two moments of different procedures stays in the main file.
+- **The contents table.** `## Contents` sits under the opening paragraph, at or above line 40. Its table has one row per reference file, in three columns: the file as a relative link, when to read it, and what it holds. The third column names each heading the file holds and each handle another file uses for a rule in it.
+- **A guarded act keeps its bar in the main file.** Where a reference file holds a passage that says a session may take, or may not take, an act the doctrine's stop-for-a-yes test gates, the main file keeps one sentence that names the act and the file and says the session does not take the act before it has read the file.
 - **Frontmatter: always quote the description.** `name` and `description` are the two fields that matter.
 - Body: the principle, the rules that carry judgment, the antipatterns. Tables for what gets scanned, prose for the why, and a flowchart only for a decision the agent might get wrong.
 - **One owner per rule.** The doctrine's one-owner bullet and its ownership map own the principle and the forms a mention may take. When editing a rule, grep its key phrases across the kit and fix the owner, not the nearest copy.

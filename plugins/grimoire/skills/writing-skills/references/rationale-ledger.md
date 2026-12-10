@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the kit's rulebook for authoring and amending behavior-shaping prose. It owns the moments where a session decides whether a new skill earns a file at all, how a SKILL.md is shaped (frontmatter, body, one owner per rule, size-budget caps), how a description states its trigger, which rule form fixes which observed failure, what facts a rule may rest on, the three sentence-shape bars for any prose the kit ships in its own voice, the paragraph-as-edit-unit rule for correcting a claim in curated prose and how carriers of that claim on other surfaces are routed, and the RED/GREEN/REFACTOR probe discipline (including the probe-corpus before-and-after pair, doctrine-probe staging, and the contaminated-RED case) that must run before a wording change is trusted. Its load class is `named-trigger`: the frontmatter says to use it when creating or editing a skill, when judging whether a wording change will change behavior, or when amending curated prose the kit ships, with triggers such as adding a new SKILL.md, reworking a skill's rules, correcting a claim a curated document states, or a kaizen change to the kit's own skills.
 
-Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by `docs/plans/claude-kit_skill-guidance-alignment_spec_v1.md` section 1 on 2026-10-05 (H001 below, with C032 retired to it and C007 and S026 retired, as that section cut those sentences to pay for the description rule). Amended by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1 on 2026-10-17 (A001 below, with C073 retired to it and C070 retired to C069; C031, C047, C050, C052, C065 and C069 re-quoted after a narrow cut; C008 and C009 stand at line 14 word for word, closing the rewritten bullet). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 1 on 2026-10-19 (AB001 below, with A001 re-quoted after its raise-ask clause moved into AB001's rule). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `36998390` with its fix round at `6f26f01a`, so every live entry's `passage:` line the skill guidance alignment plan did not re-quote quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 on 2026-11-11, whose fix and finishing rounds reworded the reasons of C056, C059, C064 and C125 to say the doctrine text they cite went in that section. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7 on 2026-11-14: BV001 added under the plan's letter BR for the Doctrine Probes sentence on a `--plugin-dir` load beside an installed copy. The sentence joins an existing line between C119's passage and C120's, so no `source:` line moved. Amended by `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 6 on 2026-11-15, which replaced the subagent inheritance setting with the default that a dispatched agent loads the user's CLAUDE.md unless its definition sets `omitClaudeMd` (C121 and C122 re-quoted, and C115's reason reworded to name `omitClaudeMd`). The setting that C121's reason and proposal name no longer exists; C122's sentence now comes first and carries the default load, and C121's names agents that load no user CLAUDE.md.
+Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by `docs/plans/claude-kit_skill-guidance-alignment_spec_v1.md` section 1 on 2026-10-05 (H001 below, with C032 retired to it and C007 and S026 retired, as that section cut those sentences to pay for the description rule). Amended by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1 on 2026-10-17 (A001 below, with C073 retired to it and C070 retired to C069; C031, C047, C050, C052, C065 and C069 re-quoted after a narrow cut; C008 and C009 stand at line 14 word for word, closing the rewritten bullet). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 1 on 2026-10-19 (AB001 below, with A001 re-quoted after its raise-ask clause moved into AB001's rule). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `36998390` with its fix round at `6f26f01a`, so every live entry's `passage:` line the skill guidance alignment plan did not re-quote quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 on 2026-11-11, whose fix and finishing rounds reworded the reasons of C056, C059, C064 and C125 to say the doctrine text they cite went in that section. Amended by `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7 on 2026-11-14: BV001 added under the plan's letter BR for the Doctrine Probes sentence on a `--plugin-dir` load beside an installed copy. The sentence joins an existing line between C119's passage and C120's, so no `source:` line moved. Amended by `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 6 on 2026-11-15, which replaced the subagent inheritance setting with the default that a dispatched agent loads the user's CLAUDE.md unless its definition sets `omitClaudeMd` (C121 and C122 re-quoted, and C115's reason reworded to name `omitClaudeMd`). The setting that C121's reason and proposal name no longer exists; C122's sentence now comes first and carries the default load, and C121's names agents that load no user CLAUDE.md. Amended by `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1 on 2026-12-09: CU001 to CU007 added under the plan's letter CU for the placement rule under Anatomy and the `## Contents` section, with C020 retired to CU001 and CU002, since the placement rule reverses its gate on adding a reference file. The section re-points no other entry's `source:` line.
 
 ### C001
 - key: Name the specific failure a skill change is meant to fix before writing the change.
@@ -210,7 +210,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:19
 - provenance: 830ff28 2026-06-17, the fork port; no incident beyond the port.
-- verdict: keep
+- verdict: retire
+- superseded-by: CU001, CU002
+- reason: The placement rule reverses the gate. A reference file is now where a passage that binds at one moment goes, whatever the body's size, and CU001 and CU002 say what the main file and a reference file hold.
 - reason: No finding. The reference-file gate is unenforced and the two style skills are its live instances.
 - passage: Add a reference file only when the body outgrows the kit's other skills, gated the way csharp-style and sql-style gate theirs.
 
@@ -1767,3 +1769,74 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - landed: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7
 - reason: Kit issue 1351 records a headless probe run with `--plugin-dir` on a machine whose kit is installed from a marketplace: the checkout's refresh hook wrote the branch's unreviewed doctrine to the machine's doctrine file, and every session there read it for about 20 minutes. The same plan section makes `plugins/grimoire/hooks/doctrine-refresh.js` leave an existing doctrine file alone for a plugin loaded for one session where the install record holds the kit, so such a run loads the installed copy's doctrine. A session reaching for `--plugin-dir` as a second staging route would read a GREEN that says nothing about its candidate wording, so the sentence sits beside C119's route and says why the flag is not another one.
 - passage: A headless run that loads a checkout with `--plugin-dir` beside an installed copy reads the installed copy's doctrine, never the checkout's, since the refresh hook leaves an existing doctrine file alone there. A checkout cut before that rule still overwrites the file.
+
+### CU001
+- key: In a skill on either list of `test/skill-compaction-fit.test.js` or one a plan splits under this rule, keep in the main file only the closed set of parts this bullet names, keep or move each step of an ordered procedure whole, leaving a moved step's number, name and link, and move a command's syntax and flags, a table of verbs or fields, a failed step's recovery path and a one-model or one-seat case out of it.
+- class: rule
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:26
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to cut examples and reasons, keep every rule and move rare procedures into reference files.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: Every session that loads a skill pays for the whole main file, and an automatic compaction hands back at most 20,000 characters of each re-attached skill (`docs/harness-assumptions.md`, the entry on re-attached skills). The kit chooses only which words sit in the file that is loaded, so the main file keeps what binds at every moment and a passage that binds at one moment goes to a file read at that moment. No writer can test whether a procedure is rare, so the rule reads the operator's "rare procedures" as a passage that binds at one moment a contents row can name, and a third writer applies the same reading. A passage the doctrine, its mirror, the output style or a script names stays, since those are read without the skill's table in hand. The scope sentence keeps every other skill in rule, since the operator refused fixed size limits on kit text and the size is a result, never a target.
+- passage: **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; and, for an ordered procedure, every step's number and name. A step stays whole or moves whole. A moved step leaves its number, its name and a link to the file that holds it, and that line states no rule of its own. Four things are named as outside the main file: a command's syntax and flags, a table of verbs or fields, the recovery path of a step that failed, and a case of a step that arises under one commit model or one seat.
+
+### CU002
+- key: Put in a reference file the passages one moment needs, or the moments of one procedure one seat runs, name it for that moment, keep it directly in the skill's `references/` folder, and open it with when a session reads it; keep a passage two procedures need in the main file.
+- class: rule
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:27
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to move rare procedures into reference files.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: A reference file costs a session nothing until it opens the file, so a passage placed there for one moment is paid for only at that moment. The file's name and first sentence tell a session when it reaches that moment. One folder level keeps every reference file where `test/skill-compaction-fit.test.js` looks for it. A passage two procedures need would be read at moments no one row names, so it stays where every session holds it.
+- passage: **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and it is named for that moment. It sits directly in the skill's `references/` folder. Its first sentence says when a session reads it. A passage needed at two moments of different procedures stays in the main file.
+
+### CU003
+- key: Head the main file's table of reference files `## Contents` under the opening paragraph, at or above line 40, with one row per reference file in three columns naming its headings and the handles other files use.
+- class: rule
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:28
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, writing down the table shape the executing-work and role skills already carry from `docs/archive/claude-kit_skill-compaction-fit_spec_v1.md`.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: A compacted session keeps the top of the main file, and `test/skill-compaction-fit.test.js` holds the heading at or above line 40 for its members. A pointer elsewhere in the kit names a passage by the skill with a heading or a handle, so the row that names each heading and handle a reference file holds lets that pointer resolve from the main file in one step, and the pointer is not edited when the passage moves.
+- passage: **The contents table.** `## Contents` sits under the opening paragraph, at or above line 40. Its table has one row per reference file, in three columns: the file as a relative link, when to read it, and what it holds. The third column names each heading the file holds and each handle another file uses for a rule in it.
+
+### CU004
+- key: Where a reference file holds a passage that permits or bars an act the doctrine's stop-for-a-yes test gates, keep one sentence in the main file naming the act and the file and saying the session does not take the act before it has read the file.
+- class: rule
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:29
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: A session that never opens a reference file never meets a bar the file holds, and an act the stop-for-a-yes test gates is one that others depend on or that cannot be undone. The guard sentence keeps the bar in the part every session loads, while the passage that states the bar whole moves with its moment.
+- passage: **A guarded act keeps its bar in the main file.** Where a reference file holds a passage that says a session may take, or may not take, an act the doctrine's stop-for-a-yes test gates, the main file keeps one sentence that names the act and the file and says the session does not take the act before it has read the file.
+
+### CU005
+- key: Head this skill's table of reference files `## Contents`, under the opening paragraph.
+- class: mechanic
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:10
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: The skill that states the contents table carries one itself, in the shape CU003 states, so its own reference file is named where a session looks for it.
+- passage: ## Contents
+
+### CU006
+- key: Read references/rationale-ledger.md before changing a rule in a document this skill owns; it holds the rationale entry for each claim, retired claims included.
+- class: pointer
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:14
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09.
+- verdict: keep
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: The ledger's own opening paragraph says a session about to change a rule in a document this skill owns reads the entry for that claim first, so the reason a rule holds is not re-litigated at the next review. The row names that moment and the one heading the ledger holds.
+- passage: | [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | `## plugins/grimoire/skills/writing-skills/SKILL.md`: the rationale entry for each claim of this file, keyed by the claim's sentence, retired claims included |
+
+### CU007
+- key: Read a reference file again before the step it serves where it was read before a compaction.
+- class: rule
+- source: plugins/grimoire/skills/writing-skills/SKILL.md:16
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, copying the sentence `plugins/grimoire/skills/executing-work/SKILL.md` carried under its own table until main's cold-read cut retired it (I007 in that skill's ledger).
+- verdict: retire
+- landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- reason: cut by the plan author's ruling of 2026-12-10 in docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md; the compaction notice in plugins/grimoire/hooks/session-start.js states it.
+- reason: A compaction drops what a read loaded and re-attaches only the invoked skill's main file (`docs/harness-assumptions.md`, the compaction entries), so a reference file read before it is no longer in context.
+- passage: A reference file read before a compaction is no longer in context, so read it again before the step it serves.
