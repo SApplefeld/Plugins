@@ -1859,8 +1859,10 @@ liveness_dir_of() {
 # or a dot into the path. A file that parses and holds a numeric lastSeen
 # gives that stamp, taken as no later than now. A file that is unreadable (it
 # does not parse, or holds no numeric lastSeen) and was modified at most
-# staleAfterMs before now, and not after it, gives now whatever the store
-# holds, since only a live writer caught mid-write leaves one. Any other file,
+# staleAfterMs before now or at most staleAfterMs after it gives now whatever
+# the store holds, since only a live writer caught mid-write leaves one. The
+# span runs on both sides because a gate takes now before it reads, so a
+# write it catches lands after now. Any other file,
 # an absent file, no folder, and an id that fails the pattern leave the
 # store's value. The entry's own lastSeen is read first, so an entry that is
 # not an object fails as it does with no folder.
@@ -1884,7 +1886,7 @@ function livenessReading(dir, sessionId, staleAfterMs, now) {
   } catch (e) { /* unreadable: the modification time below decides */ }
   try {
     const age = now - livenessFs.statSync(file).mtimeMs;
-    if (age >= 0 && age <= staleAfterMs) return { kind: 'unreadable' };
+    if (Math.abs(age) <= staleAfterMs) return { kind: 'unreadable' };
   } catch (e) { /* a stat that fails leaves the file absent */ }
   return { kind: 'absent' };
 }

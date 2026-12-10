@@ -253,8 +253,10 @@ const UNKNOWN: LivenessReading = { kind: "unknown" };
  * unknown. A file whose read rejects, whose text does not parse
  * as JSON, or which parses and holds no numeric lastSeen is unreadable: it
  * answers "unreadable" where its modification time is at most `staleAfterMs`
- * before `now` and not after it, and absent where it is outside that span or
- * its stat rejects. Never rejects.
+ * before `now` or at most `staleAfterMs` after it, and absent where it is
+ * outside that span or its stat rejects. The span runs on both sides because
+ * a caller takes `now` before it reads, so a write the read catches mid-way
+ * lands after `now`. Never rejects.
  */
 export async function readLivenessFile(
   host: Pick<LivenessHost, "readFile" | "fileExists" | "statFile">,
@@ -280,7 +282,7 @@ export async function readLivenessFile(
     const stat = await host.statFile(path);
     const mtimeMs: unknown = stat?.mtimeMs;
     const age = typeof mtimeMs === "number" ? now - mtimeMs : NaN;
-    if (age >= 0 && age <= staleAfterMs) return { kind: "unreadable" };
+    if (Math.abs(age) <= staleAfterMs) return { kind: "unreadable" };
   } catch { /* a stat that rejects leaves the file absent */ }
   return ABSENT;
 }
@@ -318,7 +320,8 @@ export function livenessReaderOf(host: LivenessHost): LivenessReader {
  * seven LIVENESS_FIELDS come as one set from the later, the file's where the
  * two are equal; a field the later
  * stamp lacks is absent. The store's own lastSeen is taken as it is. An
- * unreadable recent file, and a read that cannot tell whether the file
+ * unreadable file modified within `staleAfterMs` of `now` on either side,
+ * and a read that cannot tell whether the file
  * exists, give lastSeen the reading instant `now` and keep the entry's other
  * fields. An absent file, a null reader, an entry with no
  * string sessionId, and a reader that rejects keep the entry as it is.
