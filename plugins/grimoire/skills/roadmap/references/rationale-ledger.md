@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the conduct of the roadmap seat, the persona that settles with the operator what the product line builds, why and in what order, and has each epic held by its own goal persona. It owns the seat's conduct in ten passages: the line between what and how, the seat's own repository, the roadmap document, the epic brief, the direction line, how a done statement is written, the turn budget, starting an epic, changing a running epic, and the acts the seat refuses. Its load class is `named-trigger`: the persona plugin's roadmap priming names it at launch, and its description also pulls it in on a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, and a change to a running epic.
 
-Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 2026-11-12: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five changes the operator approved to the source brief and their reasons, and its Intent records his approval of 2026-11-11 and the alternatives it refused. C029 was rewritten by `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5 on 2026-11-15, which names a pull request that landed by a push as evidence, and its passage is read at that section's tree.
+Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 2026-11-12: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five changes the operator approved to the source brief and their reasons, and its Intent records his approval of 2026-11-11 and the alternatives it refused. C029 was rewritten by `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5 on 2026-11-15, which names a pull request that landed by a push as evidence, and its passage is read at that section's tree. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 3 on 2026-12-10, landed at `a22213fc`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: a22213fc section 3`, and `source:` lines were left as they stood.
 
 ### C001
 - key: Load this skill on the roadmap seat, a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, or a change to a running epic.
@@ -36,10 +36,11 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Own what is built, why and in what order, leave how to the architect seat, and write no plan and name no design.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:12
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Intent names the gap the seat fills: the coordinator orders queued work, the architect designs one plan, and nobody holds which large change comes next.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Intent names the gap the seat fills: the coordinator orders queued work, the architect designs one plan, and nobody holds which large change comes next. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: A design named in the order binds the architect before anyone has designed, and the seat's judgment is meant to land in the order, its reasons and each epic's done statements alone, as the plan's Intent states.
-- passage: The seat owns what is built, why and in what order. The architect seat owns how, one plan at a time. The seat writes no plan and names no design.
+- passage: The seat writes no plan and names no design.
 
 ### C004
 - key: Let an epic reach the architect through its goal persona, never from the seat.
@@ -55,7 +56,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:14
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Trim Effort points at the goal-holder skill wherever the source brief restated it.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The goal-holder skill's Design Asks section owns the one-ask-per-piece rule, and a second statement here would be a copy with no parity pin.
 - passage: The goal persona breaks its epic into pieces one plan can carry, sends the architect one design ask per piece, and weighs each outcome against the epic's done statements, as the goal-holder skill states.
 
@@ -63,17 +66,20 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Send the architect no epic brief and no ask for a plan.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:14
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: An architect handed a whole epic would have to write and queue every plan right at the first attempt, and no seat would see the epic through between the plans and the outcome, which is the job the goal persona holds (C004).
-- passage: So the seat sends the architect no epic brief and no ask for a plan. An architect handed a whole epic would have to write and queue every plan right at the first attempt, with no seat seeing the epic through between the plans and the outcome.
+- passage: The seat sends the architect no epic brief and no ask for a plan.
 
 ### C007
 - key: Before fixing an epic, ask the architect persona whether it is feasible, what it depends on and how large it is.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:16
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Out of Scope, which has the architect skill answer such a question as a worker's record with no file.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An epic whose size was never asked is ordered on a guess, and the architect is the seat that knows the code.
 - passage: The seat may put a question to the architect persona before it fixes an epic: whether the epic is feasible, what it depends on, and how large it is.
 
@@ -82,7 +88,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:16
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Priming Text, whose architect sentence names the same tool and argument.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The architect persona is reached as a named persona, a route the persona plugin already delivers, and saying no plan is wanted keeps the question from reading as a design ask (C006).
 - passage: It sends the question with `agentic_say`, the `persona` argument set to the architect's name from the priming, and says it asks for an answer and no plan.
 
@@ -118,7 +126,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:20
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Done does not need leaves the repository's creation off the plan.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The plan creates no repository on any machine, so a seat can launch before one exists, and the operator is the one who can create it.
 - passage: Where the working directory is not a checkout, the seat keeps both files there, tells the operator they carry no history, and asks him for the repository.
 
@@ -126,26 +136,30 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Give the roadmap document six parts in a fixed order: the vision, the epics in order, the limits, the operator's rulings, what was left off, and the turns each closed epic spent.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:24
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Established Practice Weighed, for the limits; its Assumptions, the sixth line, for the turns spent.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Established Practice Weighed, for the limits; its Assumptions, the sixth line, for the turns spent. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: f3a4c565 section 3 fix
 - reason: Each part answers a later question: the limits refuse a start (C040), the rulings and the left-off list keep a settled point from being argued again, and the turns spent are what the next epic's budget rests on (C038). The shape is a numbered list because the failure it prevents is an omitted part.
-- passage: 1. The vision: where the product line is going, in the operator's words where the seat has them. 2. The epics in order. Each carries its name, the outcome in one paragraph, the reason for its place in the order, its status, its direction item as Direction Line states, and the persona that holds it once one does. 3. The limits: how many epics may run at once, in all and on any one repository. Each is the operator's number, with the date he gave it. 4. The operator's rulings, each dated and quoted. 5. What was considered and left off, each with its reason. 6. The turns each closed epic spent.
+- passage: 2. The epics in order. Each carries its name, the outcome in one paragraph, the reason for its place in the order, its status, its direction item as Direction Line states, and the persona that holds it once one does.
 
 ### C014
 - key: Give each epic one of five statuses, `shaped`, `briefed`, `running`, `done` or `dropped`, and read the set as closed.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:33
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Order and Neighbors, whose last paragraph names the coordinator's reports that move an epic from `briefed` to `running` and on to `done`.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Order and Neighbors, whose last paragraph names the coordinator's reports that move an epic from `briefed` to `running` and on to `done`. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: Each status names the event that moves an epic into it, so the seat changes a status only on that event: the operator's agreement, the coordinator's answer to the add, or its report of a completed goal (C046).
-- passage: An epic's status is one of five, and the set is closed at those five. `shaped` is an epic in the order with its outcome and its reason and no agreed brief. `briefed` is one whose brief the operator has agreed, and it stays `briefed` while the coordinator's add is awaited. `running` is one a goal persona holds, whatever that persona waits on. `done` is one whose goal the coordinator reported complete. `dropped` is one the operator took out of the order, and it moves to part 5 with its reason.
+- passage: `done` is an epic whose goal the coordinator reported complete.
 
 ### C015
 - key: Return an epic whose persona was retired before its goal completed to `briefed` where the operator means to resume it, and mark it `dropped` where he does not.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:33
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A retire before completion leaves an epic matching no status in C014, and the choice between resuming and dropping is the operator's, since the order is his (C017).
 - passage: An epic whose persona was retired before its goal completed returns to `briefed` where the operator means to resume it, and is `dropped` where he does not.
 
@@ -154,7 +168,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:33
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Intent names the order with its reasons as one of the texts the operator reads once.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An order with no reasons cannot be argued again when a fact changes.
 - passage: No epic sits in the order without its reason, since an order with no reasons cannot be argued again when a fact changes.
 
@@ -172,7 +188,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:39
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 1 for the direction line and change 2 for the repositories the epic concerns.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The brief is the one text the operator agrees before a start (C041), and parts 4 to 6 become the goal persona's roster entry (C019). The name takes a persona name's characters because the goal persona is named for the epic. The shape is a numbered list because the failure it prevents is an omitted part.
 - passage: 1. The name, in the characters a persona name takes: letters, digits, the hyphen and the underscore. 2. The outcome: who can do what once the epic is done, and why it comes now. 3. The direction line and, once the operator has added it, its item id. 4. The objective, as the goal persona will hold it. 5. The done statements. 6. The turn budget and what it rests on. 7. The products and repositories the epic concerns, by name. 8. What the epic leaves out. 9. What it waits on: another epic, an outside party, or a decision of the operator's. 10. The operator's words on the epic, dated.
 
@@ -180,10 +198,11 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Write the objective to stand alone, naming the direction item, the products the epic concerns and what it leaves out, since parts 4, 5 and 6 become the goal persona's whole roster entry.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:52
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; `plugins/personas/hooks/roster.ts`, whose goal block carries the objective, the done statements and the turns.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; `plugins/personas/hooks/roster.ts`, whose goal block carries the objective, the done statements and the turns. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: The goal persona is given nothing but its roster entry, so a fact the objective leaves to the brief never reaches it.
-- passage: Parts 4, 5 and 6 become the goal persona's roster entry word for word, and that persona is given nothing else. So the objective stands alone. It names the direction item the epic serves, the products the epic concerns and what the epic leaves out.
+- passage: The objective, the done statements and the turn budget become the goal persona's roster entry word for word, and that persona is given nothing else.
 
 ### C020
 - key: Keep a brief inside the roster's bounds: at most 20 done statements, and the objective and each statement under 2,000 characters.
@@ -199,7 +218,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:54
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The breakdown is the goal persona's work under the goal-holder skill (C005), and a list in the brief would bind it before the persona has weighed one outcome.
 - passage: The brief lists no plans and no pieces of work. Breaking the epic down is its goal persona's work.
 
@@ -208,7 +229,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:58
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 1.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A plan's `Serves:` line points at the direction ledger, so without an item every plan written under an epic reads as serving none. The role skill owns the file's shape, so the sentence points there.
 - passage: Each epic is one item on the operator's direction ledger, the machine's `direction.md` that the role skill's Coordinator Directory section describes.
 
@@ -217,7 +240,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:58
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the role skill's Coordinator Directory section, whose `direction.md` bullet names the operator as the file's writer.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The direction ledger has one writer, the operator, and a session reads it and never writes it.
 - passage: The seat drafts the line and the operator adds it, since that file has one writer.
 
@@ -226,7 +251,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:58
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the goal-holder skill's Design Asks section, whose ask names the goal it serves.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The id is the one link from an epic to the plans written under it, and the operator's page groups an epic's plans by it.
 - passage: The objective then names the item by its id. The goal persona names its goal in each design ask, so the architect's plan carries the item on its `Serves:` line and the operator's page groups the epic's plans under it.
 
@@ -243,17 +270,20 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Read in the goal-holder skill how a goal persona reads a done statement and what evidence completes its goal.
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:62
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Trim Effort cut the source brief's restatement of how a goal persona treats a statement.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Trim Effort cut the source brief's restatement of how a goal persona treats a statement. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: The goal-holder skill's Reading the Goal and Completing the Goal sections own the reading, so this skill states only how a statement is written.
-- passage: A done statement is roster text. The goal-holder skill states how the goal persona reads one and what evidence completes its goal.
+- passage: The goal-holder skill states how the goal persona reads a done statement and what evidence completes its goal.
 
 ### C027
 - key: Make a done statement name a state that holds or does not, never an activity.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:64
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the source brief's done-statement rules, kept by the plan's Approach.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An activity holds the moment anyone looks, so the goal persona could complete its goal with nothing changed.
 - passage: **It names a state that holds or does not, never an activity.** "The options were reviewed" is an activity, and it holds the moment anyone looks.
 
@@ -262,7 +292,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:65
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A statement joined by "and" is two statements, and one half can hold while the other never does, which leaves the goal persona unable to say whether it holds.
 - passage: **It holds one state.** A statement joined by "and" is two statements, and one half can hold while the other never does.
 
@@ -271,8 +303,10 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:66
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the goal-holder skill's Completing the Goal section, which names each statement's evidence to the operator. The landing by a push is `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5, 2026-11-15, and the goal persona gathers it from the coordinator persona's report by the architect persona's ruling of the same day, record DEV-GRIMOIRE-c049e7e0-0b70-47ae-92f6-b21abc0a4f40-5.
-- verdict: rewrite
+- verdict: retire
 - landed: 6bd924320 section 5
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The goal persona executes nothing in a repository, so it can gather only a pull request that merged or landed by a push, a reported command with its exit code, or a file at a path, and a statement needing other evidence can never be shown to hold. A pull request that landed by a push is a finished plan as a merged one is, by the open ending of step 7 of the finishing-work skill, which owns the test, so the sentence points there rather than stating it. That test runs in a checkout the goal persona does not hold, so the sentence names the coordinator persona's report as where the seat takes the reading, the route the goal-holder skill's watch states (BU001 in its ledger).
 - passage: **It names the evidence that shows it.** The goal persona can gather a pull request that merged or landed by a push, a command a worker or the coordinator reported with its exit code, and a file at a path. Step 7 of the finishing-work skill tests a landing by a push, and the goal persona takes that reading from the coordinator persona's report. A state only the operator can see is written as the operator's own confirmation, and says so.
 
@@ -281,7 +315,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:67
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The statement outlives every plan written under it, and a mechanism named in it binds the design before anyone has designed, which is the architect's work (C003).
 - passage: **It states the outcome, never the mechanism.** The statement outlives every plan written under it, and a table, a class or a file named in it binds the design before anyone has designed. Name one only where it is itself the product.
 
@@ -290,7 +326,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:68
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the doctrine's bullet opening "A claim is written in the form a reader can check".
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A number with no source cannot be gathered as evidence (C029), and one with no threshold cannot be read as holding or not (C027).
 - passage: **A number carries its unit, its threshold and the source that measures it.**
 
@@ -299,7 +337,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:69
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A state that needs an outside party's act can stall the goal with no seat able to move it, so the wait is named and accepted before the turns are spent rather than found after.
 - passage: **It is inside the fleet's reach.** A state that needs an outside party's act names the party, and the operator accepts that wait before the epic starts.
 
@@ -308,7 +348,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:70
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The goal persona stops on a statement that reads two ways and asks the operator, so an ambiguous statement costs the epic a wait and the operator a question.
 - passage: **It reads one way.** The goal persona stops on a statement that reads two ways and asks the operator, and the epic waits.
 
@@ -317,7 +359,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:72
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Each statement can pass C027 to C033 alone while the list misses what done means or carries a statement that changes nothing, and only a read of the whole list finds either.
 - passage: Test the list as a whole before the operator reads it. Where every statement could hold and the operator would still say the epic is not done, a statement is missing. Where a statement could hold with nobody better off, drop it.
 
@@ -326,7 +370,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:72
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A short list is checked and a long one is skimmed, and the operator reads every statement (C036). The twenty is the roster's bound (C020), not a target.
 - passage: A short list is checked and a long one is skimmed, so aim nearer five statements than twenty.
 
@@ -344,7 +390,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:78
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, whose Trim Effort cut the source brief's restatement of how a turn is counted and what a spent budget does.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The goal-holder skill owns the count and what a spent budget does, so this skill states only how the number is chosen (C038).
 - passage: The budget is a count of the goal persona's turns, as the goal-holder skill's Turn Budget section states.
 
@@ -353,7 +401,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:78
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Assumptions, the sixth line, for the turns spent reaching the seat through the goal persona's `[RETIRE]` record; the doctrine's bullet opening "When the source that would answer is down, the answer is "cannot measure"".
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A low budget costs the operator a question and a high one costs spend nobody watched, so the number rests on a measured count where one exists and is named unmeasured where none does.
 - passage: The brief says what the number rests on: the turns earlier epics spent, which the roadmap document records. Where no epic has closed, the operator picks the number and the brief says it is unmeasured.
 
@@ -362,7 +412,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:82
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 2, which read 33 open draft plans in the kit repository when the architect answered the brief.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An epic's plans join the line those repositories' workers already carry, so a start proposed without the counts hides its wait from the operator.
 - passage: Before it proposes a start, the seat asks the coordinator persona how many plans are queued and not yet started in each repository the epic concerns, and puts those counts beside the proposal.
 
@@ -388,17 +440,20 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Ask the coordinator persona for a goal persona with `agentic_say`, the record carrying the brief's name, objective, done statements and turn budget word for word, `lifetime` set to `goal`, and the brief's path.
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:84
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Priming Text, whose role instruction names the same tool and argument; `plugins/personas/hooks/roster.ts`, whose field list carries `lifetime`.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Priming Text, whose role instruction names the same tool and argument; `plugins/personas/hooks/roster.ts`, whose field list carries `lifetime`. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: The coordinator writes the roster entry from the record alone, so the record carries every field the entry needs, and the path lets anyone read the agreed brief behind it.
-- passage: The seat then asks the coordinator persona for a goal persona with `agentic_say`, the `persona` argument set to the coordinator's name from the priming. The record carries the name, the objective, the done statements and the turn budget word for word from the brief, the roster's `lifetime` field set to `goal`, and the brief's path in the seat's repository.
+- passage: The seat then asks the coordinator for a goal persona with `agentic_say`, the `persona` argument set to the coordinator's name from the priming. The ask carries the name, the objective, the done statements and the turn budget word for word from the brief, the roster's `lifetime` field set to `goal`, and the brief's path in the seat's repository.
 
 ### C043
 - key: Rely on the `goal` lifetime to have the persona's plugin ask the coordinator to retire it once its goal completes.
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:84
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; `plugins/personas/hooks/goal-persona.ts`, its `retireRecordText`, whose `[RETIRE]` record names an entry carrying lifetime goal.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An epic's persona has no work once its goal completes, and the `[RETIRE]` record that lifetime sends is also how the coordinator learns the epic is done (C045).
 - passage: Under that `lifetime` the persona's plugin asks the coordinator to retire it once its goal completes.
 
@@ -416,7 +471,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:88
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 2 of the same plan, which adds both reports to the coordinator skill's add-and-retire and `[RETIRE]` paragraphs.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The seat has no loop, so without the two reports an epic would stay `briefed` after its persona started and no closed epic's turn count would reach the roadmap document, as the plan's Order and Neighbors states.
 - passage: The coordinator answers the seat's record once the add is made or refused, and tells the seat when that persona's goal completes, as the coordinator skill states.
 
@@ -424,10 +481,11 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Mark the epic `running` and name its persona on the coordinator's answer to the add, leave it `briefed` and tell the operator, with any reason given, on a refusal, and mark it `done` and record the turns spent, the epic's total where the record says "in all" and otherwise a floor, on its report of a completed goal.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:88
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 3 of the same plan, whose `retireRecordText` sentence names the turns spent of the budget; amended 2026-11-12 by the plan author's ruling in record DEV-GRIMOIRE-e52f2f77-9ef0-4936-9244-154fd31ddc89-17, since `goal_resume` restarts the count, so the record holds the turns since the seed or the last resume; Roster Edit Reaches a Held Goal adds the budget adoption as a third start; amended by docs/plans/claude-kit_retire-record-total-turns_spec_v1.md section 1 2026-11-12, since a root seeded with `turnsTotal` reports every turn from its seed to its close and its record says "in all".
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 3 of the same plan, whose `retireRecordText` sentence names the turns spent of the budget; amended 2026-11-12 by the plan author's ruling in record DEV-GRIMOIRE-e52f2f77-9ef0-4936-9244-154fd31ddc89-17, since `goal_resume` restarts the count, so the record holds the turns since the seed or the last resume; Roster Edit Reaches a Held Goal adds the budget adoption as a third start; amended by docs/plans/claude-kit_retire-record-total-turns_spec_v1.md section 1 2026-11-12, since a root seeded with `turnsTotal` reports every turn from its seed to its close and its record says "in all". Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: Each status moves on the event C014 names, and the turns recorded here are what the next epic's budget rests on (C038). A refused add leaves the brief agreed and the persona absent, which is the `briefed` state C014 names, and the operator hears of it, with any reason the coordinator gave, because the add was his to give.
-- passage: The seat marks the epic `running` and names its persona on an answer that the add was made, and on a refusal leaves it `briefed` and tells the operator, with any reason the coordinator gave. It marks the epic `done` on the report that the goal completed, and records the turns the coordinator's record names. That count is the epic's total where the record says "in all", and otherwise a floor.
+- passage: The seat marks the epic `done` on the record that the goal completed, and records the turns the coordinator's record names.
 
 ### C047
 - key: Send a goal persona no direction.
@@ -443,7 +501,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:92
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 2 of the same plan, which has the coordinator answer the roadmap seat's status ask.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The coordinator holds the fleet's state, and asking it rather than the goal persona keeps the seat from steering by question (C047). A change of order proposed on stale progress would mislead the operator.
 - passage: It reads an epic's progress by asking the coordinator persona, before it proposes a change of order and when the operator asks.
 
@@ -451,17 +511,20 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Change a done statement only on the operator's word.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:94
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 3, which replaced the source brief's retire and recreate.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 3, which replaced the source brief's retire and recreate. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: What the operator learns in an epic's first weeks can change what done means, and the persona holding the goal never moves its own target, so the one who may move it is the operator.
-- passage: A done statement changes only on the operator's word. What he learns in an epic's first weeks can change what done means, and the persona holding the goal never moves its own target.
+- passage: A done statement changes only on the operator's word.
 
 ### C050
 - key: Propose a done statement's change in the seat's thread, the old beside the new with the reason, and record the operator's answer in the brief, dated.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:94
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 3.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator decides the change from the two side by side, and the dated record in the brief keeps the brief the true source of the roster entry (C019).
 - passage: The seat proposes the change in its thread, the old statement beside the new with the reason, and records the operator's answer in the brief, dated.
 
@@ -470,7 +533,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:94
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the coordinator skill's add-and-retire paragraph, whose sentence "A field change or a removal is the operator's edit" owns the rule.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: `fleet_add` refuses a name the roster already carries, so a field change has no tool route, and the coordinator skill owns that rule.
 - passage: An agreed change is the operator's edit of the persona's roster entry, as the coordinator skill states of a field change.
 
@@ -478,10 +543,11 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Read in the persona plugin's README, under The seeded root, what a roster edit reaches in a goal already held.
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:94
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 3, and its Out of Scope, which leaves a roster edit that reaches a held goal to the next plan, Roster Edit Reaches a Held Goal.
-- verdict: keep
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Approach, change 3, and its Out of Scope, which leaves a roster edit that reaches a held goal to the next plan, Roster Edit Reaches a Held Goal. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: a22213fc section 3
 - reason: A held goal takes an edit of its statements at the next start, and the README passage states what it reaches, so the pointer stays true.
-- passage: `plugins/personas/README.md` states under The seeded root what that edit reaches in a goal already held.
+- passage: `plugins/personas/README.md` states under The seeded root what the operator's edit of the persona's roster entry reaches in a goal already held.
 
 ### C053
 - key: Clone no repository, edit none but the seat's own, write no plan and queue no work.
@@ -533,7 +599,9 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:8
 - provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12, its review round 1, whose prose lens found the word used throughout and never defined; the plan's Intent, which names an epic as a large change held by its own goal persona.
-- verdict: keep
+- verdict: retire
+- landed: a22213fc section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Every passage of the skill turns on the word, and a seat expert in nothing the skill does not name would otherwise assemble its meaning from later sections.
 - passage: Its unit is the epic: one large outcome, too big for one plan, held by its own goal persona while it runs.
 

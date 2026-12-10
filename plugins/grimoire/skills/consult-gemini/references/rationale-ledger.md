@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the Gemini consult skill: it sends one question to Google's Gemini model through the `agy` tool, by way of the `consult.sh` script and the `gate.js` hook in its own folder, and reads back the answer. It owns the outside read by Gemini: when a session takes one, whether the machine can run it, the standing grant that switches on unasked use, what leaves the machine, the tier, the run and how its result is read and reported. Its load class is `named-trigger`: its description pulls it in on a person's request to consult Gemini or Neon or for a second opinion from another model, and at the unasked moments it names, on a machine whose operator has switched them on.
 
-Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 on 2026-11-27: whole document (the `C` entries below, whose passages are read at that section's tree). The skill came from a user-level copy on one machine, outside every repository, and the plan's Approach states what it kept and what it changed so that the text holds on any machine.
+Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 on 2026-11-27: whole document (the `C` entries below, whose passages are read at that section's tree). The skill came from a user-level copy on one machine, outside every repository, and the plan's Approach states what it kept and what it changed so that the text holds on any machine. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 2 on 2026-12-10, landed at `93a9f300`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: 93a9f300 section 2`, and `source:` lines were left as they stood.
 
 ### C001
 - key: Load this skill when a person asks to consult Gemini or Neon, wants a second opinion from another model, or asks for a Gemini read of a design, a plan, a file or a log.
@@ -37,7 +37,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:10
 - provenance: carried from the user-level skill as it stood on 2026-11-27, which `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 copied and rewrote.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A model that holds none of the kit's doctrine questions what the kit does on purpose, which is the read's value. The same gap means its answer can be wrong about the kit's own reasons, so it is weighed and never followed.
 - passage: Gemini is an outside judge, never a builder. It holds none of the kit's doctrine or skills, so it questions habits the kit builds in on purpose. That is the value, and it is also why its answer is weighed rather than followed.
 
@@ -46,7 +48,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:12
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6, Unasked Use: "A direct request from the person at the machine needs no record."
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The person asking is the consent the switch stands in for, so a direct request needs no grant. The Availability check still governs whether the run can happen (C012).
 - passage: A person at the machine may ask for a consult at any time, and that request needs no record.
 
@@ -91,7 +95,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:14
 - provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A read that is handed the answer returns it, and an outside read is worth taking only where it can disagree.
 - passage: Send it the evidence and the question, never your own conclusions. A consult that already states the answer only returns it.
 
@@ -99,26 +105,30 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Consult only by running `consult.sh` in the skill's folder, the base directory the harness prints when the skill loads, and never by calling `agy` directly.
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:16
-- provenance: carried from the user-level skill as it stood on 2026-11-27; the folder's naming from `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27; the folder's naming from `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: The script is what installs the gate and the net over credential shapes, so a direct call starts agy with neither. In the kit the folder is the plugin cache's, whose path differs per install, so the text names the folder the harness prints rather than a fixed path.
-- passage: Consult Gemini by running `consult.sh` in this skill's folder, never by calling `agy` directly. The folder is the base directory the harness prints when this skill loads, written `<skill folder>` below.
+- passage: Consult Gemini by running `consult.sh` in this skill's folder, never by calling `agy` directly.
 
 ### C011
 - key: Know that agy writes files anywhere without asking, and that the script runs it in a fresh work folder whose hook allows only read-only tools on paths inside it.
 - class: rationale-example
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:16
-- provenance: carried from the user-level skill as it stood on 2026-11-27; `docs/archive/claude-kit_engine-portability-proof_spec_v1.md`.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27; `docs/archive/claude-kit_engine-portability-proof_spec_v1.md`. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: The gate is agy's only containment, since its own sandbox flag does not stop writes, and a session that knows this keeps to the script (C010).
-- passage: The script contains `agy`, which is a full agent that writes files anywhere without asking, even under `--sandbox`. The script runs each consult in a fresh work folder under the temp directory. A hook there, `gate.js`, allows only read-only tools on paths inside that folder.
+- passage: The script contains `agy`, which is a full agent that writes files anywhere without asking, even under `--sandbox`. The script runs each consult in a fresh work folder under the temp directory. A gate there, `gate.js`, allows only read-only tools on paths inside that folder.
 
 ### C012
 - key: Expect exit 3 and one line opening `verdict: UNAVAILABLE - ` where the system is not Git Bash on Windows, agy is not found, or agy asks for a Google sign-in.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:20
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, items 2 and 6, on the operator's words of 2026-11-27 quoted in that plan's `## Intent`.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Most machines that install the kit hold no agy, so a caller needs one outcome that means "cannot" apart from a run that started and failed. Exit 3 is that outcome and nothing else, so a caller that reads it has no read to wait for. The script leans on `cygpath`, `cmdkey` and `taskkill`, which is why the system is the first case.
 - passage: The consult runs only where three things hold. Where one fails, a run prints one line that opens `verdict: UNAVAILABLE - ` and exits 3, and a check shows a missing `agy` by its `agy: missing` line:
 - passage: - the system is Git Bash on Windows;
@@ -129,17 +139,20 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Run `consult.sh --check` before an unasked consult; it sends nothing, prints only the `verdict: UNAVAILABLE` line off Git Bash on Windows and otherwise whether agy is found and whether its sign-in is listed, and exits 0 where agy is found and 3 otherwise.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:26
-- provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, items 3 and 6, Approach paragraph "A check that sends nothing". Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "check output".
-- verdict: keep
+- provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, items 3 and 6, Approach paragraph "A check that sends nothing". Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "check output". Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: A check that starts nothing tells a machine that cannot consult from one that can before any text leaves it, and it is the further condition the grant names (C022). It shares the shape of the explainer skill's machine check, `plugins/grimoire/scripts/explainer-preflight.js`.
-- passage: Before an unasked consult, run `bash "<skill folder>/consult.sh" --check`. The check sends nothing, starts no `agy`, makes no folder and writes no log. Off Git Bash on Windows, it prints only the one `verdict: UNAVAILABLE` line and exits 3. Otherwise it prints `agy: found` or `agy: missing`, then `sign-in: listed`, `sign-in: not listed` or `sign-in: unknown`, and exits 0 where `agy` is found and 3 where it is missing.
+- passage: Before an unasked consult, run `bash "<this skill's base directory>/consult.sh" --check`.
 
 ### C014
 - key: Read the sign-in line as a hint, and let a run's own verdict decide where exit 0 sits beside `not listed` or `unknown`.
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:26
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, `## Intent` constraint: a saved sign-in can be listed and still fail, so only a real run answers "usable".
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Windows can list a saved sign-in that agy then fails to use, and the listing read can answer `unknown` on a healthy machine, so a stop on the line would refuse runs that work. The run's own sign-in stop is the truthful answer, and it costs seconds.
 - passage: The sign-in line is a hint, since Windows can list a saved sign-in that `agy` then fails to use. So a sign-in line reading `not listed` or `unknown` beside exit 0 does not stop a run, and the run's own verdict decides.
 
@@ -148,7 +161,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:28
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6; the operator's rulings of 2026-11-24 and 2026-11-26 that the Gemini read is a value add and never a gate, which that plan's Assumptions name. Reworded by the plan's finishing pass, 2026-11-27, on the prose review's findings "person overrides" and "check output".
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An unavailable machine stays unavailable until a person changes it, so an unasked retry spends time for the same answer, while a person who has signed in may ask again. The recorded line keeps the miss visible where the read was expected, and carrying on is what "fail gracefully" means for a caller.
 - passage: On exit 3 from a check or a run, a session runs no further consult in that session unless the person at the machine asks. It writes `outside read: unavailable (<reason>)` where it would have recorded the consult, and carries on. The reason is the verdict's own, or `agy is not installed` after a check's `agy: missing`, which prints no verdict. A consult is never a gate.
 
@@ -157,7 +172,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:28
 - provenance: carried from the user-level skill's sign-in row as it stood on 2026-11-27, which told the operator that agy needs a Google sign-in.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A browser sign-in needs a person at the machine, and no session can clear it, so the stop reaches the one party who can.
 - passage: A sign-in stop is also told to the person at the machine, since only a person can sign `agy` in.
 
@@ -238,7 +255,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:45
 - provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A default stops a session from spending a high-tier run on a small question, and the model name lets a reader match the usage log's tier to the model that ran.
 - passage: Medium is the default tier. Take another tier only where the task is plainly on that tier's line below. The tier is the model, `gemini-4-neon-<tier>`.
 
@@ -247,7 +266,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:47
 - provenance: carried from the user-level skill as it stood on 2026-11-27; the medium and high lines reworded by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27 so that no line names a code review or a refactor, which C007 and C008 refuse.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Each line names tasks of one depth, so a session places its question by example rather than by guessing the model's capacity.
 - passage: - **low:** syntax checks, quick boilerplate or regex, simple log filtering, brief factual questions.
 - passage: - **medium:** a design question about one component, SQL query or index tuning, a localized bug diagnosis from a trace.
@@ -257,10 +278,11 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Take medium for a task between two tiers, and give a high-tier run a 10-minute Bash timeout.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:51
-- provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: The Bash tool's default timeout is shorter than a high-tier run can take, so the run would be cut off with its answer unread.
-- passage: When a task sits between two tiers, take medium. Allow a high-tier run 10 minutes by giving the Bash call `timeout: 600000`.
+- passage: Allow a high-tier run 10 minutes by giving the Bash call `timeout: 600000`.
 
 ### C028
 - key: Pass the question on stdin through a quoted heredoc, name each attached file as an argument and refer to it as `@basename`.
@@ -276,7 +298,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:63
 - provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A leading question returns the session's own view, the failure C009 names, and context Gemini cannot open is the only addition it needs.
 - passage: Send the person's question as they asked it. Add only the context Gemini cannot see, such as an error trace or the file names, and never list the answers you expect. A question that leads Gemini returns your own view back to you.
 
@@ -284,27 +308,31 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Add `--tree <repository folder>@<commit>` to let Gemini read a commit's tracked files, exported as committed through no repository filter, with the files kept listed in `<name>.files.txt` and nothing from the working folder.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:65
-- provenance: carried from the user-level skill as it stood on 2026-11-27; the example made neutral by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6. Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "kept list".
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27; the example made neutral by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 6. Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "kept list". Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: Reading committed objects alone means an uncommitted edit, an untracked file and the `.git` folder never leave the machine. Gemini has no shell, so the list is its map of the tree. The example names no repository, since the skill ships publicly.
-- passage: To let Gemini read a repository's committed code beside the question, add `--tree <repository folder>@<commit>` after the tier, once for each repository, as in `consult.sh medium --tree repos/<repository>@<commit> plan.md`. The script exports that commit's tracked files as committed, through no repository filter, into a folder named after the repository inside the work folder. Nothing comes from the working folder, so an uncommitted edit and an untracked file are never sent.
-- passage: It then writes the list of the files it kept to `<name>.files.txt` beside the folder, since Gemini has no shell to list them.
+- passage: To let Gemini read a repository's committed code beside the question, add `--tree <repository folder>@<commit>` after the tier, the script's first argument (low, medium or high), once for each repository.
+- passage: The script then writes the list of the files it kept to `<name>.files.txt` beside the folder, since Gemini has no shell to list them.
 
 ### C031
 - key: Know that the script refuses a tree with a symbolic link or an `.agents` path, and withholds key-named, non-text and credential-shaped files, a net and never proof.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:65
-- provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: A symbolic link can point outside the work folder while the gate reads only a path's text, and agy reads its hooks from `.agents`, so either could undo the gate. The scan catches common credential forms, and naming it a net keeps a session from treating it as clearance (C034).
-- passage: The script refuses a commit whose tree holds a symbolic link or a path under a folder named `.agents`. Before Gemini starts, it removes each file with a key or settings file name, each file that is not text and each file holding a credential shape, and lists them in `withheld.txt`. That scan is a net over common shapes and never proof.
+- passage: Before Gemini starts, the script removes each file with a key or settings file name, each file that is not text and each file holding a credential shape, and lists them in `withheld.txt`.
 
 ### C032
 - key: Read the summary's `tree` and `read` lines for what Gemini opened, and treat a read with code beside a plan as a read of the plan whose findings are checked against the repository.
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:65
 - provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The count of opened files shows how much of the tree the answer rests on, and the usage log's bytes then measure what left the machine. Code beside a plan does not lift C008, so each finding is checked before anyone acts on it.
 - passage: The summary gains a `tree` line for each repository and a `read` line counting the tree files Gemini opened, which `tree-read.txt` lists. The usage log's bytes sent then count those files with the question and the attached files. A consult with code beside a plan is still a consult on the plan and not a code review, and each finding is checked against the repository before anyone acts on it.
 
@@ -339,17 +367,20 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Read the answer from `answer.md` in the work folder with the Read tool, whole or by range.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:75
-- provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: The summary carries no answer text, and a long answer read by range costs only the part needed.
-- passage: The script prints a summary and saves the answer to `answer.md` in the work folder. Read the answer from that file with the Read tool. Read the whole file when the person wants Gemini's view, and a range when the answer is long and you need one part.
+- passage: The script prints a summary and saves the answer to `answer.md` in the work folder. Read the answer from that file with the Read tool.
 
 ### C037
 - key: Read `verdict: FAILED` as a run that started and gave no usable answer, and `verdict: UNAVAILABLE` as a machine that cannot run the consult.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:83
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, items 2 and 6, which moved the sign-in stop from FAILED to UNAVAILABLE.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The two verdicts call for different acts: a failed run may be worth a second try, and an unavailable machine is not (C015).
 - passage: | `verdict: FAILED` | The run started and gave no usable answer. The reason follows on the same line. |
 - passage: | `verdict: UNAVAILABLE` | The machine cannot run the consult. The reason follows on the same line, and Availability says what to do. |
@@ -358,17 +389,20 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Read the script's exit code, 0, 1, 2, 3 or 127, never agy's own exit code or status.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:86
-- provenance: carried from the user-level skill as it stood on 2026-11-27; exit 3 added by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 2, and exit 2 named from the script's head comment by that section's close pass. Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "exit codes".
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27; exit 3 added by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 2, and exit 2 named from the script's head comment by that section's close pass. Reworded by the plan's finishing pass, 2026-11-27, on the prose review's finding "exit codes". Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: agy reports success with an empty answer and reports `ERROR` after a gate refusal on a finished answer, so its own status misreads both cases, while the script reads the event log.
-- passage: The script exits 0 on an answer, and 1 on `FAILED` or on a failure before `agy` starts, which prints no verdict line. It exits 2 on bad arguments, an empty question or a tree it refuses, 3 on `UNAVAILABLE`, and 127 where `node` is missing from a run with no tree. A sign-in stop prints the summary lines above its verdict. Never judge a run by `agy`'s own exit code or status, since `agy` reports success with an empty answer. A gate refusal makes `agy` report `ERROR` even when the answer finished, and the script reads that case as `WARNING`.
+- passage: Never judge a run by `agy`'s own exit code or status, since `agy` reports success with an empty answer.
 
 ### C039
 - key: Know that each run that starts agy appends one line to `~/.claude/consult-gemini-usage.tsv`, read by a person against the Google account's usage page, and that a run whose log write fails says so on stderr and keeps its verdict.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:88
 - provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The kit cannot read Google's usage page, so the log is the machine's own record of what each run sent, for a person to weigh against it. The log is a record and never part of the answer, so a write that fails costs the line and not the verdict, and the stderr line tells the reader the line is missing.
 - passage: Every run that starts `agy` appends one line to `~/.claude/consult-gemini-usage.tsv`. The line holds the start time, tier, seconds, verdict, bytes sent, answer length, the calling folder and the work folder. A person reads it against the Google account's usage page. A run whose log write fails prints `usage log not written` with the error's code on stderr and keeps its verdict.
 
@@ -377,7 +411,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:90
 - provenance: `consult-gemini_sign-in-fail-fast-and-trace_spec_v1.md`, a change spec outside every repository that `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` names under Related.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The cause of a lost sign-in is Google's tool's, and the trace is how it is shown: the before and after listings pin the loss to one run. The file holds no credential name or value.
 - passage: Every run that starts `agy` also appends one line to `~/.claude/consult-gemini-credential.tsv`. Its columns are `started`, `work`, `listed_before`, `listed_after`, `sign_in_asked` and `agy_exit`. The two listing columns say whether Windows listed `agy`'s saved sign-in before and after the run, and read `unknown` where `cmdkey` could not answer. The file holds no credential name or value. It shows which run lost the sign-in:
 
@@ -386,7 +422,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:99
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 2026-11-27, item 4, Approach paragraph "The two logs get an exit".
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Every machine that runs a consult gains both logs, and no use of a line can be recorded, so the turn-over is by count alone and keeps each log bounded. The `.1` file is the undo.
 - passage: Each log turns over at 1,000 lines. Before it adds a line, the script renames a log that long with the suffix `.1`, replacing an earlier `.1`, and starts a new file.
 
@@ -394,17 +432,20 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - key: Attribute the answer to Gemini and its tier, say where the session agrees and where not with its reason, and leave the work folder as the record.
 - class: rule
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:103
-- provenance: carried from the user-level skill as it stood on 2026-11-27.
-- verdict: keep
+- provenance: carried from the user-level skill as it stood on 2026-11-27. Rewritten by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: A reader weighs a second opinion by its source, and the session's own agreement or disagreement is what turns the read into a judgment (C003). The work folder holds what was sent and received.
-- passage: Attribute the answer to Gemini and the tier that produced it. Weigh it as a second opinion, and say where you agree and where you do not, with your reason. The work folder stays in the temp directory as the record of what was sent and received.
+- passage: Weigh Gemini's answer as a second opinion, and say where you agree and where you do not, with your reason. The work folder stays in the temp directory as the record of what was sent and received.
 
 ### C043
 - key: Read a run with no answer by 90 seconds, or 540 at high, as `FAILED`.
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:51
 - provenance: `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1, fix round 1, 2026-11-27.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The script's wait on agy ends before the Bash timeout the caller gives the tier (C027), so a run that hangs returns a `FAILED` verdict instead of being cut off by the Bash tool with no verdict at all.
 - passage: A run with no answer by 90 seconds, or 540 at high, is `FAILED`.
 
@@ -413,7 +454,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:79
 - provenance: carried from the user-level skill as it stood on 2026-11-27, which `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 copied and rewrote.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: agy can answer from another model than the one asked for, so the requested tier alone does not name the source (C042). The gate's refusals reach the event log only as tool errors, which the script counts beside agy's own refusals, so the count is a floor. A refused read may leave the answer leaning on a file Gemini never saw, which is why a `WARNING` answer is checked before it is weighed.
 - passage: | `model` | The model that answered, as `agy` reported it, not just the one requested. |
 - passage: | `blocked` | Tool calls refused, by `agy` or by the gate. The count is a minimum. |
@@ -425,7 +468,9 @@ Written by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 
 - class: mechanic
 - source: plugins/grimoire/skills/consult-gemini/SKILL.md:92
 - provenance: `consult-gemini_sign-in-fail-fast-and-trace_spec_v1.md`, a change spec outside every repository that `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` names under Related (C040).
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The before and after listings pin a lost sign-in to one run, and the sign-in column tells a missing entry from one agy holds and cannot use, so each row names a different cause and a different next step for the person at the machine (C016).
 - passage: | listed_before | listed_after | sign_in_asked | What it means |
 - passage: | yes | no | either | This run lost the entry. |

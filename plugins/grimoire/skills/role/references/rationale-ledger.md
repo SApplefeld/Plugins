@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the role skill: it defines the `/role <Seat>` seat-takeover ritual and is the owning contract for two things other skills point at, the coordinator-directory contract (what lives in `~/.claude/coordinator/<machine>/` and who may write each file) and the standing-grant rail (how an operational grant the operator has made standing is held, switched on, and resolved). Within the range read, it owns these moments: taking or handing off a seat, writing or reading a session registry entry, deciding who may write, stamp, or delete a coordinator file, reading and auditing the time stamps those files carry, and pointing at the registry entry's details through its contents table while barring an absolute working directory from being written before that read. Load class: `named-trigger` - the frontmatter says to use it when taking a seat with `/role <Seat>`, when writing or reading a session registry entry, or when resolving whether a seat holds a standing grant.
 
-Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.role.c2.md`); lines 66-99 (`skills.role.c3.md`). Amended on 2026-09-20 by the peer-standing amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-21 by the fleet coordinator seat plan (`F` entries below). Redrafted on 2026-09-26 by section 7 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `1ba7029d` with its fix round at `edc86d52`, so every live entry's `passage:` line quotes the text at `edc86d52` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_coordinator-follow-through_spec_v1.md` section 3 on 2026-10-02 and 2026-10-03 (`B` entries below, with c3.C066 retired to B001 and B003). Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c3.C041 deleted with its passage, and the keys or reasons of c3.C063, c3.C065 and c3.C085 reworded where they stated the leash or its arming as present. Amended by section 3 of `docs/plans/claude-kit_kaizen-capture-under-protection_spec_v1.md` on 2026-10-06, which moved kaizen capture to GitHub issues: c3.C043 and c3.C044 rewritten to their passage as it now reads, and c3.C044's key reworded from appending to filing. Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which retired the file memory store and its git channel, so the coordinator directory is this machine's own: c1.C007, c1.C028, c1.C055, c1.C056, c3.C049 and B003 rewritten to their passages as they now read, with c3.C049's key and reason and B003's reason reworded; c1.C029, c1.C030, c1.C031, c1.C032, c1.C064, c1.C065 and c2.C014 deleted, since the copying they describe is gone; and the reasons of c1.C014, c2.C035, c3.C007, c3.C008, c3.C012, c3.C066 and c3.C070, the provenance of c3.C066, the keys of c3.C012 and c3.C092 reworded, and c3.C066's passage on the push member dropped, where they stated that copying as present. Amended by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` section 1 on 2026-10-13, which put the Architect in the chain and named the architect and liaison skills as seat runbooks (`O` entries below: O001, with c3.C015 rewritten to its passage as it now reads and its key, provenance and reason reworded, and c3.C059's key reworded to the chain as it now reads). Amended by `docs/plans/claude-kit_seat-skill-handles_spec_v1.md` section 1 on 2026-10-13, which named the handles the ritual resolves: the registry entry's session id and `none` values, the relaunch instruction, the launch-invocation and delegation records' names, the wake's owner and the rail's name (`Q` entries below: Q001 to Q009, superseding c1.C043, F005, c3.C004, c3.C016, c3.C063, c3.C070, c3.C071 and c3.C072, with c3.C065's key reworded to the rail's name). Its fix round on the same date rewrote c1.C052 in place to the `none` value. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 1 on 2026-10-18, which added the section headed "Authority Over Machine-Shared State" (`AA` entries below: AA001). Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C003 rewritten in place to the designed-copy sentence that ends at the precedence clause, and c1.C004 retired to it with the cut clause kept as its passage). Amended by `docs/plans/claude-kit_direction-and-brief_spec_v1.md` section 1 on 2026-10-24, which added the direction ledger as the directory's fourth file form (`DB` entries below: DB001 and DB002, with c1.C018's first passage rewritten to the four-form count). Amended by `docs/plans/claude-kit_hooks-read-the-install_spec_v1.md` section 3 on 2026-11-08, which has the stamp self-check read a board bound written as `until <ISO>` as a declared bound: c1.C035's key, reason and passage rewritten, its passage split in two, and c1.C036's passage re-read to the sentence that now carries the heartbeat reading. Amended by the same plan's section 4 on 2026-11-08, which has the registry entry record the model the seat ran: AO001 and AO002 added under the plan's letter AO for the shape's `Model:` line and step 6's clause, and Q001's key reworded to the field list as it now reads. The new shape line moved the SKILL.md lines cited by `source:` values at 37 or later down one, and those values were left as they stood. Amended by `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md` section 1 on 2026-11-10, which names every seat as a sender on the chain (`AV` entries below: AV001, with O001 retired to it and c3.C059 and W001 rewritten in place to their keys and passages as they now read). Its section 2 respelled AV001's key and passage the same day, leaving Admin out of the chain and excepting the liaison as a sender. Amended by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 2 on 2026-11-12, which seats the Roadmap in the working class, names the roadmap skill as its runbook and excepts the roadmap seat as a sender on the chain: c3.C015, AA001 and AV001 rewritten in place to their passages as they now read, and BL001 and BL002 added under the plan's letter BL for the chain's sentence on the roadmap seat and the self-publish list's last item. Its finishing pass respelled AV001 and BL001 on 2026-11-12 to except the roadmap seat as a receiver too. Amended by `docs/plans/claude-kit_work-folders-and-git-reads_spec_v1.md` section 6 on 2026-11-14, which adds the idle sweep grant as the rail's third instance: BS001 to BS005 added under the plan's letter BS. Amended by `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 on 2026-11-15, which split the skill into this main file and three reference files so the main file fits under the compaction cut. Each live entry whose passages all moved sits under its reference file's heading below, with its id kept. c1.C012, DB001 and B003 carry one `source:` line per passage, since their passages sit in two files, and the passages of c1.C012 and DB001 are each cut in two where the bullet was cut. c3.C039, c3.C058, B003 and AO002 are rewritten to their passages as they now read, where a sentence that pointed at a moved passage by position names the file that holds it. BX001 to BX018 are added under the plan's letter BX for the contents table, the lines that name each reference file, and each reference file's title and opening line. BX019 is added by the same plan's finishing pass for the line that says what holds until the relayed-request paragraph is read. Amended by `docs/archive/claude-kit_persona-coordinator-keeps-no-board_spec_v1.md` section 3 on 2026-11-15, under which a seat a persona holds keeps no board: c1.C008, c1.C019, c1.C022 and c3.C024 rewritten in place to their passages as they now read, their `source:` lines re-pointed to lines 24, 31 and 46. Each edit sits inside its line, so no line of the source moved. At the section's close on the same day the three clauses were tightened, and c1.C009's passage with them, to hold the skill's main file under its compaction-fit ceiling. Amended by `docs/plans/claude-kit_regrowth-cut-2026-11_spec_v1.md` section 8 on 2026-11-16, a regrowth cut from base `bc6f0e57a`: c1.C035 re-reads to its shrunk passage as it now reads. No line of the source moved. Amended by `docs/plans/claude-kit_worker-reaps-own-checkout_spec_v1.md` section 1 on 2026-11-16, which bars a branch delete and a worktree remove on a checkout that is not the session's own and names branch-hygiene's Own Checkout section as what defines one: AA001 rewritten in place to its passage as it now reads, its `source:` line re-pointed to line 58. To hold the main file under its compaction-fit ceiling, the two lines naming the self-publish grant and the idle sweep grant became one, and BX011 and BX012 are rewritten in place to that line, their `source:` lines at line 88. The join moved every later line of the source up two, and the section's round 1 fix re-pointed the one live entry whose passage it moved, BX019, to line 90. Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 2 on 2026-11-23, under the plan's letter CL, which gave the chain bullet's sentence on the liaison the reason true on every host: AV001 rewritten in place, its reason re-stated and that sentence quoted as its second passage, with no `CL` entry added here. The sentence stays on the bullet's line, so no line of the source moved. Amended by `docs/archive/claude-kit_publish-docs-match-trigger_spec_v1.md` section 1 on 2026-11-23, which removed the grant's tag act: BL002's reason rewritten in place where it stated that act, its passage unchanged and no line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 1 on 2026-11-24, on kit issue 1488, which holds a commit-model change and a push beyond the commit model for the operator's own word in a plan the peer-sessions skill's lift covers, before its hook or guard edit runs and after: B001 rewritten in place to its key, reason and passages as they now read, its `source:` line re-pointed to line 73, where the scope bullet sits. The sentence joins the bullet's existing line, so no line of the source moved. To hold the skill under its compaction ceiling, the same section compressed the Contents table's three rows, the ritual's step 2, the Registry Entry's read sentence, the header sentence after the three covered acts, the rail's sentences on a multiple match, a restating body and the `author:` stamp, each keeping every clause: the passages of BX002, BX003, BX004, c3.C015, BX006, B002, c3.C047, c3.C051 and c3.C056 re-quoted, no line of the source moved; a later fix round of that section reordered the `references/takeover.md` row's triggers and restored the limiting "only" in the restating-body sentence, re-quoting BX002 and c3.C051. Amended by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 on 2026-11-27, which moved the Gemini consult skill into the kit and made its grant for unasked use the rail's fourth instance (CO001 below, under the plan's letter CO). The sentence naming the fourth instance joins the line that names the second and third, so no line of the source moved. To hold the skill under its compaction ceiling, the same section compressed the Contents table's `references/grants.md` row, the ritual's step 1, the last sentence of the `/role Admin` paragraph and the delegation model's opening sentence: the passages of BX004, Q003, c3.C042, BX011 and BX012 re-quoted. Three phrases did not survive the compression: the grants row's "the exclusions do not name" became "an unnamed directed act", step 1 no longer says the command stops "with its relaunch instruction" (its stop text still tells the operator to relaunch), and the Admin paragraph no longer says "particular" of the session the operator authorizes. Each sense is kept by the surrounding text; restoring the words would put the skill over its compaction ceiling. Amended by `docs/archive/claude-kit_documentation-edits-outside-scope_spec_v1.md` section 1 on 2026-12-02, on the operator's rulings of 2026-11-08 and 2026-12-02 on the architect persona's channel, which saves an edit to a documentation file from the delegation exclusions' out-of-scope member and defines a documentation file in the unnamed-act procedure in `references/grants.md`, which says the edit needs no tie to a section and where it travels: B003 rewritten in place to its key, provenance, reason and passages as they now read. To hold the corpus under its cap, the same section cut four rationale tails whose reasons their entries keep: the settings member's, the directed-read member's and the grants passage's in B003, and the switch paragraph's case clause in Q008, whose reason now carries it. The words join or leave existing lines, so no line of the source moved, and the section's round 1 fix bounded the definition to the working repository and a plan ride to the flagged-bonus bar, adding B003's two `references/grants.md` passages and re-stating one reason sentence. The plan's finishing pass made three edits: the contents-table row for `references/grants.md` names the documentation edit, BX004 rewritten in place to its key, provenance and passage; the definition's README is bounded to the working repository and the role bullet names an out-of-scope write, B003's two passages re-quoted; and the grants file's first line names the definition and its route, BX018 rewritten in place to its key, provenance and passage. Amended by `docs/archive/claude-kit_verified-operator-quote_spec_v1.md` section 5 on 2026-12-03, on the operator's yes of 2026-12-03 on the architect persona's own account-allowlisted relay thread, a warranted channel already on the list, operator class, relayed in record `DEV-GRIMOIRE-182114ae-44a0-4154-bd7a-1c79127190e4-156` delivered 2026-12-03 12:34 UTC and recorded under that plan's `## Intent` ("Correct, and yes please proceed"), to the architect's ask whether a verified quote is a fourth warranted channel, which extended the coordinator skill's list of warranted channels to four: c3.C058 rewritten in place to its passage as it now reads, with its reason's pointer to that list respelled without a count. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_plans-kept-level-with-devops-boards_spec_v1.md` section 3 on 2026-12-06, which adds the board grant as the rail's fifth instance in `references/grants.md` (CR001 below, under the plan's letter CR): the contents-table row for `references/grants.md` names the board grant, BX004 rewritten in place to its key, provenance and passage, and the line naming the later instances names the fifth, BX011, BX012 and CO001 rewritten in place to their passages as they now read. The words change within their lines, so no line of the source moved, and the skill's main file reads 18,493 characters against its 18,500 compaction-fit ceiling.
+Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.role.c2.md`); lines 66-99 (`skills.role.c3.md`). Amended on 2026-09-20 by the peer-standing amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-21 by the fleet coordinator seat plan (`F` entries below). Redrafted on 2026-09-26 by section 7 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `1ba7029d` with its fix round at `edc86d52`, so every live entry's `passage:` line quotes the text at `edc86d52` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_coordinator-follow-through_spec_v1.md` section 3 on 2026-10-02 and 2026-10-03 (`B` entries below, with c3.C066 retired to B001 and B003). Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c3.C041 deleted with its passage, and the keys or reasons of c3.C063, c3.C065 and c3.C085 reworded where they stated the leash or its arming as present. Amended by section 3 of `docs/plans/claude-kit_kaizen-capture-under-protection_spec_v1.md` on 2026-10-06, which moved kaizen capture to GitHub issues: c3.C043 and c3.C044 rewritten to their passage as it now reads, and c3.C044's key reworded from appending to filing. Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which retired the file memory store and its git channel, so the coordinator directory is this machine's own: c1.C007, c1.C028, c1.C055, c1.C056, c3.C049 and B003 rewritten to their passages as they now read, with c3.C049's key and reason and B003's reason reworded; c1.C029, c1.C030, c1.C031, c1.C032, c1.C064, c1.C065 and c2.C014 deleted, since the copying they describe is gone; and the reasons of c1.C014, c2.C035, c3.C007, c3.C008, c3.C012, c3.C066 and c3.C070, the provenance of c3.C066, the keys of c3.C012 and c3.C092 reworded, and c3.C066's passage on the push member dropped, where they stated that copying as present. Amended by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` section 1 on 2026-10-13, which put the Architect in the chain and named the architect and liaison skills as seat runbooks (`O` entries below: O001, with c3.C015 rewritten to its passage as it now reads and its key, provenance and reason reworded, and c3.C059's key reworded to the chain as it now reads). Amended by `docs/plans/claude-kit_seat-skill-handles_spec_v1.md` section 1 on 2026-10-13, which named the handles the ritual resolves: the registry entry's session id and `none` values, the relaunch instruction, the launch-invocation and delegation records' names, the wake's owner and the rail's name (`Q` entries below: Q001 to Q009, superseding c1.C043, F005, c3.C004, c3.C016, c3.C063, c3.C070, c3.C071 and c3.C072, with c3.C065's key reworded to the rail's name). Its fix round on the same date rewrote c1.C052 in place to the `none` value. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 1 on 2026-10-18, which added the section headed "Authority Over Machine-Shared State" (`AA` entries below: AA001). Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C003 rewritten in place to the designed-copy sentence that ends at the precedence clause, and c1.C004 retired to it with the cut clause kept as its passage). Amended by `docs/plans/claude-kit_direction-and-brief_spec_v1.md` section 1 on 2026-10-24, which added the direction ledger as the directory's fourth file form (`DB` entries below: DB001 and DB002, with c1.C018's first passage rewritten to the four-form count). Amended by `docs/plans/claude-kit_hooks-read-the-install_spec_v1.md` section 3 on 2026-11-08, which has the stamp self-check read a board bound written as `until <ISO>` as a declared bound: c1.C035's key, reason and passage rewritten, its passage split in two, and c1.C036's passage re-read to the sentence that now carries the heartbeat reading. Amended by the same plan's section 4 on 2026-11-08, which has the registry entry record the model the seat ran: AO001 and AO002 added under the plan's letter AO for the shape's `Model:` line and step 6's clause, and Q001's key reworded to the field list as it now reads. The new shape line moved the SKILL.md lines cited by `source:` values at 37 or later down one, and those values were left as they stood. Amended by `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md` section 1 on 2026-11-10, which names every seat as a sender on the chain (`AV` entries below: AV001, with O001 retired to it and c3.C059 and W001 rewritten in place to their keys and passages as they now read). Its section 2 respelled AV001's key and passage the same day, leaving Admin out of the chain and excepting the liaison as a sender. Amended by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 2 on 2026-11-12, which seats the Roadmap in the working class, names the roadmap skill as its runbook and excepts the roadmap seat as a sender on the chain: c3.C015, AA001 and AV001 rewritten in place to their passages as they now read, and BL001 and BL002 added under the plan's letter BL for the chain's sentence on the roadmap seat and the self-publish list's last item. Its finishing pass respelled AV001 and BL001 on 2026-11-12 to except the roadmap seat as a receiver too. Amended by `docs/plans/claude-kit_work-folders-and-git-reads_spec_v1.md` section 6 on 2026-11-14, which adds the idle sweep grant as the rail's third instance: BS001 to BS005 added under the plan's letter BS. Amended by `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 on 2026-11-15, which split the skill into this main file and three reference files so the main file fits under the compaction cut. Each live entry whose passages all moved sits under its reference file's heading below, with its id kept. c1.C012, DB001 and B003 carry one `source:` line per passage, since their passages sit in two files, and the passages of c1.C012 and DB001 are each cut in two where the bullet was cut. c3.C039, c3.C058, B003 and AO002 are rewritten to their passages as they now read, where a sentence that pointed at a moved passage by position names the file that holds it. BX001 to BX018 are added under the plan's letter BX for the contents table, the lines that name each reference file, and each reference file's title and opening line. BX019 is added by the same plan's finishing pass for the line that says what holds until the relayed-request paragraph is read. Amended by `docs/archive/claude-kit_persona-coordinator-keeps-no-board_spec_v1.md` section 3 on 2026-11-15, under which a seat a persona holds keeps no board: c1.C008, c1.C019, c1.C022 and c3.C024 rewritten in place to their passages as they now read, their `source:` lines re-pointed to lines 24, 31 and 46. Each edit sits inside its line, so no line of the source moved. At the section's close on the same day the three clauses were tightened, and c1.C009's passage with them, to hold the skill's main file under its compaction-fit ceiling. Amended by `docs/plans/claude-kit_regrowth-cut-2026-11_spec_v1.md` section 8 on 2026-11-16, a regrowth cut from base `bc6f0e57a`: c1.C035 re-reads to its shrunk passage as it now reads. No line of the source moved. Amended by `docs/plans/claude-kit_worker-reaps-own-checkout_spec_v1.md` section 1 on 2026-11-16, which bars a branch delete and a worktree remove on a checkout that is not the session's own and names branch-hygiene's Own Checkout section as what defines one: AA001 rewritten in place to its passage as it now reads, its `source:` line re-pointed to line 58. To hold the main file under its compaction-fit ceiling, the two lines naming the self-publish grant and the idle sweep grant became one, and BX011 and BX012 are rewritten in place to that line, their `source:` lines at line 88. The join moved every later line of the source up two, and the section's round 1 fix re-pointed the one live entry whose passage it moved, BX019, to line 90. Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 2 on 2026-11-23, under the plan's letter CL, which gave the chain bullet's sentence on the liaison the reason true on every host: AV001 rewritten in place, its reason re-stated and that sentence quoted as its second passage, with no `CL` entry added here. The sentence stays on the bullet's line, so no line of the source moved. Amended by `docs/archive/claude-kit_publish-docs-match-trigger_spec_v1.md` section 1 on 2026-11-23, which removed the grant's tag act: BL002's reason rewritten in place where it stated that act, its passage unchanged and no line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 1 on 2026-11-24, on kit issue 1488, which holds a commit-model change and a push beyond the commit model for the operator's own word in a plan the peer-sessions skill's lift covers, before its hook or guard edit runs and after: B001 rewritten in place to its key, reason and passages as they now read, its `source:` line re-pointed to line 73, where the scope bullet sits. The sentence joins the bullet's existing line, so no line of the source moved. To hold the skill under its compaction ceiling, the same section compressed the Contents table's three rows, the ritual's step 2, the Registry Entry's read sentence, the header sentence after the three covered acts, the rail's sentences on a multiple match, a restating body and the `author:` stamp, each keeping every clause: the passages of BX002, BX003, BX004, c3.C015, BX006, B002, c3.C047, c3.C051 and c3.C056 re-quoted, no line of the source moved; a later fix round of that section reordered the `references/takeover.md` row's triggers and restored the limiting "only" in the restating-body sentence, re-quoting BX002 and c3.C051. Amended by `docs/archive/claude-kit_consult-gemini-in-kit_spec_v1.md` section 1 on 2026-11-27, which moved the Gemini consult skill into the kit and made its grant for unasked use the rail's fourth instance (CO001 below, under the plan's letter CO). The sentence naming the fourth instance joins the line that names the second and third, so no line of the source moved. To hold the skill under its compaction ceiling, the same section compressed the Contents table's `references/grants.md` row, the ritual's step 1, the last sentence of the `/role Admin` paragraph and the delegation model's opening sentence: the passages of BX004, Q003, c3.C042, BX011 and BX012 re-quoted. Three phrases did not survive the compression: the grants row's "the exclusions do not name" became "an unnamed directed act", step 1 no longer says the command stops "with its relaunch instruction" (its stop text still tells the operator to relaunch), and the Admin paragraph no longer says "particular" of the session the operator authorizes. Each sense is kept by the surrounding text; restoring the words would put the skill over its compaction ceiling. Amended by `docs/archive/claude-kit_documentation-edits-outside-scope_spec_v1.md` section 1 on 2026-12-02, on the operator's rulings of 2026-11-08 and 2026-12-02 on the architect persona's channel, which saves an edit to a documentation file from the delegation exclusions' out-of-scope member and defines a documentation file in the unnamed-act procedure in `references/grants.md`, which says the edit needs no tie to a section and where it travels: B003 rewritten in place to its key, provenance, reason and passages as they now read. To hold the corpus under its cap, the same section cut four rationale tails whose reasons their entries keep: the settings member's, the directed-read member's and the grants passage's in B003, and the switch paragraph's case clause in Q008, whose reason now carries it. The words join or leave existing lines, so no line of the source moved, and the section's round 1 fix bounded the definition to the working repository and a plan ride to the flagged-bonus bar, adding B003's two `references/grants.md` passages and re-stating one reason sentence. The plan's finishing pass made three edits: the contents-table row for `references/grants.md` names the documentation edit, BX004 rewritten in place to its key, provenance and passage; the definition's README is bounded to the working repository and the role bullet names an out-of-scope write, B003's two passages re-quoted; and the grants file's first line names the definition and its route, BX018 rewritten in place to its key, provenance and passage. Amended by `docs/archive/claude-kit_verified-operator-quote_spec_v1.md` section 5 on 2026-12-03, on the operator's yes of 2026-12-03 on the architect persona's own account-allowlisted relay thread, a warranted channel already on the list, operator class, relayed in record `DEV-GRIMOIRE-182114ae-44a0-4154-bd7a-1c79127190e4-156` delivered 2026-12-03 12:34 UTC and recorded under that plan's `## Intent` ("Correct, and yes please proceed"), to the architect's ask whether a verified quote is a fourth warranted channel, which extended the coordinator skill's list of warranted channels to four: c3.C058 rewritten in place to its passage as it now reads, with its reason's pointer to that list respelled without a count. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_plans-kept-level-with-devops-boards_spec_v1.md` section 3 on 2026-12-06, which adds the board grant as the rail's fifth instance in `references/grants.md` (CR001 below, under the plan's letter CR): the contents-table row for `references/grants.md` names the board grant, BX004 rewritten in place to its key, provenance and passage, and the line naming the later instances names the fifth, BX011, BX012 and CO001 rewritten in place to their passages as they now read. The words change within their lines, so no line of the source moved, and the skill's main file reads 18,493 characters against its 18,500 compaction-fit ceiling. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 2 on 2026-12-10, landed at `93a9f300`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: 93a9f300 section 2`, and `source:` lines were left as they stood.
 
 ### c1.C001
 - key: Load this skill before taking a seat, reading or writing a session registry entry, claiming or checking the heavy-process slot, or resolving a standing grant.
@@ -38,8 +38,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:8
 - provenance: 9909bf2 2026-08-28, seat-infrastructure Section 4 installed the "Owning is precedence" paragraph when the coordinator runbook and the executing-work brief gained restatements of this contract.
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The precedence is the doctrine's ranking applied by the ownership map; role keeps a one-sentence ownership claim plus the designed-copy consequence and drops the re-derivation and the inventory of copying documents, which the map row carries. The designed-copy sentence ends at the precedence clause; the doctrine's whole-copy rule decides deletion (the operator's Option 1 ruling of 2026-10-16).
 - proposed: Compress the paragraph to one sentence naming the two contracts this skill owns and one sentence saying every restatement elsewhere is a designed copy bound to it, the ownership map carrying the list of copying surfaces.
 - proposed: Keep the ritual sentence, keep a two-sentence ownership and designed-copy statement, drop the two-document inventory and the why, and keep the closing pointer at peer-sessions and coordinator.
@@ -94,18 +96,21 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Write `board.md` only as the coordinator seat, and keep it where a plain kit session holds that seat.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:24
-- provenance: fb0f194 2026-08-28, the per-file writer rule shipped with the contract.
+- provenance: fb0f194 2026-08-28, the per-file writer rule shipped with the contract. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_persona-coordinator-keeps-no-board_spec_v1.md` section 3
+- landed: 93a9f300 section 2
 - reason: The board's single writer is the contract's own statement; peer-sessions' mention is a bound inside its own claim layers. A seat a persona holds keeps no board and records what it owes on its goal tree, as the coordinator ledger's BY001 states, so the contract says which seat keeps the file.
-- passage: `board.md`: a plain kit session's coordinator ledger, written only by a coordinator.
+- passage: `board.md`: a plain kit session's board, written only by a coordinator.
 
 ### c1.C009
 - key: Read the coordinator skill for the board's shape and every bar on what a board line may carry.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:14
 - provenance: fb0f194 2026-08-28, shipped with the file-form list.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding.
 - passage: The coordinator skill owns its shape and bars.
 - flag: weak-reason
@@ -146,7 +151,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:19
 - provenance: fb0f194 2026-08-28, "The list is the contract" shipped with the directory contract and the parity suite pins the four forms.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The opening sentence is retained verbatim through the paragraph's rewrite; the probe fork is answered on a careful read, the passage reserving the prune and its verdict to the coordinator and reserving no reading.
 - passage: The list is the contract: a form it does not name has no writer, and adding one amends this skill.
 
@@ -154,28 +161,30 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Never write another session's registry file; only its registering session, the seat-stop hook's `Heartbeat:` stamp, and the checkpoint CLI's `Banked:` stamp write it.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:19
-- provenance: fb0f194 2026-08-28 installed the prohibition; d24bf87 2026-08-31 added the third writer and the sentence explaining why a machine stamp keeps the file single-writer.
+- provenance: fb0f194 2026-08-28 installed the prohibition; d24bf87 2026-08-31 added the third writer and the sentence explaining why a machine stamp keeps the file single-writer. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
 - reason: The prohibition stays as one sentence referring to the list entry's three writers; the machine-stamp rationale moves here: both stamps are the machine rewriting one line it owns, never a session writing prose into a peer's entry, which is what keeps the file single-writer in the sense that matters. Lands with the prohibition as the pinned per-file lead ('The writer rule is per file rather than one rule over the four') and the one three-writer sentence the doctrine-parity writer-contract pins read ('three writers and no more' through 'so another session's registry file is never yours to write'); the machine-stamp rationale lives here.
 - proposed: One sentence: never write another session's registry file; its writers are the three the list names.
 - proposed: (via A034) Fold C020 into C019 as "prune the file whole, never edit a line" and drop the free-standing restatement.
 - baseline-test: yes
 - passage: The writer rule is per file rather than one rule over the four.
-- passage: A registry file has three writers and no more: its registering session, the seat-stop hook stamping `Heartbeat:` where installed, and the compaction checkpoint CLI stamping `Banked:` at that session's `boundary` run, so another session's registry file is never yours to write.
+- passage: A registry entry has three writers and no more: its registering session, the seat-stop hook stamping `Heartbeat:` where installed, and the compaction checkpoint CLI stamping `Banked:` at that session's `boundary` run, so another session's registry file is never yours to write.
 - flag: stale
 
 ### c1.C019
 - key: As coordinator, prune a foreign registry file only when reconciliation reads that session as exited on the two readings the runbook states.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:31
-- provenance: 9909bf2 2026-08-28, the prune shipped armed under the operator's ruling at 74a1826, the disarmed alternative being an indefinite hold on a fleet where the operator is not at the VMs.
+- provenance: 9909bf2 2026-08-28, the prune shipped armed under the operator's ruling at 74a1826, the disarmed alternative being an indefinite hold on a fleet where the operator is not at the VMs. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_persona-coordinator-keeps-no-board_spec_v1.md` section 3
+- landed: 93a9f300 section 2
 - reason: The carve-out with its two bounds stays and absorbs c1.C020; the justification moves here: a destructive power over a peer's single-writer artifact is a grant the acting seat cannot write itself, so it is stated at the contract rather than in the runbook, and both exit readings are readings of the same unauthenticated entry.
 - proposed: Two sentences: the coordinator alone deletes a foreign registry file, only where its reconciliation reads the session exited on the runbook's two readings; it prunes the file whole and never edits a line.
 - baseline-test: yes
-- passage: Exactly one act deletes a foreign registry file: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
+- passage: Exactly one act deletes a foreign registry entry: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
 
 ### c1.C020
 - key: Prune a dead session's registry file whole; never edit or rewrite a line in a peer's entry.
@@ -203,13 +212,14 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Write the prune first to the board, or to the goal tree where a persona holds the seat, and cite that record when removing the file; a seat with neither to record it on does not prune.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:31
-- provenance: 9909bf2 2026-08-28, the record-before-act order and the boardless bar shipped with the armed prune.
+- provenance: 9909bf2 2026-08-28, the record-before-act order and the boardless bar shipped with the armed prune. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_persona-coordinator-keeps-no-board_spec_v1.md` section 3
+- landed: 93a9f300 section 2
 - reason: The rule and the boardless bar stay; the reason moves here: the prune is an authority act that can be wrong, so the artifact that disappears must point at a record that outlives it, the same order the claim release takes. A persona's seat keeps no board, so its record before the act is an entry on its goal tree (the coordinator ledger's BY006), and naming the tree here keeps that seat able to prune.
 - proposed: Two sentences: the coordinator writes the prune to its board first and the removal cites that line; a seat with no board to record it on does not prune.
 - baseline-test: yes
-- passage: Exactly one act deletes a foreign registry file: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
+- passage: Exactly one act deletes a foreign registry entry: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
 
 ### c1.C023
 - key: Where no heartbeat-stamping hook is installed, accept that no entry is ever pruned, and do not invent a staleness test to clear the accretion.
@@ -269,18 +279,20 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Compare the newest stamp you are about to act on against the clock and name one recording a moment its writer read that sits in the future rather than absorbing it; read a board bound written as `until <ISO>` as a declared bound, never named.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:23
-- provenance: 46aadaa 2026-09-01, the first of three readings a read performs.
-- verdict: keep
+- provenance: 46aadaa 2026-09-01, the first of three readings a read performs. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: Prose-enforced on a session's own read; the coordinator applies it to the board and points here. Splitting the three readings into sentences is form the paragraph rewrite may take without changing content. A bound records a moment its writer set, so its sitting in the future is the point of it, and naming one would report a fault no correct board can clear (kaizen issue 349); the registry stamp audit lists it under its own heading, by the form the coordinator ledger's AO001 sets. The reading is scoped to a moment its writer read rather than carrying an exemption, so the bound sits outside the rule instead of inside a carve-out.
 - passage: It names the newest stamp it would act on where that stamp records a moment its writer read and sits in the future by the clock.
-- passage: A board bound written as `until <ISO>` records a moment its writer set, so it sits in the future by design and is read as a declared bound, never named.
 
 ### c1.C036
 - key: Report a session-written registry stamp that leads that entry's `Heartbeat:` by more than the seat-stop hook's throttle window.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:23
 - provenance: 46aadaa 2026-09-01, the heartbeat comparison, its window being the throttle the audit imports (hooks/kit-registry-stamp.js:114,156 from seat-stop.js:55).
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The audit performs the comparison but a session reading an entry at a pass does it by hand; the window is named by reference so a retune of the constant cannot strand the prose.
 - passage: The read also reports a session-written registry stamp that leads that entry's `Heartbeat:` by more than the seat-stop hook's throttle window.
 
@@ -299,7 +311,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:23
 - provenance: 46aadaa 2026-09-01, the audit CLI shipped.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No hook runs the audit; invoking it and resolving the plugin root are the session's.
 - passage: `node <plugin-root>/hooks/kit-registry-stamp.js audit` takes those readings over a machine's coordinator directory, `<plugin-root>` being `CLAUDE_PLUGIN_ROOT` where the harness supplies it and this skill's base directory's grandparent otherwise.
 
@@ -340,8 +354,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:23
 - provenance: 46aadaa 2026-09-01, "the heartbeat comparison reports and never rules", the in-turn false positive admitted in the module header rather than screened.
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The CLI gates nothing but cannot stop a session acting on a finding as a verdict, so the rule stays with its two false-positive shapes in one clause each; the framing sentences move here.
 - proposed: Two sentences: the output is a report and never a verdict, gating no act; a whole-second stamp is a population reading and the heartbeat comparison reads an in-turn push like a fabrication.
 - baseline-test: yes
@@ -1195,7 +1211,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:68
 - provenance: fb0f194 2026-08-28, Section 3 of the seat-infrastructure plan shipped the `/role` takeover ritual as one new skill owning it.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The ritual is a checklist a seat executes; 5b7dba3 kept the step count fixed because three steps are pinned by number in the parity suite, so renumbering is not free.
 - passage: `/role <Seat>` runs these steps in order.
 
@@ -1204,7 +1222,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:68
 - provenance: fb0f194 2026-08-28, installed with the ritual so a seat whose runbook states a tick order (the coordinator, standing-watch) is not given a second order.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Two orders for one seat is the shape 30993d0 later found and repaired at the arm step, so the fold clause is what prevents its recurrence.
 - passage: Where a seat's own runbook states a tick order, that order governs and these steps fold into it.
 
@@ -1290,7 +1310,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: 30993d0 2026-08-28, the first branch of the three-way rule.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The Admin seat is the live instance: the Roles table states its cadence and the takeover arms at it.
 - passage: A seat whose runbook states a cadence arms at it, and for Admin that is the figure the table names.
 
@@ -1299,8 +1321,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: 30993d0 2026-08-28, the second branch.
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding of its own. The instruction stays; its aside ("because that skill is the one that states a figure and this file restates none of its own") moves here, and the cadence pin is what holds the no-figure rule mechanically. Flipped from keep to rewrite at section 24's close: c3.C016's 'move the figure aside' took the aside this entry's own reason says leaves, so the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: a seat whose runbook states a loop but no cadence arms at the reconciliation cadence the coordinator skill states;
 - passage: A seat whose runbook states a loop but no cadence arms at the reconciliation cadence the coordinator skill states.
@@ -1310,7 +1334,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: 30993d0 2026-08-28, ruled from the system: a wake for a no-loop seat is a timer that fires with nothing to do.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The rule holds without the prune-reach argument, which sits in c3.C022's entry.
 - passage: A seat whose runbook states no loop arms no recurring wake, the Expert and the Worker among them.
 
@@ -1319,7 +1345,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: 30993d0 2026-08-28, the Admin bullet had denied a cadence existed in the file that now sets one, and naming the Admin inside the ritual was made to agree with the rider at line 79.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Line 17's poll duty and this arm both resolve the figure through the table by name; the cadence pin asserts neither carries a figure. Two acts, one source.
 - passage: A seat whose runbook states a cadence arms at it, and for Admin that is the figure the table names.
 
@@ -1328,7 +1356,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: 30993d0 2026-08-28, the per-seat resolution of the no-loop branch.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Both seats deliberately state no loop in the Roles table, and a non-elevated seat is on the roster while alive, so the staleness prune never reaches it.
 - passage: A seat whose runbook states no loop arms no recurring wake, the Expert and the Worker among them.
 
@@ -1348,7 +1378,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:72
 - provenance: fb0f194 2026-08-28, the plan's third recorded deviation: the clause had armed after the board read and inverted the coordinator's cold-start order from Section 2, which carries the crash-mid-read rationale.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The coordinator's cold-start order is the source and this clause holds it for every seat at the point of execution; both surfaces point at each other. A kaizen note (2026-09-07, now a `migrated` kaizen issue) proposes re-authoring the wake as a last step once the board and store are read; that is a later pass's question, not a reason to move the arm.
 - passage: The arm, where one is due, comes before any read, holding the coordinator skill's cold-start order for every seat, so a crash mid-read leaves the timer standing.
 
@@ -1433,7 +1465,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:73
 - provenance: 46aadaa 2026-09-01, after composed timestamps on this fleet ran up to forty-five minutes wrong and a claim's start preceded the file's creation by three hours.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Line 23 owns the self-check; this clause is the pointer at it placed where the ritual performs the read, which is the form the one-owner rule allows. Deleting it drops the reminder at the executing step.
 - passage: The directory read takes the directory contract's stamp self-check.
 
@@ -1442,7 +1476,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:73
 - provenance: 5b7dba3 2026-09-02, Section 1 of the memory-recognition-reach plan.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The order is the pairing's reason: the board says what the seat owes, the store what it knows.
 - passage: The store is read after the board with `memq recall`, and the digest is read whole, the operator block included, never skimmed for what looks relevant.
 
@@ -1451,7 +1487,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:73
 - provenance: 5b7dba3 2026-09-02, the plan required the digest read whole before announcement.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The incident was a seat that missed a recorded ruling; a skim is the failure mode restated. Nothing mechanical checks how much of the digest was read.
 - passage: The store is read after the board with `memq recall`, and the digest is read whole, the operator block included, never skimmed for what looks relevant.
 - flag: weak-reason
@@ -1461,7 +1499,9 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:73
 - provenance: 5b7dba3 2026-09-02, after three review rounds found defects in prose about the digest command's behaviour and replaced every such claim with a pointer at the owner.
-- verdict: keep
+- verdict: retire
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A takeover announced as informed on a failed read is a false claim about the seat's state; the announcement clause is the only place it is caught.
 - passage: A seat taken on a digest the verb could not produce says so in its announcement, the memory-system skill stating how to tell that from a clean read of an empty store.
 
@@ -1491,21 +1531,24 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Resolve the standing-delegation record with `memq` and compare its embedded machine identifier caselessly against `os.hostname()` here.
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:74
-- provenance: fb0f194 2026-08-28, the operator's scope amendment of 2026-08-28 made `/role` the way a seat comes up delegated.
+- provenance: fb0f194 2026-08-28, the operator's scope amendment of 2026-08-28 made `/role` the way a seat comes up delegated. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
 - reason: Step 5 as written applies to every seat while line 91 says `/role Admin` resolves no record and always announces undelegated; the model's chain excludes Admin and the live opt-in record says so in its body, so step 5 gains the Admin carve-out. 30993d0 records this exact failure shape (a numbered step contradicting an unnumbered rider, the executed copy wrong).
 - proposed: Rewrite step 5 to resolve the record for a seat in the chain only, with `/role Admin` skipping the resolution and announcing undelegated, pointing at the chain bullet.
 - baseline-test: yes
-- passage: **Resolve the standing-delegation record** as the model's switch paragraph and chain bullet below state, so the takeover knows whether it announces delegated or undelegated.
+- passage: **Resolve the delegation record** as the model's switch paragraph and chain bullet below state.
 
 ### c3.C037
 - key: Write the registry entry in the shape the skill gives above.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:75
 - provenance: fb0f194 2026-08-28, with the ritual.
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The step writes unconditionally and states no case for a live entry already claiming the seat; peer-sessions:106 routes such a collision and step 7's handoff rules cover only a live coordinator predecessor. A probe held the write correctly without a sentence licensing it, so step 6 gains a one-clause pointer at the exclusive-seam rule.
 - proposed: Add to step 6: where a live entry already claims the seat, the collision routes per the peer-sessions exclusive-seam rule before the write.
 - baseline-test: yes
@@ -1538,9 +1581,11 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: mechanic
 - source: plugins/grimoire/skills/role/SKILL.md:77
 - provenance: f0cb6ce 2026-08-28 installed the seat-stop hook as the writer that converts a status push into a boundary; d24bf87 2026-08-31 added the shared-checkout case after the expert seat pushed five statuses with none banked.
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
 - landed: 6a900e7f section 5
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The directory clause is reversed by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4, which keys the boundary marker by session so the CLI runs from wherever the session works; the key keeps its surviving half, the seat-stop hook following the push, and section 5 rewrote the passage. Peer-sessions' banking paragraph owns the marker path and its cases, and role's own sentence says so before enumerating them; the fallback act stays here as the seat's, the enumeration reduces to the pointer, and the hook-not-installed case (stated only here) is carried to the owner rather than dropped. Lands with the act and the pointer at the peer-sessions banking rule kept and the three-case enumeration gone; the hook-not-installed case stays here as one clause ('the hook not installed among those cases'), since the peer-sessions banking paragraph's entry for its two cases (that ledger's c2.C065) is keep and the proposal's 'adding the hook-not-installed case there' would respell a keep under another heading. At the close pass the clause became role's own sentence after the pointer, 'Where the hook is not installed, the marker CLI is that path too.', since the owner's paragraph does not state the case and a clause attributed to it read as a pointer at nothing.
 - proposed: (via A053) Keep the act and the pointer at the peer-sessions banking rule; move the three-case enumeration to that owner (adding the hook-not-installed case there) and drop it here.
 - baseline-test: yes
@@ -1551,10 +1596,11 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: On `/role Admin`, prepare and ask rather than self-arming the open mandate; the arm grants no mandate.
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:79
-- provenance: fb0f194 2026-08-28 installed the rider; 30993d0 2026-08-28 made it the round's Critical when a wake and a mandate were spelled with one word, and both sentences now say which they mean.
-- verdict: keep
+- provenance: fb0f194 2026-08-28 installed the rider; 30993d0 2026-08-28 made it the round's Critical when a wake and a mandate were spelled with one word, and both sentences now say which they mean. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: 93a9f300 section 2
 - reason: The gate is blast-radius: an open mandate over machine state whose only source is the operator's arming of the particular session (peer-sessions:83). The proposed compression only splits the sentence.
-- passage: `/role Admin` prepares and asks rather than self-arming its open mandate. Step 3 arms its wake as for any seat, and that arm grants no mandate. Taking a seat confers nothing per the never-a-privilege rule, and authorizing the session holding it stays the operator's act.
+- passage: Taking a seat confers nothing per the never-a-privilege rule, and authorizing the session holding it stays the operator's act.
 
 ### c3.C043
 - key: Capture kit friction the seat meets to the kaizen inbox and carry on; never action it inline and never shelve it.
@@ -1934,8 +1980,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:77
 - provenance: d24bf87 2026-08-31, the durable-boundary work: an expert seat pushed five statuses on a shared checkout with no boundary banked until the safety valve fired (docs/archive/claude-kit_durable-boundary_spec_v1.md:15,28).
-- verdict: rewrite
+- verdict: retire
 - landed: f5d48d7 section 24
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born and unenforced, so the rule stays; only its packaging changes, becoming its own sentence instead of sharing a semicolon with content the banking rule owns. The shared-checkout case is the load-bearing half, because that is the one that looks banked and is not.
 - passage: A push with neither the hook nor the command behind it has banked nothing, and a seat on a shared checkout is the case that looks banked and is not.
 - flag: weak-reason
@@ -2161,8 +2209,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:53
 - provenance: docs/plans/claude-kit_seat-skill-handles_spec_v1.md section 1 2026-10-13, Approach item 2.
-- verdict: rewrite
+- verdict: retire
 - landed: ad9bddf2 fix round 1
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: F005's reason holds for the fleet-named session and the seat form. A seat reading "the relaunch instruction" alone cannot tell whether it names a file, a record or text it composes, so the step states that the instruction is the command's own stop text and what it tells the operator, which leaves nothing to resolve. The convention's two forms take their own sentence, so the instruction reads whole before them.
 - proposed: The seat is taken under the name the session carries. Where it carries none, the command stops with its relaunch instruction, its own stop text telling the operator to relaunch the session under a name of the peer-sessions Naming convention. The convention's forms are `HOSTNAME: Role` for a machine-scoped seat and `PROJECT: Role` for any other. A self-named session takes that convention too. A fleet-launched session keeps its roster name, its entry's `Name:` recording that name as the roster prints it and its `Role:` naming the seat.
 - passage: The seat is taken under the name the session carries. Where it carries none, the command stops, its own stop text telling the operator to relaunch the session under a peer-sessions Naming convention name. The convention's forms are `HOSTNAME: Role` for a machine-scoped seat and `PROJECT: Role` for any other. A self-named session takes that convention too. A fleet-launched session keeps its roster name, its entry's `Name:` recording that name as the roster prints it and its `Role:` naming the seat.
@@ -2295,21 +2345,23 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Read references/takeover.md before a session carrying no name resolves a launch invocation, before step 6 of the ritual and before a push moment; it holds the launch-invocation rules and the registry entry's shape, working-directory bar and push moments.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:14
-- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
 - reason: The file's passages serve numbered moments, step 1 for a session carrying no name, step 6 and a push moment, so the row names those moments as when to read it. A link in the form `[...](references/<file>.md)` is what `test/skill-compaction-fit.test.js` counts as naming the file.
-- passage: | [references/takeover.md](references/takeover.md) | before step 6 of the ritual, a push moment, and a session carrying no name resolving a launch invocation | the launch-invocation rules, and the registry entry's shape, working-directory bar and push moments |
+- passage: | [references/takeover.md](references/takeover.md) | before step 6 of the ritual, a push moment, and a session carrying no name resolving a launch invocation | the launch-invocation rules, and the registry entry's shape, Workdir readership bar and push moments |
 
 ### BX003
 - key: Read references/directory.md before reading, appending or flipping a line of `admin-requests.md`, and before quoting or copying an item of `direction.md`; it holds the Admin inbox's rules and writers and the direction ledger's line shape.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:15
-- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
 - reason: The file's passages serve two named acts on two files of the coordinator directory, and a seat that performs neither act never needs them, so the row names the acts as when to read it.
-- passage: | [references/directory.md](references/directory.md) | before reading, appending or flipping a line of `admin-requests.md`, and quoting or copying an item of `direction.md` | the Admin inbox's rules and writers, and the direction ledger's line shape |
+- passage: | [references/directory.md](references/directory.md) | before reading, appending or flipping a line of `admin-requests.md`, and quoting or copying an item of `direction.md` | the artifact inbox's rules and writers, and the direction ledger's line shape |
 
 ### BX004
 - key: Read references/grants.md before settling a directed act the delegation exclusions do not name, before deciding whether a relayed request falls inside the seat's charter, before acting on a grant whose record a snapshot copy answered, before relying on a grant whose scope is a single act, before authoring a new instance of the rail, before saving a directed edit to a documentation file, and before acting on the self-publish, idle sweep or board grant; it holds the rail's revocation and instance-authoring sentences, the procedure for such an act, the documentation-file definition and its route, the relayed-request paragraph and the three grants.
@@ -2329,8 +2381,10 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - class: rule
 - source: plugins/grimoire/skills/role/SKILL.md:18
 - provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An automatic compaction re-attaches the invoked skill's main file and none of the reference files a session opened with the Read tool, so a file read earlier is gone at the moment its step arrives. The sentence is the one the executing-work skill's main file carries under its own contents table, so the two skills state the re-read alike.
 - passage: A reference file read before a compaction is no longer in context, so read it again before the step it serves.
 
@@ -2338,11 +2392,12 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Name a registered session's file as `registry/<session-id>.md`, read references/takeover.md for its shape, working-directory bar and push moments before step 6 and before a push moment whenever it is not in context, and write no absolute working directory before that read.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:37
-- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
 - reason: The entry's shape and its two paragraphs serve step 6 and the push moments alone, so they sit in the reference file and this line names the read. The passage in the reference file governs. The line's list of push moments is a designed copy of the push-moments paragraph in `references/takeover.md`, there so a session holding the main file alone knows when a push moment arrives, and the push-moments test in `test/doctrine-parity.test.js` holds the two lists to one set both ways. The rest of the line states what makes an unread passage fail safe: the bar on an absolute `Workdir:` (c1.C050 and c1.C051 under the `references/takeover.md` heading) is a privacy bar, so the one act that could breach it waits on the read.
-- passage: A registered session's file is `registry/<session-id>.md`. `references/takeover.md` holds its shape, the working-directory bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff. A session reads that file before step 6 of the ritual and a push moment, whenever it is not in context. An absolute working directory is never written before that read.
+- passage: `references/takeover.md` holds its shape, the Workdir readership bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff.
 
 ### BX007
 - key: Have a session carrying no name read references/takeover.md before it resolves a launch invocation, and present no invocation as runnable before that read.
@@ -2358,21 +2413,23 @@ Extracted at `6bc07fb`: lines 1-47 (`skills.role.c1.md`); lines 48-65 (`skills.r
 - key: Have every session, the Admin seat and each appender alike, read references/directory.md before it reads, appends or flips a line of the Admin inbox, and until then append nothing and treat no line as the operator's request.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:26
-- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
 - reason: The inbox's rules serve the Admin seat's poll and an appender's one act, so they sit in the reference file. No appender is authenticated (c1.C027 under the `references/directory.md` heading), so the rule a skipped read would cost is that no line is the operator's request (c1.C014 under the same heading). This line holds that much and every append until the file is read, and the passage there governs.
-- passage: A session reads `references/directory.md` before it reads, appends or flips a line of the inbox, the Admin seat and every appender alike. Until it has, it appends nothing and treats no line as the operator's request.
+- passage: A session reads `references/directory.md` before it reads, appends or flips a line of the inbox, the Admin seat and every appender alike.
 
 ### BX009
 - key: Have a session read references/directory.md before it quotes an item's id from the direction ledger or copies an item into a plan, and until then copy no item.
 - class: pointer
 - source: plugins/grimoire/skills/role/SKILL.md:27
-- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1 2026-11-15, on the operator's frame quoted in that plan's `## Intent`. Rewritten on 2026-12-10 by section 2 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_seat-start-reads-less_spec_v1.md` section 1
+- landed: 93a9f300 section 2
 - reason: The ledger's line shape tells a struck item from a live one (DB001's second passage, in `references/directory.md`), and a session that copied an item without it could carry a struck item into a plan as the operator's live direction. Copying nothing until the read is the safe failure, and the writer rule, which binds every session at every moment, stays in the bullet.
-- passage: A session reads `references/directory.md` before it quotes an item's id or copies an item into a plan, since that file holds the line shape and the rule that tells a struck item from a live one. Until it has, it copies no item.
+- passage: A session reads `references/directory.md` before it quotes an item's id or copies an item into a plan.
 
 ### BX010
 - key: Treat a directed act the delegation exclusions do not name as outside the grant until the seat has settled it by the procedure in references/grants.md, and, where the direction supplies neither its target nor its content, read an act on the doctrine's stop-for-a-yes closed list that every session may run unprompted under its owning skill, kaizen capture among them, as needing no grant and as not reached by the list, save work another session was denied, which stays excluded whoever directs it.

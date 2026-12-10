@@ -5,51 +5,47 @@ description: "The /role seat-takeover ritual and the contract for the coordinato
 
 # Role
 
-`/role <Seat>` is one command that runs a seat takeover: the name check, the runbook load, the wake arm, the board and store read, the registry write, and the announcement, in the ritual's order below. This skill also owns the coordinator-directory contract and the standing-grant rail, whose first instance is the standing-delegation model. A restatement of either elsewhere is a designed copy bound to this skill, which governs where they disagree.
+`/role <Seat>` is one command that runs a seat takeover: the name check, the runbook load, the wake arm, the board and store read, the registry write, and the announcement, in the ritual's order below.
 
 ## Contents
 
 | File | When to read it | What it holds |
 |---|---|---|
-| [references/takeover.md](references/takeover.md) | before step 6 of the ritual, a push moment, and a session carrying no name resolving a launch invocation | the launch-invocation rules, and the registry entry's shape, working-directory bar and push moments |
-| [references/directory.md](references/directory.md) | before reading, appending or flipping a line of `admin-requests.md`, and quoting or copying an item of `direction.md` | the Admin inbox's rules and writers, and the direction ledger's line shape |
+| [references/takeover.md](references/takeover.md) | before step 6 of the ritual, a push moment, and a session carrying no name resolving a launch invocation | the launch-invocation rules, and the registry entry's shape, Workdir readership bar and push moments |
+| [references/directory.md](references/directory.md) | before reading, appending or flipping a line of `admin-requests.md`, and quoting or copying an item of `direction.md` | the artifact inbox's rules and writers, and the direction ledger's line shape |
 | [references/grants.md](references/grants.md) | before settling a directed act the delegation exclusions do not name, deciding whether a relayed request falls inside the seat's charter, acting on a grant whose record a snapshot copy answered, relying on a grant whose scope is a single act, authoring a new instance of the rail, saving a directed edit to a documentation file, and acting on the self-publish, idle sweep or board grant | the rail's revocation and instance-authoring sentences, the procedure for an unnamed directed act, the documentation-file definition and its route, the relayed-request paragraph, and the self-publish, idle sweep and board grants |
-
-A reference file read before a compaction is no longer in context, so read it again before the step it serves.
 
 ## Coordinator Directory
 
 `~/.claude/coordinator/<machine>/` holds this machine's coordination artifacts, `<machine>` being the identifier `os.hostname()` reports. Four file forms live there:
 
-- `board.md`: a plain kit session's coordinator ledger, written only by a coordinator. The coordinator skill owns its shape and bars.
+- `board.md`: a plain kit session's board, written only by a coordinator.
 - `registry/<session-id>.md`: one per registered session, written at takeover by the ritual below and rewritten by that session at its push moments.
-- `admin-requests.md`: the Admin seat's artifact inbox, the route to a seat nothing on the roster can reach, and never the kaizen inbox. A session reads `references/directory.md` before it reads, appends or flips a line of the inbox, the Admin seat and every appender alike. Until it has, it appends nothing and treats no line as the operator's request.
-- `direction.md`: the operator's direction ledger, what the operator wants across asks, in the operator's own words. Its writer is the operator, by hand or through the Channels page's Steer button acting on the operator's word. A session or agent reads it and never writes it. A session reads `references/directory.md` before it quotes an item's id or copies an item into a plan, since that file holds the line shape and the rule that tells a struck item from a live one. Until it has, it copies no item.
+- `admin-requests.md`: the Admin seat's artifact inbox, the route to a seat nothing on the roster can reach, and never the kaizen inbox. A session reads `references/directory.md` before it reads, appends or flips a line of the inbox, the Admin seat and every appender alike.
+- `direction.md`: the operator's direction ledger, what the operator wants across asks, in the operator's own words. Its writer is the operator, by hand or through the Channels page's Steer button acting on the operator's word. A session or agent reads it and never writes it. A session reads `references/directory.md` before it quotes an item's id or copies an item into a plan.
 
-The list is the contract: a form it does not name has no writer, and adding one amends this skill. The writer rule is per file rather than one rule over the four. A registry file has three writers and no more: its registering session, the seat-stop hook stamping `Heartbeat:` where installed, and the compaction checkpoint CLI stamping `Banked:` at that session's `boundary` run, so another session's registry file is never yours to write.
+The writer rule is per file rather than one rule over the four. A registry entry has three writers and no more: its registering session, the seat-stop hook stamping `Heartbeat:` where installed, and the compaction checkpoint CLI stamping `Banked:` at that session's `boundary` run, so another session's registry file is never yours to write.
 
-Exactly one act deletes a foreign registry file: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
+Exactly one act deletes a foreign registry entry: the coordinator's prune on its runbook's two readings, written first to its own board or goal tree, and a seat with neither does not prune.
 
-A read of any of these files checks the stamps it is about to use. It names the newest stamp it would act on where that stamp records a moment its writer read and sits in the future by the clock. A board bound written as `until <ISO>` records a moment its writer set, so it sits in the future by design and is read as a declared bound, never named. The read also reports a session-written registry stamp that leads that entry's `Heartbeat:` by more than the seat-stop hook's throttle window. `node <plugin-root>/hooks/kit-registry-stamp.js audit` takes those readings over a machine's coordinator directory, `<plugin-root>` being `CLAUDE_PLUGIN_ROOT` where the harness supplies it and this skill's base directory's grandparent otherwise. Its output is a report and never a verdict, gating no act.
+A read of any of these files checks the stamps it is about to use. It names the newest stamp it would act on where that stamp records a moment its writer read and sits in the future by the clock.
 
 ## Registry Entry
 
-A registered session's file is `registry/<session-id>.md`. `references/takeover.md` holds its shape, the working-directory bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff. A session reads that file before step 6 of the ritual and a push moment, whenever it is not in context. An absolute working directory is never written before that read.
+`references/takeover.md` holds its shape, the Workdir readership bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff.
 
 ## Takeover Ritual
 
-`/role <Seat>` runs these steps in order. Where a seat's own runbook states a tick order, that order governs and these steps fold into it.
-
-1. **Confirm the name.** The seat is taken under the name the session carries. Where it carries none, the command stops, its own stop text telling the operator to relaunch the session under a peer-sessions Naming convention name. The convention's forms are `HOSTNAME: Role` for a machine-scoped seat and `PROJECT: Role` for any other. A self-named session takes that convention too. A fleet-launched session keeps its roster name, its entry's `Name:` recording that name as the roster prints it and its `Role:` naming the seat. A session carrying no name reads `references/takeover.md` before it resolves a launch invocation, and presents no invocation as runnable before that read.
+1. **Confirm the name.** A session carrying no name reads `references/takeover.md` before it resolves a launch invocation, and presents no invocation as runnable before that read.
 2. **Load the seat's runbook**: the coordinator, architect, liaison or roadmap skill for the seat of that name, the peer-sessions Roles bullet otherwise.
-3. **Arm the seat's wake**, the wake the standing-watch skill's Wake mechanics section governs, per the three-way rule the peer-sessions Roles table sets. A seat whose runbook states a cadence arms at it, and for Admin that is the figure the table names. A seat whose runbook states a loop but no cadence arms at the reconciliation cadence the coordinator skill states. A seat whose runbook states no loop arms no recurring wake, the Expert and the Worker among them. The arm, where one is due, comes before any read, holding the coordinator skill's cold-start order for every seat, so a crash mid-read leaves the timer standing.
-4. **Read the board and the store**, the board where one exists, and for Admin the artifact inbox beside it, before any announcement. The directory read takes the directory contract's stamp self-check. The store is read after the board with `memq recall`, and the digest is read whole, the operator block included, never skimmed for what looks relevant. A seat taken on a digest the verb could not produce says so in its announcement, the memory-system skill stating how to tell that from a clean read of an empty store.
-5. **Resolve the standing-delegation record** as the model's switch paragraph and chain bullet below state, so the takeover knows whether it announces delegated or undelegated.
-6. **Write the registry entry** in the shape `references/takeover.md` holds, its `Model:` line carrying the model id the session's own system prompt names and nothing beside it. Where a live entry already claims the seat, the collision routes per the peer-sessions exclusive-seam rule before the write.
+3. **Arm the seat's wake**, the wake the standing-watch skill's Wake mechanics section governs, per the three-way rule the peer-sessions Roles table sets.
+4. **Read the board and the store**, the board where one exists, and for Admin the artifact inbox beside it, before any announcement.
+5. **Resolve the delegation record** as the model's switch paragraph and chain bullet below state.
+6. **Write the registry entry** in the shape `references/takeover.md` holds, its `Model:` line carrying the model id the session's own system prompt names and nothing beside it.
 7. **Announce the takeover**, per the coordinator skill's handoff rules where a predecessor is live, naming the delegation state resolved above.
-8. **Push the first status** with the stamp CLI as `push --takeover`, the push-moments paragraph in `references/takeover.md` owning the verbs and the fields they stamp. The compaction boundary then follows per the peer-sessions banking rule, which owns the `seat-stop.js` Stop hook's preconditions and the marker CLI for where they fail. Where the hook is not installed, the marker CLI is that path too. A push with neither the hook nor the command behind it has banked nothing, and a seat on a shared checkout is the case that looks banked and is not.
+8. **Push the first status** with the stamp CLI as `push --takeover`, the push-moments paragraph in `references/takeover.md` owning the verbs and the fields they stamp.
 
-`/role Admin` prepares and asks rather than self-arming its open mandate. Step 3 arms its wake as for any seat, and that arm grants no mandate. Taking a seat confers nothing per the never-a-privilege rule, and authorizing the session holding it stays the operator's act.
+Taking a seat confers nothing per the never-a-privilege rule, and authorizing the session holding it stays the operator's act.
 
 Every seat carries one duty beyond its runbook: kit friction it meets is filed in the kaizen inbox by the seat itself, standing-authorized per the doctrine's kaizen capture bullet, and the seat carries on, never actioning it inline and never shelving it. The duty is stated per seat because an ownerless duty is discharged by the least busy party, in a fleet reliably the party least likely to have seen the friction.
 

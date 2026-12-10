@@ -27,14 +27,15 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Once the spec is approved, execute it autonomously to completion with no per-step check-ins and no gating of individual edits.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:8
-- provenance: 656310e 2026-06-10, the skill's marketplace import; reworded for voice by a8770b3 2026-06-28.
+- provenance: 656310e 2026-06-10, the skill's marketplace import; reworded for voice by a8770b3 2026-06-28. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
 - reason: The run-to-completion rule's owner is the completion contract at line 14 (830ff28, session-mined from runs that stopped); line 8 keeps the no-gating detail and becomes a one-sentence lead that points down. Safe because no instruction leaves the document. Landed as one sentence satisfying both proposals: 'Once the spec is approved, execute it under the completion contract below: no per-step check-ins, no "should you continue?", no gating individual edits.'
 - proposed: Fold into the A002 lead: one sentence stating the contract and its three refusals.
 - proposed: (via A002) Merge line 8 into a one-sentence lead that keeps "no per-step check-ins, no gating individual edits" and points at the completion contract for the run-to-completion rule.
 - baseline-test: yes
-- passage: Once the spec is approved, execute it under the completion contract below: no per-step check-ins, no "should you continue?", no gating individual edits.
+- passage: Once the plan is approved, execute it under the completion contract below: no per-step check-ins, no gating individual edits.
 
 ### c1.C003
 - key: Interrupt the operator only for a contradiction inside the spec, an uncovered decision with material consequences, a destructive or irreversible action, or a systematic-debugging dead end.
@@ -52,17 +53,20 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Once execution starts, run every remaining unblocked section to completion in this session.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:24
-- provenance: 830ff28 2026-06-17, the session-mined completion contract ("drive-to-done") ported with the fork improvements.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the session-mined completion contract ("drive-to-done") ported with the fork improvements. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The rule fails under long-run pressure (1cbf606 and 4d80091 each record a live stop after it was written), the Stop hook blocks the stop but not the reasoning that produces it, and the three parallel "not a stopping point" sentences are the instrument. The external-engine worker is carved out at line 16 by design.
-- passage: The spec is the goal. Once execution starts, run every remaining unblocked section to completion in this session. A section boundary, a long-running gate and context pressure are not stopping points.
+- passage: Once execution starts, run every remaining unblocked section to completion in this session.
 
 ### c1.C005
 - key: As an externally-driven worker, finish the directed section and stop; that is completion, not an early stop.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:24
 - provenance: b532513 2026-07-22, the external-engine stand-down for an engine (Spine's Dispatch) that spawns a fresh worker per section and verifies each.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: It is the completion contract's own exception at the contract's site; line 81 scopes the section loop for the same state, and a reader of either alone would otherwise get the wrong answer.
 - passage: An externally-driven worker (the External-engine stand-down) finishes its directed section and stops, and that is completion, never an early stop.
 
@@ -82,7 +86,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:28
 - provenance: 830ff28 2026-06-17, the session-mined completion contract; the quoted excuse is the mined shape.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The between-sections stop is the mined incident; line 55's progress-update sentence governs the message shape and line 481 is the loop's closing restatement, which the c4 unit rules.
 - passage: - report progress between sections. Close the section and start the next.
 
@@ -91,7 +97,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:29
 - provenance: 830ff28 2026-06-17, the session-mined completion contract.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The implementer charter carries its own copy because a dispatched agent inherits no skills; the two copies serve two actors and neither can be a pointer.
 - passage: - wait on a build, test suite, or Live gate. Background it, poll a readiness signal (`until` on a marker or exit code), and continue.
 
@@ -100,7 +108,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/SKILL.md:29
 - provenance: 830ff28 2026-06-17, the session-mined completion contract.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: As c1.C008: the orchestrator's mechanic and the agent's copy each reach a reader the other cannot.
 - passage: Background it, poll a readiness signal (`until` on a marker or exit code), and continue.
 
@@ -109,7 +119,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:30
 - provenance: 830ff28 2026-06-17, the session-mined completion contract; the "tail of a long run" excuse is the mined shape.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Bars one turn-ending act; line 49 bars context from the blocker set, a different move. The reservation of the fresh-session call to the operator is the rule's ground and guards nothing irreversible.
 - passage: - manage context. The Chapter and the SessionStart resume hook make a fresh session lossless, and starting one is my call.
 
@@ -196,7 +208,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:36
 - provenance: 84ef1a0 2026-07-27, the mid-run pause read as completion.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine's process-list rule governs shell runs and excludes agents in terms; line 357's "quiet is working" bars the opposite inference over the same silence.
 - passage: Read completion from task status, never transcript quiescence, since a mid-run pause reads as done.
 
@@ -310,20 +324,23 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Never treat capacity or context as a blocker; the set is closed and a stop reasoned from context is a stop dressed as a blocker.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:46
-- provenance: 4d80091 2026-08-01, the capacity-shaped BLOCKED release observed live; the hook's refusal (`hooks/kit-goal-stop.js:329`) and this closure shipped together.
-- verdict: keep
+- provenance: 4d80091 2026-08-01, the capacity-shaped BLOCKED release observed live; the hook's refusal (`hooks/kit-goal-stop.js:329`) and this closure shipped together. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: No hook refuses a capacity-shaped stop, so the prose is the whole control, reaching the reasoning before the stop is written. The reconciliation sentence beside it compresses under c1.C033.
-- passage: The set is closed, and capacity is never on it. The plan doc keeps the state across a compaction, so a stop reasoned from context is a stop dressed as a blocker.
+- passage: The set is closed, and capacity is never on it.
 
 ### c1.C033
 - key: The two `WAITING:` occasions are not on the blocker set and need not be, since each ends a turn with no work stranded.
 - class: rationale-example
 - source: plugins/grimoire/skills/executing-work/SKILL.md:46
 - provenance: 10518d6 2026-08-31, park-and-quiesce §3, Standing Amendment 3 widening the `WAITING:` shape so a park's turn-end is an occasion the closed set covers rather than contradicts.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 869b978 section 2
 - landed: 1aa3fff5 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The closed-set rule cannot be obeyed without it (a session holding "the set is closed" refuses both `WAITING:` shapes), so it stays in the document; it compresses from 130 words to two sentences naming the two occasions and the ground. No occasion or ground is dropped. The park skill retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 with its drain cut rather than re-homed, under that plan's Decision 2, so the park occasion's pointer at that skill leaves and the occasion itself stays on the list; the `landed:` line above records the compression.
 - proposed: Keep the closure and the capacity ban as written; compress the `WAITING:` reconciliation to two sentences naming the two occasions and the ground that each ends a turn with the leash armed rather than work stranded.
 - proposed: "The `WAITING:` shape's two occasions below, a turn whose only remaining work is dispatched background subagents and a park at a safe boundary taken on a request, are not on the set."
@@ -458,8 +475,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: pointer
 - source: plugins/grimoire/skills/executing-work/SKILL.md:51
 - provenance: 1d9c467 2026-08-15, consult sections 3 to 5. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, which deleted the sentence's substitution clause (R006).
-- verdict: rewrite
+- verdict: retire
 - landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No re-extracted claim restates it. A six-word owner citation at the moment is the pointer the map requires; line 485's fuller pointer is the c4 unit's.
 - passage: The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead and what reaches me.
 
@@ -560,7 +579,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/SKILL.md:55
 - provenance: 2ec8971 2026-08-26, seat-infrastructure plan.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The line travels to an outcome note, a brief and a board; line 523 applies the same rule to the Chapter fields and cites this one, and park applies it to its status line.
 - passage: Spell any path in that line repo-relative.
 - flag: stale
@@ -614,22 +635,25 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: On a park, run the park skill's drain first so every live dispatch is finished or explicitly stopped, then end the turn on the `WAITING:` lead naming the park and its ground.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:61
-- provenance: 10518d6 2026-08-31, park-and-quiesce §3.
+- provenance: 10518d6 2026-08-31, park-and-quiesce §3. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - landed: 3a09c25 section 4
 - landed: 869b978 section 2
+- landed: 28d742fa section 5
 - reason: The nothing-in-flight-then-lead sequencing keeps; the trailing clause naming the ground for a relayed park restates park's ground rule in words a reader reports park does not use, and park owned the moment. The clause becomes a bare pointer, and park:50 is checked against 10518d6's ruling in the same change since park's text was outside this brief's reach. The park skill then retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 with its drain cut rather than re-homed, under that plan's Decision 2, so no drain is named here and the ground rule is stated in this document, compressed from park's own words; the `landed:` line above records the pointer.
 - proposed: Replace "which for a park taken on a relayed request is the request itself rather than the window that request pointed at" with a bare pointer at park's ground rule, and check park:50 against 10518d6's ruling in the same change.
 - proposed: "Once every dispatch is finished or explicitly stopped, so that nothing is left in flight, a relayed request is answered with one line naming the parked state, and that reply is the last act before the turn ends on that lead. The ground is the window where the operator declared it to this session directly, the operator's own instruction where they gave one, and otherwise the request itself, named as the request it was rather than borrowing either of the other two."
 - baseline-test: yes
-- passage: Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act. The ground is the window the operator declared to this session directly, else the operator's own instruction, else the request itself, named as the request.
+- passage: Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act.
 
 ### c1.C063
 - key: Where an in-flight dispatch's growth window or first-turn window has already closed by parking time, run the wedge hallmark check through to its probe, or through the TaskStop for a synthetic-only pair, before writing the WAITING line.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:63
 - provenance: 8a2daa8 2026-08-26 (the park predicate no longer conflates the two zero-non-synthetic shapes), on d66c58d 2026-08-23's hallmark.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A `WAITING:` on a wedged dispatch sleeps the run with nothing to wake it; the readings are readable from the dispatch record at parking time, and finishing-work owns their definitions.
 - passage: A dispatch whose growth or first-turn window has closed takes the hallmark check through its probe, or its TaskStop for a synthetic-only pair.
 
@@ -647,8 +671,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/SKILL.md:63
 - provenance: 8a2daa8 2026-08-26, the wedge-pair retry budget.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The timing rule keeps; the inline definition of the synthetic-only pair is finishing-work's to state (the map makes it owner of the readings, and this passage already declines to copy the window figure for the same reason), so it becomes a pointer. Safe because line 357 already tells the session to load finishing-work's rule at the first dispatch.
 - proposed: (via A144) Keep the timing rule (probe a both-zero pair, TaskStop a synthetic-only pair at the first-turn window's close) and drop the inline definition of the pair, pointing at finishing-work's reading for what each pair is.
 - baseline-test: yes
@@ -659,7 +685,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:63
 - provenance: 10518d6 2026-08-31 with 8a2daa8 2026-08-26's re-dispatch route; a park may leave a finished or stopped agent and never a fresh dispatch.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A stopped, never-started agent exists in no other artifact; park's step banks the entry and this sentence says what it carries.
 - passage: A parking session stops a never-started agent, records in the interim board entry what it was asked and that it never started, and leaves the re-dispatch to the resuming session.
 - flag: stale
@@ -687,7 +715,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:56
 - provenance: d66c58d 2026-08-23, the wedge hallmark: a rule loaded only on suspicion arrived after the multi-hour wait it exists to end.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Times the hallmark after a `WAITING:` wake, where line 357 times the first-turn reading at every dispatch's first re-block; different readings at different points in a dispatch's life.
 - passage: On that first wake, evaluate the hallmark at the first re-block, before anything else with that dispatch.
 
@@ -696,7 +726,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:64
 - provenance: 09c91a4 2026-08-06, the kaizen brief that gave the goal leash a `WAITING:` release after leashed sessions burned eight blocked stops and faked foreground waits (kaizen/archive/2026-08-06-goal-leash-waiting-release.md).
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No hook enforces either half, so the clause is the whole control: a one-line pointer at BLOCKED's leading-prefix rule in this same document, which is executing-work's stop-shape contract.
 - passage: BLOCKED's leading-prefix rule and capacity refusal apply to `WAITING:` too.
 - flag: stale
@@ -768,12 +800,13 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Settle whether an inbound plan carries the standing to be taken on before taking it on, including tracing a `## Dispatch Authorization` grant to the word it rests on, the operator's or the architect seat's authorship under the standing delegation, which is mandatory and which you must perform yourself.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:69
-- provenance: 2993ac4 2026-08-25 and f75e235 2026-08-26, the receiver-side trace installed after the same missing-trace defect was found in the skills and again in the architecture doc. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which widened the trace's target as peer-sessions' AB001 states.
+- provenance: 2993ac4 2026-08-25 and f75e235 2026-08-26, the receiver-side trace installed after the same missing-trace defect was found in the skills and again in the architecture doc. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which widened the trace's target as peer-sessions' AB001 states. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
 - reason: A blast-radius gate: it keeps unapproved work out of the run, no tool performs the trace, and the sentence already names peer-sessions as the owner of the gate's rules, which is the pointer form. The gate settles whether the plan is run. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2; the verdict before it was keep. Widened on 2026-10-19 to the architect seat's authorship, since peer-sessions owns whose word the trace reaches and this sentence names the target only so the receiver knows the trace is its own step.
 - proposed: Whether an inbound plan carries the standing to be run at all is settled before it is taken on rather than after. The peer-sessions skill owns that gate: the standing of the message itself, and the trace of a `## Dispatch Authorization` grant to the operator, which is mandatory and which no tool performs for you.
-- passage: The peer-sessions skill owns that gate, settled before the plan is taken on: the message's own standing, and the trace of a `## Dispatch Authorization` grant to the word it rests on, the operator's or the architect seat's authorship under the machine's standing delegation, which is mandatory and which no tool performs for you.
+- passage: The peer-sessions skill owns that gate, settled before the plan is taken on: the message's own standing, and the trace of a `## Dispatch Authorization` grant to the word it rests on, mine or the architect seat's authorship under the machine's standing delegation, which is mandatory and which no tool performs for you.
 
 ### c1.C077
 - key: Hold rather than take on a plan whose standing does not establish.
@@ -791,10 +824,12 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:68
 - provenance: 2993ac4 2026-08-25, the earliest-moment arming with its worktree exception.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
 - landed: 1aa3fff5 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule survives in the trigger paragraph with the tree-cut clause (c1.C084): the run takes the plan on at the earliest boundary its tree allows and runs it after everything it already holds, so an inbound plan never displaces work in flight.
 - proposed: Where it does hold, the run takes the plan on and never arms a leash for it, since only the operator's typed `/kit-goal` arms one.
 - proposed: The run takes the plan on at the earliest boundary this tree allows and runs it after everything it already holds. For a leashed run that is the whole leashed queue, since the Stop hook advances to the next queued plan whatever else the run holds, and for an unleashed run it is the plan in flight.
@@ -856,9 +891,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:71
 - provenance: 2993ac4 2026-08-25, the worktree-cut-before-commit case.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This document carries the deferred-receiver clause: the tree-cut case is drift surfacing, and the plan is taken on at the next safe tree advance, re-checked against the sender's anchor at each boundary. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2: the run takes the plan on rather than arming it, so the tree-cut case defers taking it on to the next safe tree advance, and the pinned-worktree reason and the anchor re-check move here from kit-goal's retired handoff paragraphs.
 - proposed: (via A034) Fold into the trigger sentence as one clause: an arm refused because the tree predates the plan's commit fires at the next safe tree advance, per kit-goal's deferred-receiver rule.
 - proposed: A worktree is pinned to the commit it was cut from, so a plan committed after the cut is unreachable from it however real it is at origin, and the gap is invisible from the sender's side. So where this tree predates the plan's commit, the run takes the plan on at the next safe tree advance instead. It re-checks its tree against the anchor the sender named at each boundary it already takes: a section close, or a pull it owes anyway.
@@ -871,9 +908,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/SKILL.md:73
 - provenance: f75e235 2026-08-26, which split "answered" from "converted" after both readings had shipped across four surfaces.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The reply states are peer-sessions' vocabulary, and a run replying to a peer message has loaded peer-sessions under the doctrine's own rule, so a pointer is safe here; keep only that a reply is owed and that only the accepted acknowledgment converts the handoff. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2: the converting reply is the accepted acknowledgment, peer-sessions' name for a receiver that has taken the plan on.
 - proposed: (via A036) Replace the three spelled states with one sentence: tell the sender which state the plan reached in the reply vocabulary peer-sessions owns, since only the armed acknowledgment converts the handoff.
 - proposed: Tell the sender which state the plan reached, in the reply vocabulary the peer-sessions skill owns. The handoff stays open on its side until a reply arrives, and only the accepted acknowledgment converts it.
@@ -886,9 +925,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:73
 - provenance: f75e235 2026-08-26, which gave a held handoff "a durable home named on both sides" because an intention held in context dies at the next compaction.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: "The Chapter in the same breath" names a surface that does not exist until step 6 while peer-sessions :53 requires the plan doc in the same turn; the interim board entry (83b81ac) is the plan-doc surface a mid-section turn has, so the rule should name the plan doc in the same turn, interim board entry or Chapter. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2: the plan is held rather than taken on, and the surface is the one the paragraph above names for a plan taken on.
 - proposed: A plan held rather than taken on goes to the plan doc in the same turn and the same place, naming what the hold waits on.
 - passage: Each record, and a held plan's note of what the hold waits on, goes in the interim board entry where no Chapter is being written that turn, else the Chapter.
@@ -898,8 +939,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:73
 - provenance: 2993ac4 2026-08-25, "a rule about when to arm and never about when to stop".
-- verdict: rewrite
+- verdict: retire
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The closed blocker set does not list a mid-run plan, and this sentence is what stops the paragraph being read as a stop occasion. The run records the plan and continues. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2; the verdict before it was keep.
 - proposed: This is a rule about when to take a plan on and never about when to stop. A plan arriving mid-run is not in the blocker set above and is not a reason to end the turn, so the run records it and continues into its next section with the inbound plan behind it.
 - passage: An arriving plan is never a blocker or a reason to end the turn. Record it and continue into the next section.
@@ -909,7 +952,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:75
 - provenance: 830ff28 2026-06-17, the session-mined completion contract; a8770b3 2026-06-28 reworded it to first person.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The instruction stands with its two example strings; the paragraph's closing sentence about external goals is c1.C054's principle restated and is what the rewrite drops.
 - passage: **Handoff.** When execution begins in a conversation that was just brainstorming, say so in one line ("Spec approved, switching to autonomous execution of all N sections"), so I can scope it down.
 
@@ -954,7 +999,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:79
 - provenance: 83b81ac 2026-08-19, the stagger rule that made concurrent sections possible.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The clause is already a pointer at :491's rule by section name.
 - passage: Run each Section of Work in order. Sections run concurrently only where the disjoint-files rule in "Delegating to Subagents" permits.
 
@@ -1003,7 +1050,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:38
 - provenance: 1cbf606 2026-07-17, the red-flag phrases mined from the ASR transcript.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Its findings are ruled under c1.C030 in the unit holding that claim; from this range nothing touches it, and the phrase list is the one place the contract names the words a stop is written in.
 - passage: With unblocked work remaining, do not write them. Keep going.
 
@@ -1012,7 +1061,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:52
 - provenance: f1ff4fa 2026-07-23, which required the BLOCKED prefix to open the stop message; 4d80091 2026-08-01 reworded the paragraph.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Its findings are ruled under c1.C048 and c1.C050 in the unit holding those claims; the persona controller reads only the leading prefix, and the clause here explains why a summary-first stop is no stop.
 - passage: The persona controller reads that leading prefix as a stop for my answer, so a `BLOCKED:` line mid-message, or one wrapped in bold or a heading, is no stop.
 - flag: stale
@@ -1062,9 +1113,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:65
 - provenance: 10518d6 2026-08-31.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
 - landed: 869b978 section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Park :33 owns what a parked seat does on its wake; this document needs only that nothing wakes a parked session on a timer, with the coordinator-seat exception pointed at park rather than restated. Landed as 'save a parked coordinator seat's own reconciliation wake, whose conduct the park skill states'. The park skill retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 with its drain cut rather than re-homed, under that plan's Decision 2, and the coordinator skill states what a parked seat does on its wake, so the exception points there; the `landed:` line above records the earlier pointer.
 - proposed: (via A103) Keep "nothing in the kit wakes a parked session on a timer" and point the coordinator-seat exception at the park skill instead of restating its conduct.
 - proposed: "save a parked coordinator seat's own reconciliation wake, whose conduct the coordinator skill states."
@@ -2733,17 +2786,20 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Continue to the next section rather than stopping at the section boundary.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:91
-- provenance: 830ff28 2026-06-17, the session-mined completion contract (drive-to-done) that installed the run-to-done rule and this loop-exit line together.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the session-mined completion contract (drive-to-done) that installed the run-to-done rule and this loop-exit line together. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The completion contract owns the rule and this is its nine-word restatement at the loop's exit; the incident (a turn ended at a section boundary) recurs on any run, since no kit hook holds the turn open.
-- passage: Then continue to the next section. Do not stop here.
+- passage: Do not stop here.
 
 ### c4.C070
 - key: Read the consult skill at `consult/SKILL.md` for when to convene the consultant, what the brief carries, the model rule, and how a ruling is adjudicated.
 - class: pointer
 - source: plugins/grimoire/skills/executing-work/SKILL.md:95
 - provenance: 1d9c467 2026-08-15, consult sections 3 to 5 replaced the in-context advisor section with the consult section and its pointer; 2ec8971 reworded the paragraph.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The consult skill owns the mechanics per the ownership map and this is the pointer at it; the pointer is unchanged by the merge and sits at HEAD line 492.
 - passage: The consult skill (`consult/SKILL.md`) owns the consult: its seat, triggers, brief, model rule and how a ruling is adjudicated.
 
@@ -2927,8 +2983,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:99
 - provenance: 656310e 2026-06-10.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The loop's exit stays and absorbs c4.C134's prohibition as a clause; the doctrine keeps the close-out principle and finishing-work the pass. Landed the via-A099 form, which contains the untagged proposal's sentence.
 - proposed: "Invoke the finishing-work skill; the effort is not done without it."
 - proposed: (via A099) "Invoke the finishing-work skill; the effort is not done without it. This holds under Review-Only, which defers only the commit: finishing-work still flips the plan to Complete, archives it and stages it with the code."
@@ -2940,8 +2998,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:99
 - provenance: 656310e 2026-06-10.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The invocation stated as a prohibition; merged into c4.C133's sentence.
 - proposed: (via A098) "Invoke the finishing-work skill; the effort is not done without it."
 - baseline-test: yes
@@ -2952,8 +3012,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:99
 - provenance: cabbf89 2026-06-28, the doc-closeout-discipline plan decoupled finalizing from committing after plans were left open under Review-Only; baseline-tested under mimicry and deferral pressure.
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Finishing-work owns the step under every model, so this becomes one pointer sentence carrying both halves (the three acts and the commit-only deferral) instead of two; the Review-Only commit hold behind it is a blast-radius gate and stays.
 - proposed: (via A099) "Invoke the finishing-work skill; the effort is not done without it. This holds under Review-Only, which defers only the commit: finishing-work still flips the plan to Complete, archives it and stages it with the code."
 - baseline-test: yes
@@ -4136,8 +4198,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:95
 - provenance: 2ec8971 2026-08-26 (as c4.C071).
-- verdict: rewrite
+- verdict: retire
 - landed: 3a09c25 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Carries c4.C071 at HEAD; the paragraph's fresh-context value sentence and its no-companion-model clause move here: the consultant did not see the transcript, so the problem reaches it as text and it can test the framing where a shared-context instrument only extends it, and no companion model shares the session's context, so a second opinion arrives through fresh eyes or a warm peer.
 - passage: Use the consult for a question whose framing may be wrong, the expert ask for an answer that may already exist, and the reviewers for a diff.
 
@@ -5510,9 +5574,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:58
 - provenance: docs/plans/claude-kit_skill-retirement_spec_v1.md section 2 2026-09-14, that plan's Decision 2, which cuts the retired park skill's drain rather than re-homing it and keeps this sentence alone; the content itself is 10518d6 2026-08-31 (park-and-quiesce).
-- verdict: rewrite
+- verdict: retire
 - landed: 49d2dea6 section 4
 - landed: 1aa3fff5 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: What a stop owes is what every section boundary already owes, so a park needs no procedure of its own; naming the three keeps a stopping session from leaving the interim entry, the commit or the boundary declaration behind.
 - proposed: A stop request from the operator, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the plan's recorded commit model directs, and the compaction checkpoint opened, or on an unleashed run the boundary declared with step 8's unleashed branch after that interim entry.
 - passage: A stop request from the operator, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the recorded commit model directs, and the boundary declared as step 8 states.
@@ -5568,17 +5634,20 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Await a background dispatch by ending the turn on `WAITING:` once it is the only remaining work in the turn, whatever its class and whether or not it carries a model override.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:32
-- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2, on the kaizen note of 2026-09-13, now a `migrated` kaizen issue: a session with a background dispatch in flight blocked in a wait call, which held inbound messages until the operator cancelled the wait.
-- verdict: keep
+- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2, on the kaizen note of 2026-09-13, now a `migrated` kaizen issue: a session with a background dispatch in flight blocked in a wait call, which held inbound messages until the operator cancelled the wait. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The harness re-invokes the session at a task's completion, so an open turn buys nothing the wake does not give. An idle session receives operator redirects, relay messages and peer messages, and an open turn queues them. The wedge reading the in-turn loop existed to take moves to the wake, which finishing-work's cadence paragraph owns.
-- passage: End on `WAITING:` once a background dispatch (`run_in_background: true`, the Agent-tool default) is the only remaining work, an agent resumed over SendMessage and a model-override dispatch included.
+- passage: End on `WAITING:` once a background dispatch (`run_in_background: true`, the Agent-tool default) is the only remaining work, a dispatch resumed over SendMessage and a model-override dispatch included.
 
 ### W007
 - key: Treat a dispatch as the only remaining work when every next step reads its result: do work that needs no result first, read every returned task before the turn ends, and name only the ids still pending on the next `WAITING:` line.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:32
 - provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Without the test the `WAITING:` turn end becomes a way to stop with unblocked work left, which the completion contract bars. The set form keeps a fan-out from ending the turn on a result that has already returned.
 - passage: A dispatch is the only remaining work when every next step reads its result, so do work that needs no result first, and read every returned result before ending.
 
@@ -5586,10 +5655,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Name each pending task by its id and the expected wake on the `WAITING:` line, and arm a timer before that turn end where the session has a means to.
 - class: mechanic
 - source: plugins/grimoire/skills/executing-work/SKILL.md:33
-- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
-- verdict: keep
+- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The post-wake turn may follow a compaction, so the line is the one record of what is in flight. The timer rule is a pointer: finishing-work owns the window and names the means by class, so this skill names no tool.
-- passage: The `WAITING:` line names each pending task's id and expected wake, the registry the post-wake turn reads. Arm a timer first where you can, on the window finishing-work's cadence paragraph sets.
+- passage: The `WAITING:` line names each pending dispatch's id and expected wake, the registry the post-wake turn reads.
 
 ### W014
 - key: Answer "I'll hold the turn open until the agent finishes so I can watch it" with the `WAITING:` turn end, and never clear the leash to get out of a block.
@@ -5605,7 +5675,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:38
 - provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
-- verdict: keep
+- verdict: retire
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: "holding while the agent builds" and "awaiting the notification" left the list, since they describe the prescribed `WAITING:` turn end and no longer a wrong stop.
 - passage: Red flags that you are about to stop wrongly: "say the word and continue", "holding for", "paused here", "at the tail of", "ready to continue when you are". With unblocked work remaining, do not write them. Keep going.
 
@@ -5613,20 +5685,22 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: On the dispatch occasion, point at the completion contract's dispatch bullet for the `WAITING:` end, and evaluate the hallmark at the first re-block of the first wake, which comes at or after the first-turn window closes.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:56
-- provenance: 09c91a4 2026-08-06, the kaizen note that gave the goal leash its `WAITING:` release; the first-turn gate on the yield was lifted by docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
+- provenance: 09c91a4 2026-08-06, the kaizen note that gave the goal leash its `WAITING:` release; the first-turn gate on the yield was lifted by docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The yield no longer waits on a resolved first-turn reading, so a never-started dispatch is caught one growth window later where a timer is armed and at session start where none is. The plan's Assumptions record that cost as accepted. The sentence stating the `WAITING:` end is cut to a pointer at the dispatch bullet, which owns it, and the sentence that stays names the first wake as the one at or after the first-turn window's close, the wake rule references/implementing.md states in full. The verdict before it was keep.
-- passage: The first is the dispatch bullet in the completion contract's "Do not end your turn" list, and the first-turn reading in `references/implementing.md` names its first wake. On that first wake, evaluate the hallmark at the first re-block, before anything else with that dispatch.
+- passage: The first is the dispatch bullet in the completion contract's "Do not end your turn" list, and the first-turn reading in `references/implementing.md` names its first wake.
 - flag: weak-reason
 
 ### W017
 - key: While an in-flight dispatch's first-turn reading is still pending at a park request, end the turn on the dispatch occasion's `WAITING:` line, take the reading at the first wake at or after its window closes, and park on what survives.
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:63
-- provenance: 8a2daa8 2026-08-26, the wedge-pair retry budget; re-aimed by docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2, which retired the in-turn hold this sentence named.
-- verdict: keep
+- provenance: 8a2daa8 2026-08-26, the wedge-pair retry budget; re-aimed by docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2, which retired the in-turn hold this sentence named. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, whose first fix round restored this sentence under the plan's fourth standing amendment and replaced its opening pointer word with the noun it stood for; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 4131f38d section 5
 - reason: A park written inside the first-turn window still leaves the window to close with nobody looking, so the park still waits on the reading. What changed is the wait's shape, the turn end in place of the hold.
-- passage: One whose first-turn reading is pending holds the park, ending turns on the dispatch occasion's `WAITING:` line until a wake at or after its window's close takes the reading.
+- passage: A dispatch whose first-turn reading is pending holds the park, ending turns on the dispatch occasion's `WAITING:` line until a wake at or after its window's close takes the reading.
 - flag: weak-reason
 
 ### W021
@@ -5643,8 +5717,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:70
 - provenance: `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2, the finishing review of its first landing, which found an inbound plan on a leashed run left with no durable home once the leash released.
-- verdict: keep
+- verdict: retire
 - landed: 005a7fde section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doc record is what carries the plan past the session's context, since nothing else outlives it.
 - passage: The run records it in the in-flight plan's doc and runs it next.
 - flag: weak-reason
@@ -5744,9 +5820,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:20
 - provenance: `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md` section 2, on the operator's word of 2026-10-05 on the ARCHITECT persona's channel; the measurement is Chapter 4 of `docs/archive/claude-kit_skill-guidance-alignment_spec_v1.md`.
-- verdict: keep
-- reason: A compaction drops what a read loaded and re-attaches only the invoked skill's main file (`docs/harness-assumptions.md`, the compaction entries), so a reference file read before it is no longer in context.
+- verdict: retire
 - landed: a90a42b9 section 2
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
+- reason: A compaction drops what a read loaded and re-attaches only the invoked skill's main file (`docs/harness-assumptions.md`, the compaction entries), so a reference file read before it is no longer in context.
 - passage: A reference file read before a compaction is no longer in context, so read it again before the step it serves.
 
 ### I009
@@ -5847,8 +5925,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - class: rule
 - source: plugins/grimoire/skills/executing-work/SKILL.md:66
 - provenance: `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4, 2026-10-06, which removed the kit's own completion hold.
-- verdict: keep
+- verdict: retire
 - landed: 1aa3fff5 section 4
+- landed: 28d742fa section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Both holders sit outside the kit and either may be absent, as in a hands-on session with no `/goal` running, so the contract is the one hold the kit itself supplies and it binds the run in every case.
 - passage: The completion contract binds the run either way, and with neither in place it binds alone.
 
@@ -5856,10 +5936,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - key: Stop on a decision the spec does not cover only where the doctrine's intake bullet makes it the operator's.
 - class: pointer
 - source: plugins/grimoire/skills/executing-work/SKILL.md:42
-- provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, on the operator's ask of 2026-10-18 under that plan's Intent for a fleet that decides its own forks.
-- verdict: keep
+- provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, on the operator's ask of 2026-10-18 under that plan's Intent for a fleet that decides its own forks. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 28d742fa section 5
 - reason: The member read "a material decision the spec does not cover" with no test for material, so a session could stop on any fork and call it a blocker. The intake bullet's AB004 owns the test, and the member points at it by its lead rather than restating it, so the set stays closed and the fleet decides every fork the test leaves it.
-- passage: a contradiction inside the spec, or a decision the spec does not cover that is the operator's under the doctrine's intake bullet, opening "Enumerate the gaps at intake",
+- passage: a contradiction inside the plan, or a decision the plan does not cover that is mine under the doctrine's intake bullet, opening "Enumerate the gaps at intake",
 
 ## plugins/grimoire/skills/executing-work/references/starting.md
 

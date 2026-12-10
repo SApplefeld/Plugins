@@ -19,7 +19,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:12
 - provenance: 0ea17a9 2026-08-18, installed with the skill from the forty-one-pass watch loop whose notes went stale and were obeyed as fact (docs/archive/claude-kit_standing-watch_spec_v1.md, Goal).
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The closed class of two is what lets the loop's memory be enumerated at all; a third surface is a third place for state to go stale unnoticed.
 - passage: A watch runs on exactly two written surfaces, which differ in what they hold rather than in format.
 - flag: weak-reason
@@ -38,7 +40,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:14
 - provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. It is the boundary that keeps state out of the committed file and procedure out of the ledger.
 - passage: It is project-specific, committed, and changes only when the procedure changes.
 - flag: weak-reason
@@ -47,17 +51,20 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: Keep the ledger gitignored under `.kit/`, holding what is true of the watched system now and what the loop learned.
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:15
-- provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18, installed with the skill. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A002 to A004. Park's line places a different artifact; the map gives the ledger to this skill; only the gitignore half is mechanical and it is per-project.
-- passage: **The ledger** is the state: what is true of the watched system now and what the loop has learned about it. It is gitignored, lives under `.kit/`,
+- passage: **The ledger** is the state: what is true of the watched system now and what the watch has learned about it.
 
 ### C005
 - key: Rewrite the ledger in place rather than appending to it.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:15
 - provenance: 0ea17a9 2026-08-18, installed with the skill; the act's rule at line 36 was earned by RED/GREEN probe B (docs/archive/claude-kit_standing-watch_spec_v1.md line 237).
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A005, A006. An attribute in the artifact's definition, not a second statement of the supersede rule that line 36 owns.
 - passage: and is rewritten in place rather than appended to.
 
@@ -66,7 +73,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:17
 - provenance: 02980e2 2026-08-18 last touched the line in the arming repair; the sentence is the skill's founding premise from 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A007 to A009. The premise stays at line 17 under the A008 rewrite; executing-work's recovery lines govern other artifacts.
 - passage: Nothing the loop needs lives only in a session's context.
 
@@ -131,7 +140,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:17
 - provenance: 02980e2 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A008. Closes the two-artifact class; survives the line 17 rewrite unchanged.
 - passage: Anything else a tick produces, such as a ping, a commit or an intervention on the watched system, is an output of that tick rather than a loop artifact. The class is closed at those two.
 
@@ -140,7 +151,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:21
 - provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Interleaving is what makes a successor sort before it can act (memory a-coordination-ledger-holds-current-state-not-its-own-journey, Resume cost).
 - passage: Two kinds of content, in separate sections, never interleaved:
 
@@ -148,20 +161,22 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: File as Standing the prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps, which stay on the ledger until their source retires them; write a standing DO or DO-NOT with the fact it rests on and what retires it, a mechanism taking neither and a do-not-reopen trap that names no fact standing as written.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:23
-- provenance: 0ea17a9 2026-08-18, installed with the skill. Rewritten by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06, which replaced the closing sentence, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`.
+- provenance: 0ea17a9 2026-08-18, installed with the skill. Rewritten by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06, which replaced the closing sentence, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2
+- landed: ea0de55a section 6
 - reason: A018. No classifier exists. The backlog (line 361) holds a separate design item that this enumeration lacks the trailing-clause marker the gating-definition rule requires. Amendment 2: the docs/backlog.md line 361 cite sits at the item whose bold lead reads 'The watch chassis's own kind definitions fail the gating-definition rule this plan shipped' (line 376 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line. A standing line is one that stays on the ledger until its source retires it, the prune rule's keep (C054), and not one that stays true without measurement, since tick step 3 measures every standing DO or DO-NOT before it is obeyed (C060). A DO or DO-NOT names the fact it rests on so that step has something to measure, and what retires it so a pass can tell when it leaves the ledger, the watch's form of the doctrine's three parts (CS001 under the operating-instructions ledger's doctrine heading). A mechanism is confirmed in the system's source and orders nothing, so it takes neither part, and a do-not-reopen trap that names no fact is left as written, since no probe reproduces it (C045).
-- passage: **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays on the ledger until its source retires it. A standing DO or DO-NOT names the fact it rests on and what retires it. A mechanism takes neither, and a do-not-reopen trap naming no fact stands as written.
+- passage: **Standing**: prohibitions, mechanisms confirmed in the system's source, and do-not-reopen traps. What stays on the ledger until its source retires it.
 
 ### C015
 - key: File as Situational the board as of the last pass, open interventions, recent pings, and the quiet-streak length, which a later pass must re-derive before acting on.
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:24
-- provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18, installed with the skill. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A019. No classifier exists. The backlog (line 362) records that a recent ping cannot carry the re-derive command line 34 requires, a design question for the follow-on. Amendment 2: the docs/backlog.md line 362 cite sits at the item whose bold lead reads 'The watch chassis places a situational member that cannot satisfy its own re-derive obligation' (line 377 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line.
-- passage: **Situational**: the board as of the last pass, open interventions, recent pings, the length of the quiet streak. Everything a later pass must re-derive before acting on.
+- passage: **Situational**: the board as of the last pass, open interventions, recent pings, the length of the quiet streak.
 
 ### C016
 - key: Place a line on the ledger only if a successor with no context needs it to resume the watch.
@@ -177,7 +192,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:26
 - provenance: 3074425 2026-08-31, the memory record's own tell for a drifted ledger.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A021 to A023. Line 79 cites this tell rather than restating it; nothing applies it mechanically.
 - passage: Two tells mark a failing line: it argues rather than states, or its subject is the keeper's own reasoning rather than the watched system.
 
@@ -186,8 +203,10 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:26
 - provenance: 3074425 2026-08-31.
-- verdict: rewrite
+- verdict: retire
 - landed: e9245e7 section 29
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A024, A025. This line is the owner of the route; under the rewrite it gains the drop branch line 28 currently adds. Flipped from keep to rewrite at section 29's close: C025's landing moved the drop branch from line 28 onto this sentence, as this entry's own reason foresaw, so the sentence gains ', and otherwise it is dropped' before its semicolon, and the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: What such a line carries, where durable, goes where the destination rule at the end of this file sends it, and otherwise it is dropped; the ledger is not its second home.
 - passage: What it carries, where durable, goes where the destination rule below sends it, and otherwise it is dropped.
@@ -206,7 +225,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rationale-example
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:28
 - provenance: 6c725a0 2026-09-03, "with the loss accepted in place rather than argued away".
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A029. The third cost is the one instruction that stops a rescue on the only-record ground the founding incident used; the backlog contests this pricing (lines 368, 369), which shows it is load-bearing. Amendment 2: the docs/backlog.md lines 368 and 369 cites sit at the items whose bold leads read 'The watch chassis names no author for a keeper-learned standing DO-NOT, and no destination for one either' and 'The watch chassis's admission default still drops a DO-NOT-shaped line whose membership the keeper cannot call' (lines 383 and 384 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the leads over the lines.
 - passage: Kept off wrongly, a line costs at worst its loss, which is accepted.
 
@@ -215,8 +236,10 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rationale-example
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:28
 - provenance: 6c725a0 2026-09-03.
-- verdict: rewrite
+- verdict: retire
 - landed: e9245e7 section 29
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A027, A030. The one-sentence asymmetry stays because it is why the default faces outward; the trace it currently carries restates lines 36 and 40 and lives here: supersede fires on a changed fact, prune moves only what supersede retired, the per-pass write leaves an unrefreshed line as found, so no later rule asks whether a line belongs. Lands at line 28 as 'Kept on wrongly, a line survives every rewrite this file performs, since none asks again whether a line belongs.', opening 'Kept on wrongly,' rather than the proposal's 'a wrongly-admitted line' to hold the parallel with C020's 'Kept off wrongly,' sentence before it; the three-rule trace lives here, including the sentence 'A line that should never have been admitted holds either a fact of the watched system that no successor needs, which those rewrites keep current rather than remove, or no fact of the watched system at all, the shape the second tell above marks, which none of them touches; so it accrues.' and the clause 'a question the admission test asks once, at placement', neither keyed to another entry.
 - proposed: One sentence: a wrongly-admitted line survives every rewrite this file performs, since none asks again whether a line belongs; the three-rule trace lives in this ledger under C021.
 - baseline-test: yes
@@ -410,7 +433,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:30
 - provenance: be769a8 2026-09-03, routing the founding incident's withdrawn readings to the rule that already places them.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A031, A032. Not a restatement of line 36: it settles that a wrong instrument is a changed fact, which line 36 does not say.
 - passage: The reading a withdrawal replaced is rewritten in place under supersede, whether the watched thing moved or the instrument was wrong.
 
@@ -419,7 +444,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:30
 - provenance: be769a8 2026-09-03, routing the memory record's three "what fails" shapes to their homes.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A044. Three keeper-performed writes; no hook files any of them.
 - passage: A correction that earned a ping is a recent ping on the situational list. The trap a broken instrument taught goes on the standing list, and the reasoning behind it goes to the memory store.
 
@@ -446,7 +473,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:32
 - provenance: 6c725a0 2026-09-03.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A050. Pinned through its carve-out clause (test/doctrine-parity.test.js line 1935) because stopping at "situational," left the qualifier position open to a reversing exception. Amendment 2: the test/doctrine-parity.test.js line 1935 cite sits at the test named `the standing-watch admission default faces outward at both forks and the named inward spellings are absent` at the landing (declared near line 1924; line 1935 is a comment inside it); prefer the test name over the line. Amendment 3: this pin is retired on C019's ground, so Amendment 2's cite names a test that no longer reads this fork's direction. The fork sends doubt to situational and then carves out the members whose doubt falls to standing, so a leg reading the general rule needed a binder onto its subject and reddened on a plain rewording. The direction is now prose-enforced. The carve-out's own three legs retire with it in the same edit, each having required a phrase of the carve-out's prose and each watched reddening on a rewording that kept the rule. The test was renamed in that edit, since its old name claimed a direction no leg reads; cite it as `standing-watch carries its admission default, its prune keep for prohibitions and traps, and its kind fork, and the retired inward sentence is absent`.
 - passage: Any other doubt about an admitted line's kind falls to situational: a line wrongly filed standing is acted on stale, and one wrongly filed situational costs one extra probe.
 
@@ -455,7 +484,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:32
 - provenance: 6c725a0 2026-09-03; be769a8 2026-09-03 bounded it to doubt ("reaches only the doubt") so it cannot readmit by name.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A045. "such a member falls to standing" and "reaches only the doubt" are both pinned. Amendment: both pins are retired, on C044's ground. Each required a phrase of this carve-out's own prose, and each was watched reddening on a rewording that left the rule untouched, an edit a session may make on its own authority. Nothing else would have to change beside such a rewording: no hook or script reads this prose, `docs/architecture.md` does carry "no probe of the watched system reproduces" verbatim but under no marker region and no byte-identity pin, so it is a restatement rather than a designed copy and nothing holds the two texts equal, neither pin proved a neighbouring leg had something to compare, and `docs/security-model.md` cites no test over this file. The carve-out is prose-enforced, and what stays is a leg on the paragraph's presence, which the chassis owes every consuming skill that states its own fork beside an override of these kinds.
 - passage: Doubt about whether a line is a prohibition or a do-not-reopen trap is asked first and falls to standing, since no probe reproduces either.
 
@@ -473,7 +504,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:32
 - provenance: 6c725a0 2026-09-03, the coordinator restates both forks for its own board where the cost runs the other way.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A045. The coordinator's fork is pinned beside the chassis's for exactly this reason.
 - passage: A skill that replaces these two kinds states its own fork beside its override, on the same cost.
 
@@ -482,7 +515,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:34
 - provenance: 0ea17a9 2026-08-18, a neighboring measurement stood in for one that was down in the founding loop.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A052, A053. Executing-work's moment-pin governs a Chapter figure; this governs a ledger line. The backlog (line 362) notes a recent ping cannot carry the command. Amendment 2: the docs/backlog.md line 362 cite sits at the item whose bold lead reads 'The watch chassis places a situational member that cannot satisfy its own re-derive obligation' (line 377 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line.
 - passage: Every situational sentence carries two things: the time of the evidence behind it, and the command that re-derives it.
 
@@ -490,10 +525,11 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: When a fact changes, rewrite the line that held it in place.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:36
-- provenance: 0ea17a9 2026-08-18, earned by RED/GREEN probe B (docs/archive/claude-kit_standing-watch_spec_v1.md line 237).
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18, earned by RED/GREEN probe B (docs/archive/claude-kit_standing-watch_spec_v1.md line 237). Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A031, A054. The owner of supersede; the A054 rewrite drops only the reason clause on the next sentence.
-- passage: **Supersede in place.** When a fact changes, rewrite the line that held it.
+- passage: When a fact changes, rewrite the line that held it.
 
 ### C050
 - key: Never stack a new baseline under an old one and leave both readable.
@@ -510,7 +546,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:38
 - provenance: 0ea17a9 2026-08-18, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The kaizen note of 2026-09-02 (now a `migrated` kaizen issue) records that the coordinator leaves this inherited requirement with no home, a consumer-side gap.
 - passage: A **read protocol** sits at the top of the ledger, stating what a constrained pass reads and in what order.
 
@@ -546,8 +584,10 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:40
 - provenance: 0ea17a9 2026-08-18.
-- verdict: rewrite
+- verdict: retire
 - landed: e9245e7 section 29
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A055. The rule stays; its reason moves here: an offset computed mid-edit points at the wrong section for every pass that follows. Lands at line 40 as 'Re-derive any section offsets or line pointers after the last edit of the pass, not before.', the because-clause gone; C052, C053 and C054 stand word for word before it.
 - passage: Re-derive any section offsets or line pointers after the last edit of the pass, not before.
 
@@ -556,7 +596,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:44
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. After A008 this section is the sole owner of the sequence.
 - passage: The order is fixed. What a tick does inside the act step is the runbook's business, and the sequence around it does not vary.
 
@@ -564,17 +606,20 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: Ensure the heartbeat is armed first, before any check, on any restart.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:46
-- provenance: 02980e2 2026-08-18, the two-arm repair named the heartbeat as the safety arm and the runbook as owner of its cadence.
-- verdict: keep
+- provenance: 02980e2 2026-08-18, the two-arm repair named the heartbeat as the safety arm and the runbook as owner of its cadence. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A057. Owner of the restart rule; the clauses the readers would cut are the repair.
-- passage: **Ensure the heartbeat is armed first**, before any check, on any restart. This is the safety arm, and its cadence is the runbook's to state.
+- passage: **Ensure the heartbeat is armed first**, before any check, on any restart.
 
 ### C058
 - key: Satisfy the heartbeat step by looking for a running heartbeat rather than adding a second one.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:46
 - provenance: 02980e2 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A016, A017. The step's own ensure reading; line 17's restatement is what gives way.
 - passage: A heartbeat already running satisfies this step; the move is to look, not to add a second.
 
@@ -591,18 +636,21 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: For every standing DO or DO-NOT, measure the fact it names now and re-read the governing document behind it before obeying; obey one that names no fact as written and ask its source once for the fact, noting the ask on its ledger line.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:46
-- provenance: 0ea17a9 2026-08-18; its probe did not reproduce RED and the plan's Chapter 1 records the point-of-action rationale it ships on (docs/archive/claude-kit_standing-watch_spec_v1.md lines 235, 284). Widened by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06 from a line that cites a condition to every standing DO or DO-NOT, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`.
+- provenance: 0ea17a9 2026-08-18; its probe did not reproduce RED and the plan's Chapter 1 records the point-of-action rationale it ships on (docs/archive/claude-kit_standing-watch_spec_v1.md lines 235, 284). Widened by `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2 2026-12-06 from a line that cites a condition to every standing DO or DO-NOT, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 2
+- landed: 241d6a4e section 6
 - reason: A060. The trailing clause that limited the step to a line citing a condition is retired. Every standing DO or DO-NOT names the fact it rests on (C014), so the step reaches each one rather than only a line that happens to cite a condition, and a line kept past its fact is caught at the next pass. A line written before C014 named the fact, or one whose writer left it out, gives the step nothing to measure, so it is obeyed as written while its source is asked once for the fact, as the doctrine's bullet keeps a limit with no reason binding while its setter is asked (CS001 under the operating-instructions ledger's doctrine heading). One ask, noted on the line so a later tick or a successor sees it was made, and not one each tick, keeps a quiet watch from re-asking the same source every pass.
-- passage: For every standing DO or DO-NOT, measure the fact it names now, and re-read the governing document behind it. One naming no fact is obeyed as written, and its source is asked once for the fact, the ask noted on its line.
+- passage: For every standing DO or DO-NOT, measure the fact it names now, and re-read the governing document behind it.
 
 ### C061
 - key: Let a plan doc outrank the ledger for that plan's gate.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:48
 - provenance: 0ea17a9 2026-08-18, a wrong standing line nearly closed an advisory permanently in the founding loop.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A060. Its reason ("the plan changed under it") is the step's warrant and stays.
 - passage: A plan doc outranks the ledger for that plan's gate: the ledger line was true when it was written and the plan changed under it.
 
@@ -620,7 +668,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:49
 - provenance: 02980e2 2026-08-18, the repair of a static board taking no one-shot against an end-of-pass arm called fixed.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A061 to A063. The ensure reading at the step; line 57 owns pacing.
 - passage: On a static board the heartbeat is that wake and nothing more is armed.
 
@@ -637,17 +687,20 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: Never put a situation report in a wake prompt.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:53
-- provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A064, A066. The named instance of the closed class, which is the incident.
-- passage: It never carries a situation report. Prohibitions age well and a situation does not.
+- passage: It never carries a situation report.
 
 ### C066
 - key: Check the timer list against the clock before assuming pacing is covered.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:55
 - provenance: 0ea17a9 2026-08-18 (docs/archive/claude-kit_standing-watch_spec_v1.md lines 107 to 110).
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A067. Kept with C067 (what the check finds) and C068 (the false positive it would otherwise raise).
 - passage: Check the timer list against the clock before assuming pacing is covered.
 
@@ -656,7 +709,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:55
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A067, A068. A reading rule over a timer's behaviour; nothing marks a fired one-shot as stale for the keeper.
 - passage: A one-shot whose time elapsed during a long pass is stale rather than pending. It fires the instant the pass ends, which reads as a wake the loop did not schedule.
 
@@ -665,7 +720,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rationale-example
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:55
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A069. Without the idle-only fact a keeper re-arms on a deferral, which is the act the check prices; both readers keep.
 - passage: Timers fire only while the session is idle, so a long attended turn defers the heartbeat. That is expected behavior, not a broken timer.
 
@@ -682,17 +739,20 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: Count a board as active when something on it is expected to change before the heartbeat comes round again, and treat a board you cannot confidently place as active.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:57
-- provenance: 02980e2 2026-08-18.
-- verdict: keep
+- provenance: 02980e2 2026-08-18. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: No finding. The parity pin's inward sweep deliberately excludes this sentence ("a board you cannot confidently place is active" is not a ledger placement), so a rewording here must keep clear of the swept verbs and objects.
-- passage: A board is active when something on it is expected to change before the heartbeat comes round again. A board you cannot confidently place is active, because an unnecessary one-shot spends a pass and a missing one spends the window the loop existed to watch.
+- passage: A board you cannot confidently place is active, because an unnecessary one-shot spends a pass and a missing one spends the window the watch existed to watch.
 
 ### C071
 - key: Structure a ping in this order: corrections, then the ask or report, then the evidence line.
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:61
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A071. Nothing formats a ping.
 - passage: A ping to the operator has three parts, in order:
 
@@ -701,7 +761,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:63
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Corrections lead because the operator reads on a phone and acts on the first line.
 - passage: **Corrections to earlier claims, first.** Labeled as a correction,
 - flag: weak-reason
@@ -711,7 +773,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:63
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Pairs with the dedup key: a correction that changes nothing reads as escalation.
 - passage: and sent at all only when the correction changes the shape of the operator's decision.
 - flag: weak-reason
@@ -721,7 +785,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:64
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A072, A073. Already a pointer at the doctrine, which the ownership map names as the register's owner.
 - passage: **The ask or the report**, in the client-briefing register, which the doctrine owns.
 
@@ -730,7 +796,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:65
 - provenance: 0ea17a9 2026-08-18, a true engine value reported against the wrong subject a dozen times; the doctrine's Before-you-send question was added in the same commit.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A074 to A076. The ping template's instance of a doctrine principle; the closing sentence is the incident stated as a rule.
 - passage: **The evidence line**, naming each figure's source and subject, as the doctrine's Before You Send list asks.
 
@@ -739,7 +807,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:67
 - provenance: 0ea17a9 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A077. No program tracks pending asks.
 - passage: Carry a **dedup key per condition**: one ping per condition, and never a re-send of an ask already pending.
 
@@ -748,8 +818,10 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: pointer
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:69
 - provenance: 02980e2 2026-08-18; the "cannot measure" line moved to the doctrine at 0ea17a9 2026-08-18 as one of the four lines every session needs.
-- verdict: rewrite
+- verdict: retire
 - landed: 2b427ac section 4
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The pointer names both owners and restates neither rule. Under ruling 2, which gives every restatement of an amended rule current text or a bare pointer, the escalation parenthetical names the owner the doctrine names: the doctrine's "Pause only for a true blocker" bullet points at the executing-work skill's closed blocker set, so "which owns the blocker set" became "which points at the executing-work skill for the closed blocker set". Lands at the corpus-rewrite follow-up plan's section 4 as the proposal.
 - proposed: Two rules that govern a ping are owned outside this skill and are not restated here: when to escalate at all (the doctrine's "Pause only for a true blocker" bullet, under How we work, which points at the executing-work skill for the closed blocker set a ping may interrupt on), and what a measurement reads when the source that would answer is down (the doctrine's "cannot measure" line, under Verify before you claim).
 - passage: Escalate only under the doctrine's "Pause only for a true blocker" bullet, and report a measurement whose source is down as the doctrine's "cannot measure".
@@ -786,17 +858,20 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - key: On every pass with a dispatch in flight, evaluate the wedge hallmark rather than waiting for a trigger.
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:75
-- provenance: d8a3355 2026-08-23, written into the tick order because a watch never re-blocks.
-- verdict: keep
+- provenance: d8a3355 2026-08-23, written into the tick order because a watch never re-blocks. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
+- landed: 241d6a4e section 6
 - reason: A080. Intentionally different semantics from executing-work's re-block trigger.
-- passage: A watch's tick is none of the wakes `finishing-work`'s unavailability rule fires at, so every pass with a dispatch in flight evaluates that rule's wedge hallmark.
+- passage: A watch's pass is none of the wakes `finishing-work`'s unavailability rule fires at, so every pass with a dispatch in flight evaluates that rule's wedge hallmark.
 
 ### C082
 - key: Read `finishing-work`'s unavailability paragraphs first, from the bold lead "Unavailability is the gate failing to run at full strength".
 - class: pointer
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:75
 - provenance: d8a3355 2026-08-23, the rule located by its bold lead because finishing-work carries no heading for it.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A082, A083. A pointer at the map's owner; the inline plugin-root resolution is what makes it resolve without a second lookup.
 - passage: It reads `skills/finishing-work/SKILL.md` under the plugin root from the bold lead **Unavailability is the gate failing to run at full strength** and takes every window from that rule, never inventing one.
 
@@ -805,7 +880,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:75
 - provenance: d8a3355 2026-08-23, replacing a local-window prohibition neither cited surface stated.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A084, A085. Deferral of the figure to its sole owner.
 - passage: It reads `skills/finishing-work/SKILL.md` under the plugin root from the bold lead **Unavailability is the gate failing to run at full strength** and takes every window from that rule, never inventing one.
 
@@ -814,7 +891,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rationale-example
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:75
 - provenance: d8a3355 2026-08-23; the near-kill on filesystem silence is from the founding loop (0ea17a9 2026-08-18).
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A086 to A088. The only thing distinguishing the per-pass check from the owner's trigger; both readers keep.
 - passage: A loop staring at a quiet directory manufactures the stall signal for itself, because quiet is most of what a watch looks at.
 
@@ -832,7 +911,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:79
 - provenance: 0ea17a9 2026-08-18 (design); 6c725a0 2026-09-03 last touched.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A091. The founding loop's own distillation produced this skill.
 - passage: It then hands over what the interventions taught, split between what the watched system should do for itself and what the kit should stop the agent doing.
 
@@ -841,7 +922,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:79
 - provenance: 6c725a0 2026-09-03 added the bound that "what it turned out to mean" is a fact of the watched system, never the keeper's reasoning.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A021, A022, A091. The bound cites the admission test's tell rather than restating it. The backlog (line 364) asks whether one pass record survives the next pass, a design question on this line. Amendment 2: the docs/backlog.md line 364 cite sits at the item whose bold lead reads 'The watch chassis does not say whether one pass record survives the next pass' (line 379 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line.
 - passage: So each pass records the condition, what was done, and what it turned out to mean about the watched system.
 
@@ -850,7 +933,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:81
 - provenance: 3074425 2026-08-31, the write-time destination rule from the coordinator board incident.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A092 to A094. A pointer at executing-work's Chapter contract, not a restatement of it.
 - passage: The destination rule sends a decision about a plan to that plan's Chapters, and a durable lesson about the watch's own instruments to the memory store in the pass that produced it.
 
@@ -859,7 +944,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:81
 - provenance: 3074425 2026-08-31; the memory record's own discipline-at-write-time paragraph.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A093. Stays whole under the rewrite; the backlog (line 360) names the missing leg for a durable fact about the watched system itself. Amendment 2: the docs/backlog.md line 360 cite sits at the item whose bold lead reads 'The watch ledger has no destination for a durable fact about the watched system itself' (line 375 at 16c5e61, every standing-watch item having moved fifteen lines down the file); prefer the lead over the line.
 - passage: The destination rule sends a decision about a plan to that plan's Chapters, and a durable lesson about the watch's own instruments to the memory store in the pass that produced it.
 
@@ -868,7 +955,9 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:81
 - provenance: 3074425 2026-08-31.
-- verdict: keep
+- verdict: retire
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A093. Stays; "the current state" is to be worded so C028's gloss is unnecessary. Stands word for word at section 29's close; the wording C028's reason asks for lands as the sentence after this one ('The current state is the ledger's own definition under The two artifacts, which the two-kinds rule above already divides into the members it places.') rather than inside it, which C028 records.
 - passage: The ledger keeps the pass record and the current state, and nothing is written to the ledger twice.
 
@@ -877,8 +966,10 @@ Extracted at `6bc07fb`: whole document (`skills.standing-watch.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/standing-watch/SKILL.md:81
 - provenance: 3074425 2026-08-31, the coordinator seat as the standing case.
-- verdict: rewrite
+- verdict: retire
 - landed: e9245e7 section 29
+- landed: 241d6a4e section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A093. The rule and its condition stay; the trailing account moves here: without the routing a standing seat's ledger accumulates its own journey and every successor pays the resume cost (memory a-coordination-ledger-holds-current-state-not-its-own-journey, Unbounded growth and Resume cost). Lands at line 81 as 'On a watch with no scheduled end, a standing seat, that write-time routing is the whole mechanism: distil-at-retirement never fires on a seat that does not retire.', the account from ', and what stands in its place without the routing is accumulation' gone; the memory this reason names is named nowhere in the skill body, so no contract name left with the account. C028's bound sentence lands before this one in the same edit.
 - passage: On a watch with no scheduled end, a standing seat, that write-time routing is the whole mechanism, since distil-at-retirement never fires.
 

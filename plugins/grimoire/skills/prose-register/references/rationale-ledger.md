@@ -1591,11 +1591,12 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - key: Hold the recipe, the scaling, the voice references, the tells catalog, the plan brief and the changelog entry in this skill, and keep out the rule, the sentence bars and the review procedure, each owned elsewhere.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:8
-- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 2026-11-11, which names the changelog entry among what the skill holds.
+- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 2026-11-11, which names the changelog entry among what the skill holds. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: The scope statement is a gating definition written against its exclusions, so a sentence that states a rule, a bar or a review step is routable to its owner on sight. Without the exclusions the skill would drift into restating the doctrine, which is the one-owner defect the plan's Approach names. The list names each form the skill states, so a reader looking for the changelog entry's form learns from the first paragraph that it is here.
-- passage: This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief and the changelog entry. The rule is the doctrine's, the sentence bars are `writing-skills`' "What a Sentence Must Earn" section, and the review procedure is the `prose-reviewer` charter's.
+- passage: This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief and the changelog entry.
 - landed: c2ea420f0 section 1
+- landed: ea0de55a section 6
 
 ### P002
 - key: Apply the answer-first bullet by moving each unit's arrived-at point to its front, check it by reading first sentences alone, and take the marketing override only from a declaration on the piece, withholding that bullet alone.
@@ -1629,10 +1630,11 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - key: Write the rule and reason first, add at most one case as the closing sentence marked illustrative where it could be taken for the boundary, write an open list as open, and hunt the four opposite shapes.
 - class: mechanic
 - source: plugins/grimoire/skills/prose-register/SKILL.md:19
-- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog.
-- verdict: keep
+- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
 - reason: The writer's move and the reviewer's check for the case-lands bullet. The open-list clause points at writing-skills' close-every-enumeration rule rather than restating it, since that skill owns the closure of a fact base's lists.
-- passage: **A concrete case lands a passage and never leads one.** The reviewer hunts a leading case, a second case where one would do, an unmarked instance passing for the boundary, and a closed list whose class is open.
+- passage: **A concrete case lands a passage and never leads one.** The reviewer hunts a leading case, a second case where one would do, an unmarked case passing for the boundary, and a closed list whose class is open.
+- landed: 241d6a4e section 6
 
 ### P006
 - key: Supply for each claim what the reader would need to verify it from where they sit, the number, the name, the path and the status, and check claims from the piece alone.
@@ -1648,9 +1650,11 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - class: mechanic
 - source: plugins/grimoire/skills/prose-register/SKILL.md:24
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The scaling's two readings are what let a writer place any piece without a list of artifact kinds, which the operator's decision of 2026-09-18 bars from closing. The doctrine's scaling bullet fixes what its three sizes take and names this section as the owner of the rest.
 - passage: Two readings set a piece's share: is it looked up, and does it carry an argument or a catalog?
+- landed: ea0de55a section 6
 
 ### P008
 - key: Give a passage the rule, its reason and at most one case with plain leads; a short list the same with bold leads; a titled piece those plus the title's own rule; and a document every layer.
@@ -1669,9 +1673,11 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:31
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Closes the combinations' enumeration with its class, per writing-skills, so a kind named nowhere still takes the readings, and states that the voice is orthogonal to size, which is what keeps the voice reference out of the scaling.
 - passage: The readings are made per piece and again per passage. The voice layer rides on any combination.
+- landed: 241d6a4e section 6
 
 ### P010
 - key: Route `Voice: scott` to `references/voice-scott.md`, admit voice rules only to a voice reference, give every other `Voice:` value the register alone, and add a reference for a new name as a sibling file under the same admission.
@@ -1686,73 +1692,83 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - key: Read `references/ai-tells.md` before finishing a draft and hunt its patterns by name when reviewing, whatever the voice.
 - class: pointer
 - source: plugins/grimoire/skills/prose-register/SKILL.md:39
-- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog.
-- verdict: keep
+- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
 - reason: The writer's and reviewer's duties toward the catalog, stated in the skill the catalog now sits in. Both duties are voice-independent, which the superseded skill's pointer was not.
-- passage: A writer reads `references/ai-tells.md`, the catalog of machine-written patterns the other rules leave standing, before finishing a draft. A reviewer hunts them by name and quotes the passage, whatever the voice. The catalog states each pattern's licensed form, or points at the licence's owner.
+- passage: A writer reads `references/ai-tells.md`, the catalog of machine-written tells the other rules leave standing, before finishing a draft. A reviewer hunts them by name and quotes the passage, whatever the voice.
+- landed: 241d6a4e section 6
 
 ### DB001
 - key: Write a plan brief as a projection of the plan document into seven labelled parts in a fixed order, each a bold label ending in a period and one or two sentences drawn from a named plan section, never as a fresh composition.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:41
-- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25, the kit half of spec 4 of the standup program in the Channels repository, whose sketch has "every plan carry a seven-line brief" the operator's page shows in place of the plan document; the plan's Intent refuses a brief composed fresh, "because the plan's Intent, Goal and Assumptions already hold five of its seven parts, and a second composition drifts from the first". Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which gave the labels Title Case.
+- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25, the kit half of spec 4 of the standup program in the Channels repository, whose sketch has "every plan carry a seven-line brief" the operator's page shows in place of the plan document; the plan's Intent refuses a brief composed fresh, "because the plan's Intent, Goal and Assumptions already hold five of its seven parts, and a second composition drifts from the first". Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which gave the labels Title Case. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: The brief is read where the plan document cannot be opened, so it must say what the plan says, and a projection with a named source per part is checkable against the plan while a composition is not. The parts are listed with their sources so a writer fills slots rather than summarizes, the positive-recipe form writing-skills gives a wrong-shaped output. The label-and-period shape is the program mockup's, which renders each part as a label with sentences, so the broker's rendering and the file agree. The labels' letter case is CE002's. The order ends on `Serves` because the page shows that part as the plan's direction and a plan serving none reads `None.` there, flagged and never blocked.
-- passage: A plan brief is a projection of its plan document into seven labelled parts, never a fresh composition. The plan's Intent, Goal and Assumptions already hold what the brief says, and a second composition drifts from the first. Each part is a bold Title Case label ending in a period, then one or two sentences. The parts, in order, with the plan section each is drawn from:
+- passage: A plan brief is a projection of its plan into seven labelled parts, never a fresh composition.
 - passage: - **Serves.** The `Serves:` line, the item's words or `None.`
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### DB002
 - key: Open the brief with `# Brief: <plan title>`, write it in the doctrine's client-briefing register addressed to the operator with no `Voice:` layer and every internal identifier resolved, and bound it to about 1,500 bytes by `wc -c`.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:53
-- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25; the register and the bound are defaults that plan's Assumptions record, the register because the voice layer is for a piece carrying the operator's name and this one is written to the operator, the bound because the program mockup renders each part as a label with sentences rather than seven lines.
-- verdict: keep
+- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25; the register and the bound are defaults that plan's Assumptions record, the register because the voice layer is for a piece carrying the operator's name and this one is written to the operator, the bound because the program mockup renders each part as a label with sentences rather than seven lines. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
 - reason: The reader is the operator on a phone with no session context, which is the client-briefing register's reader, and the doctrine owns that register so the skill names it rather than restating it. No `Voice:` layer because P010's admission keeps voice rules to a piece under the operator's name, and the brief is addressed to the operator, not signed by them. The bound is what fits the page's brief field and a phone screen, and `wc -c` is the same instrument brainstorming's step 9 bounds the Intent record by. The title line gives the broker and a reader one anchor naming the plan.
-- passage: The first line is `# Brief: <plan title>`. The brief takes the doctrine's client-briefing register, addressed to the operator, with no `Voice:` layer, so every internal identifier is resolved to what it does. It is bounded to about 1,500 bytes by `wc -c`, since the operator reads it on a phone in place of the plan document.
+- passage: The brief takes the doctrine's client-briefing register, addressed to the operator, with no `Voice:` layer, so every internal identifier is resolved to what it does. It is bounded to about 1,500 bytes by `wc -c`, since the operator reads it on a phone in place of the plan.
+- landed: ea0de55a section 6
 
 ### DB003
 - key: Keep the brief at `docs/briefs/<plan stem>.md`, moving to `docs/archive/briefs/` with its plan, written by brainstorming step 9 at plan open and refreshed by finishing-work step 6 from the closed plan.
 - class: mechanic
 - source: plugins/grimoire/skills/prose-register/SKILL.md:53
 - provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25; the folder is a default that plan's Assumptions record, chosen over the sketched `docs/plans/briefs/` because the em-dash write guard exempts every file under `docs/plans/` and the brief is operator-facing.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The folder sits outside `docs/plans/` so every plan sweep in the kit and the broker is untouched, the plan-path pattern never admits a brief as a plan, and the em-dash guard and the whole-tree sweep both reach it. The stem ties the brief to its plan by name with no index. The two steps are named here because this section states the artifact and the owning map routes the write and the refresh to those skills, and a writer reading only this section learns when the file is touched. The refresh is finishing-work's because the Chapters and their `Assumptions:` lines change during the run, and that pass is where every record is finalized before the pull request goes ready.
 - passage: It lives at `docs/briefs/<plan stem>.md`, the stem being the plan file's name without `.md`, and moves to `docs/archive/briefs/` with its plan, as `curating-docs` states. `brainstorming` step 9 writes it at plan open, and `finishing-work` step 6 refreshes it from the closed plan.
+- landed: 241d6a4e section 6
 
 ### DB004
 - key: Treat the decision brief, the dispatch brief and the kaizen brief as artifacts distinct from the plan brief.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:53
 - provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25; the plan's scout sweep searched every existing use of the word brief in the tree and found these three.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The kit already uses "brief" for three other things, so a reader meeting the word in a dispatch or a kaizen note would otherwise look here for its form. One sentence naming each by what it is keeps the four apart without this section owning any of the other three.
 - passage: The decision brief, the dispatch brief and the kaizen brief are different artifacts: a question put to the operator, a subagent's instructions and the kaizen skill's note, none of them a plan brief.
+- landed: 241d6a4e section 6
 
 ### DB005
 - key: Where a brief part's source section is empty or absent, say so in that part's own sentence rather than filling it from another part's source.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:51
 - provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 round 1 2026-10-25, from a review Minor that the parts name one source each and say nothing where that source holds nothing, as a plan with no `## Assumptions` or a Goal-only Intent does.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A writer facing an empty slot borrows from the nearest full one, and the brief then says one thing twice while hiding that the plan never stated the other, which is the gap the operator most needs to see. Saying so in the part keeps every part a projection of its own source and makes the absence visible on the page.
 - passage: A part whose source is empty or absent says so in its own sentence rather than borrowing from another part's source.
+- landed: 241d6a4e section 6
 
 ### BK001
 - key: Write a changelog entry as a projection of its finished plan into a header and five labelled parts, addressed to a person who uses or checks the product and has read neither the plan nor the repository.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:57
-- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11, on the operator's ask of 2026-11-11 recorded in that plan's Intent, after a tester checking a product met changes no document he reads had told him of. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the projection and its reader, the parts' one-line shape being reversed by CE003.
+- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11, on the operator's ask of 2026-11-11 recorded in that plan's Intent, after a tester checking a product met changes no document he reads had told him of. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the projection and its reader, the parts' one-line shape being reversed by CE003. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: The readers are a tester, the team and the operator scrolling back, none of whom opens the plan, so the entry must say what the plan says in their terms. A projection keeps it checkable against its plan, as the plan brief's DB001 argues, and the form sits beside the brief because both are projections of one document.
-- passage: A changelog entry is a projection of a finished plan into a header and five labelled parts. It is addressed to a person who uses or checks the product and has read neither the plan nor the repository.
+- passage: A changelog entry is a projection of a finished plan into a header and five labelled parts.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### BK002
 - key: Open the entry with `# Change: <title>`, then the header lines `Date:`, `Product:`, `Kind:` (one of `new`, `changed`, `fixed`, `removed` and `withdrawn`), `Plan:` (the archived plan path or `none`) and, on a correcting entry only, `Corrects:`, with a `Corrected by:` line, where one is gained, as the last header line.
 - class: mechanic
 - source: plugins/grimoire/skills/prose-register/SKILL.md:57
-- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11; the plan's Established Practice Weighed names Keep a Changelog's fixed change kinds as the model for `Kind:`. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which names the title line's slot `<title>` and states the title's form in CE001.
+- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11; the plan's Established Practice Weighed names Keep a Changelog's fixed change kinds as the model for `Kind:`. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which names the title line's slot `<title>` and states the title's form in CE001. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: A fixed kind lets a reader scan for what was removed or fixed without reading every entry. The `Plan:` line names the archived path because that is the path the plan keeps once the entry is read, and it is known before the archive. `Corrects:` and `Corrected by:` exist because the folder is append-only (BK002 under the curating-docs ledger's SKILL.md heading), so a correction is a new entry and the pair links the two. The `Corrected by:` line sits last so the header lines an entry is written with keep their order when it gains one. The `# Change: ` opening stays because `plugins/grimoire/scripts/changelog.js` reads it, and the title after it takes the form CE001 holds.
 - passage: Its first line is `# Change: <title>`.
@@ -1762,102 +1778,116 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - passage: - `Kind:` one of `new`, `changed`, `fixed`, `removed` and `withdrawn`.
 - passage: - `Plan:` the plan's archived path, `docs/archive/<plan file name>`, or `none`.
 - passage: - `Corrects:` the entry this one corrects, on a correcting entry only.
-- passage: A `Corrected by:` line, where an entry gains one, is its last header line.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### BK003
 - key: Write the five parts in order, each opening with a bold label ending in a period, drawn from the named plan sections: What Changed, Why, By Design, What to Check and Not Included.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:65
-- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11; the plan's Intent records that the tester's questions were what to test again and whether a behavior was intended. Amended by the finishing pass of docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md 2026-11-12, which has What changed draw on the section Chapters' `Completed:` and `Decisions / Surprises:` lines, since `Recap:` is a finishing Chapter field and the entry is drafted before that Chapter exists. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the parts, their order and their sources, the one-line shape being reversed by CE003 and the parts' lists stated in CE004 and CE005.
+- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11; the plan's Intent records that the tester's questions were what to test again and whether a behavior was intended. Amended by the finishing pass of docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md 2026-11-12, which has What changed draw on the section Chapters' `Completed:` and `Decisions / Surprises:` lines, since `Recap:` is a finishing Chapter field and the entry is drafted before that Chapter exists. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the parts, their order and their sources, the one-line shape being reversed by CE003 and the parts' lists stated in CE004 and CE005. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: Each part answers one question the tester asked or the operator scrolling back asks, and naming its source makes the writer fill slots from the plan rather than summarize, the positive-recipe form writing-skills gives a wrong-shaped output. By Design draws on every place a plan records an intended limit, since an intended oddity is what a tester otherwise files as a defect.
-- passage: and its text follows on that line or on the lines under it. The parts, in order, with the plan section each is drawn from:
 - passage: - **What Changed.** A list with one item for each change a user now sees or can do, from `## Goal` and the `Completed:` and `Decisions / Surprises:` lines of the Chapters the plan's sections closed.
 - passage: - **Why.** One sentence, from the frame in `## Intent`.
 - passage: - **By Design.** Behavior that may look like a defect and is intended, from what `## Intent` says done does not need, `## Out of Scope`, `## Assumptions`, and the Chapters' `Decisions / Surprises:` and `Assumptions:` lines.
 - passage: - **What to Check.** A list of where to look and what to test again, one check to an item, from the Chapters the plan's sections closed.
 - passage: - **Not Included.** A list of what the plan left out, from `## Out of Scope`.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### BK004
 - key: Where the plan document records no intended oddity, write By Design as `None recorded.`, and leave out an oddity known only from the code.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:99
 - provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11; the plan's Assumptions record that plans often name no intended oddity, read from the call transcript behind its Intent. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which writes the part's name in Title Case.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The tester's questions were about behavior no plan had specified, so the part cannot promise an answer for every surprise. A guess dressed as intent would tell a tester to stop reporting a real defect, and the code shows what a product does, never what was meant.
 - passage: Where the plan document records no such behavior, By Design reads `None recorded.` and nothing is invented. An oddity the writer knows only from the code stays out, since the code does not say what was intended.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### BK005
 - key: Route each `## Out of Scope` item to one part: to By Design where it leaves behavior a user will meet looking broken or odd, and to Not Included where it is a feature the plan did not build.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:99
 - provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which writes the parts' names in Title Case.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Out of Scope feeds both parts, so without a rule one item would land in both or in whichever the writer reached first. The test is what the reader meets: an odd behavior needs the word that it is intended, and an absent feature only needs naming.
 - passage: An `## Out of Scope` item goes to one part. One that leaves behavior a user will meet looking broken or odd goes to By Design, and one that is a feature the plan did not build goes to Not Included.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### BK006
 - key: Write the entry in the client-briefing register with no `Voice:` layer, and name no customer, person, credential or internal host, nor any detail of a security weakness beyond that one was fixed, the writer holding the disclosure rule since no check measures it.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:101
-- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the register and the disclosure rule, the byte bound being reversed by CE007.
+- provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the register and the disclosure rule, the byte bound being reversed by CE007. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
 - verdict: rewrite
 - reason: The reader stands outside the session and the code, which is the client-briefing register's reader, and the entry carries no one's name, so no voice applies. The entry lands in the repository and may later be published, so it carries nothing a stranger reading it should not see. The writer holds the disclosure rule because no script can judge it.
-- passage: The entry takes the doctrine's client-briefing register with no `Voice:` layer.
-- passage: It names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed. No check measures this disclosure rule, so the writer holds it.
+- passage: The entry names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### BK007
 - key: Write an entry for work with no plan as the header and the What Changed and What to Check parts alone.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:101
 - provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, which writes the parts' names in Title Case.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Work with no plan has no Intent, Out of Scope or Assumptions to draw Why, By Design and Not Included from, and BK004's rule bars inventing them. What Changed and What to Check are the two a tester needs and the session that made the change can state.
 - passage: An entry for work with no plan holds the header and the What Changed and What to Check parts.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### BK008
 - key: Read the folder an entry lives in from `curating-docs` and its write from `finishing-work`.
 - class: pointer
 - source: plugins/grimoire/skills/prose-register/SKILL.md:101
 - provenance: docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11. Rewritten by docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, a split that keeps the two pointers, the parts' one-line shape shared with the plan brief being reversed by CE003.
-- verdict: rewrite
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The folder and the write each have one owner under the doctrine's one-owner bullet, so this section names them rather than restating the path or the step.
 - passage: `curating-docs` states the folder an entry lives in, and `finishing-work` writes it at a plan's close.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### CE001
 - key: Write the entry's title in the doctrine's heading form in Title Case, naming the effect in a user's words in two to five words, with no prefix.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:57
 - provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent: the first asks that the changelog read as well as a pull request body and forwards a product repository's brief, which reports his ruling that the title and labels follow the heading rules, and the second asks that What to Check and Not Included be lists.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A reader scrolling the changelog meets the title before anything else, so it takes the form the doctrine's structure bullet gives every heading a reader scans, and the sentence points at that bullet rather than restating it. The `Product:` line names the product, so a prefix would spend the title's few words saying it twice. The `# Change: ` opening is BK002's.
 - passage: The title takes the doctrine's heading form in Title Case: it names the effect in a user's words, in two to five words, and takes no prefix, since `Product:` names the product.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### CE002
 - key: Write every label of a plan brief and of a changelog entry in Title Case, the entry's part labels and its What Changed items' labels alike.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:41
 - provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent, and the operator-tier memory record `scott-labels-title-case` of 2026-11-04, "Labels should always be Title Case, that's my preference in all documentation, screen design, and writing."
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Title Case is the operator's standing preference for every label, and the brief and the entry are the kit's two projections of a plan, read on the same page, so both take it. One stated case also lets a reader that finds a part by its label find it in every entry, where each writer picking a case would split a label into two spellings. The brief keeps its parts of one or two sentences and its bound (DB001, DB002), so only its labels' case changes.
 - passage: Each part is a bold Title Case label ending in a period, then one or two sentences.
 - passage: Each part opens with a bold Title Case label ending in a period
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### CE003
 - key: Open each part of an entry with its label at the start of its own line with no list marker before it, the part's text following on that line or on the lines under it, the skill's bullets naming the parts and never marking an entry's labels.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:65
 - provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent; the Channels entries are reported in that plan's Approach.
-- verdict: keep
+- verdict: retire
+- landed: ea0de55a section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The Channels page finds a part by the line its label starts, so a label behind a list marker is a part the page cannot find. The Channels worker copied the skill's bulleted part list into its ten entries, and the page drew all ten with no parts, which is why the section says in words that the bullets only name the parts and shows an entry without them (CE006). A part's text may run onto the lines under its label because a part with several changes needs room for each. That replaces the one-line shape BK001, BK003 and BK008 held, under which a plan with eight fixes wrote its What Changed part as one sentence of eight clauses.
 - passage: Each part opens with a bold Title Case label ending in a period, at the start of its own line with no list marker before it, and its text follows on that line or on the lines under it.
 - passage: The bullets above name the parts, and an entry writes no marker before a part's label.
@@ -1878,36 +1908,40 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - key: Write What to Check as a list with one check to an item and Not Included as a list, write By Design as sentences or as a list where its behaviors are separate, and let a part that holds one item write it on the label's line.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:69
-- provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent, the second reporting the team's ask "to make the "What to Check" and the "Not Included" sections be bullet points as well, to help them guide a list of checkable items and be a bit easier to digest."
-- verdict: keep
+- provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent, the second reporting the team's ask "to make the "What to Check" and the "Not Included" sections be bullet points as well, to help them guide a list of checkable items and be a bit easier to digest." Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- verdict: rewrite
 - reason: A tester works through What to Check one check at a time, so a list gives each check its own line to tick off, and Not Included is a set of separate omissions. By Design often explains one intent across sentences, so it takes a list only where it holds separate behaviors. A list of one adds a line and says nothing more, so a part with one item may sit on its label's line, and an entry for one small change stays as short as the one-line form made it. Why stays one sentence under BK003.
 - passage: Sentences, or a list where the behaviors are separate.
 - passage: A list of where to look and what to test again, one check to an item
 - passage: A list of what the plan left out
-- passage: A part that holds one item may write it on the label's line.
 - landed: 4bf64741d section 1
+- landed: 241d6a4e section 6
 
 ### CE006
 - key: Show one whole invented entry in the listed form as the section's example, naming no real product, person or customer.
 - class: rationale-example
 - source: plugins/grimoire/skills/prose-register/SKILL.md:73
 - provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent; the example is that plan's, copied whole.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A writer copies a shown form more reliably than a described one, and without an example the bulleted part list would be the only form on the page, the form the Channels worker copied (CE003). The example is invented so the skill names no customer, under the disclosure rule BK006 holds.
 - passage: An entry reads as this one does:
 - passage: # Change: Invoice Exports Stay Consistent
 - passage: - **Exports Keep Column Order.** Every export of an invoice now lists its columns in the order the invoice screen shows. Two exports of one invoice match.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ### CE007
 - key: Bound no entry by a byte count: an item's three sentences are its limit, and a longer entry reports more changes.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:101
 - provenance: docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md section 1 2026-11-17, on the operator's two messages of 2026-11-17 on the architect channel recorded in that plan's Intent; the forwarded brief reports the first entry in the listed form on its machine at about 2,700 bytes.
-- verdict: keep
+- verdict: retire
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A byte count fixes one size for every entry whatever it reports, so an entry with many changes squeezes each into a clause. No check measures an entry's size, so the limit is one a writer holds while writing, and three sentences can be counted at the item, where a byte total can be read only once the entry is whole. That replaces the bound of about 1,500 bytes BK006 held. The plan brief keeps that bound (DB002), since it has seven fixed parts and the operator reads it on a phone in place of the plan.
 - passage: No byte count bounds it: an item's three sentences are its limit, and a longer entry reports more changes.
 - landed: 4bf64741d section 1
+- landed: ea0de55a section 6
 
 ## plugins/grimoire/skills/prose-register/references/voice-scott.md
 
