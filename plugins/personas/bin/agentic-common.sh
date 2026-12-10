@@ -1755,22 +1755,21 @@ console.log("MISSING " + why);
 # Reads the relay's registration file, $LOCALAPPDATA/sapplefeld-channels/
 # relay-mcp.json, which the Channels launch wrapper writes and the installed
 # relay's start-up reads, and prints one relay-check line saying whether a relay
-# can start from it. It follows two rules of the kit's own reader of the file,
-# registrationOf in engine/relay-client.ts: a BOM is stripped, and the entry is
-# mcpServers.channel-relay with a non-empty string command. It differs from
-# that reader in three ways: a file that cannot be read or does not parse
-# skips here, a .cmd or .bat command and non-string args pass here, and the
-# first-argument rule below is this check's own. Returns 1 where the file is
-# absent, where a folder stands at its path or a file at its folder's path,
-# where it parses and holds no such entry, and where the entry's first
-# argument is an absolute path, by node's path.isAbsolute on the host (a
-# drive-letter, UNC or rooted path on Windows), that is not an existing
-# regular file, since a registration left pointing at a moved checkout starts
-# no relay. An entry with no args, or whose first argument is not a string or
-# not an absolute path, passes. bin/supervise.sh refuses a Claude Code launch
-# on a return of 1. An unset or empty LOCALAPPDATA, a file that cannot be read
-# for any other reason, and a file that does not parse on two reads one second
-# apart each return 0 with a skipped line, since the wrapper may be mid-write.
+# can start from it. It reads the file as the relay's launcher does: no BOM is
+# stripped, the entry is mcpServers.channel-relay with a non-empty string
+# command, and its args must be a list. Returns 1 where the file is absent,
+# where a folder stands at its path or a file at its folder's path, where it
+# parses and holds no such entry, where the entry's args are missing or not a
+# list, and where the entry's first argument is an absolute path, by node's
+# path.isAbsolute on the host (a drive-letter, UNC or rooted path on Windows),
+# that is not an existing regular file, since a registration left pointing at
+# a moved checkout starts no relay. An entry whose first argument is not a
+# string or not an absolute path passes. bin/supervise.sh refuses a Claude Code
+# launch on a return of 1. An unset or empty LOCALAPPDATA, a file that cannot
+# be read for any other reason, and a file that does not parse on two reads one
+# second apart each return 0 with a skipped line, since the wrapper may be
+# mid-write. A file that opens with a BOM does not parse here, so it takes
+# that skipped line too, and the later attach check catches the missing relay.
 # The line names the file's path and the reason and carries no value read
 # from the file.
 relay_registration_check() {
@@ -1792,11 +1791,12 @@ const read = () => {
     return "NO could not be read (" + String(e && e.code) + ")";
   }
   let s;
-  try { s = JSON.parse(text.replace(/^\uFEFF/, "")); } catch (e) { return null; }
+  try { s = JSON.parse(text); } catch (e) { return null; }
   const servers = isRecord(s) ? s.mcpServers : undefined;
   const entry = isRecord(servers) ? servers["channel-relay"] : undefined;
   if (!isRecord(entry) || typeof entry.command !== "string" || entry.command.trim() === "") return "MISSING holds no mcpServers entry named channel-relay with a non-empty string command";
-  const first = Array.isArray(entry.args) ? entry.args[0] : undefined;
+  if (!Array.isArray(entry.args)) return "MISSING holds a channel-relay entry whose args are missing or not a list";
+  const first = entry.args[0];
   const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch (e) { return false; } };
   if (typeof first === "string" && path.isAbsolute(first) && !isFile(first)) return "MISSING holds a channel-relay entry whose first argument names no regular file";
   return "YES holds a channel-relay entry a relay can start from";
