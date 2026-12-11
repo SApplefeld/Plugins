@@ -23,11 +23,14 @@ Once execution starts, run every remaining unblocked section to completion in th
 
 **Do not end your turn** to:
 
+- report progress between sections.
+- wait on a build, test suite, or Live gate. Background it, poll a readiness signal, and continue.
+- manage context.
 - await a dispatch on a bare turn-end. End on a `WAITING:` lead instead.
-  - End on `WAITING:` once a background dispatch (`run_in_background: true`, the Agent-tool default) is the only remaining work, a dispatch resumed over SendMessage and a model-override dispatch included.
-  - The `WAITING:` line names each pending dispatch's id and expected wake, the registry the post-wake turn reads.
+  - End on `WAITING:` once a background dispatch (`run_in_background: true`, the Agent-tool default) is the only remaining work, a dispatch resumed over SendMessage and a model-override dispatch included. A dispatch is the only remaining work when every next step reads its result, so do work that needs no result first, and read every returned result before ending.
+  - The `WAITING:` line names each pending dispatch's id and expected wake, the registry the post-wake turn reads. Arm a timer first where you can, on the window finishing-work's cadence paragraph sets.
   - The one in-turn option is a synchronous dispatch (`run_in_background: false`), chosen per step 1's wait-shape bullet.
-  - Only finishing-work's wedge hallmark makes a stall out of silence.
+  - Read completion from task status, never transcript quiescence, since a mid-run pause reads as done. Only finishing-work's wedge hallmark makes a stall out of silence.
 
 Any stop with unblocked work left, for a reason outside the blocker set, is wrong.
 
@@ -38,27 +41,29 @@ Any stop with unblocked work left, for a reason outside the blocker set, is wron
 - an act the doctrine's stop-for-a-yes rule gates and no proceed-ahead covers,
 - a systematic-debugging dead end.
 
-The set is closed, and capacity is never on it.
+The set is closed, and capacity is never on it. The two `WAITING:` occasions below are not on it either, since each ends a turn with no work stranded.
 
 **Before any BLOCKED at all, the expert ask goes out, and it goes ahead of the consult.** Send the blocker to the repo's live expert seat, and on declaring notify this machine's live coordinator seat, on the route, bounds and record rule the peer-sessions skill's Worker seat bullet states. With no live expert seat, go straight to the consult. The ask and the notice carry the same public-board cap as the declaration's first line. `docs/security-model.md` carries the readership analysis, and the coordinator skill owns the precondition it names.
 
-**Before any BLOCKED that turns on a decision, the consult runs too, after the ask and before the declaration.**
+**Before any BLOCKED that turns on a decision, the consult runs too, after the ask and before the declaration.** The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead and what reaches me.
 
 When you stop, the message's very first characters are `BLOCKED: <exactly what you need from me>`, with no summary, bold or heading above it, and any shipped-work recap after the BLOCKED paragraph. The body is a decision brief in the doctrine's client-briefing register, decidable from the brief alone on my phone with no session context. Never write a progress update as a stop.
 
-**The first line carries only what you would put on a public board, because it travels further than the rest of the message.** The coordinator notice carries it onto the coordinator seat's brief and board. So compose that one line for a public board and keep it inside 120 printable-ASCII characters, since what runs past is dropped mid-clause. `docs/security-model.md` carries the readership analysis, and the coordinator skill owns the precondition it names, which bounds what that seat lands rather than what you send.
+**The first line carries only what you would put on a public board, because it travels further than the rest of the message.** The coordinator notice carries it onto the coordinator seat's brief and board. So compose that one line for a public board and keep it inside 120 printable-ASCII characters, since what runs past is dropped mid-clause. Spell any path in that line repo-relative. `docs/security-model.md` carries the readership analysis, and the coordinator skill owns the precondition it names, which bounds what that seat lands rather than what you send.
 
 Waiting is the third stop shape, and it has two occasions. The first is the dispatch bullet in the completion contract's "Do not end your turn" list, and the first-turn reading in `references/implementing.md` names its first wake.
 
-The second is a park: a stop at the next safe boundary taken on a request, never on the run's own judgment.
+The second is a park: a stop at the next safe boundary taken on a request, never on the run's own judgment. A stop request from me, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the recorded commit model directs, and the boundary declared as step 8 states.
 
-A parked session leads its stop message, and every later turn it ends while parked, with `WAITING:`, since the persona controller holds the run on that lead. That line names the park and its ground only, never capacity in any form. Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act.
+A parked session leads its stop message, and every later turn it ends while parked, with `WAITING:`, since the persona controller holds the run on that lead. That line names the park and its ground only, never capacity in any form. Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act. The ground is the window I declared to this session directly, else my own instruction, else the request itself, named as the request.
 
-Before that line, settle each dispatch under finishing-work's unavailability rule, which owns both readings and their windows. A dispatch whose first-turn reading is pending holds the park, ending turns on the dispatch occasion's `WAITING:` line until a wake at or after its window's close takes the reading.
+Before that line, settle each dispatch under finishing-work's unavailability rule, which owns both readings and their windows. A dispatch whose first-turn reading is pending holds the park, ending turns on the dispatch occasion's `WAITING:` line until a wake at or after its window's close takes the reading. A parking session stops a never-started dispatch, records in the interim board entry what it was asked and that it never started, and leaves the re-dispatch to the resuming session.
 
 **The goal template.** A plan run is approved by my word on a warranted channel, by the plan's `## Dispatch Authorization` section, which the curating-docs skill defines, or by a chain handoff inside the bounds the peer-sessions skill states. What holds the run to completion sits outside the kit: the persona controller in a persona session, and Claude Code's own `/goal` in an interactive one. The persona controller is the personas plugin's supervisor, which drives a persona session from its goal tree and stops prompting it while its last turn opens with `BLOCKED:`, or for 50 minutes after one that opens with `WAITING:`.
 
-**A plan arriving mid-run is itself the trigger to take it on, once its standing holds.** The peer-sessions skill owns that gate, settled before the plan is taken on: the message's own standing, and the trace of a `## Dispatch Authorization` grant to the word it rests on, mine or the architect seat's authorship under the machine's standing delegation, which is mandatory and which no tool performs for you. A plan whose standing does not establish is held.
+**A plan arriving mid-run is itself the trigger to take it on, once its standing holds.** The peer-sessions skill owns that gate, settled before the plan is taken on: the message's own standing, and the trace of a `## Dispatch Authorization` grant to the word it rests on, mine or the architect seat's authorship under the machine's standing delegation, which is mandatory and which no tool performs for you. A plan whose standing does not establish is held. One that holds is taken on at the earliest boundary this tree allows, and runs after everything the run already holds.
+
+Tell the sender which state the plan reached, in the reply vocabulary the peer-sessions skill owns. An arriving plan is never a blocker or a reason to end the turn.
 
 ## Section Loop
 
@@ -71,4 +76,8 @@ Before that line, settle each dispatch under finishing-work's unavailability rul
 7. Apply the commit model: read [references/closing.md](references/closing.md) before acting.
 8. Declare the compaction boundary: read [references/closing.md](references/closing.md) before acting.
 
-Do not stop here.
+Then continue to the next section. Do not stop here.
+
+## Finishing Handoff
+
+Invoke the finishing-work skill; the effort is not done without it.

@@ -19,6 +19,8 @@ Each item gives a doctrine bullet's writer move and reviewer check.
 
 ## Scaling
 
+Two readings set a piece's share: is it looked up, and does it carry an argument or a catalog?
+
 - **Not looked up, an argument.** A passage, with plain leads.
 - **Not looked up, a catalog.** A short list: a passage with a bold lead and its reason on each item.
 - **Looked up, an argument.** A titled piece: a passage plus a title stating its point, and headings only where the heading bullet places them.
@@ -34,7 +36,7 @@ A writer reads `references/ai-tells.md`, the catalog of machine-written tells th
 
 ## Plan Brief
 
-A plan brief is a projection of its plan into seven labelled parts, never a fresh composition.
+A plan brief is a projection of its plan into seven labelled parts, never a fresh composition. Each part is a bold Title Case label ending in a period, then one or two sentences. The parts, in order, with the plan section each is drawn from:
 
 - **Why It Opened.** The frame in `## Intent`.
 - **The Pain.** The constraint the why chain in `## Intent` ends on.
@@ -44,11 +46,13 @@ A plan brief is a projection of its plan into seven labelled parts, never a fres
 - **It Assumes.** `## Assumptions` and the Chapters' `Assumptions:` lines.
 - **Serves.** The `Serves:` line, the item's words or `None.`
 
-The brief takes the doctrine's client-briefing register, addressed to the operator, with no `Voice:` layer, so every internal identifier is resolved to what it does. It is bounded to about 1,500 bytes by `wc -c`, since the operator reads it on a phone in place of the plan.
+A part whose source is empty or absent says so in its own sentence rather than borrowing from another part's source.
+
+The first line is `# Brief: <plan title>`. The brief takes the doctrine's client-briefing register, addressed to the operator, with no `Voice:` layer, so every internal identifier is resolved to what it does. It is bounded to about 1,500 bytes by `wc -c`, since the operator reads it on a phone in place of the plan.
 
 ## Changelog Entry
 
-A changelog entry is a projection of a finished plan into a header and five labelled parts. Its first line is `# Change: <title>`. Four header lines follow, in this order, and a correcting entry adds a fifth, `Corrects:`:
+A changelog entry is a projection of a finished plan into a header and five labelled parts. It is addressed to a person who uses or checks the product and has read neither the plan nor the repository. Its first line is `# Change: <title>`. The title takes the doctrine's heading form in Title Case: it names the effect in a user's words, in two to five words, and takes no prefix, since `Product:` names the product. Four header lines follow, in this order, and a correcting entry adds a fifth, `Corrects:`:
 
 - `Date:` the day the entry is drafted, as `YYYY-MM-DD`.
 - `Product:` one of the product names the changelog folder's README lists.
@@ -56,10 +60,16 @@ A changelog entry is a projection of a finished plan into a header and five labe
 - `Plan:` the plan's archived path, `docs/archive/<plan file name>`, or `none`.
 - `Corrects:` the entry this one corrects, on a correcting entry only.
 
+A `Corrected by:` line, where an entry gains one, is its last header line. Each part opens with a bold Title Case label ending in a period, at the start of its own line with no list marker before it, and its text follows on that line or on the lines under it. The parts, in order, with the plan section each is drawn from:
+
 - **What Changed.** A list with one item for each change a user now sees or can do, from `## Goal` and the `Completed:` and `Decisions / Surprises:` lines of the Chapters the plan's sections closed. Each item opens with a bold label ending in a period, otherwise in the heading form, Title Case and five words at most, then one to three short full sentences.
 - **Why.** One sentence, from the frame in `## Intent`.
 - **By Design.** Behavior that may look like a defect and is intended, from what `## Intent` says done does not need, `## Out of Scope`, `## Assumptions`, and the Chapters' `Decisions / Surprises:` and `Assumptions:` lines. Sentences, or a list where the behaviors are separate.
 - **What to Check.** A list of where to look and what to test again, one check to an item, from the Chapters the plan's sections closed.
 - **Not Included.** A list of what the plan left out, from `## Out of Scope`.
 
-The entry names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed.
+The bullets above name the parts, and an entry writes no marker before a part's label.
+
+Where the plan records no such behavior, By Design reads `None recorded.` and nothing is invented. An `## Out of Scope` item goes to one part. One that leaves behavior a user will meet looking broken or odd goes to By Design, and one that is a feature the plan did not build goes to Not Included.
+
+The entry takes the doctrine's client-briefing register with no `Voice:` layer. The entry names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed. An entry for work with no plan holds the header and the What Changed and What to Check parts.

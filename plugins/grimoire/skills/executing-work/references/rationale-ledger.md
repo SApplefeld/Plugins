@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the operating contract for autonomously executing an approved spec or plan held in docs/plans/. It owns the moments of a plan run: the completion contract that forbids ending a turn for progress, gates, context or dispatched agents; the closed blocker set and the expert ask, consult, and `BLOCKED:` declaration that a true blocker takes; the `WAITING:` stop shape for pending background dispatches and for a park; how a plan run is approved and what holds it to completion, and taking on a plan arriving mid-run; and the table of contents and one line per section-loop step that send a session to the reference file each step reads. The run's start-up reads and the steps themselves sit in the five reference files, each under its own heading below. Load class: `plan-run` - its own description says to use it when told to proceed, implement, build or continue an agreed plan, or when resuming a session with an In Progress plan doc, and it requires re-invocation through the Skill tool after any compaction during a run.
 
-Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358 (`skills.executing-work.c2.md`); lines 359-445 (`skills.executing-work.c3.md`); lines 446-529 (`skills.executing-work.c4.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Re-extracted at `aff63fa` over the hunks the finishing merge changed (`T` entries below). Amended by `docs/archive/claude-kit_review-tier-decay_spec_v1.md` on 2026-09-10 (`U` entries below). Amended by `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 on 2026-09-14 (`V` entries below). Amended by `docs/plans/claude-kit_goal-fit_spec_v1.md` sections 1, 2 and 3 on 2026-09-19 (c3.C125 below, amended in place, and the further entries below carrying its provenance). Amended on 2026-09-20 by the claim-class amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (W006 and W007 below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (T170 to T192 below, the entries amended in place carrying its provenance, and the retired entries naming it). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 8 on 2026-09-20 (T193 and T194 below). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 3 on 2026-09-22 (`P` entries below, with c3.C058 retired to P001), and by that plan's section 4 on 2026-09-22 (P001 below, amended in place for the voice reference field the Document Review Brief gained). Amended by `docs/plans/claude-kit_capacity-gate_spec_v1.md` on 2026-09-24, section 2's rule written up by section 4 (Z001 below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (Y001 and Y002 below, the entries amended in place, and the retired entries superseded by Y001). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (Y003 and Y004 below, with c4.C051, c4.C064 and V001 amended in place). Redrafted on 2026-09-26 by section 3 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e73b9ed3` with its fix round at `e50de2a1`, so every live entry's `passage:` line quotes the text at `e50de2a1`, the `flag:` lines record that pass's flags, and A001 below is the Chapter field that section added. Redrafted on 2026-10-01 by section 3 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its two drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-01 by section 3 of `docs/plans/claude-kit_jev-code-checks_spec_v1.md`, which placed the Jev promise check at steps 1, 2 and 4 (`B` entries below). Amended on 2026-10-05 by section 3 of `docs/plans/claude-kit_effort-defaults_spec_v1.md` (`G001` below), which amended c3.C063 to c3.C065, U010 and U012 in place; its section 1 retired the entries whose reason reads "Cut by the effort-defaults plan". Amended on 2026-10-05 by `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, whose section 2 split this skill into this file and five reference files: the live entries whose passage moved sit under those files' headings below, every live entry's `source:` line here is read at `1009405c` save seven whose cited line lay past the file's end before the split (W003, W004, W005, W021, Y003, Y004 and A001), which stay here as written while their passages sit in `references/findings.md` (W003, W004, W005) and `references/closing.md` (W021, Y003, Y004, A001), the retired entries stay as written, and the `I` entries below record the contents section and the section loop's skeleton, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c1.C022, W009, Y001 and I008 deleted with their passages, so the `superseded-by:` lines naming W009 (c1.C021) and Y001 (c1.C074 and c1.C079 to c1.C083) record a successor this amendment deleted; c1.C012, c1.C032, c1.C033, c1.C052, c1.C070, c1.C072, c1.C073, c1.C078, c1.C129, V001, V002, Y002, Y003, I003, I006 and I016 rewritten to their passages as they now read; and the keys or reasons of c1.C048, c1.C056, c1.C075, c1.C076, c1.C077, c1.C084, c1.C085, c1.C086, c1.C087, c1.C130, c1.C134, c4.C069 and W006 reworded where they stated the leash as present. Amended again by that section's fix round on 2026-10-06 (`J` entries below: J001 and J002, the goal template's persona-controller and completion-contract sentences; Y004 re-pointed to closing.md and rewritten to the split banked-moments sentence). At the plan's finishing pass, c1.C072 and J001 were re-synced to the goal template's reworded approval and persona controller sentences, and c1.C073's reason was re-pointed at the template's closing sentence, which retired its `stale` flag. Amended by `docs/archive/claude-kit_stacked-pr-base_spec_v1.md` section 3 on 2026-10-06 (`K` entries below: K001 to K004 under the closing.md heading and K005 under the starting.md heading, with the reasons of c4.C030 and c4.C031 amended in place). Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: W021 re-pointed to closing.md and rewritten to the Gate line's sentence form. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2: the brief's whole-worktree prohibition and workspace-constraints field became the working-class directive, and the findings.md Minor-list sentence gained the ownership sentence. Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C036, c1.C052 and c1.C060 retired with their cut passages kept as history, and W016 and W019 rewritten in place to the pointers that replaced their passages). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which pointed the blocker set's uncovered-decision member at the doctrine's intake bullet (AB001 under this heading) and widened the inbound-plan trace to the architect seat's authorship (c1.C076 rewritten to its passage as it now reads). Its fix round 1 on the same day pointed the intake gap check's routing sentences at that bullet (c1.C101 and c1.C102 rewritten to their passages as they now read). Amended by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 on 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round: c1.C047 rewritten to its passage as it now reads, and R006 retired with the substitution clause the section deleted from the same sentence. The sentence stays on its line, so no line of the source moved.
+Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358 (`skills.executing-work.c2.md`); lines 359-445 (`skills.executing-work.c3.md`); lines 446-529 (`skills.executing-work.c4.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Re-extracted at `aff63fa` over the hunks the finishing merge changed (`T` entries below). Amended by `docs/archive/claude-kit_review-tier-decay_spec_v1.md` on 2026-09-10 (`U` entries below). Amended by `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 on 2026-09-14 (`V` entries below). Amended by `docs/plans/claude-kit_goal-fit_spec_v1.md` sections 1, 2 and 3 on 2026-09-19 (c3.C125 below, amended in place, and the further entries below carrying its provenance). Amended on 2026-09-20 by the claim-class amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (W006 and W007 below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (T170 to T192 below, the entries amended in place carrying its provenance, and the retired entries naming it). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 8 on 2026-09-20 (T193 and T194 below). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 3 on 2026-09-22 (`P` entries below, with c3.C058 retired to P001), and by that plan's section 4 on 2026-09-22 (P001 below, amended in place for the voice reference field the Document Review Brief gained). Amended by `docs/plans/claude-kit_capacity-gate_spec_v1.md` on 2026-09-24, section 2's rule written up by section 4 (Z001 below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (Y001 and Y002 below, the entries amended in place, and the retired entries superseded by Y001). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (Y003 and Y004 below, with c4.C051, c4.C064 and V001 amended in place). Redrafted on 2026-09-26 by section 3 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `e73b9ed3` with its fix round at `e50de2a1`, so every live entry's `passage:` line quotes the text at `e50de2a1`, the `flag:` lines record that pass's flags, and A001 below is the Chapter field that section added. Redrafted on 2026-10-01 by section 3 of `docs/plans/claude-kit_mechanism-cut_spec_v1.md`, which applied that plan's cut list, so every live entry's `passage:` line quotes the text that section landed, and the entries its two drop rows retired carry `ruled: cut 2026-09-30`. Amended on 2026-10-01 by section 3 of `docs/plans/claude-kit_jev-code-checks_spec_v1.md`, which placed the Jev promise check at steps 1, 2 and 4 (`B` entries below). Amended on 2026-10-05 by section 3 of `docs/plans/claude-kit_effort-defaults_spec_v1.md` (`G001` below), which amended c3.C063 to c3.C065, U010 and U012 in place; its section 1 retired the entries whose reason reads "Cut by the effort-defaults plan". Amended on 2026-10-05 by `docs/plans/claude-kit_skill-compaction-fit_spec_v1.md`, whose section 2 split this skill into this file and five reference files: the live entries whose passage moved sit under those files' headings below, every live entry's `source:` line here is read at `1009405c` save seven whose cited line lay past the file's end before the split (W003, W004, W005, W021, Y003, Y004 and A001), which stay here as written while their passages sit in `references/findings.md` (W003, W004, W005) and `references/closing.md` (W021, Y003, Y004, A001), the retired entries stay as written, and the `I` entries below record the contents section and the section loop's skeleton, which section 2 added. Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash: c1.C022, W009, Y001 and I008 deleted with their passages, so the `superseded-by:` lines naming W009 (c1.C021) and Y001 (c1.C074 and c1.C079 to c1.C083) record a successor this amendment deleted; c1.C012, c1.C032, c1.C033, c1.C052, c1.C070, c1.C072, c1.C073, c1.C078, c1.C129, V001, V002, Y002, Y003, I003, I006 and I016 rewritten to their passages as they now read; and the keys or reasons of c1.C048, c1.C056, c1.C075, c1.C076, c1.C077, c1.C084, c1.C085, c1.C086, c1.C087, c1.C130, c1.C134, c4.C069 and W006 reworded where they stated the leash as present. Amended again by that section's fix round on 2026-10-06 (`J` entries below: J001 and J002, the goal template's persona-controller and completion-contract sentences; Y004 re-pointed to closing.md and rewritten to the split banked-moments sentence). At the plan's finishing pass, c1.C072 and J001 were re-synced to the goal template's reworded approval and persona controller sentences, and c1.C073's reason was re-pointed at the template's closing sentence, which retired its `stale` flag. Amended by `docs/archive/claude-kit_stacked-pr-base_spec_v1.md` section 3 on 2026-10-06 (`K` entries below: K001 to K004 under the closing.md heading and K005 under the starting.md heading, with the reasons of c4.C030 and c4.C031 amended in place). Amended by `docs/plans/claude-kit_skill-terms-defined_spec_v1.md` section 1 on 2026-10-17: W021 re-pointed to closing.md and rewritten to the Gate line's sentence form. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2: the brief's whole-worktree prohibition and workspace-constraints field became the working-class directive, and the findings.md Minor-list sentence gained the ownership sentence. Amended by `docs/plans/claude-kit_corpus-cuts_spec_v1.md` section 2 on 2026-10-19 (c1.C036, c1.C052 and c1.C060 retired with their cut passages kept as history, and W016 and W019 rewritten in place to the pointers that replaced their passages). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which pointed the blocker set's uncovered-decision member at the doctrine's intake bullet (AB001 under this heading) and widened the inbound-plan trace to the architect seat's authorship (c1.C076 rewritten to its passage as it now reads). Its fix round 1 on the same day pointed the intake gap check's routing sentences at that bullet (c1.C101 and c1.C102 rewritten to their passages as they now read). Amended by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 on 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round: c1.C047 rewritten to its passage as it now reads, and R006 retired with the substitution clause the section deleted from the same sentence. The sentence stays on its line, so no line of the source moved. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 2 on 2026-12-10, which restored the units the architect seat's review named: c1.C008, W007, W008, c1.C019, c1.C033, c1.C047, c1.C057, V001, c1.C062, c1.C066, c1.C078, c1.C085, c4.C069, c4.C133 and c4.C134 returned to their text before the cut, each passage quoting the restored words, and c1.C007, c1.C009, c1.C010 and c1.C087 rewritten to their passages as they now read, each of the nineteen with its `source:` line re-pointed to where its passage now starts.
 
 ### c1.C001
 - key: Load and follow this skill when told to proceed, implement, build or continue an agreed plan, or when resuming a session with an In Progress plan doc.
@@ -82,48 +82,46 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - baseline-test: yes
 
 ### c1.C007
-- key: Do not end the turn to report progress between sections; close the section and start the next.
+- key: Do not end the turn to report progress between sections.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:28
-- provenance: 830ff28 2026-06-17, the session-mined completion contract; the quoted excuse is the mined shape.
-- verdict: retire
+- source: plugins/grimoire/skills/executing-work/SKILL.md:26
+- provenance: 830ff28 2026-06-17, the session-mined completion contract; the quoted excuse is the mined shape. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: The between-sections stop is the mined incident; line 55's progress-update sentence governs the message shape and line 481 is the loop's closing restatement, which the c4 unit rules.
-- passage: - report progress between sections. Close the section and start the next.
+- landed: e857d9353 section 2
+- reason: The between-sections stop is the mined incident; line 55's progress-update sentence governs the message shape and line 481 is the loop's closing restatement, which the c4 unit rules. The sentence "Close the section and start the next." stays cut, and the section loop's closing "Then continue to the next section." (c4.C069) carries the continuation.
+- passage: - report progress between sections.
 
 ### c1.C008
 - key: Do not end the turn to wait on a build, a test suite, or a Live gate.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:29
+- source: plugins/grimoire/skills/executing-work/SKILL.md:27
 - provenance: 830ff28 2026-06-17, the session-mined completion contract.
-- verdict: retire
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: The implementer charter carries its own copy because a dispatched agent inherits no skills; the two copies serve two actors and neither can be a pointer.
-- passage: - wait on a build, test suite, or Live gate. Background it, poll a readiness signal (`until` on a marker or exit code), and continue.
+- passage: - wait on a build, test suite, or Live gate. Background it, poll a readiness signal, and continue.
 
 ### c1.C009
 - key: Wait on a gate in-turn by backgrounding it and polling a readiness signal (`until` on a marker or exit code), then continue when it returns.
 - class: mechanic
-- source: plugins/grimoire/skills/executing-work/SKILL.md:29
-- provenance: 830ff28 2026-06-17, the session-mined completion contract.
-- verdict: retire
+- source: plugins/grimoire/skills/executing-work/SKILL.md:27
+- provenance: 830ff28 2026-06-17, the session-mined completion contract. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: As c1.C008: the orchestrator's mechanic and the agent's copy each reach a reader the other cannot.
-- passage: Background it, poll a readiness signal (`until` on a marker or exit code), and continue.
+- landed: e857d9353 section 2
+- reason: As c1.C008: the orchestrator's mechanic and the agent's copy each reach a reader the other cannot. The example "`until` on a marker or exit code" stays cut, so the passage names the readiness signal and no form of it.
+- passage: Background it, poll a readiness signal, and continue.
 
 ### c1.C010
-- key: Do not end the turn to manage context; starting a fresh session is the operator's call, never your reason to halt.
+- key: Do not end the turn to manage context.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:30
-- provenance: 830ff28 2026-06-17, the session-mined completion contract; the "tail of a long run" excuse is the mined shape.
-- verdict: retire
+- source: plugins/grimoire/skills/executing-work/SKILL.md:28
+- provenance: 830ff28 2026-06-17, the session-mined completion contract; the "tail of a long run" excuse is the mined shape. Retired by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Bars one turn-ending act; line 49 bars context from the blocker set, a different move. The reservation of the fresh-session call to the operator is the rule's ground and guards nothing irreversible.
-- passage: - manage context. The Chapter and the SessionStart resume hook make a fresh session lossless, and starting one is my call.
+- landed: e857d9353 section 2
+- reason: Bars one turn-ending act; line 49 bars context from the blocker set, a different move. The sentence "The Chapter and the SessionStart resume hook make a fresh session lossless, and starting one is my call." stays cut, with the reservation of the fresh-session call to the operator it held.
+- passage: - manage context.
 
 ### c1.C011
 - key: Do not end the turn to await a dispatched subagent; keep the turn alive and wait in-turn.
@@ -206,11 +204,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C019
 - key: Never infer completion from transcript-file quiescence; read completion from task status or nowhere.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:36
+- source: plugins/grimoire/skills/executing-work/SKILL.md:33
 - provenance: 84ef1a0 2026-07-27, the mid-run pause read as completion.
-- verdict: retire
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: The doctrine's process-list rule governs shell runs and excludes agents in terms; line 357's "quiet is working" bars the opposite inference over the same silence.
 - passage: Read completion from task status, never transcript quiescence, since a mid-run pause reads as done.
 
@@ -333,14 +329,12 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C033
 - key: The two `WAITING:` occasions are not on the blocker set and need not be, since each ends a turn with no work stranded.
 - class: rationale-example
-- source: plugins/grimoire/skills/executing-work/SKILL.md:46
+- source: plugins/grimoire/skills/executing-work/SKILL.md:44
 - provenance: 10518d6 2026-08-31, park-and-quiesce §3, Standing Amendment 3 widening the `WAITING:` shape so a park's turn-end is an occasion the closed set covers rather than contradicts.
-- verdict: retire
+- verdict: rewrite
 - landed: 3a09c25 section 4
 - landed: 869b978 section 2
 - landed: 1aa3fff5 section 4
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The closed-set rule cannot be obeyed without it (a session holding "the set is closed" refuses both `WAITING:` shapes), so it stays in the document; it compresses from 130 words to two sentences naming the two occasions and the ground. No occasion or ground is dropped. The park skill retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 with its drain cut rather than re-homed, under that plan's Decision 2, so the park occasion's pointer at that skill leaves and the occasion itself stays on the list; the `landed:` line above records the compression.
 - proposed: Keep the closure and the capacity ban as written; compress the `WAITING:` reconciliation to two sentences naming the two occasions and the ground that each ends a turn with the leash armed rather than work stranded.
 - proposed: "The `WAITING:` shape's two occasions below, a turn whose only remaining work is dispatched background subagents and a park at a safe boundary taken on a request, are not on the set."
@@ -473,12 +467,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C047
 - key: Read the consult skill for the consult's mechanics.
 - class: pointer
-- source: plugins/grimoire/skills/executing-work/SKILL.md:51
+- source: plugins/grimoire/skills/executing-work/SKILL.md:48
 - provenance: 1d9c467 2026-08-15, consult sections 3 to 5. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, which deleted the sentence's substitution clause (R006).
-- verdict: retire
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No re-extracted claim restates it. A six-word owner citation at the moment is the pointer the map requires; line 485's fuller pointer is the c4 unit's.
 - passage: The consult skill owns the mechanics, and its trigger (b) owns which blockers go straight up instead and what reaches me.
 
@@ -577,11 +569,9 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C057
 - key: Spell any path in that first line repo-relative rather than absolute.
 - class: mechanic
-- source: plugins/grimoire/skills/executing-work/SKILL.md:55
+- source: plugins/grimoire/skills/executing-work/SKILL.md:52
 - provenance: 2ec8971 2026-08-26, seat-infrastructure plan.
-- verdict: retire
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: The line travels to an outcome note, a brief and a board; line 523 applies the same rule to the Chapter fields and cites this one, and park applies it to its status line.
 - passage: Spell any path in that line repo-relative.
 - flag: stale
@@ -634,17 +624,16 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C062
 - key: On a park, run the park skill's drain first so every live dispatch is finished or explicitly stopped, then end the turn on the `WAITING:` lead naming the park and its ground.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:61
-- provenance: 10518d6 2026-08-31, park-and-quiesce §3. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- source: plugins/grimoire/skills/executing-work/SKILL.md:58
+- provenance: 10518d6 2026-08-31, park-and-quiesce §3.
 - verdict: rewrite
 - landed: 3a09c25 section 4
 - landed: 869b978 section 2
-- landed: 28d742fa section 5
 - reason: The nothing-in-flight-then-lead sequencing keeps; the trailing clause naming the ground for a relayed park restates park's ground rule in words a reader reports park does not use, and park owned the moment. The clause becomes a bare pointer, and park:50 is checked against 10518d6's ruling in the same change since park's text was outside this brief's reach. The park skill then retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 2 with its drain cut rather than re-homed, under that plan's Decision 2, so no drain is named here and the ground rule is stated in this document, compressed from park's own words; the `landed:` line above records the pointer.
 - proposed: Replace "which for a park taken on a relayed request is the request itself rather than the window that request pointed at" with a bare pointer at park's ground rule, and check park:50 against 10518d6's ruling in the same change.
 - proposed: "Once every dispatch is finished or explicitly stopped, so that nothing is left in flight, a relayed request is answered with one line naming the parked state, and that reply is the last act before the turn ends on that lead. The ground is the window where the operator declared it to this session directly, the operator's own instruction where they gave one, and otherwise the request itself, named as the request it was rather than borrowing either of the other two."
 - baseline-test: yes
-- passage: Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act.
+- passage: Once every dispatch is finished or explicitly stopped, answer a relayed request with one line naming the parked state, as the turn's last act. The ground is the window I declared to this session directly, else my own instruction, else the request itself, named as the request.
 
 ### c1.C063
 - key: Where an in-flight dispatch's growth window or first-turn window has already closed by parking time, run the wedge hallmark check through to its probe, or through the TaskStop for a synthetic-only pair, before writing the WAITING line.
@@ -683,13 +672,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C066
 - key: When parking, stop the agent, record in the interim board entry what it was asked and that it never started, and leave the re-dispatch to the session that resumes.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:63
+- source: plugins/grimoire/skills/executing-work/SKILL.md:60
 - provenance: 10518d6 2026-08-31 with 8a2daa8 2026-08-26's re-dispatch route; a park may leave a finished or stopped agent and never a fresh dispatch.
-- verdict: retire
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: A stopped, never-started agent exists in no other artifact; park's step banks the entry and this sentence says what it carries.
-- passage: A parking session stops a never-started agent, records in the interim board entry what it was asked and that it never started, and leaves the re-dispatch to the resuming session.
+- passage: A parking session stops a never-started dispatch, records in the interim board entry what it was asked and that it never started, and leaves the re-dispatch to the resuming session.
 - flag: stale
 
 ### c1.C067
@@ -822,14 +809,12 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C078
 - key: Where standing holds, take the plan on at the earliest boundary this run's tree allows, and run it after everything the run already holds.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:68
+- source: plugins/grimoire/skills/executing-work/SKILL.md:64
 - provenance: 2993ac4 2026-08-25, the earliest-moment arming with its worktree exception.
-- verdict: retire
+- verdict: rewrite
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
 - landed: 1aa3fff5 section 4
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule survives in the trigger paragraph with the tree-cut clause (c1.C084): the run takes the plan on at the earliest boundary its tree allows and runs it after everything it already holds, so an inbound plan never displaces work in flight.
 - proposed: Where it does hold, the run takes the plan on and never arms a leash for it, since only the operator's typed `/kit-goal` arms one.
 - proposed: The run takes the plan on at the earliest boundary this tree allows and runs it after everything it already holds. For a leashed run that is the whole leashed queue, since the Stop hook advances to the next queued plan whatever else the run holds, and for an unleashed run it is the plan in flight.
@@ -906,13 +891,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c1.C085
 - key: Tell the sender which state the plan reached, in the reply vocabulary the peer-sessions skill owns; only the accepted acknowledgment converts the handoff.
 - class: mechanic
-- source: plugins/grimoire/skills/executing-work/SKILL.md:73
+- source: plugins/grimoire/skills/executing-work/SKILL.md:66
 - provenance: f75e235 2026-08-26, which split "answered" from "converted" after both readings had shipped across four surfaces.
-- verdict: retire
+- verdict: rewrite
 - landed: 3a09c25 section 4
 - landed: 005a7fde section 2
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The reply states are peer-sessions' vocabulary, and a run replying to a peer message has loaded peer-sessions under the doctrine's own rule, so a pointer is safe here; keep only that a reply is owed and that only the accepted acknowledgment converts the handoff. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2: the converting reply is the accepted acknowledgment, peer-sessions' name for a receiver that has taken the plan on.
 - proposed: (via A036) Replace the three spelled states with one sentence: tell the sender which state the plan reached in the reply vocabulary peer-sessions owns, since only the armed acknowledgment converts the handoff.
 - proposed: Tell the sender which state the plan reached, in the reply vocabulary the peer-sessions skill owns. The handoff stays open on its side until a reply arrives, and only the accepted acknowledgment converts it.
@@ -935,17 +918,17 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 - passage: Each record, and a held plan's note of what the hold waits on, goes in the interim board entry where no Chapter is being written that turn, else the Chapter.
 
 ### c1.C087
-- key: Do not end the turn over a plan arriving mid-run; record it and continue into the next section with a longer queue behind you.
+- key: Do not end the turn over a plan arriving mid-run.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:73
-- provenance: 2993ac4 2026-08-25, "a rule about when to arm and never about when to stop".
-- verdict: retire
+- source: plugins/grimoire/skills/executing-work/SKILL.md:66
+- provenance: 2993ac4 2026-08-25, "a rule about when to arm and never about when to stop". Retired by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: 005a7fde section 2
 - landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: The closed blocker set does not list a mid-run plan, and this sentence is what stops the paragraph being read as a stop occasion. The run records the plan and continues. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2; the verdict before it was keep.
+- landed: e857d9353 section 2
+- reason: The closed blocker set does not list a mid-run plan, and this sentence is what stops the paragraph being read as a stop occasion. Rewritten by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2; the verdict before it was keep. The sentence "Record it and continue into the next section." stays cut, and the completion contract's run-every-remaining-section rule carries the continuation.
 - proposed: This is a rule about when to take a plan on and never about when to stop. A plan arriving mid-run is not in the blocker set above and is not a reason to end the turn, so the run records it and continues into its next section with the inbound plan behind it.
-- passage: An arriving plan is never a blocker or a reason to end the turn. Record it and continue into the next section.
+- passage: An arriving plan is never a blocker or a reason to end the turn.
 
 ### c1.C088
 - key: Where execution begins inside a conversation that was just brainstorming, say so in one line naming the mode change and the section count.
@@ -2785,12 +2768,11 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c4.C069
 - key: Continue to the next section rather than stopping at the section boundary.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:91
-- provenance: 830ff28 2026-06-17, the session-mined completion contract (drive-to-done) that installed the run-to-done rule and this loop-exit line together. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
-- verdict: rewrite
-- landed: 28d742fa section 5
+- source: plugins/grimoire/skills/executing-work/SKILL.md:79
+- provenance: 830ff28 2026-06-17, the session-mined completion contract (drive-to-done) that installed the run-to-done rule and this loop-exit line together.
+- verdict: keep
 - reason: The completion contract owns the rule and this is its nine-word restatement at the loop's exit; the incident (a turn ended at a section boundary) recurs on any run, since no kit hook holds the turn open.
-- passage: Do not stop here.
+- passage: Then continue to the next section. Do not stop here.
 
 ### c4.C070
 - key: Read the consult skill at `consult/SKILL.md` for when to convene the consultant, what the brief carries, the model rule, and how a ruling is adjudicated.
@@ -2981,12 +2963,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c4.C133
 - key: Invoke the finishing-work skill when all sections are complete.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:99
+- source: plugins/grimoire/skills/executing-work/SKILL.md:83
 - provenance: 656310e 2026-06-10.
-- verdict: retire
+- verdict: rewrite
 - landed: 3a09c25 section 4
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The loop's exit stays and absorbs c4.C134's prohibition as a clause; the doctrine keeps the close-out principle and finishing-work the pass. Landed the via-A099 form, which contains the untagged proposal's sentence.
 - proposed: "Invoke the finishing-work skill; the effort is not done without it."
 - proposed: (via A099) "Invoke the finishing-work skill; the effort is not done without it. This holds under Review-Only, which defers only the commit: finishing-work still flips the plan to Complete, archives it and stages it with the code."
@@ -2996,12 +2976,10 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### c4.C134
 - key: Do not declare the effort done without finishing-work.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:99
+- source: plugins/grimoire/skills/executing-work/SKILL.md:83
 - provenance: 656310e 2026-06-10.
-- verdict: retire
+- verdict: rewrite
 - landed: 3a09c25 section 4
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The invocation stated as a prohibition; merged into c4.C133's sentence.
 - proposed: (via A098) "Invoke the finishing-work skill; the effort is not done without it."
 - baseline-test: yes
@@ -5572,16 +5550,14 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### V001
 - key: Honor a stop request from the operator, direct or relayed by the coordinator, at the next safe boundary under the ordinary rules.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:58
+- source: plugins/grimoire/skills/executing-work/SKILL.md:56
 - provenance: docs/plans/claude-kit_skill-retirement_spec_v1.md section 2 2026-09-14, that plan's Decision 2, which cuts the retired park skill's drain rather than re-homing it and keeps this sentence alone; the content itself is 10518d6 2026-08-31 (park-and-quiesce).
-- verdict: retire
+- verdict: rewrite
 - landed: 49d2dea6 section 4
 - landed: 1aa3fff5 section 4
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: What a stop owes is what every section boundary already owes, so a park needs no procedure of its own; naming the three keeps a stopping session from leaving the interim entry, the commit or the boundary declaration behind.
 - proposed: A stop request from the operator, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the plan's recorded commit model directs, and the compaction checkpoint opened, or on an unleashed run the boundary declared with step 8's unleashed branch after that interim entry.
-- passage: A stop request from the operator, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the recorded commit model directs, and the boundary declared as step 8 states.
+- passage: A stop request from me, direct or relayed by the coordinator, is honored at the next safe boundary under the ordinary rules: the interim board entry where a section is mid-flight, the commit the recorded commit model directs, and the boundary declared as step 8 states.
 
 ### V002
 - key: Lead a parked session's stop message, and every later turn it ends while parked, with a `WAITING:` line naming the park and its ground alone; once nothing is left in flight, answer a relayed request with one line naming the parked state, and end the turn on that lead.
@@ -5643,23 +5619,20 @@ Extracted at `6bc07fb`: lines 1-96 (`skills.executing-work.c1.md`); lines 97-358
 ### W007
 - key: Treat a dispatch as the only remaining work when every next step reads its result: do work that needs no result first, read every returned task before the turn ends, and name only the ids still pending on the next `WAITING:` line.
 - class: rule
-- source: plugins/grimoire/skills/executing-work/SKILL.md:32
+- source: plugins/grimoire/skills/executing-work/SKILL.md:30
 - provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
-- verdict: retire
-- landed: 28d742fa section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: Without the test the `WAITING:` turn end becomes a way to stop with unblocked work left, which the completion contract bars. The set form keeps a fan-out from ending the turn on a result that has already returned.
 - passage: A dispatch is the only remaining work when every next step reads its result, so do work that needs no result first, and read every returned result before ending.
 
 ### W008
 - key: Name each pending task by its id and the expected wake on the `WAITING:` line, and arm a timer before that turn end where the session has a means to.
 - class: mechanic
-- source: plugins/grimoire/skills/executing-work/SKILL.md:33
-- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2. Rewritten by section 5 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
-- verdict: rewrite
-- landed: 28d742fa section 5
+- source: plugins/grimoire/skills/executing-work/SKILL.md:31
+- provenance: docs/plans/claude-kit_end-the-turn-on-a-dispatch_spec_v1.md section 2.
+- verdict: keep
 - reason: The post-wake turn may follow a compaction, so the line is the one record of what is in flight. The timer rule is a pointer: finishing-work owns the window and names the means by class, so this skill names no tool.
-- passage: The `WAITING:` line names each pending dispatch's id and expected wake, the registry the post-wake turn reads.
+- passage: The `WAITING:` line names each pending dispatch's id and expected wake, the registry the post-wake turn reads. Arm a timer first where you can, on the window finishing-work's cadence paragraph sets.
 
 ### W014
 - key: Answer "I'll hold the turn open until the agent finishes so I can watch it" with the `WAITING:` turn end, and never clear the leash to get out of a block.

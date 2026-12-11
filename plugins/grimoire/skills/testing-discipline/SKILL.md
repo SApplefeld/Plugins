@@ -15,7 +15,7 @@ The first question is what defect this test would catch. The answer names a defe
 
 The second question is whether a session could make the change this test forbids on its own authority, with nothing else needing to change. Where it could, the test pins a choice rather than a requirement, and it is not written. Where a caller, a guard, a reader of the same value, or a shipped surface that states or depends on the pinned thing would have to change, it pins a requirement.
 
-**The section's `Tests:` line is the floor and the ceiling.** The implementer spends inside it. A candidate the triage passes that the allocation cannot hold goes to the orchestrator as a request naming the contract and the second surface, and the orchestrator grants it from the plan's reserve or declines it with a reason. A candidate is never written first and justified after.
+**The section's `Tests:` line is the floor and the ceiling.** It names the contracts the section must pin, and it names the allocation the section may spend on them, as a count of tests or of test lines by layer. The implementer spends inside it. A candidate the triage passes that the allocation cannot hold goes to the orchestrator as a request naming the contract and the second surface, and the orchestrator grants it from the plan's reserve or declines it with a reason. A candidate is never written first and justified after. A fix round draws from the reserve too, and only the regression test for a defect that actually happened draws without asking. The reserve is a plan header, and the brainstorming skill states how the architect sets both.
 
 ## What Earns a Test
 
@@ -27,20 +27,24 @@ A test is written for a contract whose break no gate short of a test reliably ca
 
 ## What Retires a Test
 
-A test in the tree retires when it falls in one of these classes, and a candidate that falls in one is not written.
+A test in the tree retires when it falls in one of these classes, and a candidate that falls in one is not written. Where the contract still needs cover, the repair replaces the deletion.
 
 - **An implementation mirror**: a test restating a function's body, which breaks on every intentional edit and sleeps through defects.
-- **A count pin a sibling leg already covers**: a hardcoded count that another assertion in the same suite already checks.
-- **An exact-wording pin on prose no identity contract covers**: an assert on stderr, stdout or a curated sentence where an exit code, a stable token or a machine-read field would leave the wording free.
+- **A count pin a sibling leg already covers**: a hardcoded count that another assertion in the same suite already checks. A count each side derives independently stays, and so does one that is the only detector of a symmetric removal.
+- **An exact-wording pin on prose no identity contract covers**: an assert on stderr, stdout or a curated sentence where an exit code, a stable token or a machine-read field would leave the wording free. A text two or more surfaces carry by design keeps its byte-identity pin.
 - **A duplicate**: a test whose failure implies another's and which catches nothing the other misses.
 - **An orphan**: a test whose contract no longer exists; one whose contract merely moved earns a repointed test.
-- **A pin on a choice**: a test that goes red on an edit a session could make on its own authority with nothing else needing to change.
+- **A pin on a choice**: a test that goes red on an edit a session could make on its own authority with nothing else needing to change. A test `docs/security-model.md` cites as a control, or as the only mechanical trace of a prose-enforced requirement, retires only in a section that amends that document to say what replaces it. Search the document for the test's file name and read the citing paragraph. Where it describes another test in the file, or says the file is not the control, no amendment is owed, and the Chapter's retire line says so.
 
 A control leg is none of these, per the doctrine's withheld-control bullet ("A silent check earns its silence with a withheld control").
 
 The six are instances of one class: a test whose maintenance cost is not paid for. Its red indicates no defect, or it stays green while the behavior it pins breaks, or the defect it would catch is caught elsewhere, or its contract is gone. A candidate in that class is not written and a test in it retires, even where no item names it.
 
+A section whose own change reddened or edited an existing test names each in its Chapter and rules it a defect, a contract change the plan names, or a choice. A red ruled a choice retires or reshapes the test in the same section. It is never settled by widening the assertion to admit the new value.
+
 ## Three Currencies
+
+**Every test the Chapter adds carries one line: the contract, the second surface, and its cost.** Tests the triage declined ride the same list, with the question that declined them.
 
 A test's cost has two currencies and its worth has one. What it costs to keep is its lines, which the Chapter's gate line reports as test lines over production lines for the section, from `git diff --numstat` against the base, counting only files the whole-gate merge rule in `test-gates` calls code files. What it costs to run is its clock, which the gate line reports per the slowest-files bullet there. What it buys is the defects it alone would catch, which only the mutation audit measures.
 
@@ -48,7 +52,7 @@ A test's cost has two currencies and its worth has one. What it costs to keep is
 
 **Any cost paid per test that could be paid once is paid once, at the widest scope the test's isolation allows.**
 
-**When every test in an area shares the setup that avoids a hazard, green proves the behavior only under the one condition where the defect cannot happen.**
+**When every test in an area shares the setup that avoids a hazard, green proves the behavior only under the one condition where the defect cannot happen.** So when an area's setup is uniform, ask what the uniformity avoids, and pin that hazard with one test that does not share the setup.
 
 ## Price the Shape at Authoring
 

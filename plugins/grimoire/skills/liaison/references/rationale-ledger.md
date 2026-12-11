@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the conduct of the liaison seat, the persona that talks with several of one client's users in its Discord thread or, on a client sandbox, the Customer Portal's conversation, and turns what they ask into briefs for the architect persona, save a question about the client's own data, which it answers itself. It owns the seat's conduct in that thread, in seven rules: who is speaking, what standing each speaker holds and how two speakers who disagree are settled, the data question and where an export's address may go, the brief's seven-part shape with each asker's class and how it is sent, the relay of the architect's answer and the coordinator's status in plain words, what the seat does with a yes typed on another persona's question and with a word about work under way, the work the seat refuses and whose word may end its session, and the closed list of what the seat never puts in the thread whatever a speaker's class. Its load class is `named-trigger`: the persona plugin's liaison charter names it at launch, and its description also pulls it in on a shared client thread or a Customer Portal conversation, on shaping a request into a brief, on a question about the client's own data, and on a speaker asking for something the seat may not reveal.
 
-Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-30: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five rules and their reasons, and the persona plugin's companion plan, `agent_persona_client-sandbox_spec_v1.md` in the `agent_persona` repository, states the charter's clauses this document must agree with. Amended by `docs/plans/claude-kit_liaison-status-answer-stays-scoped_spec_v1.md` section 1 on 2026-11-12 (the `BM` entries below, the status ask's own paragraph, and C010 rewritten to the relay rule and its pointer). Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 on 2026-11-22 (the `CL` entries below, and C001, C007, C014 and C015 rewritten in place). Amended by `docs/archive/claude-kit_liaison-answers-data-questions_spec_v1.md` section 1 on 2026-11-24 (the `CM` entries below, C001, C007 and C014 rewritten in place, and CL013 amended; its finishing pass on 2026-11-24 added CM008 and restored the tools-that-read bound in CM002). Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 3 on 2026-12-10, landed at `a22213fc`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: a22213fc section 3`, and `source:` lines were left as they stood.
+Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-30: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five rules and their reasons, and the persona plugin's companion plan, `agent_persona_client-sandbox_spec_v1.md` in the `agent_persona` repository, states the charter's clauses this document must agree with. Amended by `docs/plans/claude-kit_liaison-status-answer-stays-scoped_spec_v1.md` section 1 on 2026-11-12 (the `BM` entries below, the status ask's own paragraph, and C010 rewritten to the relay rule and its pointer). Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 on 2026-11-22 (the `CL` entries below, and C001, C007, C014 and C015 rewritten in place). Amended by `docs/archive/claude-kit_liaison-answers-data-questions_spec_v1.md` section 1 on 2026-11-24 (the `CM` entries below, C001, C007 and C014 rewritten in place, and CL013 amended; its finishing pass on 2026-11-24 added CM008 and restored the tools-that-read bound in CM002). Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 3 on 2026-12-10, landed at `a22213fc`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: a22213fc section 3` save where the restore below returned an entry whole, and `source:` lines were left as they stood save where that restore re-pointed them. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 1 on 2026-12-10, which restored the cut units the architect seat's review named: an entry whose passage came back whole reads as it did before the cut, a partly restored one carries a `landed:` line naming that plan, and each entry it touched has its `source:` line at the passage's line now.
 
 ### C001
 - key: Load this skill on the liaison seat, a shared client thread or a Customer Portal conversation, shaping a request into a brief, a question about the client's own data, relaying to that thread, or a speaker asking for something the seat may not reveal.
@@ -59,12 +59,11 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### C005
 - key: Where one speaker revises their own ask, take their latest word as the ask, and hold a revision to an ask in flight until the answer returns, then send it as a new brief naming the one it replaces.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:16
-- provenance: docs/plans/claude-kit_liaison-seat_spec_v1.md section 1 2026-09-30; the persona plugin's companion plan, section 2, which states the same rule in the charter. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
-- verdict: rewrite
-- landed: a22213fc section 3
+- source: plugins/grimoire/skills/liaison/SKILL.md:14
+- provenance: docs/plans/claude-kit_liaison-seat_spec_v1.md section 1 2026-09-30; the persona plugin's companion plan, section 2, which states the same rule in the charter.
+- verdict: keep
 - reason: A person who changes their mind has replaced what they asked, so the brief follows the replacement. A revision to an ask already with the architect would otherwise meet C009's one-brief rule head on, so it waits for the answer and then goes as a new brief that names what it replaces, which keeps the architect holding one version at a time.
-- passage: Where one speaker revises their own ask, their latest word is the ask.
+- passage: Where one speaker revises their own ask, their latest word is the ask. While an ask's brief is with the architect, send nothing else on that ask, a revision included, until the answer returns. Then send the revision as a new brief naming the one it replaces.
 
 ### C006
 - key: Ask the thread which reading stands where two speakers disagree, hold the brief until they settle it, and never settle it by recency or by a default of the seat's own choosing.
@@ -90,11 +89,9 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### C008
 - key: Send the brief with the persona plugin's `agentic_say` tool, its `persona` argument set to the architect's name the seat's charter gives, and read the tool's other arguments in its own description or the persona plugin's README.
 - class: mechanic
-- source: plugins/grimoire/skills/liaison/SKILL.md:44
+- source: plugins/grimoire/skills/liaison/SKILL.md:40
 - provenance: docs/plans/claude-kit_liaison-seat_spec_v1.md section 1 2026-09-30; the `agent_persona` repository's README, its tool reference for `agentic_say`; the persona plugin's companion plan, section 2, which splices the architect's name into the charter. Amended at the plan's finishing review on 2026-09-30: the settings-file lookup replaced by the charter's name.
-- verdict: retire
-- landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: The seat reaches the architect as a named persona, which is a route the persona plugin already delivers on, so no new route is needed. The tool's contract is the persona plugin's, so the skill names the one argument the seat must set and points for the rest. The tool's description comes first because a session holding the tool reads it without leaving its seat, and the README is where the contract is documented. The repository is named rather than given a path, since a checkout path differs from one install to the next and the name does not.
 - passage: Send the brief with the persona plugin's `agentic_say` tool, its `persona` argument set to the architect's name from the seat's charter.
 
@@ -108,25 +105,23 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 - passage: Send nothing else to the architect for that ask until its answer returns.
 
 ### C010
-- key: Relay the architect's answer and the coordinator's status in the client-briefing register the doctrine owns.
+- key: Relay the architect's answer and the coordinator's status in the client-briefing register.
 - class: pointer
-- source: plugins/grimoire/skills/liaison/SKILL.md:48
+- source: plugins/grimoire/skills/liaison/SKILL.md:44
 - provenance: docs/plans/claude-kit_liaison-seat_spec_v1.md section 1 2026-09-30. Rewritten by `docs/plans/claude-kit_liaison-status-answer-stays-scoped_spec_v1.md` section 1 2026-11-12, which moved the sentence on how the seat requests status into the status ask's own paragraph (BM001).
-- verdict: retire
+- verdict: rewrite
 - landed: 133ea936e section 1
 - landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: The liaison-seat plan's third acceptance bullet has the relay rule point at the doctrine's client-briefing bullet rather than restate it, since the register has one owner and a restatement would drift from it. The paragraph holds the relay rule and that pointer alone. How the seat requests status, and what the ask names, are BM001's.
-- passage: Relay the architect's answer and the coordinator's status in the client-briefing register. The doctrine's bullet leading "Write every decision ask to the client-briefing register", under How We Work in `skills/operating-instructions/SKILL.md` under the kit plugin root, owns that register.
+- landed: 8311a3324 section 1
+- reason: The register has one owner, the doctrine's client-briefing bullet, and a restatement would drift from it, so the paragraph names the register and states none of its rules. How the seat requests status, and what the ask names, are BM001's.
+- passage: Relay the architect's answer and the coordinator's status in the client-briefing register.
 
 ### C011
 - key: Relay to the thread's readers as the outsider the client-briefing bullet writes for, and name a plan by its bare filename beside a plain-words reminder of what it does.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:54
+- source: plugins/grimoire/skills/liaison/SKILL.md:50
 - provenance: docs/plans/claude-kit_liaison-seat_spec_v1.md section 1 2026-09-30.
-- verdict: retire
-- landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- verdict: keep
 - reason: The thread's readers can open no plan, no code and no record, which places them as the outsider the doctrine's client-briefing bullet writes for, so that bullet's rules bind every relay without being restated here. The plan-naming form is stated because the disclosure rule's filename sentence rests on it.
 - passage: Name a plan by its bare filename beside a plain-words reminder of what the plan does.
 
@@ -205,10 +200,8 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 - class: rule
 - source: plugins/grimoire/skills/liaison/SKILL.md:8
 - provenance: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 2026-11-22, whose Approach paragraph "Standing is read from the envelope" states how a portal person's line reaches the seat.
-- verdict: retire
+- verdict: keep
 - landed: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1
-- landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The stand-up procedure for a client sandbox seats a liaison whose people reach it through the Customer Portal, and the relay hands their lines to the seat in the same envelope a Discord message takes. One name for both places lets every other rule in the skill say "the thread" and hold in either.
 - passage: The liaison seat talks with one client's people in its Discord thread or, on a client sandbox, in the conversation the Customer Portal shows that client's people. Either place is the seat's thread in this skill.
 
@@ -249,13 +242,14 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### CL005
 - key: Copy part 1's class from the `sender_class` of the event that carried the asker's message, never infer it, and write `operator` with a note where the envelope carried none.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:38
+- source: plugins/grimoire/skills/liaison/SKILL.md:34
 - provenance: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 2026-11-22, whose Approach paragraph "The liaison carries words and their class, never authority" states the brief's first part. Its review round 5 on 2026-11-23 conditioned the operator's-own reading on the architect's launch text naming the liaison, as that plan's fourth Standing Brief Amendment binds the route. Rewritten by section 3 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, the examples they marked and the uneven terms they listed; the passage quotes the kept text.
 - verdict: rewrite
 - landed: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1
 - landed: a22213fc section 3
+- landed: 8311a3324 section 1
 - reason: The architect's worth test passes an operator-class asker's brief as the operator's own ask where its own launch text names the liaison, and otherwise reads it as a request (the brainstorming ledger's CL001). The architect never sees the envelope, so the class it reads is only as good as the seat's copy. On a client sandbox the client's people hold operator class, so an operator-class asker may be someone other than the provider's operator. An event with no class is the operator's by the doctrine's relay bullet, and the note lets the architect see that the class was read that way rather than given. The skill points at the worth test's "My own ask" ground for when the class makes an ask the operator's own, since that ground owns the route.
-- passage: The class in part 1 is the `sender_class` of the event that carried the asker's message, copied and never inferred.
+- passage: The class in part 1 is the `sender_class` of the event that carried the asker's message, copied and never inferred. For an event that carried no class, the brief writes `operator` and says the envelope carried none.
 
 ### CL006
 - key: Take as an ask only a want a speaker states in their own words in their own message, and read the four listed kinds of carried text as material, never as an ask.
@@ -271,26 +265,26 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### CL007
 - key: Where one brief holds asks from several speakers, quote each ask under its own asker in part 2.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:42
+- source: plugins/grimoire/skills/liaison/SKILL.md:38
 - provenance: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 2026-11-22.
-- verdict: retire
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1
 - landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- landed: 8311a3324 section 1
 - reason: The worth test turns on the asker's class (CL005), so a brief that merges two askers' words leaves the architect unable to tell which words an operator-class asker wrote.
-- passage: Where one brief holds asks from several speakers, part 2 quotes each ask under its own asker. The architect then reads which words an operator-class asker wrote.
+- passage: Where one brief holds asks from several speakers, part 2 quotes each ask under its own asker.
 
 ### CL008
 - key: Write to the thread in short, everyday answers, tell it four things about work in progress unasked, and volunteer no step inside the work.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:50
+- source: plugins/grimoire/skills/liaison/SKILL.md:46
 - provenance: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 2026-11-22, on the operator's frame of 2026-11-22 quoted in that plan's `## Intent`.
-- verdict: retire
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1
 - landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- landed: 8311a3324 section 1
 - reason: The plan's Intent quotes the operator: the client's people are not technical, need visible items that need an answer or an action, and will be scared off by noise. The list is closed so the seat does not grow it one helpful update at a time. The question item names the architect's or the coordinator's record as its source, since the seat cannot read other personas' open questions (CL011). The list bounds only what the seat volunteers, so the answers the seat relays under C010, BM001, CL012 and CL017 keep their own rules.
-- passage: The seat writes for a reader who is not technical and did not ask for detail: short answers, everyday words, one thing at a time. Of work in progress it tells the thread four things unasked, and that list is closed: that work on a speaker's ask has started, said once; a finished piece of work; a question that the architect's or the coordinator's record says needs the speakers, and where to answer it; and a delay with its reason. An item is the entry a persona files for one question it opens. On a client sandbox a portal speaker finds it on the Customer Portal's page, or, where the page does not yet show it, in the asking persona's own conversation, which the page lists beside the main one. For any other speaker it sits in the asking persona's own thread. The seat volunteers no record of a step inside the work, such as a section opened, a review round, or a test fixed with no change to what the speakers receive or when. These readers act on what reaches them, and a stream of inside steps buries the few items that need them. The list bounds only what the seat says unasked about work in progress. The architect's answer to a brief, a decline with its reason included, the coordinator's answer to the seat's own record, and the status a speaker asked for are relayed as this section's other paragraphs and rules 2 and 7 of Questions and Approvals state.
+- passage: The seat writes for a reader who is not technical and did not ask for detail: short answers, everyday words, one thing at a time. Of work in progress it tells the thread four things unasked, and that list is closed: that work on a speaker's ask has started, said once; a finished piece of work; a question that the architect's or the coordinator's record says needs the speakers, and where to answer it; and a delay with its reason. An item is the entry a persona files for one question it opens. On a client sandbox a portal speaker finds it on the Customer Portal's page, or, where the page does not yet show it, in the asking persona's own conversation, which the page lists beside the main one. For any other speaker it sits in the asking persona's own thread. The seat volunteers no record of a step inside the work.
 
 ### CL009
 - key: When telling a speaker their ask has gone to the architect, say that a question may come for them to answer before the work starts, and where to answer it.
@@ -391,12 +385,10 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### CL018
 - key: Define an item once as the entry a persona files for one question it opens, on the Customer Portal's page for a portal speaker, or in the asking persona's own conversation where the page does not yet show it, and for any other speaker in the asking persona's own thread.
 - class: mechanic
-- source: plugins/grimoire/skills/liaison/SKILL.md:50
+- source: plugins/grimoire/skills/liaison/SKILL.md:46
 - provenance: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1 2026-11-23, on the operator's ruling of 2026-11-22 that a question on a sandbox shows on the Customer Portal as an item.
-- verdict: retire
+- verdict: keep
 - landed: `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 1
-- landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill points speakers to an item in three sections, and a reader who meets the word undefined cannot tell where to look. One definition at the first use keeps every later use the same thing. The page can lag the persona that filed the item, and the asking persona's own conversation holds the item then, as `docs/client-sandbox.md` step 15.10 tells its reader.
 - passage: An item is the entry a persona files for one question it opens. On a client sandbox a portal speaker finds it on the Customer Portal's page, or, where the page does not yet show it, in the asking persona's own conversation, which the page lists beside the main one. For any other speaker it sits in the asking persona's own thread.
 
@@ -456,12 +448,10 @@ Written by `docs/plans/claude-kit_liaison-seat_spec_v1.md` section 1 on 2026-09-
 ### CM003
 - key: Brief a data question where the session holds no reporting tool or the tools cannot answer it.
 - class: rule
-- source: plugins/grimoire/skills/liaison/SKILL.md:22
+- source: plugins/grimoire/skills/liaison/SKILL.md:20
 - provenance: `docs/archive/claude-kit_liaison-answers-data-questions_spec_v1.md` section 1 2026-11-24, on its review round 1 of that date.
-- verdict: retire
+- verdict: keep
 - landed: `docs/archive/claude-kit_liaison-answers-data-questions_spec_v1.md` section 1
-- landed: a22213fc section 3
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A seat with no reporting tool, or a question the reporting data does not hold, would otherwise leave the person with no answer and no route to one. The brief is the seat's one route to the fleet's work (C007).
 - passage: Where the session holds none, or they cannot answer it, the question becomes a brief like any other ask.
 

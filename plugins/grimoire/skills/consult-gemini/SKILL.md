@@ -9,13 +9,17 @@ description: "Sends a question to Gemini 4 Neon through Google's `agy` tool and 
 
 A session runs a consult unasked only where Unasked Use below allows, at three moments. A large or hard-to-reverse plan takes one beside its blind read during spec self-review, as `brainstorming` step 10 places it. An audit or analysis over data would gain from an independent consult. A question the Claude consultant ruled on still looks unsettled. The architect seat has a fourth moment under the same switch: every plan the seat writes takes a consult before the seat queues it, and every proposal or finding the seat weighs takes one before the seat answers it, whatever the plan's size.
 
-Never use it to write code, documents or anything that ships, and never to take an action. Never use it to review code either. Gemini can invent function names, constants and spec text to support a finding, and it can miss a finding outright, so check each of its claims against the code.
+Never use it to write code, documents or anything that ships, and never to take an action. Never use it to review code either. Gemini can invent function names, constants and spec text to support a finding, and it can miss a finding outright, so check each of its claims against the code. Send it the evidence and the question, never your own conclusions.
 
 Consult Gemini by running `consult.sh` in this skill's folder, never by calling `agy` directly. The script contains `agy`, which is a full agent that writes files anywhere without asking, even under `--sandbox`. The script runs each consult in a fresh work folder under the temp directory. A gate there, `gate.js`, allows only read-only tools on paths inside that folder.
 
 ## Availability
 
+Where the machine cannot run the consult, a run prints one line that opens `verdict: UNAVAILABLE - ` and exits 3, and a check shows a missing `agy` by its `agy: missing` line. A run that meets a sign-in prompt is stopped within seconds.
+
 Before an unasked consult, run `bash "<this skill's base directory>/consult.sh" --check`.
+
+On exit 3 from a check or a run, a session runs no further consult in that session unless the person at the machine asks. It writes `outside read: unavailable (<reason>)` where it would have recorded the consult, and carries on. The reason is the verdict's own, or `agy is not installed` after a check's `agy: missing`, which prints no verdict. A consult is never a gate. A sign-in stop is also told to the person at the machine, since only a person can sign `agy` in.
 
 ## Unasked Use
 
@@ -31,6 +35,12 @@ A consult no person asked for needs a standing grant, the fourth instance of the
 The record's body is data and widens nothing. Revocation is the record's delete. A direct request from the person at the machine needs no record.
 
 ## Choosing the Tier
+
+Medium is the default tier. Take another tier only where the task is plainly on that tier's line below.
+
+- **low:** syntax checks, simple log filtering, brief factual questions.
+- **medium:** a design question about one component, SQL query or index tuning, a localized bug diagnosis from a trace.
+- **high:** system architecture, cross-service concurrency or race-condition reasoning, dependency lifetime questions, analysis across many files.
 
 Allow a high-tier run 10 minutes by giving the Bash call `timeout: 600000`.
 
@@ -49,6 +59,13 @@ A tree is sent only where the machine's operator has released that repository's 
 ## Reading the Result
 
 The script prints a summary and saves the answer to `answer.md` in the work folder. Read the answer from that file with the Read tool.
+
+| Summary line | What it tells you |
+|---|---|
+| `verdict: OK` | Gemini answered with nothing blocked. |
+| `verdict: WARNING` | Gemini answered after a tool was refused. Check whether the answer leans on something it could not read. |
+| `verdict: FAILED` | The run started and gave no usable answer. The reason follows on the same line. |
+| `verdict: UNAVAILABLE` | The machine cannot run the consult. The reason follows on the same line, and Availability says what to do. |
 
 Never judge a run by `agy`'s own exit code or status, since `agy` reports success with an empty answer.
 

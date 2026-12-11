@@ -32,18 +32,20 @@ A read of any of these files checks the stamps it is about to use. It names the 
 
 ## Registry Entry
 
-`references/takeover.md` holds its shape, the Workdir readership bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff.
+A registered session's file is `registry/<session-id>.md`. `references/takeover.md` holds its shape, the Workdir readership bar and the push moments: each banked boundary the session's own runbook defines, a Chapter close, a BLOCKED declaration, a suite or gate baseline change, and a seat takeover or handoff. A session reads that file before step 6 of the ritual and a push moment, whenever it is not in context. An absolute working directory is never written before that read.
 
 ## Takeover Ritual
 
-1. **Confirm the name.** A session carrying no name reads `references/takeover.md` before it resolves a launch invocation, and presents no invocation as runnable before that read.
+Where a seat's own runbook states a tick order, that order governs and these steps fold into it.
+
+1. **Confirm the name.** Where the session carries none, the command stops, its own stop text telling the operator to relaunch the session under a peer-sessions Naming convention name. A session carrying no name reads `references/takeover.md` before it resolves a launch invocation, and presents no invocation as runnable before that read.
 2. **Load the seat's runbook**: the coordinator, architect, liaison or roadmap skill for the seat of that name, the peer-sessions Roles bullet otherwise.
-3. **Arm the seat's wake**, the wake the standing-watch skill's Wake mechanics section governs, per the three-way rule the peer-sessions Roles table sets.
+3. **Arm the seat's wake**, the wake the standing-watch skill's Wake mechanics section governs, per the three-way rule the peer-sessions Roles table sets. A seat whose runbook states a cadence arms at it, and for Admin that is the figure the table names. A seat whose runbook states a loop but no cadence arms at the reconciliation cadence the coordinator skill states. A seat whose runbook states no loop arms no recurring wake.
 4. **Read the board and the store**, the board where one exists, and for Admin the artifact inbox beside it, before any announcement.
 5. **Resolve the delegation record** as the model's switch paragraph and chain bullet below state.
-6. **Write the registry entry** in the shape `references/takeover.md` holds, its `Model:` line carrying the model id the session's own system prompt names and nothing beside it.
+6. **Write the registry entry** in the shape `references/takeover.md` holds, its `Model:` line carrying the model id the session's own system prompt names and nothing beside it. Where a live entry already claims the seat, the collision routes per the peer-sessions exclusive-seam rule before the write.
 7. **Announce the takeover**, per the coordinator skill's handoff rules where a predecessor is live, naming the delegation state resolved above.
-8. **Push the first status** with the stamp CLI as `push --takeover`, the push-moments paragraph in `references/takeover.md` owning the verbs and the fields they stamp.
+8. **Push the first status** with the stamp CLI as `push --takeover`, the push-moments paragraph in `references/takeover.md` owning the verbs and the fields they stamp. The compaction boundary then follows per the peer-sessions banking rule, which owns the `seat-stop.js` Stop hook's preconditions and the marker CLI for where they fail. Where the hook is not installed, the marker CLI is that path too.
 
 Taking a seat confers nothing per the never-a-privilege rule, and authorizing the session holding it stays the operator's act.
 

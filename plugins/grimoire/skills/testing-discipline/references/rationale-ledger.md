@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the kit-wide authority on which tests a change earns and keeps. It owns these moments: the triage that decides whether a candidate earns a test, with its default of no and its two questions; spending a section's `Tests:` allocation and asking past it; deciding whether a test already in the tree still earns its keep or retires; the Chapter line each added test carries and the three currencies it reports in; pinning a hazard that a shared setup hides; pricing a test's runtime shape at authoring; and the hang limit a test run carries, with the wrapper that restores a tree-mutating probe's files. The lanes, reading a red, the clock and box and the mutation audit belong to `test-gates`, whose ledger holds the entries for them. Load class: named-trigger, per its own frontmatter description, which lists the acts and events that call it (writing a test, deciding whether a change earns one, reading a section's `Tests:` line, judging whether a test still earns its keep).
 
-Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 1 (`W` entries below). Amended on 2026-09-22 by `docs/plans/claude-kit_heavy-process-claim-retirement_spec_v1.md` section 1 (`X` entry below). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `5cce82fa` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended on 2026-09-26 by section 12 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, which relocated the doctrine's hook-merge rebuild sentence here (`A` entry below). Amended on 2026-10-06 by section 1 of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md`, which states one whole gate per plan and the operator's merge ruling of 2026-10-01: C040 retired, C041 and C044 rewritten to their passages as they now read, and the reasons of C042, C049 and A001 amended. Amended on 2026-10-06 by section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, which names the integration branch's head as the whole gate's baseline (`B` entry below): C041, C059 and C062 rewritten to their passages as they now read, C041 and B001 amended again by section 3's fix round and the finishing pass. Amended by `docs/plans/claude-kit_escaped-defect-fixtures_spec_v1.md` section 4 on 2026-10-21: AE001 added under the plan's letter AE for the escaped-defect route, and C001 and C054 rewritten to their passages as they now read, since that section folded the lanes section's record sentence into the opening line. Amended on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md`, which replaced the body with the triage-first draft and moved the lanes, the red protocol and the clock and box to `test-gates`: the live entries whose sentences moved (C001, C002, C035, C037, C039, C041, C044, C045, C046, C047, C054, C055, C056, C058, C059, C061, C062, C063, C064, C065, C068, C070, C071, C072, C074, C076, X001, X002, A001, B001, AE001) went to that skill's ledger with a provenance line naming the move, C003, C007 and W003 retired, C027, C033 and W001 rewritten to their passages as they now read, `AG` entries added for the new text, and every live entry's source line re-read at that delta. Retired entries stay here as history, including those whose sentences sat in the moved sections. Amended by `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1 on 2026-10-30, which added the hang-limit and probe-wrapper paragraph (AK001 below). Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 on 2026-11-22, on the operator's rulings of that date that Opus writes every section and every fix and that the Sonnet and Haiku writers go: AG007 retired with its sentences cut, and CJ001 added under the plan's letter CJ for the triage trust every section now holds. The paragraph stays one line, so no line of the source moved. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 4 on 2026-12-10, landed at `af75563f`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: af75563f section 4`, and `source:` lines were left as they stood.
+Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 1 (`W` entries below). Amended on 2026-09-22 by `docs/plans/claude-kit_heavy-process-claim-retirement_spec_v1.md` section 1 (`X` entry below). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `5cce82fa` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended on 2026-09-26 by section 12 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, which relocated the doctrine's hook-merge rebuild sentence here (`A` entry below). Amended on 2026-10-06 by section 1 of `docs/archive/claude-kit_fewer-full-runs_spec_v1.md`, which states one whole gate per plan and the operator's merge ruling of 2026-10-01: C040 retired, C041 and C044 rewritten to their passages as they now read, and the reasons of C042, C049 and A001 amended. Amended on 2026-10-06 by section 2 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md`, which names the integration branch's head as the whole gate's baseline (`B` entry below): C041, C059 and C062 rewritten to their passages as they now read, C041 and B001 amended again by section 3's fix round and the finishing pass. Amended by `docs/plans/claude-kit_escaped-defect-fixtures_spec_v1.md` section 4 on 2026-10-21: AE001 added under the plan's letter AE for the escaped-defect route, and C001 and C054 rewritten to their passages as they now read, since that section folded the lanes section's record sentence into the opening line. Amended on 2026-10-27 by section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md`, which replaced the body with the triage-first draft and moved the lanes, the red protocol and the clock and box to `test-gates`: the live entries whose sentences moved (C001, C002, C035, C037, C039, C041, C044, C045, C046, C047, C054, C055, C056, C058, C059, C061, C062, C063, C064, C065, C068, C070, C071, C072, C074, C076, X001, X002, A001, B001, AE001) went to that skill's ledger with a provenance line naming the move, C003, C007 and W003 retired, C027, C033 and W001 rewritten to their passages as they now read, `AG` entries added for the new text, and every live entry's source line re-read at that delta. Retired entries stay here as history, including those whose sentences sat in the moved sections. Amended by `docs/plans/claude-kit_test-hang-limit_spec_v1.md` section 1 on 2026-10-30, which added the hang-limit and probe-wrapper paragraph (AK001 below). Amended by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 on 2026-11-22, on the operator's rulings of that date that Opus writes every section and every fix and that the Sonnet and Haiku writers go: AG007 retired with its sentences cut, and CJ001 added under the plan's letter CJ for the triage trust every section now holds. The paragraph stays one line, so no line of the source moved. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 4 on 2026-12-10, landed at `af75563f`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: af75563f section 4` save where the restore below returned an entry whole, and `source:` lines were left as they stood save where that restore re-pointed them. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 2 on 2026-12-10, which restored the units the architect seat's review named: C013, C014, C023 and AG006 returned to their text before the cut, each passage quoting the restored words, and C011, W006 and AG015 rewritten to their passages as they now read. Each of the seven has its `source:` line re-pointed to where its passage now starts.
 
 ### C003
 - key: Write a test for an implementer's acceptance criterion, the behavior the section was dispatched to produce.
@@ -101,15 +101,15 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 - passage: A test in the tree retires when it falls in one of these classes, and a candidate that falls in one is not written.
 
 ### C011
-- key: Repair rather than delete where the contract still needs cover: re-pin a wording pin on a stable form, repoint a moved contract's test at its new home.
+- key: Repair rather than delete where the contract still needs cover.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:41
-- provenance: 70b1f73 2026-09-04, added when the rule as drafted would have retired four or more guards whose comments record the drift they exist to catch.
-- verdict: retire
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:30
+- provenance: 70b1f73 2026-09-04, added when the rule as drafted would have retired four or more guards whose comments record the drift they exist to catch. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: af75563f section 4
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Without it the retire rule deletes tests whose contract still needs cover; it also covers the wording-pin repair that no class bullet names.
-- passage: Where the contract still needs cover, the repair replaces the deletion: a wording pin is re-pinned on a stable form, and a moved contract's test is repointed at its new home.
+- landed: e857d9353 section 2
+- reason: Without it the retire rule deletes tests whose contract still needs cover. The two repairs the sentence named, a wording pin re-pinned on a stable form and a moved contract's test repointed at its new home, stay cut as examples; C016's orphan bullet still names the repointed test.
+- passage: Where the contract still needs cover, the repair replaces the deletion.
 
 ### C012
 - key: Retire an implementation mirror, a test that restates a function's body.
@@ -123,22 +123,20 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 ### C013
 - key: Retire a hardcoded count pin that another assertion in the same suite already covers.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:44
-- provenance: 70b1f73 2026-09-04, with the two exceptions added when the class as drafted retired a live length assertion that guards a set comparison against two empty sets; d2e2f37 2026-09-05 clarified "another leg" as another assertion in the same suite. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
-- verdict: rewrite
-- landed: af75563f section 4
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:33
+- provenance: 70b1f73 2026-09-04, with the two exceptions added when the class as drafted retired a live length assertion that guards a set comparison against two empty sets; d2e2f37 2026-09-05 clarified "another leg" as another assertion in the same suite.
+- verdict: keep
 - reason: The exceptions are what keep the class from retiring instrument controls; C015's duplicate class does not carry them.
-- passage: **A count pin a sibling leg already covers**: a hardcoded count that another assertion in the same suite already checks.
+- passage: **A count pin a sibling leg already covers**: a hardcoded count that another assertion in the same suite already checks. A count each side derives independently stays, and so does one that is the only detector of a symmetric removal.
 
 ### C014
 - key: Retire an exact-wording pin on stderr, stdout, or curated prose, pinning the exit code, a stable token, or a machine-read field instead.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:45
-- provenance: 70b1f73 2026-09-04; the byte-identity carve-out was the plan's load-bearing correction, since the tree held at least six pinned copy sets no registry names and the rule as written would have retired their guards. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
-- verdict: rewrite
-- landed: af75563f section 4
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:34
+- provenance: 70b1f73 2026-09-04; the byte-identity carve-out was the plan's load-bearing correction, since the tree held at least six pinned copy sets no registry names and the rule as written would have retired their guards.
+- verdict: keep
 - reason: no finding.
-- passage: **An exact-wording pin on prose no identity contract covers**: an assert on stderr, stdout or a curated sentence where an exit code, a stable token or a machine-read field would leave the wording free.
+- passage: **An exact-wording pin on prose no identity contract covers**: an assert on stderr, stdout or a curated sentence where an exit code, a stable token or a machine-read field would leave the wording free. A text two or more surfaces carry by design keeps its byte-identity pin.
 - flag: weak-reason
 
 ### C015
@@ -220,12 +218,10 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 ### C023
 - key: Pin a hazard that an area's shared setup avoids with one test that does not share that setup.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:66
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:55
 - provenance: 27ac5d7 2026-08-27, from the memq network blind spot (the memory-anchors plan's Section 7 Critical: every pinned test routed around the cwd walk, so the suite went green over a hang every unpinned session hit); Chapter 1 records the rule shipped on point-of-action rationale, its RED probe not reproducing.
-- verdict: retire
+- verdict: rewrite
 - landed: 627ad10 section 32
-- landed: af75563f section 4
-- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The paragraph states the act twice (opening and closing "So" sentence); merge them into one statement carrying the diagnostic question and the act. The incident class recurs wherever a fixture avoids a hazard uniformly, so the rule itself stays. Lands at line 41 as one statement: "So when an area's setup is uniform, ask what the uniformity avoids, and pin that hazard with one test that does not share the setup." The two proposed lines read as complementary, the untagged line naming A019's merge as its own form, so the tie-break did not fire.
 - proposed: The paragraph is the merged rule of A019 with the memq example retired to this ledger (A022).
 - proposed: (via A019) Merge C023 and C024 into one statement that carries the question ("ask what the uniformity avoids") and the act (one test without the setup).
@@ -610,15 +606,15 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 - passage: a test that goes red on an edit a session could make on its own authority with nothing else needing to change
 
 ### W006
-- key: Add tests with new code, add and retire with changed code, remove tests with removed code, say why in the Chapter where a section adds tests and retires none, and rule each test the section's own change turned red or edited a defect, a named contract change, or a choice.
+- key: Rule each test the section's own change turned red or edited a defect, a named contract change, or a choice, and retire or reshape one ruled a choice in the same section, never widening its assertion to admit the new value.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:54
-- provenance: docs/plans/claude-kit_test-requirement-axis_spec_v1.md section 1 2026-09-20; that plan's Approach records that the 2026-09-03 audit cut 73 tests of the 3,546 its census found while sections added 512 in the week before, so a periodic audit loses to section-rate additions.
-- verdict: retire
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:43
+- provenance: docs/plans/claude-kit_test-requirement-axis_spec_v1.md section 1 2026-09-20; that plan's Approach records that the 2026-09-03 audit cut 73 tests of the 3,546 its census found while sections added 512 in the week before, so a periodic audit loses to section-rate additions. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: af75563f section 4
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Supersedes C021, whose duty it carries unchanged with the pointer at executing-work for the Chapter's contents. Retirement happens at the section that turns the test red because that is the one moment the evidence is in hand: the edit that was legitimate and the test that refused it. Widening the assertion is named because it is the cheap move that keeps the choice pinned.
-- passage: A red ruled a choice retires or reshapes the test in the same section. It is never settled by widening the assertion to admit the new value.
+- landed: e857d9353 section 2
+- reason: Retirement happens at the section that turns the test red because that is the one moment the evidence is in hand: the edit that was legitimate and the test that refused it. Widening the assertion is named because it is the cheap move that keeps the choice pinned. The lifecycle sentences (new code adds tests, changed code adds and retires them, removed code removes them) and the retires-none sentence, the duty this entry took over from C021, stay cut.
+- passage: A section whose own change reddened or edited an existing test names each in its Chapter and rules it a defect, a contract change the plan names, or a choice. A red ruled a choice retires or reshapes the test in the same section. It is never settled by widening the assertion to admit the new value.
 
 ### AG001
 - key: Treat a test as a liability whose carrying cost is paid at every gate, and make that cost visible when the test is bought.
@@ -682,13 +678,13 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 - key: Spend inside the section's Tests: allocation, and take a candidate past it to the orchestrator as a request against the plan's reserve.
 - class: rule
 - source: plugins/grimoire/skills/testing-discipline/SKILL.md:18
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records. Rewritten by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
-- verdict: rewrite
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records
+- verdict: keep
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
-- landed: af75563f section 4
 - reason: The plan's Approach names the sentences calling the line a floor and a ceiling on nothing as where over-testing was licensed in writing. A ceiling with a reserve gives the loop a point that says no while keeping a route past it. The regression test for a defect that happened draws without asking because the earn list already settles it. The plan refused a hard cap per change, since count caps produce enormous tests, so the allocation is per section. How the architect sets the allocation and the reserve is brainstorming's, so the sentence points there.
 - passage: The section's `Tests:` line is the floor and the ceiling.
 - passage: A candidate the triage passes that the allocation cannot hold goes to the orchestrator as a request naming the contract and the second surface, and the orchestrator grants it from the plan's reserve or declines it with a reason.
+- passage: A fix round draws from the reserve too, and only the regression test for a defect that actually happened draws without asking.
 
 ### AG007
 - key: Name each contract and its pin's shape on a sonnet section's Tests: line.
@@ -784,18 +780,17 @@ Extracted at `6bc07fb`: whole document (`skills.testing-discipline.SKILL.md`). A
 - passage: Before writing a test, read the file it joins, since that read finds the fixture to share, the sibling that already covers the contract, and the convention to match.
 
 ### AG015
-- key: Give every test the Chapter adds one line naming its contract, its second surface and its cost, list the declined candidates beside them, and say why where a section adds tests and retires none.
+- key: Give every test the Chapter adds one line naming its contract, its second surface and its cost, and list the declined candidates beside them.
 - class: rule
-- source: plugins/grimoire/skills/testing-discipline/SKILL.md:58
-- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records
-- verdict: retire
+- source: plugins/grimoire/skills/testing-discipline/SKILL.md:47
+- provenance: section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, landing the draft written in that plan's design session of 2026-10-27 with the operator present, as its Intent records. Retired by section 4 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line, and rewritten by section 2 of `docs/archive/grimoire_cold-read-restores_spec_v1.md` on 2026-12-10, which put back the cut units the architect seat's review named; the passage quotes the restored text.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 1
 - landed: af75563f section 4
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: A reviewer reading a diff of passing tests cannot see a pointless one, so the line puts the claim each test makes where a reviewer can check it. The retires-none sentence moved here from the lifecycle paragraph, where it read "says why in its Chapter", since this section is where the Chapter's test lines live.
+- landed: e857d9353 section 2
+- reason: A reviewer reading a diff of passing tests cannot see a pointless one, so the line puts the claim each test makes where a reviewer can check it. The sentence stating that reason and the retires-none sentence stay cut.
 - passage: Every test the Chapter adds carries one line: the contract, the second surface, and its cost.
-- passage: The line is what makes over-testing visible at review, since a reviewer cannot see a pointless test in a diff of passing green.
-- passage: A section that adds tests and retires none says why.
+- passage: Tests the triage declined ride the same list, with the question that declined them.
 
 ### AG016
 - key: Report a test's two costs, its lines and its clock, against its one worth, the defects only it catches, and enforce none of the figures.
