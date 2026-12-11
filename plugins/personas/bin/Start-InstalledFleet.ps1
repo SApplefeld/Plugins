@@ -55,8 +55,9 @@
 # a fleet supervisor that ran 3600 seconds or more puts the delay back at 60. The delay is the
 # launcher's for its whole life, across an exit 7 and a fall-back. Those are the numbers the fleet
 # supervisor uses for a keeper that ends quickly. Stopping the task is the way to stop the chain:
-# it ends the launcher, and the fleet supervisor then ends itself. -RestartLimit and
-# -RestartDelayScale exist for the suite and no task passes either.
+# it ends the launcher, and the fleet supervisor then ends itself. -RestartLimit,
+# -RestartDelayScale and -RestartResetUptimeSeconds exist for the suite and no task passes any of
+# them.
 #
 # Each keeper is started through the persona launcher rather than from this snapshot, so each keeper
 # start takes its own snapshot and a plugin update reaches a persona at its keeper's next start. An
@@ -91,11 +92,15 @@ param(
     # supervisor's exit code once it has made that many. Exists so the suite can read the
     # launcher's end; a task never passes it.
     [int]$RestartLimit = -1,
-    # Multiplies the wait before a restart and the run time that puts the delay back at its base.
-    # The RESTART line still names the unscaled delay. Exists so the suite can walk the delay
-    # ladder in seconds; a task never passes it. It is held from 0 to 1 as a binding error: a
-    # negative scale would make Start-Sleep throw, and at 1 the longest wait, in milliseconds, still
-    # fits the integer Start-Sleep takes.
+    # The run time, in seconds, that puts the restart delay back at its base. Exists so the suite
+    # can read the reset without the wall clock deciding it: a quick run must stall past this to
+    # reset the delay. A task never passes it.
+    [ValidateRange(1, 3600)]
+    [int]$RestartResetUptimeSeconds = 3600,
+    # Multiplies the wait before a restart, and nothing else. The RESTART line still names the
+    # unscaled delay. Exists so the suite can walk the delay ladder in seconds; a task never passes
+    # it. It is held from 0 to 1 as a binding error: a negative scale would make Start-Sleep throw,
+    # and at 1 the longest wait, in milliseconds, still fits the integer Start-Sleep takes.
     [ValidateRange(0.0, 1.0)]
     [double]$RestartDelayScale = 1.0
 )
@@ -116,12 +121,11 @@ $script:FleetValueParameters = @('PluginList', 'PluginId', 'RunningVersion', 'Ru
 
 # The restart delay, in seconds. The first restart of a fleet supervisor that ended waits the base,
 # each restart doubles the delay the next one waits up to the maximum, and a fleet supervisor that
-# ran the reset uptime or longer puts the delay back at the base. They are the values
-# keeper-functions.ps1 holds for a keeper that ends quickly, stated here because the launcher loads
-# no file from a snapshot.
+# ran -RestartResetUptimeSeconds or longer, 3600 by default, puts the delay back at the base. They
+# are the values keeper-functions.ps1 holds for a keeper that ends quickly, stated here because the
+# launcher loads no file from a snapshot.
 $script:RestartBaseDelaySeconds = 60
 $script:RestartMaxDelaySeconds = 1800
-$script:RestartResetUptimeSeconds = 3600
 
 <#
 .SYNOPSIS
@@ -329,7 +333,7 @@ while ($true) {
         $ran = $seconds.ToString('0.0', [System.Globalization.CultureInfo]::InvariantCulture)
 
         # A run of the reset uptime puts the delay back at the base, whatever code it ended on.
-        if ($seconds -ge ($script:RestartResetUptimeSeconds * $RestartDelayScale)) { $restartDelay = $script:RestartBaseDelaySeconds }
+        if ($seconds -ge $RestartResetUptimeSeconds) { $restartDelay = $script:RestartBaseDelaySeconds }
 
         if ($code -eq 7) { break }
         if (-not $restarted -and $null -eq $failed -and -not $noMove -and $null -ne $previous -and $seconds -lt $FailedMoveSeconds) {
