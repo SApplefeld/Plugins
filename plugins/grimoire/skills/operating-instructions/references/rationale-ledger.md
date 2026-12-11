@@ -4928,7 +4928,7 @@ Extracted at `6bc07fb`: whole document (`skills.operating-instructions.reference
 - provenance: `docs/archive/claude-kit_plans-kept-level-with-devops-boards_spec_v1.md` section 3 2026-12-06, on the operator's words of 2026-12-06 quoted in that plan's `## Intent`, that sessions keep a plan's DevOps board item level with no one asking.
 - verdict: keep
 - landed: `docs/archive/claude-kit_plans-kept-level-with-devops-boards_spec_v1.md` section 3
-- reason: The rule has one home, a reference file of `curating-docs`, since that skill owns the plan document's header and its `Status` lifecycle by the row above, and the board item follows both. The item's six moments fall in several skills' steps, so a session placing a rule about a board item resolves to the file rather than to one moment's owner. The row names the file beside the skill, the form the tells catalog row takes. It follows the plan doc row because the header line it names is one of that row's header lines.
+- reason: The rule has one home, a reference file of `curating-docs`, since that skill owns the plan document's header and its `Status` lifecycle by the row above, and the board item follows both. The item's seven moments fall in several skills' steps, so a session placing a rule about a board item resolves to the file rather than to one moment's owner. The row names the file beside the skill, the form the tells catalog row takes. It follows the plan doc row because the header line it names is one of that row's header lines.
 - passage: | A plan's board item: its one item on the machine's DevOps board, the header line and the board script's verbs at each moment | `curating-docs` (`references/board.md`) |
 
 ### CS001

@@ -12,7 +12,7 @@ Part of the executing-work skill: steps 5 to 8 of the section loop, the interim 
 
    At every section boundary, a section that skipped its reviews included, run `memq unstamped --since <n>d` (or `<n>h`, never a date) before writing the Chapter, over the time since the previous Chapter, else the 1d default. Stamp each record it lists (`memq touch <name> --applied`, with `--type` or `--operator` where its tier needs it) or skip it, on the generous bar the memory-system skill owns, and record the outcome on `Stamps:`. That skill owns reading the report and when a boundary owes a hand walk. Take an owed walk before the Chapter, naming on `Stamps:` its window, why it was owed and what it found. **Do not widen the unstamped window past the previous Chapter:** a wider window pulls applied stamps into range and returns a shorter list.
 
-   Before the Chapter is written, run `board-item.js comment` on the plan's DevOps board item for this section's close, and record what it printed on the Chapter's `DevOps:` line, as `curating-docs/references/board.md` states.
+   Before the Chapter is written, run `board-item.js comment --section <n> --file <path>` on the plan's DevOps board item for this section's close, whatever the item's state, with a team note file holding its `Delivered:`, `Changed from the plan:` and `Concerns:` parts, and record what it printed on the Chapter's `DevOps:` line, as `curating-docs/references/board.md` states.
 
 7. **Apply the commit model** recorded in the spec header:
    - **Review-Only:** stage the section's changes (`git add`); never commit. Keep a running changed-files summary in the Chapter for the final walkthrough. `git diff --staged` is my review surface.

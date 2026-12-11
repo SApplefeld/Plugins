@@ -3,13 +3,20 @@
 // DevOps board. No skill tells a session to call `az boards` itself.
 //
 //   node board-item.js resolve
-//   node board-item.js create <plan> [--repo <name>] [--link <address>] [--print]
-//   node board-item.js link <plan> --text <text>
+//   node board-item.js create <plan> [--repo <name>] [--link <address>] [--area <WORD>] [--title "<words>"] [--print]
+//   node board-item.js sync <plan> [--repo <name>] [--area <WORD>] [--title "<words>"]
+//   node board-item.js link <plan> --text <address> [--area <WORD>] [--title "<words>"]
+//   node board-item.js comment <plan> --file <path> [--section <n>]
 //   node board-item.js comment <plan>|--item "<board> <id>" --text <text>
-//   node board-item.js move <plan>|--item "<board> <id>" --to <word>
+//   node board-item.js move <plan> --to <word> [--notes <path>|--text <reason>]
+//   node board-item.js move --item "<board> <id>" --to <word> [--text <reason>]
 //   node board-item.js check <plan>|--item "<board> <id>" --expect <word>
 //
-// A word is started, ready, landed or abandoned.
+// A word is started, ready, landed, abandoned or reopened. An area word is 2
+// to 12 letters A to Z, uppercase, and any other value is a usage fault. A
+// `--title` is 3 to 8 words on one line, with no colon and no closing period,
+// given beside `--area`; any other value, or a `--title` with no `--area`, is
+// a usage fault.
 //
 // It prints one line to stdout and exits with its code:
 //
@@ -31,11 +38,13 @@
 // A move's word follows the verb in its ok and owed lines. Under `create
 // --print` the one line is the header line where the run would write one or
 // leaves an owed line standing on a machine with no board, with the same exit
-// code. Where it would write none, the one line is the status line: `board: ok
-// create` for a plan already naming an item, `board: none` for a plan whose
-// line reads none, `board: foreign <board>` for an owed line naming another
-// board, and `board: usage` for a usage fault. One line of reason goes to
-// stderr.
+// code, save where the create made the item and the build that follows it
+// failed: the header line then comes at exit 0 and the reason names the
+// failed build. Where it would write none, the one line is the status line:
+// `board: ok create` for a plan already naming an item, `board: none` for a
+// plan whose line reads none, `board: foreign <board>` for an owed line naming
+// another board, and `board: usage` for a usage fault. One line of reason goes
+// to stderr.
 //
 // The board is the machine's, never the account's. Two operator-tier records
 // name it, read with `memq get <name> --operator --no-stamp`, the hostname
@@ -71,17 +80,115 @@
 // the create but the call times out or answers badly, or writing the plan
 // file fails, the plan names no item, and a later run creates a second one.
 //
-// A move takes an item to the first state of the word's category: In
-// Progress at started, Resolved at ready, Completed at landed, Removed at
-// abandoned. The categories run Proposed, InProgress, Resolved, then
-// Completed and Removed together as the end. A type with no Resolved state
-// stays In Progress at ready, and a type with no Removed state takes
-// Completed at abandoned. An item at the target's category or a later one is
-// left alone, so a move never takes an item back. `check` reads the same
-// target and says whether the item is at it or past it.
+// The build writes an item's content from the plan and its brief,
+// `docs/briefs/<plan file name>` beside `docs/plans`, or
+// `docs/archive/briefs/` for an archived plan. `create` makes the item,
+// writes the header line, then builds; `create --print` makes the item,
+// builds, and prints the header line at exit 0 whatever the build answers,
+// naming a failed build in the stderr reason. `sync` builds, doing create's
+// steps first as `link` does. `link`, `comment` and `move` build an item
+// their create steps made, then do their own work whatever the build
+// answered, a `link` building with its address as a `--link` one. A section
+// comment and a move with its final note build once, in their own work. A
+// build that fails after a create leaves the header line written. Where the
+// verb's own work went through, the run prints `board: owed sync` at exit 3,
+// the reason naming the created item, the failed build and the work's answer.
+// Where the work failed too, the run prints the verb's own line and exit
+// code, its reason naming the failed build as well, so the owed verb is the
+// one run again. The build sends a description in HTML with headed parts, the
+// acceptance criteria and the effort where the item's type holds those
+// fields, the repository's tag where the item lacks it, a `--link` address as
+// the item's pull request link, and, with `--area` on a plan with a heading,
+// the title `<WORD>: <the plan's heading>`, or `<WORD>: <the --title words>`
+// where `--title` is given too. With no `--area` the build leaves the title
+// as it finds it, and `create` titles the item with the plan's heading alone.
+// The repository's tag is skipped where the name is not 1 to 100 characters
+// of letters, digits, `.`, `_` and `-` opening with a letter or digit
+// (REPO_TAG). Every text taken from a file is escaped for HTML, and the only
+// tags are the build's own.
 //
-// Every az call passes `--organization` from the value record, `--detect
-// false` and `--output json`, and `--project` where the command takes one, so
+// Every build uploads the plan document as its own bytes and attaches it as
+// an `AttachedFile` relation commented `Plan document`, removing each earlier
+// relation of that type and comment in the same patch document, so the item
+// holds one copy of the plan, the newest. A patch that removes a relation
+// first tests the revision the item read answered, so an item changed since
+// that read refuses the patch and the build fails. Only a regular `.md` file
+// in a folder named `plans` or `archive` directly under a folder named `docs`,
+// on the path as given and with every link resolved, is uploaded, so the
+// build of any other plan path fails. A failed upload
+// fails the build and sends no patch. `link` adds its address as a
+// `Hyperlink` relation commented `Pull request` where the item holds no
+// Hyperlink relation to it, in a patch document of its own, then adds the
+// address as a comment as before; where the relation patch fails no comment
+// is sent, so a second run adds each once. An address given to `link` or to
+// create's `--link` opens `https://`, names a host and no user or password,
+// and holds no space, quote or control character, a format character such as
+// a bidirectional control among them, or the run is a usage fault. A `--text`
+// that holds nothing once made board text is a usage fault for `link`,
+// `comment` and a reopened `move`, before any call.
+//
+// The build sends its own HTTPS requests, since no az command carries a long
+// text unchanged. Its token comes from one az call each run, `az account
+// get-access-token` for the Azure DevOps resource, the one az call that names
+// no organization. The token is held in memory for the run, printed nowhere,
+// written to no file and placed on no command line. A request goes only to an
+// address under the value record's organization address, and any other is
+// refused before a byte is sent. A failed token call, a refused address, a
+// status outside 200 to 299, a request past 60 seconds, or a patch document
+// over 512,000 bytes is the owed line.
+//
+// A move takes an item to the first state of the word's category that its
+// type lists: InProgress at started, Completed at ready and at landed,
+// Removed at abandoned. The categories run Proposed, InProgress, Resolved,
+// then Completed and Removed together as the end. A type with no Removed
+// state takes Completed at abandoned. An item at the target's category or a
+// later one is left alone, so a landed move on an item ready closed calls
+// nothing. `check` reads the same target and says whether the item is at it
+// or past it.
+//
+// A note is a file the session writes for the team: plain text of at most
+// 8,000 characters, read only where it is a regular file whose own name is
+// no symbolic link and whose path, every link resolved, sits inside the
+// `.kit/scratch` folder of the checkout holding the plan, the folder above
+// the plan's `docs/plans` or `docs/archive`, where that folder, every link
+// resolved, sits inside the checkout. A note goes only with a plan
+// path, so `--file` and `--notes` by `--item` are each a usage fault. The
+// script writes no part of a note. It is escaped for HTML, its
+// line breaks kept and each run of lines opening `- ` set as a list, and sent
+// as the item's comment in a patch document. `comment --file` sends one.
+// With `--section <n>`, given with `--file` on a plan path alone, the note
+// holds the labels `Delivered:`, `Changed from the plan:` and `Concerns:`,
+// each opening a line and followed by text on that line or the lines below it
+// up to the next label, and `<n>` names a section of the plan's Sections of
+// Work. The comment opens with `Step <n> of <m>: <the section's title>`, and
+// the build then runs with section `<n>` counted done: `board: ok comment`
+// where both pass, `board: owed comment` where the comment failed and nothing
+// more ran, and `board: owed sync` where only the build failed.
+//
+// `move --to ready` and `--to landed` take `--notes <path>`, the final note,
+// on a plan path alone. Its labels are `Delivered:`, `How to test:`,
+// `Follow-up:` and `Steps:`, and under `Steps:` one line opens with each
+// section's number and a period, a `- ` before the number allowed. A note
+// given is checked before any call. An item at or past the target is left
+// alone, with a note or without one. Behind it, a move on a plan path with no
+// note is a usage fault that sends no update, and on a plan with no item yet
+// it is one before any call. With a note, the note as the comment and the
+// state go in one patch document, then the build runs: `board: owed move
+// <word>` where the patch failed and nothing more ran, `board: owed sync`
+// where only the build failed. A note is never sent by `--item`.
+//
+// `reopened` is the one word that takes an item back, and no other word may:
+// it moves an item in the Completed category to the first InProgress state
+// with the comment `Plan reopened: <reason>`, the reason given with `--text`,
+// which no other move takes, and on an item in any other category,
+// Removed among them, it calls nothing and prints `board: ok move reopened`.
+// On a plan whose `Status:` line reads Abandoned it is a usage fault, since a
+// type with no Removed state keeps an abandoned item in Completed. `check
+// --expect reopened` passes where the item is in the InProgress category.
+//
+// Every az call but the token call passes `--organization` from the value
+// record, `--detect false` and `--output json`, and `--project` where the
+// command takes one, so
 // no CLI default and no account's reach picks the board. A missing az, a
 // failed sign-in, a non-zero exit, or output that is not the JSON expected is
 // the owed line. The script never deletes an item and never sets an item's
@@ -96,19 +203,29 @@ const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { neutralize } = require('./kit-endpoint-lib.js');
+const { gitOutput } = require('../hooks/kit-git-lib.js');
+const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING } = require('./plan-contract.js');
 
-const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--link <address>] [--print]'
-    + ' | link <plan> --text <text> | comment <plan>|--item "<board> <id>" --text <text>'
-    + ' | move <plan>|--item "<board> <id>" --to <word> | check <plan>|--item "<board> <id>" --expect <word>';
+const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--link <address>] [--area <WORD>] [--title "<words>"] [--print]'
+    + ' | sync <plan> [--repo <name>] [--area <WORD>] [--title "<words>"] | link <plan> --text <address> [--area <WORD>] [--title "<words>"]'
+    + ' | comment <plan> --file <path> [--section <n>] | comment <plan>|--item "<board> <id>" --text <text>'
+    + ' | move <plan> --to <word> [--notes <path>|--text <reason>] | move --item "<board> <id>" --to <word> [--text <reason>]'
+    + ' | check <plan>|--item "<board> <id>" --expect <word>'
+    + '; a word is started, ready, landed, abandoned or reopened';
 
-const VERBS = ['resolve', 'create', 'link', 'move', 'comment', 'check'];
-const WORDS = ['started', 'ready', 'landed', 'abandoned'];
+const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check'];
+const WORDS = ['started', 'ready', 'landed', 'abandoned', 'reopened'];
 const CATEGORIES = ['Proposed', 'InProgress', 'Resolved', 'Completed', 'Removed'];
-// Completed and Removed share the end.
+// Completed and Removed share the end. A move goes only forward in this
+// order, save a reopened one, which actOn takes back on its own rule.
 const ORDER = { Proposed: 0, InProgress: 1, Resolved: 2, Completed: 3, Removed: 3 };
-const WORD_CATEGORY = { started: 'InProgress', ready: 'Resolved', landed: 'Completed', abandoned: 'Removed' };
+const WORD_CATEGORY = { started: 'InProgress', ready: 'Completed', landed: 'Completed', abandoned: 'Removed', reopened: 'InProgress' };
 // The category a word takes where its type holds no state of its own one.
-const FALLBACK = { ready: 'InProgress', abandoned: 'Completed' };
+const FALLBACK = { abandoned: 'Completed' };
+// The category a reopened move takes an item from.
+const REOPENED_FROM = 'Completed';
+// The words whose move takes the final note.
+const END_WORDS = ['ready', 'landed'];
 
 // The `az devops invoke` names of the work item type states endpoint,
 // GET {organization}/{project}/_apis/wit/workitemtypes/{type}/states.
@@ -123,9 +240,36 @@ const API_VERSION = '7.1';
 
 const TITLE_CAP = 120;
 const COMMENT_CAP = 1000;
+// A note file's cap in characters, and the labels a section note and the
+// final note hold.
+const NOTE_CAP = 8000;
+const SECTION_LABELS = ['Delivered:', 'Changed from the plan:', 'Concerns:'];
+const FINAL_LABELS = ['Delivered:', 'How to test:', 'Follow-up:', 'Steps:'];
 const STATE_SHOWN_CAP = 64;
 const CALL_TIMEOUT_MS = 60000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
+
+// The Azure DevOps resource a token is asked for, and the media type of a
+// work item update's body.
+const DEVOPS_RESOURCE = '499b84ac-1321-427f-aa17-267ca6975798';
+const PATCH_TYPE = 'application/json-patch+json';
+const PATCH_CAP = 512000;
+// The media type of an attachment's upload, and the comment that marks the
+// item's attached plan.
+const UPLOAD_TYPE = 'application/octet-stream';
+const PLAN_DOCUMENT = 'Plan document';
+// A token goes in a request header, so it is printable ASCII with no space.
+const TOKEN = /^[\x21-\x7e]+$/;
+const AREA = /^[A-Z]{2,12}$/;
+// A repository name the build may add as a tag; `;` would split it in two.
+const REPO_TAG = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+const ACCEPTANCE_FIELD = 'Microsoft.VSTS.Common.AcceptanceCriteria';
+// The effort fields, the first one the type holds taking the figure.
+const EFFORT_FIELDS = ['Microsoft.VSTS.Scheduling.StoryPoints', 'Microsoft.VSTS.Scheduling.Effort'];
+// The brief's seven parts, each opening a line as `**<label>.**`.
+const BRIEF_PARTS = ['Why It Opened', 'The Pain', 'Approach', 'Solution', 'Good Enough', 'It Assumes', 'Serves'];
+// The branches that are a trunk, with the remote's own default branch.
+const TRUNKS = ['develop', 'main', 'master'];
 
 const BOARD_NAME = /^[A-Za-z0-9]{1,16}$/;
 const ITEM_VALUE = /^([A-Za-z0-9]{1,16}) ([1-9][0-9]{0,9})$/;
@@ -201,7 +345,7 @@ function boardText(text, cap) {
 function parseArgs(argv) {
     const verb = argv[0];
     if (!VERBS.includes(verb)) return { fault: 'the first word is not one of ' + VERBS.join(', ') };
-    const valued = ['--item', '--repo', '--link', '--text', '--to', '--expect'];
+    const valued = ['--item', '--repo', '--link', '--text', '--to', '--expect', '--area', '--title', '--file', '--section', '--notes'];
     const a = { verb };
     for (let i = 1; i < argv.length; i++) {
         const w = argv[i];
@@ -222,25 +366,92 @@ function parseArgs(argv) {
     }
     const allowed = {
         resolve: [],
-        create: ['path', 'repo', 'link', 'print'],
-        link: ['path', 'text'],
-        comment: ['path', 'item', 'text'],
-        move: ['path', 'item', 'to'],
+        create: ['path', 'repo', 'link', 'area', 'title', 'print'],
+        sync: ['path', 'repo', 'area', 'title'],
+        link: ['path', 'text', 'area', 'title'],
+        comment: ['path', 'item', 'text', 'file', 'section'],
+        move: ['path', 'item', 'to', 'notes', 'text'],
         check: ['path', 'item', 'expect']
     }[verb];
-    for (const key of ['path', 'item', 'repo', 'link', 'print', 'text', 'to', 'expect']) {
+    for (const key of ['path', 'item', 'repo', 'link', 'area', 'title', 'print', 'text', 'to', 'expect', 'file', 'section', 'notes']) {
         if (a[key] !== undefined && !allowed.includes(key)) return { fault: verb + ' takes no ' + (key === 'path' ? 'plan path' : '--' + key) };
     }
     if (verb === 'resolve') return a;
-    if (verb === 'create' || verb === 'link') {
+    if (a.area !== undefined && !AREA.test(a.area)) return { fault: '--area is not 2 to 12 letters A to Z, uppercase' };
+    if (a.title !== undefined && !titleWords(a.title, a.area)) return { fault: '--title is not 3 to 8 words on one line with no colon and no closing period' };
+    if (a.title !== undefined && a.area === undefined) return { fault: '--title is given with no --area' };
+    if (verb === 'create' || verb === 'sync' || verb === 'link') {
         if (a.path === undefined) return { fault: verb + ' takes a plan path' };
     } else if ((a.path === undefined) === (a.item === undefined)) {
         return { fault: verb + ' takes a plan path or --item, one of them' };
     }
-    if ((verb === 'link' || verb === 'comment') && a.text === undefined) return { fault: verb + ' takes --text' };
+    if (verb === 'link' && a.text === undefined) return { fault: 'link takes --text' };
+    if (verb === 'comment' && (a.text === undefined) === (a.file === undefined)) return { fault: 'comment takes --text or --file, one of them' };
+    if (a.file !== undefined && a.item !== undefined) return { fault: '--file is given with --item, which has no plan to read' };
+    if (a.section !== undefined) {
+        if (a.file === undefined) return { fault: '--section is given with no --file' };
+        if (!/^[1-9][0-9]{0,3}$/.test(a.section)) return { fault: '--section is not a section number' };
+    }
     if (verb === 'move' && !WORDS.includes(a.to)) return { fault: 'move takes --to with one of ' + WORDS.join(', ') };
+    if (verb === 'move') {
+        if (a.to === 'reopened' && a.text === undefined) return { fault: 'a reopened move takes --text with its reason' };
+        if (a.to !== 'reopened' && a.text !== undefined) return { fault: 'move takes --text only with --to reopened' };
+        if (a.notes !== undefined && !END_WORDS.includes(a.to)) return { fault: 'move takes --notes only with --to ' + END_WORDS.join(' or ') };
+        if (a.notes !== undefined && a.item !== undefined) return { fault: '--notes is given with --item, which has no plan to read' };
+    }
+    if (a.text !== undefined && boardText(a.text, COMMENT_CAP) === '') return { fault: '--text holds no text' };
+    const address = verb === 'link' ? a.text : a.link;
+    const addressWhy = address === undefined ? null : addressFault(address);
+    if (addressWhy !== null) return { fault: (verb === 'link' ? 'the --text address ' : 'the --link address ') + addressWhy };
     if (verb === 'check' && !WORDS.includes(a.expect)) return { fault: 'check takes --expect with one of ' + WORDS.join(', ') };
     return a;
+}
+
+// The title text sent to the board for these words: `<area>: <words>` where
+// an area word is given, else the words, made board text and cut to `cap`,
+// TITLE_CAP unless given. The --title check and the item's title both read
+// it, so the words checked are the words the board gets.
+const sentTitle = (area, words, cap = TITLE_CAP) => boardText(area === undefined ? words : area + ': ' + words, cap);
+
+// Whether a --title value is an item title's words: on one line as given,
+// and, read after the `<area>: ` prefix in the title sent to the board, left
+// whole by the cut to TITLE_CAP, 3 to 8 words, holding no colon and not
+// closing with a full stop. The colon rule names `:` and its look-alikes
+// U+FF1A, U+FE55, U+FE13, U+2236 and U+A789; the full stop rule names `.`,
+// U+FF0E, U+FE52, U+FF61, U+3002 and U+2024. Those are named members, not
+// every colon-like or stop-like character Unicode holds.
+function titleWords(title, area) {
+    if (/[\r\n\v\f\u0085\u2028\u2029]/.test(title)) return false;
+    const sent = sentTitle(area, title);
+    if (sent !== sentTitle(area, title, Infinity)) return false;
+    const prefix = area === undefined ? '' : area + ': ';
+    const text = sent.startsWith(prefix) ? sent.slice(prefix.length) : '';
+    if (/[:\uff1a\ufe55\ufe13\u2236\ua789]/.test(text) || /[.\uff0e\ufe52\uff61\u3002\u2024]$/.test(text)) return false;
+    const count = text.split(' ').filter((w) => w !== '').length;
+    return count >= 3 && count <= 8;
+}
+
+// Why an address may not be an item's pull request link, or null where it may:
+// it opens `https://`, holds no space, no quote and no control character, a
+// C1 control such as U+0085 and a format character such as the bidirectional
+// control U+202E among them, names a host, and names no user or password,
+// since the address is written into a relation, a link and a comment the team
+// reads. An address the URL parser refuses, such as one with a port past
+// 65535, is refused as such.
+function addressFault(address) {
+    if (!address.startsWith('https://')) return 'does not open with https://';
+    if (/[\p{Cc}\p{Cf}]/u.test(address)) return 'holds a control character';
+    if (/\s/.test(address)) return 'holds a space';
+    if (/["']/.test(address)) return 'holds a quote';
+    let url;
+    try {
+        url = new URL(address);
+    } catch {
+        return 'is not an address the URL parser takes';
+    }
+    if (/^https:\/\/(?:[/?#]|$)/.test(address) || url.hostname === '') return 'names no host';
+    if (url.username !== '' || url.password !== '') return 'names a user or a password';
+    return null;
 }
 
 // ------------------------------------------------------------------ records --
@@ -357,7 +568,8 @@ function isLink(file) {
     }
 }
 
-// The plan's lines, its line ending, its title, and its Board Item line:
+// The plan's lines, its line ending, its title, whether its header's
+// `Status:` line reads Abandoned, and its Board Item line:
 // { kind: 'absent' | 'none' | 'owed' | 'board' | 'malformed', at, board, id }.
 function readPlan(file) {
     let text;
@@ -374,7 +586,11 @@ function readPlan(file) {
     const at = lines.slice(0, end).findIndex((l) => l.startsWith('Board Item:'));
     const item = at < 0 ? { kind: 'absent' } : { ...itemValue(lines[at].slice('Board Item:'.length).replace(/^ /, '')), at };
     if (at >= 0 && !lines[at].startsWith('Board Item: ')) item.kind = 'malformed';
-    return { file, eol, lines, end, titleAt, title: titleAt < 0 ? null : lines[titleAt].slice(2).trim(), item };
+    // An abandoned plan's line may name its successor or reason after the
+    // word, as `Status: Abandoned, superseded by <plan>`.
+    const status = lines.slice(0, end).find((l) => /^status:/i.test(l));
+    const abandoned = status !== undefined && /^abandoned\b/i.test(status.slice('Status:'.length).trim());
+    return { file, eol, lines, end, titleAt, title: titleAt < 0 ? null : lines[titleAt].slice(2).trim(), abandoned, item };
 }
 
 // An owed line names the board of the machine whose create failed.
@@ -578,6 +794,534 @@ function memqReader() {
         : null);
 }
 
+// ----------------------------------------------------------------- requests --
+
+// The HTTPS sender: a function of { method, url, headers, body } answering a
+// promise of { status, body }, or of null where the request failed, ran past
+// 60 seconds in all, or answered past the output ceiling. It follows no
+// redirect, so a 3xx answer is a status outside 200 to 299.
+function httpsSender() {
+    const https = require('https');
+    return (req) => new Promise((resolve) => {
+        let settled = false;
+        let sent = null;
+        const timer = setTimeout(() => finish(null), CALL_TIMEOUT_MS);
+        function finish(value) {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            if (value === null && sent !== null) sent.destroy();
+            resolve(value);
+        }
+        try {
+            sent = https.request(new URL(req.url), { method: req.method, headers: req.headers }, (res) => {
+                const chunks = [];
+                let size = 0;
+                res.on('data', (chunk) => {
+                    size += chunk.length;
+                    if (size > MAX_OUTPUT_BYTES) finish(null);
+                    else chunks.push(chunk);
+                });
+                res.on('end', () => finish({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+                res.on('error', () => finish(null));
+            });
+            sent.on('error', () => finish(null));
+            sent.end(req.body);
+        } catch {
+            finish(null);
+        }
+    });
+}
+
+// The bearer token for Azure DevOps from the signed-in az, or null.
+function accessToken(deps) {
+    const out = azJson(deps, ['account', 'get-access-token', '--resource', DEVOPS_RESOURCE, '--output', 'json']);
+    return isObject(out) && typeof out.accessToken === 'string' && TOKEN.test(out.accessToken) ? out.accessToken : null;
+}
+
+// Whether an address sits under the organization's address: the same origin,
+// and a path inside the organization's own.
+function onOrganization(address, organization) {
+    let url;
+    try {
+        url = new URL(address);
+    } catch {
+        return false;
+    }
+    return url.origin === new URL(organization).origin && url.href.startsWith(organization.replace(/\/$/, '') + '/');
+}
+
+// One request to the board on `route`, { deps, board, token }, answering
+// { body } for a status of 200 to 299, else { why }. The address is checked
+// before a byte is sent, and before the token is asked for where the route
+// holds none yet. The token is asked for once for the route and kept on it.
+async function boardRequest(route, method, address, type, body) {
+    if (!onOrganization(address, route.board.organization)) return { why: 'a request address is not under the organization\'s address, so nothing was sent' };
+    if (typeof route.deps.request !== 'function') return { why: 'no request can be sent here' };
+    if (route.token === undefined) route.token = accessToken(route.deps);
+    if (route.token === null) return { why: 'the token call failed' };
+    const headers = { Authorization: 'Bearer ' + route.token, Accept: 'application/json' };
+    if (body !== undefined) {
+        headers['Content-Type'] = type;
+        headers['Content-Length'] = String(Buffer.byteLength(body));
+    }
+    let res;
+    try {
+        res = await route.deps.request({ method, url: address, headers, body });
+    } catch {
+        res = null;
+    }
+    if (!isObject(res) || typeof res.status !== 'number') return { why: 'a ' + method + ' request failed or ran past its bound' };
+    if (res.status < 200 || res.status > 299) return { why: 'a ' + method + ' request answered ' + res.status };
+    return { body: typeof res.body === 'string' ? res.body : '' };
+}
+
+// A request's answer parsed as JSON, or null.
+function answerJson(answer) {
+    if (answer.why !== undefined) return null;
+    try {
+        return JSON.parse(answer.body);
+    } catch {
+        return null;
+    }
+}
+
+// The address of the project's work item tracking area, under which every
+// build request goes.
+const witAddress = (board) => board.organization + '/' + encodeURIComponent(board.project) + '/_apis/wit/';
+
+// The reference names of the fields the record's item type holds, by the
+// vendor's Work Item Types Field - List call. A failed read answers an empty
+// set.
+async function typeFields(route) {
+    const out = answerJson(await boardRequest(route, 'GET',
+        witAddress(route.board) + 'workitemtypes/' + encodeURIComponent(route.board.type) + '/fields?api-version=' + API_VERSION));
+    const names = isObject(out) && Array.isArray(out.value) ? out.value.map((f) => (isObject(f) ? f.referenceName : null)) : [];
+    return new Set(names.filter((n) => typeof n === 'string'));
+}
+
+// The item's revision, its tags and its relations in order, by the vendor's
+// Work Items - Get Work Item call with `$expand=relations`, or null. A
+// relation that is not an object stands as an empty one, so each keeps its
+// place, which a remove names. The revision is undefined where the answer
+// holds no whole number for it.
+async function readItem(route, id) {
+    const out = answerJson(await boardRequest(route, 'GET',
+        witAddress(route.board) + 'workitems/' + id + '?$expand=relations&api-version=' + API_VERSION));
+    if (!isObject(out) || !isObject(out.fields)) return null;
+    const tags = typeof out.fields['System.Tags'] === 'string' ? out.fields['System.Tags'] : '';
+    return {
+        rev: Number.isSafeInteger(out.rev) ? out.rev : undefined,
+        tags: tags.split(';').map((t) => t.trim()).filter((t) => t !== ''),
+        relations: Array.isArray(out.relations) ? out.relations.map((r) => (isObject(r) ? r : {})) : []
+    };
+}
+
+// The plan document uploaded as its own bytes by the vendor's Attachments -
+// Create call, answering { url }, the address the board gives the file, or
+// { why }. Only a regular file named `.md` in a folder named `plans` or
+// `archive` directly under a folder named `docs`, on the path as given and on
+// the path with every folder or file link resolved, is uploaded, so no other
+// file reached by its name or through such a link, such as a memory record or
+// a notes file, leaves the machine. A hard link is a second name for one file
+// and passes as the name it is given.
+async function uploadPlan(route, file) {
+    if (path.extname(file).toLowerCase() !== '.md') return { why: 'the plan path does not name a .md file, so nothing was uploaded' };
+    if (docsFolder(file) === null) return { why: 'the plan path is not in a docs/plans or docs/archive folder, so nothing was uploaded' };
+    let bytes;
+    try {
+        // The name and folder tests hold again on the path with every link
+        // resolved, so a linked folder above the plan carries no other file
+        // out, and the path read is the one those tests passed.
+        const real = fs.realpathSync(file);
+        if (path.extname(real).toLowerCase() !== '.md' || docsFolder(real) === null) {
+            return { why: 'the plan path resolves outside a docs/plans or docs/archive folder, so nothing was uploaded' };
+        }
+        if (!fs.statSync(real).isFile()) return { why: 'the plan path is not a regular file, so nothing was uploaded' };
+        bytes = fs.readFileSync(real);
+    } catch {
+        return { why: 'the plan document could not be read for its upload' };
+    }
+    const sent = await boardRequest(route, 'POST', witAddress(route.board) + 'attachments?fileName='
+        + encodeURIComponent(path.basename(file)) + '&api-version=' + API_VERSION, UPLOAD_TYPE, bytes);
+    if (sent.why !== undefined) return sent;
+    const out = answerJson(sent);
+    return isObject(out) && typeof out.url === 'string' && out.url !== '' ? { url: out.url } : { why: 'the upload answered no address' };
+}
+
+// The patch operation adding `address` to the item as a Hyperlink relation
+// commented `Pull request`, or null where the item already holds a Hyperlink
+// relation to it.
+function pullRequestLink(item, address) {
+    if (item.relations.some((r) => r.rel === 'Hyperlink' && r.url === address)) return null;
+    return { op: 'add', path: '/relations/-', value: { rel: 'Hyperlink', url: address, attributes: { comment: 'Pull request' } } };
+}
+
+// Whether a JSON patch document was taken by the item, by the vendor's Work
+// Items - Update call. Answers { why } where it was not.
+async function patchItem(route, id, operations) {
+    const body = JSON.stringify(operations);
+    if (Buffer.byteLength(body) > PATCH_CAP) return { why: 'the patch document is over ' + PATCH_CAP + ' bytes, so nothing was sent' };
+    const sent = await boardRequest(route, 'PATCH', witAddress(route.board) + 'workitems/' + id + '?api-version=' + API_VERSION, PATCH_TYPE, body);
+    return sent.why === undefined ? {} : sent;
+}
+
+// ------------------------------------------------------------------ content --
+
+// Text escaped for HTML, so a file's text can hold no tag of its own.
+const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Each paragraph of a text, its control and invisible characters stripped and
+// its lines joined, escaped and set in `<p>`.
+const paragraphs = (text) => text.split(/\r?\n\s*\r?\n/).map(neutralize).filter((p) => p !== '').map((p) => '<p>' + escapeHtml(p) + '</p>').join('');
+const list = (items) => (items.length === 0 ? '' : '<ul>' + items.map((i) => '<li>' + i + '</li>').join('') + '</ul>');
+
+// The lines of the plan's block under `heading`, up to the next `## ` heading,
+// or null where the plan has none.
+function block(plan, heading) {
+    const at = plan.lines.findIndex((l) => heading.test(l));
+    if (at < 0) return null;
+    const end = plan.lines.findIndex((l, i) => i > at && BLOCK_HEADING.test(l));
+    return plan.lines.slice(at + 1, end < 0 ? plan.lines.length : end);
+}
+
+// The plan's parts the build reads: its Goal, its sections { number, title,
+// done }, and its Operator Verification bullets.
+function planParts(plan) {
+    const goal = block(plan, /^##\s+Goal\s*$/);
+    const sections = (block(plan, SECTIONS_HEADING) || []).map((l) => SECTION_HEADING.exec(l)).filter((m) => m)
+        .map((m) => ({ number: m[1], title: m[2].trim() }));
+    // A Chapter's Completed: line names a section by its number and a period
+    // or a space, or by its title, as plugins/grimoire/scripts/plan-contract.js
+    // reads it.
+    const completed = (block(plan, CHAPTERS_HEADING) || []).filter((l) => l.startsWith('Completed:'))
+        .map((l) => l.slice('Completed:'.length).trim());
+    for (const s of sections) {
+        s.done = completed.some((v) => v.startsWith(s.number + '.') || v.startsWith(s.number + ' ') || v === s.title);
+    }
+    const bullets = [];
+    for (const l of block(plan, /^##\s+Operator Verification\s*$/) || []) {
+        if (l.startsWith('- ')) bullets.push(l.slice(2));
+        else if (l.trim() !== '' && bullets.length > 0 && /^\s/.test(l)) bullets[bullets.length - 1] += ' ' + l.trim();
+    }
+    return { goal: goal === null ? '' : goal.join('\n'), sections, bullets: bullets.map(neutralize).filter((b) => b !== '') };
+}
+
+// Whether `file` sits below `folder`, both paths resolved: compared by path
+// parts, so `.kit/scratch-other` is not below `.kit/scratch`, and on Windows
+// without regard to case. The folder itself is not below itself.
+function below(folder, file) {
+    const inside = path.relative(folder, file);
+    return !(inside === '' || path.isAbsolute(inside) || inside.split(path.sep)[0] === '..');
+}
+
+// A note file's text, { text }, or { why } where its own name is a symbolic
+// link; where the plan is in no docs/plans or docs/archive folder, or its
+// checkout, the folder above its `docs`, holds no `.kit/scratch` folder;
+// where that folder, every link resolved, is not inside the checkout, every
+// link resolved, so a `.kit` or `.kit/scratch` that is a link out of the
+// checkout bounds no note; where the note's path, every link resolved, is not
+// inside that folder's path, every link resolved; or where it is not a
+// regular file, cannot be read, or holds more than NOTE_CAP characters. The
+// resolved path the folder test passed is opened once, and the kind, the
+// size and the text all come off that descriptor, so they describe the file
+// read. The open takes kit-read-lib's flags: non-blocking off win32, so a
+// FIFO returns a descriptor the kind check refuses rather than an open that
+// waits for a writer. A file of more than four bytes a character cannot be
+// under the cap, so it is refused unread.
+function readNote(file, flag, plan) {
+    if (isLink(file)) return { why: 'the ' + flag + ' file is a symbolic link' };
+    if (plan === null || docsFolder(plan.file) === null) return { why: 'the ' + flag + ' file goes only with a plan in a docs/plans or docs/archive folder' };
+    const checkout = path.dirname(path.dirname(path.dirname(path.resolve(plan.file))));
+    let scratch;
+    let realCheckout;
+    try {
+        scratch = fs.realpathSync(path.join(checkout, '.kit', 'scratch'));
+        realCheckout = fs.realpathSync(checkout);
+    } catch {
+        return { why: 'the plan\'s checkout has no .kit/scratch folder for the ' + flag + ' file' };
+    }
+    if (!below(realCheckout, scratch)) return { why: 'the .kit/scratch folder of the plan\'s checkout is a link out of the checkout' };
+    let text;
+    let fd = null;
+    try {
+        const real = fs.realpathSync(file);
+        if (!below(scratch, real)) return { why: 'the ' + flag + ' file is not inside the .kit/scratch folder of the plan\'s checkout' };
+        fd = fs.openSync(real, WINDOWS ? fs.constants.O_RDONLY : fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile()) return { why: 'the ' + flag + ' file is not a regular file' };
+        if (stat.size > NOTE_CAP * 4) return { why: 'the ' + flag + ' file holds more than ' + NOTE_CAP + ' characters' };
+        text = fs.readFileSync(fd, 'utf8');
+    } catch {
+        return { why: 'the ' + flag + ' file cannot be read' };
+    } finally {
+        if (fd !== null) {
+            try { fs.closeSync(fd); } catch { /* already closed */ }
+        }
+    }
+    if (Array.from(text).length > NOTE_CAP) return { why: 'the ' + flag + ' file holds more than ' + NOTE_CAP + ' characters' };
+    return { text };
+}
+
+// A note's parts by label, each the lines from its label to the next label,
+// the text after the label on its own line first, or { why } naming the
+// first label absent or holding no text. Each line is read with its control
+// and invisible characters stripped and its ends trimmed. A label opens a
+// line, and a label met a second time is text of the part it falls in.
+function noteParts(text, labels) {
+    const parts = {};
+    let current = null;
+    for (const line of text.split(/\r?\n/).map(neutralize)) {
+        const label = labels.find((l) => line.startsWith(l) && parts[l] === undefined);
+        if (label !== undefined) {
+            current = label;
+            parts[label] = [line.slice(label.length).trim()];
+        } else if (current !== null) {
+            parts[current].push(line);
+        }
+    }
+    for (const label of labels) {
+        if (parts[label] === undefined) return { why: 'the note has no ' + label + ' part' };
+        if (parts[label].every((l) => l === '')) return { why: 'the note\'s ' + label + ' part holds no text' };
+    }
+    return { parts };
+}
+
+// A note's text as HTML: each line escaped, a run of lines opening `- ` set
+// as a list, other lines kept as paragraphs whose line breaks stay, and a
+// blank line closing either.
+function noteHtml(text) {
+    const html = [];
+    let lines = [];
+    let items = [];
+    const close = () => {
+        if (lines.length > 0) html.push('<p>' + lines.join('<br>') + '</p>');
+        if (items.length > 0) html.push(list(items));
+        lines = [];
+        items = [];
+    };
+    for (const line of text.split(/\r?\n/).map(neutralize)) {
+        if (line === '') {
+            close();
+        } else if (line.startsWith('- ')) {
+            if (lines.length > 0) close();
+            items.push(escapeHtml(line.slice(2)));
+        } else {
+            if (items.length > 0) close();
+            lines.push(escapeHtml(line));
+        }
+    }
+    close();
+    return html.join('');
+}
+
+// The note a run sends, checked before any call: { html } for a comment's
+// `--file` or a move's `--notes`, {} where the run takes none, or { why }
+// for a note that may not go. A section note is checked for its three labels
+// and the section it names, and opens with the line `Step <n> of <m>: <the
+// section's title>`. A final note is checked for its four labels and a line
+// under `Steps:` opening with each section's number and a period, a `- `
+// before the number allowed.
+function runNote(a, plan) {
+    const file = a.verb === 'comment' ? a.file : a.verb === 'move' ? a.notes : undefined;
+    if (file === undefined) return {};
+    const flag = a.verb === 'comment' ? '--file' : '--notes';
+    const note = readNote(file, flag, plan);
+    if (note.why !== undefined) return note;
+    if (a.verb === 'comment' && a.section === undefined) return { html: noteHtml(note.text) };
+    const sections = planParts(plan).sections;
+    const parts = noteParts(note.text, a.verb === 'comment' ? SECTION_LABELS : FINAL_LABELS);
+    if (parts.why !== undefined) return parts;
+    if (a.verb === 'comment') {
+        const at = sections.findIndex((s) => Number(s.number) === Number(a.section));
+        if (at < 0) return { why: '--section ' + a.section + ' names no section of the plan' };
+        const step = 'Step ' + a.section + ' of ' + sections.length + ': ' + sections[at].title;
+        return { html: '<p>' + escapeHtml(neutralize(step)) + '</p>' + noteHtml(note.text) };
+    }
+    const named = (s) => parts.parts['Steps:'].some((l) => {
+        const m = /^(?:- )?([0-9]+)\./.exec(l);
+        return m !== null && Number(m[1]) === Number(s.number);
+    });
+    const missing = sections.find((s) => !named(s));
+    if (missing !== undefined) return { why: 'the note\'s Steps: part has no line for section ' + missing.number };
+    return { html: noteHtml(note.text) };
+}
+
+// The folder a file sits in, `plans` or `archive`, where that folder sits
+// directly under a folder named `docs`, else null.
+function docsFolder(file) {
+    const dir = path.dirname(path.resolve(file));
+    if (path.basename(path.dirname(dir)) !== 'docs') return null;
+    const folder = path.basename(dir);
+    return folder === 'plans' || folder === 'archive' ? folder : null;
+}
+
+// The brief's path for a plan under `docs/plans` or `docs/archive`, or null.
+function briefPath(file) {
+    const folder = docsFolder(file);
+    if (folder === null) return null;
+    const dir = path.dirname(path.resolve(file));
+    return path.join(folder === 'plans' ? path.dirname(dir) : dir, 'briefs', path.basename(file));
+}
+
+// The brief's parts by label, each the text from its label to the next label
+// or heading, or null where the plan has no brief. A brief reached through a
+// symbolic link is read as none.
+function readBrief(file) {
+    const at = briefPath(file);
+    if (at === null || isLink(at)) return null;
+    let text;
+    try {
+        text = fs.readFileSync(at, 'utf8');
+    } catch {
+        return null;
+    }
+    const parts = {};
+    let current = null;
+    for (const line of text.split(/\r?\n/)) {
+        const m = /^\*\*([^*]+?)\.\*\*\s*(.*)$/.exec(line);
+        if (m && BRIEF_PARTS.includes(m[1]) && parts[m[1]] === undefined) {
+            current = m[1];
+            parts[current] = [m[2]];
+        } else if (m || line.startsWith('#')) {
+            current = null;
+        } else if (current !== null) {
+            parts[current].push(line);
+        }
+    }
+    for (const key of Object.keys(parts)) parts[key] = parts[key].join('\n');
+    return parts;
+}
+
+// Where the work lives: { repo, branch, at }. The repository is `--repo` or
+// the checkout's origin's name. The branch is named only for a plan under
+// `docs/plans` on a checkout whose branch is not a trunk.
+function whereParts(plan, a, deps) {
+    const dir = path.dirname(path.resolve(plan.file));
+    const git = (args) => (typeof deps.git === 'function' ? deps.git(dir, args) : null);
+    let repo = a.repo;
+    if (repo === undefined) {
+        const origin = git(['remote', 'get-url', 'origin']);
+        const name = origin === null ? '' : origin.trim().replace(/[\\/]+$/, '').split(/[\\/:]/).pop().replace(/\.git$/, '');
+        if (REPO_TAG.test(name)) repo = name;
+    }
+    const folder = docsFolder(plan.file);
+    let branch;
+    if (folder === 'plans') {
+        const head = git(['rev-parse', '--abbrev-ref', 'HEAD']);
+        const name = head === null ? '' : head.trim();
+        const remoteHead = git(['symbolic-ref', '--quiet', 'refs/remotes/origin/HEAD']);
+        const trunks = TRUNKS.concat(remoteHead === null ? [] : [remoteHead.trim().replace(/^refs\/remotes\/origin\//, '')]);
+        if (name !== '' && name !== 'HEAD' && !trunks.includes(name)) branch = name;
+    }
+    return { repo, branch, at: folder !== null ? 'docs/' + folder + '/' + path.basename(plan.file) : path.basename(plan.file) };
+}
+
+// The item's fields built from the plan and its brief: { description,
+// acceptance, effort }, acceptance being '' where neither source holds it.
+// `fields` is the set the type holds; acceptance text it has no field for
+// joins the description. `pullRequest` is the pull request's address or
+// undefined. `section`, where given, is the number of a section counted done
+// though no Chapter names it yet, the run's `--section`.
+function itemContent(plan, brief, where, pullRequest, fields, section) {
+    const parts = planParts(plan);
+    const b = brief || {};
+    const text = (...labels) => labels.map((l) => paragraphs(b[l] || '')).join('');
+    const isDone = (s) => s.done || (section !== undefined && Number(s.number) === Number(section));
+    const done = parts.sections.filter(isDone).length;
+    const steps = parts.sections.length === 0 ? ''
+        : list(parts.sections.map((s) => escapeHtml(neutralize(s.number + '. ' + s.title)) + (isDone(s) ? ' (done)' : '')))
+            + '<p>' + done + ' of ' + parts.sections.length + ' steps done</p>';
+    const link = pullRequest === undefined ? null
+        : /^https:\/\//.test(pullRequest) ? '<a href="' + escapeHtml(pullRequest) + '">' + escapeHtml(pullRequest) + '</a>' : escapeHtml(pullRequest);
+    const placed = [];
+    if (where.repo !== undefined && neutralize(where.repo) !== '') placed.push('Repository: ' + escapeHtml(neutralize(where.repo)));
+    if (where.branch !== undefined) placed.push('Branch: ' + escapeHtml(neutralize(where.branch)));
+    placed.push('Plan: ' + escapeHtml(neutralize(where.at)));
+    if (link !== null) placed.push('Pull request: ' + link);
+    const acceptance = text('Good Enough') + list(parts.bullets.map(escapeHtml));
+    const part = (heading, html) => (html === '' ? '' : '<h2>' + heading + '</h2>' + html);
+    const description = [
+        part('What It Is', paragraphs(parts.goal)),
+        part('Why', text('Why It Opened', 'The Pain')),
+        part('How', text('Approach', 'Solution')),
+        part('Steps', steps),
+        part('Where', list(placed)),
+        part('It Assumes', text('It Assumes')),
+        fields.has(ACCEPTANCE_FIELD) ? '' : part('Acceptance', acceptance),
+        part('Made By', '<p>An AI session of the fleet wrote this item and keeps it from the plan document attached to it.</p>')
+    ].join('');
+    return { description, acceptance: fields.has(ACCEPTANCE_FIELD) ? acceptance : '', effort: parts.sections.length };
+}
+
+// The build: asks for the token where its route holds none, reads the
+// type's fields and the item,
+// uploads the plan document, then sends the item's content from the plan and
+// its brief in one patch document. The patch first removes each AttachedFile
+// relation commented `Plan document` by its place, highest place first, and
+// last adds the uploaded file as the one such relation. A `--link` address
+// opening `https://` is added to the item as a Hyperlink relation commented
+// `Pull request` where no Hyperlink relation holds it, so a later build with
+// no `--link` still names it. A `--section` section is counted done. `shared`,
+// where given, is the route the run's other requests go on, so the run asks
+// for its token once. Answers {} or { why }.
+async function build(plan, board, id, a, deps, shared) {
+    try {
+        const route = shared || { deps, board, token: undefined };
+        if (route.token === undefined) route.token = accessToken(route.deps);
+        if (route.token === null) return { why: 'the token call failed' };
+        const [fields, item] = await Promise.all([typeFields(route), readItem(route, id)]);
+        if (item === null) return { why: 'the item read failed' };
+        const upload = await uploadPlan(route, plan.file);
+        if (upload.why !== undefined) return upload;
+        const relation = item.relations.find((r) => r.rel === 'Hyperlink' && isObject(r.attributes) && r.attributes.comment === 'Pull request');
+        const pullRequest = a.link !== undefined ? a.link : relation !== undefined && typeof relation.url === 'string' ? relation.url : undefined;
+        const where = whereParts(plan, a, deps);
+        const content = itemContent(plan, readBrief(plan.file), where, pullRequest, fields, a.section);
+        const field = (name, value) => ({ op: 'add', path: '/fields/' + name, value });
+        const earlier = item.relations.map((r, at) => (r.rel === 'AttachedFile' && isObject(r.attributes) && r.attributes.comment === PLAN_DOCUMENT ? at : -1))
+            .filter((at) => at >= 0);
+        // A remove names a place in the order the read answered, so a patch
+        // holding one first tests the revision that read saw: an item changed
+        // since then refuses the whole document rather than losing another
+        // relation at a shifted place.
+        if (earlier.length > 0 && item.rev === undefined) return { why: 'the item read answered no revision, so no relation was removed' };
+        const operations = earlier.length > 0 ? [{ op: 'test', path: '/rev', value: item.rev }] : [];
+        for (const at of earlier.reverse()) operations.push({ op: 'remove', path: '/relations/' + at });
+        operations.push(field('System.Description', content.description));
+        const link = a.link !== undefined ? pullRequestLink(item, a.link) : null;
+        if (link !== null) operations.push(link);
+        const title = a.area === undefined ? '' : itemTitle(plan, a);
+        if (title !== '') operations.push(field('System.Title', title));
+        if (content.acceptance !== '') operations.push(field(ACCEPTANCE_FIELD, content.acceptance));
+        const effort = EFFORT_FIELDS.find((f) => fields.has(f));
+        if (effort !== undefined && content.effort > 0) operations.push(field(effort, content.effort));
+        if (where.repo !== undefined && REPO_TAG.test(where.repo) && !item.tags.some((t) => t.toLowerCase() === where.repo.toLowerCase())) {
+            operations.push(field('System.Tags', item.tags.concat(where.repo).join('; ')));
+        }
+        operations.push({ op: 'add', path: '/relations/-', value: { rel: 'AttachedFile', url: upload.url, attributes: { comment: PLAN_DOCUMENT } } });
+        return await patchItem(route, id, operations);
+    } catch {
+        return { why: 'the build failed on an error of its own' };
+    }
+}
+
+// The pull request link `link` adds: the item read, then a patch document
+// holding the Hyperlink relation alone, sent only where the item lacks it,
+// on the run's route. Answers {} or { why }.
+async function linkItem(route, id, address) {
+    try {
+        if (route.token === undefined) route.token = accessToken(route.deps);
+        if (route.token === null) return { why: 'the token call failed' };
+        const item = await readItem(route, id);
+        if (item === null) return { why: 'the item read failed' };
+        const link = pullRequestLink(item, address);
+        return link === null ? {} : await patchItem(route, id, [link]);
+    } catch {
+        return { why: 'the link failed on an error of its own' };
+    }
+}
+
 // -------------------------------------------------------------------- verbs --
 
 // Create's steps on a plan: the item where the machine has a board, else
@@ -592,7 +1336,7 @@ function makeItem(plan, machine, deps, a) {
     if (machine.board === null) {
         value = 'none';
     } else {
-        const title = boardText(plan.title, TITLE_CAP);
+        const title = itemTitle(plan, a);
         // Every percent-escape in the address is decoded first, a reserved one
         // such as `%2F` or `%26` among them, so a `%20` reaches the board as a
         // space rather than as ` percent20`. An address holding a malformed
@@ -614,6 +1358,15 @@ function makeItem(plan, machine, deps, a) {
     return { value, why };
 }
 
+// An item's title: the plan's heading, or with an area word `<WORD>: ` and
+// the --title words where given, else the heading. It is '' where those words
+// or that heading hold nothing once made board text.
+function itemTitle(plan, a) {
+    const words = a.area !== undefined && a.title !== undefined ? a.title : plan.title;
+    if (boardText(words, TITLE_CAP) === '') return '';
+    return sentTitle(a.area, words);
+}
+
 // The answer for a plan reading `owed` before create's steps, or null where
 // they go ahead: on a machine with no board the line is left as it stands,
 // and an owed line naming another board is foreign.
@@ -626,7 +1379,7 @@ function owedElsewhere(item, machine) {
     return null;
 }
 
-function create(a, deps) {
+async function create(a, deps) {
     const plan = readPlan(a.path);
     if (plan === null) return usage('the plan cannot be read');
     if (plan.item.kind === 'malformed') return usage('the plan\'s Board Item line is not of the header\'s form');
@@ -643,12 +1396,21 @@ function create(a, deps) {
     const failed = value.startsWith('owed');
     const code = failed ? 3 : 0;
     const reason = value === 'none' ? 'the machine has no board' : failed ? why : 'the item was created';
+    if (a.print && !failed && value !== 'none') {
+        // The item exists, so the header line printed stands at exit 0 whatever
+        // the build answers: an exit 3 here would lead the caller to create a
+        // second item. A failed build is named in the reason.
+        const builtNew = await build(plan, machine.board, itemValue(value).id, a, deps);
+        return result(0, 'Board Item: ' + value, builtNew.why === undefined ? reason : reason + ', and its build failed: ' + builtNew.why);
+    }
     if (a.print) return result(code, 'Board Item: ' + value, reason, value === 'none' ? { fault: machine.fault } : {});
     if (value === 'none') return noneLine(reason, machine.fault);
-    return failed ? owed(a, reason) : result(0, 'board: ok create', reason);
+    if (failed) return owed(a, reason);
+    const built = await build(plan, machine.board, itemValue(value).id, a, deps);
+    return built.why === undefined ? result(0, 'board: ok create', reason) : result(3, 'board: owed sync', 'the item was created and its build failed: ' + built.why);
 }
 
-function act(a, deps) {
+async function act(a, deps) {
     let plan = null;
     let item;
     if (a.item !== undefined) {
@@ -659,17 +1421,30 @@ function act(a, deps) {
         if (plan === null) return usage('the plan cannot be read');
         item = plan.item;
         if (item.kind === 'malformed') return usage('the plan\'s Board Item line is not of the header\'s form');
+        if (a.verb === 'move' && a.to === 'reopened' && plan.abandoned) return usage('an abandoned plan is not reopened');
     }
+    // A note is read and checked before any call, so a note that may not go
+    // starts none.
+    const note = runNote(a, plan);
+    if (note.why !== undefined) return usage(note.why);
     if (item.kind === 'none') return noneLine('the line reads none');
     if (a.verb === 'check' && item.kind === 'absent') return result(1, 'board: behind none', 'the plan has no Board Item line');
     if (a.verb === 'move' && a.to === 'abandoned' && item.kind === 'absent') {
         writeItem(plan, 'none');
         return noneLine('an abandoned plan with no line takes none');
     }
+    // An item not yet made is behind every end word, so a move to one with no
+    // note is refused before any call.
+    if (a.verb === 'move' && END_WORDS.includes(a.to) && note.html === undefined && (item.kind === 'absent' || item.kind === 'owed')) {
+        return usage('a move to ' + a.to + ' on a plan path takes --notes');
+    }
     const machine = machineBoard(deps);
     // An owed line on another board is foreign and one on a machine with no
     // board is none; only one naming this machine's board is still owed.
     if (a.verb === 'check' && item.kind === 'owed') return owedElsewhere(item, machine) || owed(a, 'the plan\'s item is still owed');
+    // Every request of the run goes on this one route, so the run asks for
+    // its token once.
+    const route = { deps, board: machine.board, token: undefined };
     if (item.kind === 'board') {
         if (machine.board === null) return noneLine('the machine has no board, so nothing was called', machine.fault);
         if (item.board !== machine.board.name) {
@@ -679,15 +1454,66 @@ function act(a, deps) {
         const held = owedElsewhere(item, machine);
         if (held !== null) return held;
         if (plan.title === null) return usage('the plan has no # title above its first ## heading');
-        const made = makeItem(plan, machine, deps, {});
+        const made = makeItem(plan, machine, deps, { area: a.area, title: a.title, repo: a.repo });
         if (made.value === 'none') return noneLine('the machine has no board', machine.fault);
         if (made.value.startsWith('owed')) return owed(a, made.why);
         item = itemValue(made.value);
+        // As create does, the new item is built before the verb's own work,
+        // which runs whatever the build answers. A sync, a section comment and
+        // a move with its final note build in their own work, so the item is
+        // built once. A link's build carries its address, so the build's one
+        // patch adds the pull request link and the link finds it there. A
+        // failed build is the owed sync line at exit 3 where the verb's work
+        // answered code 0.
+        // Where the work failed too, the work's own line and code stand, its
+        // reason naming the failed build, since the coordinator runs again
+        // only the verb a line names, and the next section close or ending
+        // builds the item in any case.
+        const buildsInWork = a.verb === 'sync' || (a.verb === 'comment' && a.section !== undefined) || (a.verb === 'move' && note.html !== undefined);
+        if (!buildsInWork) {
+            const built = await build(plan, machine.board, item.id, a.verb === 'link' ? { ...a, link: a.text } : a, deps, route);
+            const done = await actOn(a, route, item, plan, note);
+            if (built.why === undefined) return done;
+            if (done.code === 0) {
+                return result(3, 'board: owed sync', 'the item ' + made.value + ' was created and its build failed: ' + built.why
+                    + '; the ' + verbWords(a) + ' answered: ' + done.reason);
+            }
+            return result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created and its build failed: ' + built.why);
+        }
     }
-    const board = machine.board;
+    return actOn(a, route, item, plan, note);
+}
+
+// The verb's own work on an item of the machine's board, its requests on the
+// run's `route`. `note` is the run's checked note, { html } or {}.
+async function actOn(a, route, item, plan, note) {
+    const { deps, board } = route;
+    if (a.verb === 'sync') {
+        const built = await build(plan, board, item.id, a, deps, route);
+        return built.why === undefined ? result(0, 'board: ok sync', 'the item was built from the plan') : owed(a, built.why);
+    }
+    // A note goes as the item's comment in a patch document on the request
+    // route, and a section note's build follows it on the same route.
+    if (a.verb === 'comment' && note.html !== undefined) {
+        const sent = await patchItem(route, item.id, [{ op: 'add', path: '/fields/System.History', value: note.html }]);
+        if (sent.why !== undefined) return owed(a, 'the comment was not added: ' + sent.why);
+        if (a.section === undefined) return result(0, 'board: ok comment', 'the comment was added');
+        const built = await build(plan, board, item.id, a, deps, route);
+        return built.why === undefined
+            ? result(0, 'board: ok comment', 'the comment was added and the item was built from the plan')
+            : result(3, 'board: owed sync', 'the comment was added and the build failed: ' + built.why);
+    }
     if (a.verb === 'link' || a.verb === 'comment') {
         const text = boardText(a.text, COMMENT_CAP);
-        if (text === '') return usage('--text holds no text');
+        // The relation goes first and the comment only after it, so a run that
+        // is owed adds each once when run again.
+        if (a.verb === 'link') {
+            const linked = await linkItem(route, item.id, a.text);
+            if (linked.why !== undefined) return owed(a, 'the pull request link was not added, so no comment was sent: ' + linked.why);
+            return updateItem(deps, board, item.id, ['--discussion', text])
+                ? result(0, 'board: ok link', 'the pull request link and the comment were added')
+                : owed(a, 'the pull request link was added and the comment call failed');
+        }
         return updateItem(deps, board, item.id, ['--discussion', text])
             ? result(0, 'board: ok ' + a.verb, 'the comment was added')
             : owed(a, 'the comment call failed');
@@ -701,19 +1527,43 @@ function act(a, deps) {
     const word = a.verb === 'move' ? a.to : a.expect;
     const target = targetState(states, word);
     if (target === null) return owed(a, 'the type has no state for ' + word);
+    // A reopened item is in the InProgress category, and the rank rule is not
+    // read for it: a reopened move goes back, and only from Completed.
+    const reached = word === 'reopened' ? now.category === target.category : ORDER[now.category] >= ORDER[target.category];
     if (a.verb === 'check') {
-        if (ORDER[now.category] >= ORDER[target.category]) return result(0, 'board: ok check', 'the item is at or past ' + word);
+        if (reached) return result(0, 'board: ok check', 'the item is at or past ' + word);
         return result(1, 'board: behind ' + item.id + ' ' + boardText(state, STATE_SHOWN_CAP), 'the item is behind ' + word);
     }
-    if (ORDER[now.category] >= ORDER[target.category]) return result(0, 'board: ok move ' + word, 'the item is at or past ' + word + ', so nothing was called');
-    return updateItem(deps, board, item.id, ['--state', target.name, '--discussion', 'Plan ' + word])
+    if (word === 'reopened' && now.category !== REOPENED_FROM) {
+        return result(0, 'board: ok move reopened', 'the item is not in the Completed category, so nothing was called');
+    }
+    if (word !== 'reopened' && reached) return result(0, 'board: ok move ' + word, 'the item is at or past ' + word + ', so nothing was called');
+    if (END_WORDS.includes(word) && plan !== null && note.html === undefined) {
+        return usage('the item is behind ' + word + ', and a move to it on a plan path takes --notes');
+    }
+    // The final note and the state go in one patch document, so the item
+    // never reads closed without its note, then the build runs on the same
+    // route.
+    if (note.html !== undefined) {
+        const sent = await patchItem(route, item.id, [{ op: 'add', path: '/fields/System.History', value: note.html },
+            { op: 'add', path: '/fields/System.State', value: target.name }]);
+        if (sent.why !== undefined) return owed(a, 'the final note and the move were not sent: ' + sent.why);
+        const built = await build(plan, board, item.id, a, deps, route);
+        return built.why === undefined
+            ? result(0, 'board: ok move ' + word, 'the item moved with its final note and was built from the plan')
+            : result(3, 'board: owed sync', 'the item moved with its final note and the build failed: ' + built.why);
+    }
+    const comment = word === 'reopened' ? boardText('Plan reopened: ' + a.text, COMMENT_CAP) : 'Plan ' + word;
+    return updateItem(deps, board, item.id, ['--state', target.name, '--discussion', comment])
         ? result(0, 'board: ok move ' + word, 'the item moved')
         : owed(a, 'the move call failed');
 }
 
-// One run: { code, line, reason, fault }. `deps` holds `az` (a runner or
-// null), `read` (the record reader) and `host` (the lowercased hostname).
-function run(argv, deps) {
+// One run, answering { code, line, reason, fault }. `deps` holds `az` (a
+// runner or null), `request` (the HTTPS sender), `git` (a git read, or absent
+// where none is made), `read` (the record reader) and `host` (the lowercased
+// hostname).
+async function run(argv, deps) {
     const a = parseArgs(argv);
     if (a.fault) return usage(a.fault);
     if (a.verb === 'resolve') {
@@ -727,20 +1577,25 @@ function run(argv, deps) {
     return act(a, deps);
 }
 
-module.exports = { run, machineBoard, azRunner, memqReader, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP };
+module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);
-    let out;
-    try {
-        out = run(argv, { az: azRunner(), read: memqReader(), host: os.hostname().toLowerCase() });
-    } catch {
+    const failed = () => {
         const a = parseArgs(argv);
-        out = a.fault ? usage(a.fault) : owed(a, 'the run failed on an error of its own');
+        return a.fault ? usage(a.fault) : owed(a, 'the run failed on an error of its own');
+    };
+    let running;
+    try {
+        running = run(argv, { az: azRunner(), request: httpsSender(), git: gitOutput, read: memqReader(), host: os.hostname().toLowerCase() });
+    } catch {
+        running = Promise.resolve(failed());
     }
-    const f = out.fault;
-    const why = f ? ' (' + f.record + ' record' + (f.line ? ', ' + f.line + ' line' : '') + ': ' + f.why + ')' : '';
-    process.stderr.write('board-item: ' + out.reason + why + '\n');
-    process.stdout.write(out.line + '\n');
-    process.exitCode = out.code;
+    running.catch(failed).then((out) => {
+        const f = out.fault;
+        const why = f ? ' (' + f.record + ' record' + (f.line ? ', ' + f.line + ' line' : '') + ': ' + f.why + ')' : '';
+        process.stderr.write('board-item: ' + out.reason + why + '\n');
+        process.stdout.write(out.line + '\n');
+        process.exitCode = out.code;
+    });
 }

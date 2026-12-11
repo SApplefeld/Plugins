@@ -68,7 +68,7 @@ Every plan's branch is cut from the fetched trunk, so the seat reads no stack. A
 
 Every plan branch the seat pushes gets a draft pull request, opened with `--base <trunk>`, the trunk the seat cut that plan from. Its title is an uppercase prefix naming the part of the system the plan changes, then the plan document's first heading, five words or fewer and not a sentence. The prefix is never `PLAN`. The body's first line is the draft line, `Plan draft.`, alone on its line, and one paragraph follows it after a blank line.
 
-Once the draft opens, the seat runs `board-item.js link` with its address on the plan's DevOps board item, as `curating-docs/references/board.md` states.
+Once the draft opens, the seat runs `board-item.js link` with its address on the plan's DevOps board item, as `curating-docs/references/board.md` states. It passes `link` the `--area` it gave `create`, the word the draft's title carries, and the `--title` it gave there, which it gives only where the plan's name alone would not tell a teammate what the item delivers and keeps to 3 to 8 words.
 
 The plan's Dispatch Authorization section names the seat's authorship under the machine's standing delegation as the grant, with no operator approval step. It says the seat queues the plan on its own record and the coordinator persona orders it against the fleet's other work. A section saying otherwise would hold the plan against the route. A plan reaching a surface the peer-sessions skill holds for the operator's word whoever handed it names that word instead. The plan's `## Intent` provenance line names this seat as its writer, since the receiver's trace reads it there.
 
