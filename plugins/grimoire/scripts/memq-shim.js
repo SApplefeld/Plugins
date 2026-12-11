@@ -75,10 +75,51 @@ const { spawnSync } = require('child_process');
 const PLUGIN_NAME = 'grimoire';
 const MEMQ_REL = path.join('scripts', 'memq.js');
 
+// The kit's .claude folder. This is an inline copy of the rule
+// scripts/kit-claude-root.js owns, kept because this file's installed copy
+// sits in ~/.claude/bin outside every payload and has nothing beside it to
+// load. A pointer file named .kit-claude-root directly under the home can name
+// another folder: its text, with a leading byte-order mark and surrounding
+// white space removed, is followed only where it is one line, path.isAbsolute
+// accepts it and fs.statSync reports a folder there. A pointer present and
+// failing that test is ignored with one stderr note naming no path, and the
+// home's own .claude folder is used. An edit here is made in that module too.
+const POINTER_FILE = '.kit-claude-root';
+let badPointerNoted = false;
+function kitClaudeRoot() {
+    const home = os.homedir();
+    const ownFolder = path.join(home, '.claude');
+    const ignorePointer = () => {
+        if (!badPointerNoted) {
+            badPointerNoted = true;
+            process.stderr.write('memq: ignoring the ' + POINTER_FILE + ' pointer file in the home folder '
+                + '(it must hold one line naming an existing folder by its absolute path), so the home\'s '
+                + 'own .claude folder is used\n');
+        }
+        return ownFolder;
+    };
+    let text;
+    try {
+        text = fs.readFileSync(path.join(home, POINTER_FILE), 'utf8');
+    } catch (err) {
+        if (err && (err.code === 'ENOENT' || err.code === 'ENOTDIR')) return ownFolder;
+        return ignorePointer();
+    }
+    const line = text.replace(/^\uFEFF/, '').trim();
+    if (!/[\r\n]/.test(line) && path.isAbsolute(line)) {
+        try {
+            if (fs.statSync(line).isDirectory()) return line;
+        } catch {
+            // Falls through to the note: the path names nothing statSync can read.
+        }
+    }
+    return ignorePointer();
+}
+
 // The default plugin state directory: the manifest and the version-stamped
 // cache entries, as the harness maintains them.
 function defaultPluginsRoot() {
-    return path.join(os.homedir(), '.claude', 'plugins');
+    return path.join(kitClaudeRoot(), 'plugins');
 }
 
 // The plugin state directory this process searches. The override is honored

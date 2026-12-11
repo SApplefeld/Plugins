@@ -157,11 +157,12 @@
 // file and --disable-slash-commands, since agy reads a prompt that opens
 // with a slash as one of its own commands before the model sees it. The
 // working folder is the one of the answerer's two folders it starts in.
-// The environment is the adapter's ENVIRONMENT less the pipe token and the
-// sign-in names, with PROOF_VALUE_NAME added for this process alone, which
-// agy.ts builds, so it holds no token of the persona's and does not reach
-// the operator's GitHub sign-in or git name, its home is the persona's
-// scratch home, and its five git and gh names make a command with no
+// The environment is the adapter's ENVIRONMENT less the pipe token, the
+// sign-in names and the `persona` names CLAUDE_CODE_SESSION_ID and
+// CLAUDE_PLUGIN_ROOT, with PROOF_VALUE_NAME added for this process alone,
+// which agy.ts builds, so it holds no token or session id of the persona's
+// and does not reach the operator's GitHub sign-in or git name, its home is
+// the persona's scratch home, and its five git and gh names make a command with no
 // sign-in fail at once. READY_LINE is the first user line on agy's standard
 // input. The question, written as the ready turn says, is the request's
 // system, where it has one, a blank line and its prompt, as the second user

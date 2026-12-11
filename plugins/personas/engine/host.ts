@@ -1689,7 +1689,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         // A line the log could not take is lost; the adapter goes on.
       }
     };
-    const made = factory({ workdir: args.workdir, rundir: args.rundir, childDir: args.childDir, model: args.model, ...(args.script !== undefined ? { script: args.script } : {}), pipe, closePipeConnection: listening.closeConnection, emit, beginToolCall: beginEngineToolCall, log: adapterLog });
+    const made = factory({ workdir: args.workdir, rundir: args.rundir, childDir: args.childDir, model: args.model, sessionId, ...(args.script !== undefined ? { script: args.script } : {}), pipe, closePipeConnection: listening.closeConnection, emit, beginToolCall: beginEngineToolCall, log: adapterLog });
     if (made.toolRunner !== "engine") throw new Error(`the adapter for the engine ${JSON.stringify(args.engine)} declares that the stand-in runs its tools, a mode this stand-in does not build`);
     adapter = made;
     const timedOut = Symbol("timed out");

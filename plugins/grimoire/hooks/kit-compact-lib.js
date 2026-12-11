@@ -37,6 +37,18 @@ const { namesNetworkShare } = require('./kit-network-lib.js');
 // on the loop alone bounds what is kept and nothing about what was read.
 const { listBoundedNames } = require('./kit-read-lib.js');
 
+// The kit's .claude folder, which a pointer file in the home can move.
+// scripts/kit-claude-root.js owns the rule; it is loaded on the first call
+// rather than at module load, since this library takes no module-scope load
+// from outside hooks/, so a payload holding only hooks/ still loads it. It is
+// exported, so memq.js and the memory database client take it through the
+// library they already load.
+let kitClaudeRootFn = null;
+function kitClaudeRoot() {
+    if (kitClaudeRootFn === null) kitClaudeRootFn = require('../scripts/kit-claude-root.js').kitClaudeRoot;
+    return kitClaudeRootFn();
+}
+
 // The directory every project-scoped file in this library lives in, for a
 // given project directory; the role-boundary marker is the one file here that
 // is not project-scoped, and roleBoundaryRoot resolves it. Two branches, and the second exists because one project
@@ -55,13 +67,15 @@ const { listBoundedNames } = require('./kit-read-lib.js');
 // relative shape below it so two store-backed project directories cannot
 // collide.
 //
-// The store root is the home directory's .claude, read at call time so a
-// fixture home redirects it. One resolver serves every writer here, and the
-// persona module's compaction.ts carries a port of it for its consent read,
-// which is what keeps a marker's writer and its reader agreeing on where it
-// lives.
+// The store root is the kit's .claude folder, which kit-claude-root.js
+// resolves from the home at call time, so a fixture home redirects it. One
+// resolver serves every writer here. The persona module's compaction.ts
+// carries a port of it for its consent read that takes the home's own .claude
+// folder and follows no pointer, so a marker's writer and its reader agree
+// wherever no pointer exists. That is every home but an agy persona's private
+// one, and no compaction is held there.
 function kitScratchDir(cwd) {
-    const storeRoot = path.join(os.homedir(), '.claude');
+    const storeRoot = kitClaudeRoot();
     const rel = path.relative(storeRoot, path.resolve(cwd));
     const underStore = !path.isAbsolute(rel) && !/^\.\.(?:[\\/]|$)/.test(rel);
     return underStore
@@ -622,7 +636,7 @@ function clearRoleBoundary(sessionId) {
 // spelling however many callers reach for it: the stamps here, the seat-stop
 // hook's heartbeat, and the stamp audit's default scope and containment screen.
 function coordinatorRoot() {
-    return path.join(os.homedir(), '.claude', 'coordinator');
+    return path.join(kitClaudeRoot(), 'coordinator');
 }
 
 // This machine's own directory under that root.
@@ -1400,7 +1414,7 @@ module.exports = {
     writeRoleBoundary, writeConsent, clearRoleBoundary,
     stampRegistryBanked, stampRegistryEntry, stampRegistryFields, registryEntryPath,
     stepOffWholeSecond,
-    coordinatorRoot, coordinatorDir, registryField,
+    coordinatorRoot, coordinatorDir, registryField, kitClaudeRoot,
     sanitizeForOutput, displayPath, scrub, scrubAfterStrip, homeElisionsKnown,
     shownText, BARRED_QUOTE,
     readRegistryEntryText, writeRegistryEntryAtomic, REGISTRY_ENTRY_MAX_BYTES,

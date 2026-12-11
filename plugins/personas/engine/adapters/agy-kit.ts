@@ -22,6 +22,8 @@
 // its renderer, <kit-root>/scripts/agy-render.js, as a file, excludeAgents,
 // and the renderer on the node this stand-in runs on, with --kit-root, --out
 // <workdir>/.agents and --workdir, no shell, and a bound of RENDER_BOUND_MS.
+// It resolves with the kit root, which the adapter hands the persona's own
+// agy as CLAUDE_PLUGIN_ROOT.
 // A renderer that runs past its bound has its process tree ended. No kit
 // root, a kit root with no renderer, a renderer that cannot start, one that
 // exits other than 0 and one that ran past its bound each throw one sentence,
@@ -41,7 +43,8 @@
 // boundary.
 //
 // The environment the renderer and git are started with is built new: each
-// name of the adapter's ENVIRONMENT whose source is `stand-in`, and HOME,
+// name of the adapter's ENVIRONMENT whose source is `stand-in`, and so none
+// whose source is `persona`, and HOME,
 // USERPROFILE and APPDATA, each with the stand-in's own value where it is
 // set, and NoDefaultCurrentDirectoryInExePath set to 1. That setting
 // removes only the implicit search of the working directory, for a
@@ -346,9 +349,10 @@ export async function excludeAgents(workdir: string, env: Environment): Promise<
   }
 }
 
-// Renders the kit into <workdir>/.agents, as the header says. `env` is the
-// stand-in's own environment. Throws one sentence on a fault.
-export async function prepareKit(workdir: string, env: Environment): Promise<void> {
+// Renders the kit into <workdir>/.agents, as the header says, and resolves
+// with the kit root. `env` is the stand-in's own environment. Throws one
+// sentence on a fault.
+export async function prepareKit(workdir: string, env: Environment): Promise<string> {
   let kitRoot: string;
   const named = env.PERSONAS_KIT_ROOT;
   if (named !== undefined) {
@@ -366,4 +370,5 @@ export async function prepareKit(workdir: string, env: Environment): Promise<voi
   if (ran.timedOut) throw new Error(`the kit renderer ${renderer} ran past its bound of ${RENDER_BOUND_MS} ms and was ended${faultLine(ran.err)}, so the stand-in starts no agy without the kit's rules`);
   if (ran.error !== null && ran.code === null) throw new Error(`the kit renderer ${renderer} could not be started (${ran.error}), so the stand-in starts no agy without the kit's rules`);
   if (ran.code !== 0) throw new Error(`the kit renderer ${renderer} exited ${ran.code ?? "with no code"}${faultLine(ran.err)}, so the stand-in starts no agy without the kit's rules`);
+  return kitRoot;
 }

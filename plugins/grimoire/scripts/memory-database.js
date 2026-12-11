@@ -41,7 +41,6 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { spawnSync } = require('child_process');
@@ -55,8 +54,11 @@ const endpoint = require('./kit-endpoint-lib.js');
 // to the host on a publish run's error column: the home elision, the barred
 // character, the strip and the cap, in the order that library states. It loads
 // node built-ins and two other hooks/ libraries and loads no memq at module
-// load, so it takes no part in the cycle below and is bound outright.
-const { shownText } = require('../hooks/kit-compact-lib.js');
+// load, so it takes no part in the cycle below and is bound outright. The same
+// library hands on kitClaudeRoot, the kit's .claude folder, whose rule
+// kit-claude-root.js owns; every path below that sits in that folder takes it
+// from there.
+const { shownText, kitClaudeRoot } = require('../hooks/kit-compact-lib.js');
 
 // memq is resolved at the first call rather than at load, because memq loads
 // this module. A require taken while memq is still evaluating answers with the
@@ -362,7 +364,7 @@ const EMBED_RESPONSE_OVERHEAD_BYTES = 4096;
 // --------------------------------------------------------------- the config --
 
 function configPath() {
-    return path.join(os.homedir(), '.claude', CONFIG_FILE);
+    return path.join(kitClaudeRoot(), CONFIG_FILE);
 }
 
 function queuePath() {
@@ -385,7 +387,7 @@ const DOWN_MARKER_FILE = 'kit-memory-db.down';
 const EMBED_DOWN_MARKER_FILE = 'kit-memory-embed.down';
 const DOWN_MARKER_FRESH_MS = 60 * 1000;
 function markerPath(file) {
-    return path.join(os.homedir(), '.claude', file);
+    return path.join(kitClaudeRoot(), file);
 }
 function downMarkerPath() {
     return markerPath(DOWN_MARKER_FILE);
@@ -456,7 +458,7 @@ const REFUSED_DIR = 'refused';
 const STAMP_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 function refusedRecordPath(stampId) {
     if (!STAMP_ID_RE.test(String(stampId))) return null;
-    return path.join(os.homedir(), '.claude', SNAPSHOT_DIR, REFUSED_DIR, stampId + '.json');
+    return path.join(kitClaudeRoot(), SNAPSHOT_DIR, REFUSED_DIR, stampId + '.json');
 }
 
 // ---------------------------------------------------------------- the snapshot --
@@ -504,7 +506,7 @@ const SNAPSHOT_PROJECT_KEYS_MAX = 32;
 const SNAPSHOT_KEY_DIR_HEX = 16;
 
 function snapshotDir() {
-    return path.join(os.homedir(), '.claude', SNAPSHOT_DIR);
+    return path.join(kitClaudeRoot(), SNAPSHOT_DIR);
 }
 
 function snapshotIndexPath() {
@@ -1121,7 +1123,7 @@ function snapshotAgeText(takenAtMs, nowMs) {
 // Whether the store this process would walk and queue into is the machine's
 // own, which is the only store this client speaks for.
 //
-// The credential comes from the home directory while the walk's root moves with
+// The credential comes from the kit's .claude folder while the walk's root moves with
 // KIT_MEMORY_ROOT, so a redirected store presents the default store's login and
 // resolves to the same sandbox on the host. Publishing from one would name the
 // other's rows removed and the shared index would oscillate between two
@@ -1132,7 +1134,7 @@ function snapshotAgeText(takenAtMs, nowMs) {
 function isDefaultStoreRoot() {
     try {
         return path.resolve(memqLib().memoryRoot()).toLowerCase()
-            === path.resolve(path.join(os.homedir(), '.claude')).toLowerCase();
+            === path.resolve(kitClaudeRoot()).toLowerCase();
     } catch {
         return false;
     }
@@ -5786,7 +5788,7 @@ const METER_TURN_FILE_RE = /^turns-[A-Za-z0-9_-]{1,120}\.jsonl$/;
 const METER_BEAT_FILE_RE = /^beat-[A-Za-z0-9_-]{1,120}\.json$/;
 
 function meterDir() {
-    return path.join(os.homedir(), '.claude', METER_DIR);
+    return path.join(kitClaudeRoot(), METER_DIR);
 }
 
 // The lock, taken by creating its file exclusively, as {ok: true, file},

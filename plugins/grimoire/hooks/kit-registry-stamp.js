@@ -10,6 +10,11 @@
 //                                         `Started:` too at a takeover, unless
 //                                         it already holds a stamp of the
 //                                         stamper's own shape
+//   kit-registry-stamp.js enter --name <name> --role <role> --model <model>
+//                         [--repo <repo>] [--workdir <workdir>] [--status <text>]
+//                                         write this session's registry entry,
+//                                         in the role skill's shape, where none
+//                                         is there yet
 //   kit-registry-stamp.js now             print one moment read from the clock,
 //                                         for a line whose only writer is a
 //                                         session (a board line's evidence time)
@@ -26,6 +31,18 @@
 // who writes the line: the session composes its `Remaining:` and `Status:`
 // prose and runs this last, so the moments on the entry are an instrument's.
 // Nothing else in the entry is touched.
+//
+// `enter` writes the entry itself, for a session whose file tool cannot reach
+// the registry folder. The shape stays the role skill's
+// (`skills/role/references/takeover.md`): its fields in its order, `Repo:`,
+// `Workdir:` and `Status:` reading `none` where no value is given, and
+// `Started:`, `Status-updated:`, `Remaining:`, `Heartbeat:` and `Banked:`
+// reading `none`, since a time is stamped by `push --takeover` and never here.
+// It writes only where no entry is at the path, by linking a whole temporary
+// file onto it, so a second takeover never erases a live seat's status and a
+// killed write leaves no empty entry. That link is a hard link, so a registry
+// folder on a file system without hard links refuses every `enter`. `Workdir:` takes the
+// degraded form alone: an absolute path is refused on every machine.
 //
 // `now` is the same repair where there is no line to rewrite. A coordinator
 // board line carries the time of its evidence inside its own prose, and only
@@ -93,6 +110,7 @@
 
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -104,7 +122,7 @@ const path = require('path');
 // as a MODULE, the throw rides on unchanged: the constants this file exports are
 // derived from the libraries' at module scope just below, so a module that
 // loaded with them unbound would answer undefined where it now fails loudly.
-let readRegistryEntryText, stampRegistryFields,
+let readRegistryEntryText, stampRegistryFields, registryEntryPath, REGISTRY_ENTRY_MAX_BYTES,
     usableSessionId, CHECKPOINT_FUTURE_SKEW_MS,
     coordinatorRoot, coordinatorDir, field, sanitize, displayPath,
     namesNetworkShare,
@@ -112,7 +130,7 @@ let readRegistryEntryText, stampRegistryFields,
     linkBelowRoot, HEARTBEAT_THROTTLE_MS;
 try {
     ({
-        readRegistryEntryText, stampRegistryFields,
+        readRegistryEntryText, stampRegistryFields, registryEntryPath, REGISTRY_ENTRY_MAX_BYTES,
         usableSessionId, CHECKPOINT_FUTURE_SKEW_MS,
         coordinatorRoot, coordinatorDir,
         registryField: field, sanitizeForOutput: sanitize, displayPath
@@ -626,8 +644,9 @@ function auditDir(dir, nowMs) {
 // ---------------------------------------------------------------------------
 
 function usage() {
-    process.stderr.write('usage: kit-registry-stamp.js push [--takeover] | now'
-        + ' | audit [--dir <coordinator directory>]\n');
+    process.stderr.write('usage: kit-registry-stamp.js push [--takeover]'
+        + ' | enter --name <name> --role <role> --model <model> [--repo <repo>] [--workdir <workdir>]'
+        + ' [--status <text>] | now | audit [--dir <coordinator directory>]\n');
     process.exitCode = 1;
 }
 
@@ -670,6 +689,177 @@ function cmdPush(rest) {
         process.stdout.write('  registry ' + (takeover ? 'Started and Status-updated' : 'Status-updated')
             + ' stamped ' + sanitize(result.at) + '\n');
     }
+    process.exitCode = 0;
+}
+
+// The flags `enter` takes, mapped to whether the entry needs one.
+const ENTER_FLAGS = new Map([
+    ['--name', true], ['--role', true], ['--model', true],
+    ['--repo', false], ['--workdir', false], ['--status', false]
+]);
+
+const ENTER_USAGE = 'usage: kit-registry-stamp.js enter --name <name> --role <role> --model <model>'
+    + ' [--repo <repo>] [--workdir <workdir>] [--status <text>]';
+
+// A line break or any other control character: Unicode general categories Cc
+// (the C0 and C1 ranges) and Cf (the invisible format and bidirectional
+// controls, a zero-width space, a soft hyphen and a byte-order mark among
+// them), and the line and paragraph separators. Each value becomes one
+// `<Field>: <value>` line that a coordinator and a model read, so a value
+// holding one would break the entry's line grammar, forge a field, or hide
+// from the screens below what a person reading the entry sees, as a zero-width
+// space before a drive letter hides an absolute `--workdir` from them.
+const ENTRY_VALUE_CONTROL = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+
+// The registry's privacy bar in takeover.md keeps `Workdir:` to its degraded
+// form until a precondition this command cannot read is established, so an
+// absolute path is refused on every machine. The degraded form is a folder
+// name and, after a space or a comma, a repo-relative or worktree name, so
+// the value is split on white space, commas, semicolons and pipes, and each
+// part is judged after any leading quote or bracket. A part refuses where it
+// opens with a slash, a backslash or `~`, or holds a colon anywhere, which
+// takes a drive letter and an address such as `file:` alike. The value is
+// read in its NFKC form, so a full-width letter, colon or slash is judged as
+// the character it stands for.
+const WORKDIR_PART_SPLIT = /[\s,;|]+/;
+const WORKDIR_PART_LEAD = /^["'`([{<]+/;
+
+function absoluteWorkdirPart(part) {
+    const bare = part.replace(WORKDIR_PART_LEAD, '');
+    return /^[\/\\~]/.test(bare) || bare.includes(':');
+}
+
+function refuseEnter(reason) {
+    process.stderr.write('kit-registry-stamp: ' + reason + '; nothing written\n');
+    process.exitCode = 1;
+}
+
+// The flag values `enter` was given, as { values } or { reason }. Each flag
+// is named once and carries one value. The control-character screen reads the
+// value as given, so a value made only of a tab or a line break is refused
+// rather than read as empty. Each value is then written trimmed, since every
+// reader of the entry trims a field's value (registryField), so the screens
+// below judge the text that is read back. A value empty once trimmed reads as
+// the flag not given.
+function parseEnterArgs(rest) {
+    const values = new Map();
+    for (let i = 0; i < rest.length; i += 2) {
+        const flag = rest[i];
+        if (!ENTER_FLAGS.has(flag)) return { reason: 'an argument the usage line does not name' };
+        if (values.has(flag)) return { reason: flag + ' is given twice' };
+        if (i + 1 >= rest.length) return { reason: flag + ' carries no value' };
+        values.set(flag, rest[i + 1]);
+    }
+    for (const [flag, value] of values) {
+        if (ENTRY_VALUE_CONTROL.test(value)) {
+            return { reason: 'the ' + flag + ' value holds a line break or another control character' };
+        }
+    }
+    for (const [flag, value] of values) {
+        const trimmed = value.trim();
+        if (trimmed === '') values.delete(flag);
+        else values.set(flag, trimmed);
+    }
+    for (const [flag, required] of ENTER_FLAGS) {
+        if (required && !values.has(flag)) return { reason: flag + ' is missing' };
+    }
+    if (values.has('--workdir')
+        && values.get('--workdir').normalize('NFKC').split(WORKDIR_PART_SPLIT).some(absoluteWorkdirPart)) {
+        return { reason: 'the --workdir value holds an absolute path, and the entry takes the degraded form only' };
+    }
+    return { values };
+}
+
+// Write the calling session's registry entry where none is there yet. Every
+// refusal exits 1 with nothing written, and an entry already at the path
+// stays as it stands.
+function cmdEnter(rest) {
+    const parsed = parseEnterArgs(rest);
+    if (!parsed.values) {
+        process.stderr.write(ENTER_USAGE + '\n');
+        refuseEnter(parsed.reason);
+        return;
+    }
+    const session = callerSessionId();
+    const full = session === null ? null : registryEntryPath(session);
+    if (full === null) {
+        refuseEnter('no usable session id in this shell (CLAUDE_CODE_SESSION_ID is unset or not'
+            + ' id-shaped), so the entry\'s path cannot be established');
+        return;
+    }
+    const v = (flag) => parsed.values.get(flag) || 'none';
+    const text = [
+        'Name: ' + v('--name'),
+        'Role: ' + v('--role'),
+        'Repo: ' + v('--repo'),
+        'Workdir: ' + v('--workdir'),
+        'Session: ' + session,
+        'Model: ' + v('--model'),
+        'Started: none',
+        'Status-updated: none',
+        'Remaining: none',
+        'Heartbeat: none',
+        'Banked: none',
+        '',
+        'Status: ' + v('--status'),
+        ''
+    ].join('\n');
+    // An entry past the bound every reader of these files applies would be
+    // written and then refused by push, the heartbeat and the audit alike.
+    if (Buffer.byteLength(text, 'utf8') > REGISTRY_ENTRY_MAX_BYTES) {
+        refuseEnter('the entry would be larger than a registry entry\'s readers accept');
+        return;
+    }
+
+    // A Node error code is an upper-case identifier that names the failure's
+    // kind and carries no path, so it is what a refusal here reports; the
+    // error's message names the folder, which this output never does.
+    const codeOf = (err) => (err && typeof err.code === 'string' && /^[A-Z0-9_]{1,40}$/.test(err.code)
+        ? ' (' + err.code + ')' : '');
+    try {
+        fs.mkdirSync(path.dirname(full), { recursive: true });
+    } catch (err) {
+        refuseEnter('the registry folder could not be made' + codeOf(err));
+        return;
+    }
+    // The whole text goes to a temporary file first, which is then linked onto
+    // the entry path. A link fails on an existing path, so the write stays
+    // exclusive, there before the call or landing in a race, and the entry
+    // appears whole or not at all: a process killed partway leaves no empty
+    // entry that would refuse every later enter. The temporary's name is
+    // unguessable and its create exclusive, for the reasons atomicTmpPath in
+    // kit-compact-lib.js states, and it is removed on every path once made. It
+    // does not end in `.md`, so no reader of the registry folder lists it.
+    const tmp = full + '.tmp.' + process.pid + '.' + crypto.randomBytes(6).toString('hex');
+    let created = false;
+    let entered = false;
+    try {
+        const fd = fs.openSync(tmp, 'wx');
+        created = true;
+        let wrote = false;
+        try {
+            fs.writeFileSync(fd, text, 'utf8');
+            wrote = true;
+        } finally {
+            try {
+                fs.closeSync(fd);
+            } catch (closeErr) {
+                if (wrote) throw closeErr;
+            }
+        }
+        fs.linkSync(tmp, full);
+        entered = true;
+    } catch (err) {
+        refuseEnter(err && err.code === 'EEXIST' && created
+            ? 'an entry is already at this session\'s path, and enter never replaces one'
+            : 'the entry could not be written' + codeOf(err));
+    } finally {
+        if (created) {
+            try { fs.unlinkSync(tmp); } catch { /* nothing left to remove */ }
+        }
+    }
+    if (!entered) return;
+    process.stdout.write('  registry entry written: ' + sanitize(path.basename(full)) + '\n');
     process.exitCode = 0;
 }
 
@@ -789,6 +979,7 @@ function failedRunCode() {
 function main() {
     const [cmd] = process.argv.slice(2);
     if (cmd === 'push') cmdPush(process.argv.slice(3));
+    else if (cmd === 'enter') cmdEnter(process.argv.slice(3));
     else if (cmd === 'now') cmdNow(process.argv.slice(3));
     else if (cmd === 'audit') cmdAudit(process.argv.slice(3));
     else usage();

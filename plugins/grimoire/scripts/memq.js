@@ -232,7 +232,9 @@
 // takes the OS account name out of what this CLI prints: a whole value rendered
 // at a cap this file passes, a composed line elided, and that same line on a
 // second pass after a strip has deleted from it, since a model
-// reads its stdout. Beside this file, memory-database.js, the shared index's
+// reads its stdout, and for kitClaudeRoot, the kit's .claude folder, which it
+// re-exports from kit-claude-root.js, the rule's owner. Beside this file,
+// memory-database.js, the shared index's
 // client, and jev-judge.js, the fleet memory block's judge. Every consumer inside
 // this file already holds them at no extra cost once required here, and
 // requiring them rather than restating what they hold is what keeps the
@@ -280,7 +282,7 @@ const crypto = require('crypto');
 let namesNetworkShare, screenRecordedPath;
 let isSessionIdShaped, linkBelowRoot;
 let listBoundedNames, DIR_SCAN_MAX_ENTRIES;
-let scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE;
+let scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE, kitClaudeRoot;
 let memoryDatabase;
 // The fleet memory block's judge, the sixth sibling: it sits beside this file
 // and reaches back here for the shared-write lock through a deferred require,
@@ -293,7 +295,7 @@ try {
     ({ namesNetworkShare, screenRecordedPath } = require('../hooks/kit-network-lib.js'));
     ({ isSessionIdShaped, linkBelowRoot } = require('../hooks/kit-plan-lib.js'));
     ({ listBoundedNames, DIR_SCAN_MAX_ENTRIES } = require('../hooks/kit-read-lib.js'));
-    ({ scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE } = require('../hooks/kit-compact-lib.js'));
+    ({ scrub, scrubAfterStrip, homeElisionsKnown, shownText, BARRED_QUOTE, kitClaudeRoot } = require('../hooks/kit-compact-lib.js'));
     memoryDatabase = require('./memory-database.js');
     jevJudge = require('./jev-judge.js');
 } catch (err) {
@@ -676,7 +678,7 @@ function memoryRoot() {
                 + 'the model, so it is honored only with KIT_MEMORY_ROOT_ALLOW_DATA=1)\n');
         }
     }
-    return path.join(os.homedir(), '.claude');
+    return kitClaudeRoot();
 }
 
 // Claude Code derives a project's state directory name from its absolute cwd
@@ -1112,9 +1114,13 @@ function pinnedProjectSegment() {
 }
 
 // The harness's own projects directory, the parent of the per-project
-// directories it files session transcripts under. It hangs off the home
-// directory rather than off memoryRoot because the harness writes these files
-// and knows nothing of the store signals: KIT_MEMORY_ROOT moves where the
+// directories it files session transcripts under. The Claude harness writes
+// them under its own home's .claude folder, and this takes the kit's .claude
+// folder, which is that same folder wherever no pointer file exists. A pointer
+// exists only in an agy persona's private home, whose harness writes no Claude
+// transcripts and whose engine-<uuid> id matches no transcript folder. It
+// hangs off that folder rather than off memoryRoot because the harness knows
+// nothing of the store signals: KIT_MEMORY_ROOT moves where the
 // store's records live and moves no transcript, so the two roots are different
 // questions and only one of them has an answer about a session. This is the
 // kit's one spelling of that root: hooks/kit-plan-lib.js's transcript lookup and
@@ -1123,7 +1129,7 @@ function pinnedProjectSegment() {
 // root from this export, so a session's transcript is looked for under one
 // root across the kit.
 function harnessProjectsRoot() {
-    return path.join(os.homedir(), '.claude', 'projects');
+    return path.join(kitClaudeRoot(), 'projects');
 }
 
 // How many store-and-session pairs the transcript lookup below keeps answers

@@ -29,6 +29,9 @@ export interface AdapterContext {
   rundir: string;
   childDir: string;
   model: string;
+  // The stand-in's session id, `engine-<uuid>`, made once at its start: the
+  // id its stream names for the session.
+  sessionId: string;
   // The --script file the host was started with, where it was given one.
   script?: string;
   // The persona tools pipe. The pipe lasts the host's life; the token lasts

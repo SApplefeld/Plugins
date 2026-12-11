@@ -68,10 +68,11 @@
 'use strict';
 
 const fs = require('fs');
-const os = require('os');
 const path = require('path');
 
 const endpointLib = require('./kit-endpoint-lib.js');
+// The kit's .claude folder, where the config sits.
+const { kitClaudeRoot } = require('./kit-claude-root.js');
 
 // The vendor's evaluation path, appended to the configured endpoint.
 const SYSTEMONE_PATH = '/v1/systemone';
@@ -83,7 +84,7 @@ const RETRY_STATUSES = new Set([429, 529]);
 // ----------------------------------------------------------------- config --
 
 function configPath() {
-    return path.join(os.homedir(), '.claude', 'kit-jev.json');
+    return path.join(kitClaudeRoot(), 'kit-jev.json');
 }
 
 // The host roughly as the operator wrote it in the endpoint, brackets and
@@ -119,12 +120,14 @@ function hostIsLoopback(host) {
 //   invalid     an object missing or mis-typing `endpoint` or `model`, or an
 //               endpoint that is neither https nor on a loopback host
 //
-// The path is fixed under `os.homedir()`, read at each call. No parameter,
-// flag or kit variable relocates it, since a relocatable config is a way for
-// a repository's own environment to name the host the key is sent to. `HOME`
-// and `USERPROFILE` do relocate it, as they relocate every path under the
-// home directory, under the ungated residual `docs/security-model.md`
-// states. The file never holds the key.
+// The path is fixed under the kit's .claude folder, which kit-claude-root.js
+// resolves from the home at each call. No parameter, flag or kit variable
+// relocates it, since a relocatable config is a way for a repository's own
+// environment to name the host the key is sent to. `HOME` and `USERPROFILE`
+// do relocate it, as they relocate every path under the home directory, under
+// the ungated residual `docs/security-model.md` states, and so does the
+// pointer file in the home, which only a writer of the home can set. The file
+// never holds the key.
 function loadJevConfig() {
     const target = configPath();
     let raw = '';

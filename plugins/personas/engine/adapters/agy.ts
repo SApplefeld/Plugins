@@ -114,11 +114,23 @@
 // registration left holding other bytes stays with no mark, so the next
 // start refuses it.
 //
+// It then writes <child-dir>/agy-home/.kit-claude-root, the pointer the
+// kit's resolver reads, holding one line: the absolute path of the .claude
+// folder under the stand-in's own home, the one homedir() gives this
+// process, so the kit's commands in the persona's shell reach the kit's
+// folder while agy's home stays its own. It is written whole at each start.
+// Where that folder does not exist, no pointer is written, one a prior start
+// left is removed, and one engine.log line says so, naming no path. Two
+// cases leave any earlier pointer in place, each with one such line: an
+// agy-home that is not its own place, since nothing is deleted through a
+// link, and a delete of the old pointer that fails for any reason but its
+// absence. A pointer that cannot be written never fails start.
+//
 // It then makes a new folder under the child folder, writes there a
 // plugin.json holding only a name and the registration's bytes, and
 // runs `agy plugin validate <that folder>` in that folder with agy's
-// environment less PERSONAS_PIPE_TOKEN and the sign-in names (below): exit
-// code 0 goes on, any other code
+// environment less PERSONAS_PIPE_TOKEN, the sign-in names and the two
+// persona names (below): exit code 0 goes on, any other code
 // refuses. Once the validator has exited, the two files are deleted and the
 // folder removed, without recursion, so a folder holding anything else
 // stays. The validator never runs in, or on, the working directory, and
@@ -164,11 +176,14 @@
 //     `0`, GCM_INTERACTIVE `never`, GIT_SSH_COMMAND `ssh -o BatchMode=yes`,
 //     GH_PROMPT_DISABLED `1` and GIT_ASKPASS set and empty, so a git or gh
 //     command with no sign-in fails at once in place of waiting on a
-//     prompt; PERSONAS_PIPE_TOKEN with the pipe token; and the sign-in
+//     prompt; PERSONAS_PIPE_TOKEN with the pipe token; the sign-in
 //     names read above, so gh reaches the stand-in's account's sign-in, git
 //     reaches GitHub through the same helper, and a commit carries the
-//     stand-in's account's name and address. The validator, the version
-//     run and the answerer are given neither the token nor a sign-in name.
+//     stand-in's account's name and address; and CLAUDE_CODE_SESSION_ID
+//     with the stand-in's session id and CLAUDE_PLUGIN_ROOT with the kit
+//     root, the names the kit's commands read for the calling session and
+//     the kit's place. The validator, the version run and the answerer are
+//     given neither the token nor a sign-in name nor either of those two.
 //     So the persona's own session reaches the operator's GitHub sign-in: a
 //     command in its shell can do on GitHub whatever his gh sign-in can do,
 //     printing his token among it. That reach is trusted, since the persona
@@ -391,6 +406,7 @@
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { basename, delimiter, dirname, isAbsolute, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { registerAdapter, type Adapter, type AdapterContext, type AdapterEvent } from "../adapter.ts";
@@ -411,6 +427,9 @@ export const ERROR_EXIT_LIMIT = 3;
 export const SETTINGS_FILE = "agy-settings.json";
 export const LOG_FILE = "agy.log";
 export const HOME_FOLDER = "agy-home";
+// The file in agy's home naming the kit's .claude folder, which the kit's
+// resolver (plugins/grimoire/scripts/kit-claude-root.js) reads.
+const POINTER_FILE = ".kit-claude-root";
 // The adapter's own log in the child folder: each unknown name, once.
 export const ADAPTER_LOG_FILE = "agy-adapter.log";
 const VALIDATE_PREFIX = "agy-validate-";
@@ -487,11 +506,17 @@ export const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format",
 // says, and the name is left out where start set none: gh's folder, git's
 // author and committer name and address, and GitHub's credential helper
 // lines through GIT_CONFIG_COUNT and its key and value pairs, which bound how
-// many lines are handed on. The token and the sign-in names are left out
-// together: the answerer's agy takes the list less both, with
-// AGY_ANSWERER_PROOF added for each process (agy-complete.ts), and the
-// validator and the version run take it less both.
-export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token" | "sign-in"] | readonly [string, "fixed", string])[] = [
+// many lines are handed on. `persona` is a value the adapter holds itself:
+// CLAUDE_CODE_SESSION_ID is the stand-in's session id, the context's
+// sessionId, which its stream names for the session, and CLAUDE_PLUGIN_ROOT
+// is the kit root prepareKit resolved, so the kit's commands in the persona's
+// shell know the calling session and where the kit is. The token, the
+// sign-in names and the `persona` names are left out together, since each is
+// set only where the token is: the answerer's agy takes the list less all
+// three, with AGY_ANSWERER_PROOF added for each process (agy-complete.ts),
+// and the validator and the version run take it less all three. The
+// renderer and git (agy-kit.ts) take only the `stand-in` names.
+export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one" | "token" | "sign-in" | "persona"] | readonly [string, "fixed", string])[] = [
   ["SystemRoot", "stand-in"], ["SystemDrive", "stand-in"], ["windir", "stand-in"], ["ComSpec", "stand-in"],
   ["PATHEXT", "stand-in"], ["PATH", "stand-in"], ["TEMP", "stand-in"], ["TMP", "stand-in"],
   ["USERNAME", "stand-in"], ["USERDOMAIN", "stand-in"], ["COMPUTERNAME", "stand-in"], ["LOCALAPPDATA", "stand-in"],
@@ -504,6 +529,7 @@ export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "home" | "one
   ["PERSONAS_PIPE_TOKEN", "token"],
   ["GH_CONFIG_DIR", "sign-in"], ["GIT_AUTHOR_NAME", "sign-in"], ["GIT_AUTHOR_EMAIL", "sign-in"], ["GIT_COMMITTER_NAME", "sign-in"], ["GIT_COMMITTER_EMAIL", "sign-in"],
   ["GIT_CONFIG_COUNT", "sign-in"], ["GIT_CONFIG_KEY_0", "sign-in"], ["GIT_CONFIG_VALUE_0", "sign-in"], ["GIT_CONFIG_KEY_1", "sign-in"], ["GIT_CONFIG_VALUE_1", "sign-in"],
+  ["CLAUDE_CODE_SESSION_ID", "persona"], ["CLAUDE_PLUGIN_ROOT", "persona"],
 ];
 
 // The names libuv adds on Windows to a child's environment from the
@@ -768,9 +794,13 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
   let failing = false;
   // The sign-in names' values, which start reads once.
   let signIn: Readonly<Record<string, string>> = {};
+  // The `persona` names' values: the session id from the context, and the
+  // kit root once start has it from prepareKit.
+  const persona: Record<string, string> = { CLAUDE_CODE_SESSION_ID: ctx.sessionId };
 
-  // agy's environment; a null token leaves PERSONAS_PIPE_TOKEN and every
-  // sign-in name out, and `extra` adds its names last.
+  // agy's environment; a null token leaves PERSONAS_PIPE_TOKEN, every
+  // sign-in name and every `persona` name out, and `extra` adds its names
+  // last.
   const envOf = (token: string | null, extra: Readonly<Record<string, string>>): Record<string, string> => {
     const env: Record<string, string> = {};
     for (const entry of ENVIRONMENT) {
@@ -783,6 +813,9 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
       else if (from === "one") env[name] = "1";
       else if (from === "sign-in") {
         const value = signIn[name];
+        if (token !== null && value !== undefined) env[name] = value;
+      } else if (from === "persona") {
+        const value = persona[name];
         if (token !== null && value !== undefined) env[name] = value;
       } else if (token !== null) env[name] = token;
     }
@@ -1686,6 +1719,41 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
     return found;
   };
 
+  // Writes <child-dir>/agy-home/.kit-claude-root, as the header says. agy's
+  // tools can write its home, so the home must be its own place (ownPlace)
+  // and the file is deleted and made anew, as the attach's files are, so a
+  // link planted there is never written through. Never throws: a pointer
+  // not written leaves one engine.log line naming no path, since a model can
+  // read the log and the path holds the account's name.
+  const writePointer = () => {
+    const pointer = join(home, POINTER_FILE);
+    try {
+      const claude = join(homedir(), ".claude");
+      let present = false;
+      try {
+        present = statSync(claude).isDirectory();
+      } catch {
+        present = false;
+      }
+      if (!ownPlace(home) || !statSync(home).isDirectory()) {
+        ctx.log("agy kit pointer written=no reason=home not its own folder");
+        return;
+      }
+      try {
+        unlinkSync(pointer);
+      } catch (err) {
+        if ((err as { code?: unknown } | null)?.code !== "ENOENT") throw err;
+      }
+      if (!present) {
+        ctx.log("agy kit pointer written=no reason=no .claude folder under the stand-in's home");
+        return;
+      }
+      writeFileSync(pointer, `${claude}\n`, { flag: "wx" });
+    } catch (err) {
+      ctx.log(`agy kit pointer written=no reason=${(err as { code?: unknown } | null)?.code ?? "error"}`);
+    }
+  };
+
   const answers = createAnswerer({ childDir: ctx.childDir, start: (args, cwd, extra) => startProcess(args, cwd, null, extra), end: (proc) => endTree(proc), validate, log: ctx.log }, answerer);
 
   return {
@@ -1707,7 +1775,7 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
       refuseLinks(found);
       checkAttach(found);
       checkRegistration(found);
-      await prepareKit(ctx.workdir, process.env);
+      persona.CLAUDE_PLUGIN_ROOT = await prepareKit(ctx.workdir, process.env);
       const pipe = await startHookPipe(ctx, { protect: agentsFolder, onToolsChanged: syncToolStep });
       hooks = pipe;
       // From here a start that fails closes the hook pipe and removes the
@@ -1722,6 +1790,7 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
         program = findAgy(process.env.PATH ?? "", process.env.PATHEXT);
         if (program === null) throw new Error("agy is on no PATH entry");
         mkdirSync(home, { recursive: true });
+        writePointer();
         const bytes = registration;
         if (bytes === null) throw new Error(`${hooksFile} was not written, so the stand-in starts no agy`);
         // The sign-in reads need neither the validator nor the answerer, so
