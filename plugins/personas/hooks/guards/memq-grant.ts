@@ -69,7 +69,7 @@ const ESCAPED_QUOTE = /\\["']/;
 // names, each refusing the grant when set at all.
 export const PRELOAD_ENV = ["NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MODULE"] as const;
 
-// The verbs the grant covers: memq's subcommands less the fourteen withheld.
+// The verbs the grant covers: memq's subcommands less the fifteen withheld.
 // Withheld for what they destroy: delete-type and delete-operator (a shared
 // record's row out of every read) and forget (a project record's). Withheld
 // for what they author: anchor (a record's drift claim), triggers (when a
@@ -77,8 +77,9 @@ export const PRELOAD_ENV = ["NODE_OPTIONS", "NODE_PATH", "NODE_REPL_EXTERNAL_MOD
 // type tier the checkout's bare --type reaches, the ground --type=<type> is
 // withheld on). Withheld because no
 // fleet worker's task asks for them: db-refresh and meter-drain (the
-// module's own processes), db-promote and db-curate (the curator's act), and
-// jev-calibration (the operator's reading), and two-facts (the verdict the
+// module's own processes), db-promote and db-curate (the curator's act),
+// jev-calibration and plan-cost (the operator's reading, and a plan's cost,
+// which a finish on this vector logs as not measured), and two-facts (the verdict the
 // scan's pairs block withholds a pair by, and that block stands down on this
 // vector). Withheld for what it archives with no judgment naming a record:
 // retire-unused, which the persona module's stretch fork runs outside this

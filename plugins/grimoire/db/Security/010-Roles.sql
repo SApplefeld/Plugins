@@ -3,9 +3,16 @@
 	SCRIPT:		Security/010-Roles.sql
 	AUTHOR:		Scott Applefeld
 	DATE:		September 17th, 2026
-	VERSION:	v1.9
+	VERSION:	v1.10
 *************************************************************************************************
-	NOTES:		v1.9 - 10/18/2026 - SCOTT APPLEFELD
+	NOTES:		v1.10 - 12/12/2026 - SCOTT APPLEFELD
+						mem_publisher gains EXECUTE on mem.usp_GetPlanUsage, which sums
+						one plan's token counts by persona and model across every
+						sandbox and returns counts, the names they are grouped by and
+						the first and last end times. mem_curator is denied it, since
+						the curator never publishes.
+
+				v1.9 - 10/18/2026 - SCOTT APPLEFELD
 						mem_publisher gains EXECUTE on mem.usp_PurgeJournal, which deletes
 						the caller's own sandbox's turn, outcome and stamp rows older than
 						their retention, under ownership chaining, so DENY DELETE on the
@@ -127,6 +134,7 @@ GO
 ;GRANT EXECUTE ON OBJECT::mem.usp_AppendTurnMeter	TO mem_publisher
 ;GRANT EXECUTE ON OBJECT::mem.usp_PutSessionBeat	TO mem_publisher
 ;GRANT EXECUTE ON OBJECT::mem.usp_ListDailyUsage	TO mem_publisher
+;GRANT EXECUTE ON OBJECT::mem.usp_GetPlanUsage		TO mem_publisher
 ;GRANT EXECUTE ON OBJECT::mem.usp_Recall			TO mem_publisher
 ;GRANT EXECUTE ON OBJECT::mem.usp_ListArchived	TO mem_publisher
 ;GRANT EXECUTE ON OBJECT::mem.usp_PutPairVerdict	TO mem_publisher
@@ -179,6 +187,7 @@ GO
 ;DENY EXECUTE ON OBJECT::mem.usp_AppendTurnMeter	TO mem_curator
 ;DENY EXECUTE ON OBJECT::mem.usp_PutSessionBeat		TO mem_curator
 ;DENY EXECUTE ON OBJECT::mem.usp_ListDailyUsage		TO mem_curator
+;DENY EXECUTE ON OBJECT::mem.usp_GetPlanUsage		TO mem_curator
 ;DENY EXECUTE ON OBJECT::mem.usp_Recall				TO mem_curator
 ;DENY EXECUTE ON OBJECT::mem.usp_ListArchived		TO mem_curator
 ;DENY EXECUTE ON OBJECT::mem.usp_PutPairVerdict		TO mem_curator

@@ -169,9 +169,9 @@
 //
 // `move --to ready` and `--to landed` take `--notes <path>`, the final note,
 // on a plan path alone. Its labels are `Delivered:`, `How to test:`,
-// `Follow-up:` and `Steps:`, and under `Steps:` one line opens with each
-// section's number and a period, a `- ` before the number allowed. A note
-// given is checked before any call. An item at or past the target is left
+// `Follow-up:`, `Steps:` and `Cost:`, and under `Steps:` one line opens with
+// each section's number and a period, a `- ` before the number allowed. A
+// note given is checked before any call. An item at or past the target is left
 // alone, with a note or without one. Behind it, a move on a plan path with no
 // note is a usage fault that sends no update, and on a plan with no item yet
 // it is one before any call. With a note, the note as the comment and the
@@ -289,7 +289,7 @@ const COMMENT_CAP = 1000;
 // final note hold.
 const NOTE_CAP = 8000;
 const SECTION_LABELS = ['Delivered:', 'Changed from the plan:', 'Concerns:'];
-const FINAL_LABELS = ['Delivered:', 'How to test:', 'Follow-up:', 'Steps:'];
+const FINAL_LABELS = ['Delivered:', 'How to test:', 'Follow-up:', 'Steps:', 'Cost:'];
 const STATE_SHOWN_CAP = 64;
 const CALL_TIMEOUT_MS = 60000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
@@ -1311,7 +1311,7 @@ function noteHtml(text) {
 // `--file` or a move's `--notes`, {} where the run takes none, or { why }
 // for a note that may not go. A section note is checked for its three labels
 // and the section it names, and opens with the line `Step <n> of <m>: <the
-// section's title>`. A final note is checked for its four labels and a line
+// section's title>`. A final note is checked for its five labels and a line
 // under `Steps:` opening with each section's number and a period, a `- `
 // before the number allowed.
 function runNote(a, plan) {

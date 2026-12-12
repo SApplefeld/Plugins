@@ -256,7 +256,17 @@ $ErrorActionPreference = 'Stop'
 # table and no grant, so every row stays where it is until a client sends a
 # claim. The client's CLAIM_SCHEMA_VERSION reads this number back through
 # mem.usp_Health, and `memq db-refresh` sends no claim to a host below it.
-$script:SchemaVersion = 16
+#
+# Version 17 is where the database sums one plan's token counts by model.
+# mem.usp_GetPlanUsage sums the mem.TurnMeter rows of every sandbox whose plan
+# path equals the one it is given, by persona and model, and returns those
+# counts, the names they are grouped by and the first and last end times, and
+# no other field of any turn. mem_publisher gains EXECUTE on it and mem_curator
+# is denied it. A version 16 host takes it in place, creating the one procedure
+# and its grant and changing no table, so every row stays. The client's
+# PLAN_USAGE_SCHEMA_VERSION reads this number back through mem.usp_Health, and
+# `memq plan-cost` sends no plan usage read to a host below it.
+$script:SchemaVersion = 17
 
 # The five logins the Security scripts create, each with the role it joins
 # and the sandbox it publishes for. The logins file carries these three

@@ -1506,22 +1506,30 @@ function payloadCallMs(wantMs) {
 // The escape the payload above uses is unavailable here: \uXXXX means
 // something to the server's JSON parser and nothing to its string literals, so
 // a scalar's own characters are what reach the batch. The screen is therefore
-// the guard rather than the escaping, and it is narrow because the scalars any
-// call passes are the embedding model's identity out of the config and the
-// record identity a curator verb names, every one of them an identifier the
-// store's own gates already hold to a charset inside this one. The empty
-// string is a literal like any other, N'', and it is what a curator verb sends
-// for a segment a tier does not have; the model identity is held non-empty at
-// the config read rather than here.
+// the guard rather than the escaping: printable ASCII, no single quote, and no
+// longer than the width. Most scalars a call passes are identifiers the store's
+// own gates already hold to a charset inside this one, the embedding model's
+// identity out of the config and the record identity a curator verb names. The
+// plan path planUsage sends is not: it is built from a file name a person
+// types, so `memq plan-cost` puts it through planPathHolds, this screen at the
+// plan path's width, before the drain and reports a name that fails as not measured,
+// and no call is started to be refused here. The empty string is a
+// literal like any other, N'', and it is what a curator verb sends for a
+// segment a tier does not have; the model identity is held non-empty at the
+// config read rather than here.
 //
-// The width is 200 for every call but one: the adoption's two project keys,
-// which a store holds at 400, ride at that width, under the same screen.
+// The width is 200 for every call but two, each under the same screen: the
+// adoption's two project keys, which a store holds at 400, and the plan path,
+// the plan usage procedure's own NVARCHAR(400), ride at 400.
 const TEXT_LITERAL_WIDTH = 200;
 const PROJECT_KEY_WIDTH = 400;
+function textLiteralHolds(value, width) {
+    const cap = width === undefined ? TEXT_LITERAL_WIDTH : width;
+    return typeof value === 'string' && value.length <= cap && /^[\x20-\x7E]*$/.test(value) && !value.includes("'");
+}
 function textLiteral(variable, value, width) {
     const cap = width === undefined ? TEXT_LITERAL_WIDTH : width;
-    if (typeof value !== 'string' || value.length > cap) return null;
-    if (!/^[\x20-\x7E]*$/.test(value) || value.includes("'")) return null;
+    if (!textLiteralHolds(value, cap)) return null;
     return ';DECLARE ' + variable + ' NVARCHAR(' + cap + ') = N\'' + value + '\'';
 }
 
@@ -2643,6 +2651,84 @@ function jevCalibration(options) {
     }
     const bands = counted(run.rows);
     return { ok: true, bands: Array.isArray(bands) ? bands : [] };
+}
+
+// The schema version that carries mem.usp_GetPlanUsage, and the floor
+// planUsage stands down below. A lower host has no such procedure, so it is
+// sent nothing.
+const PLAN_USAGE_SCHEMA_VERSION = 17;
+
+// The width the plan path rides at, the procedure's own NVARCHAR(400).
+const PLAN_PATH_WIDTH = 400;
+
+// Whether planUsage can send `planPath` at all: textLiteral's own screen at
+// PLAN_PATH_WIDTH. A caller checks a path a person typed with this before it
+// starts anything, so a name the screen refuses never reaches planUsage as a
+// refused call, and `memq plan-cost` reports it as not measured.
+function planPathHolds(planPath) {
+    return textLiteralHolds(planPath, PLAN_PATH_WIDTH);
+}
+
+// One plan's metered token counts: mem.usp_GetPlanUsage under the config's own
+// publisher login, as {ok: true, rows} or a stand-down. `rows` is the
+// procedure's own array, one {persona, model, turns, inputTokens,
+// outputTokens, cacheReadTokens, cacheCreationTokens, firstEnded, lastEnded}
+// per pair of persona and model, handed back unshaped: pricing and the lines a
+// person reads are the CLI's. `planPath` is sent exactly as given, since the
+// procedure matches it exactly.
+//
+// The read honors the down marker and probes first at PROBE_TIMEOUT_MS, as
+// readRecord does, and stands down naming both versions on a host below
+// PLAN_USAGE_SCHEMA_VERSION. A failed probe, other than a contention answer,
+// and a read the host did not answer leave the down marker. A read that failed
+// or answered with anything but an array is a stand-down and never an empty
+// plan: the procedure re-throws every error rather than answer one.
+function planUsage(options) {
+    const opts = options || {};
+    const loaded = hostConfig(opts);
+    if (!loaded.ok) return { ok: false, standDown: loaded.reason, detail: loaded.detail, path: loaded.path };
+    const config = loaded.config;
+    const deps = opts.deps || {};
+    const now = (typeof deps.now === 'function') ? deps.now : Date.now;
+    if (hostMarkedDown(now())) return { ok: false, standDown: 'down', detail: hostDownDetail() };
+    const probe = callProcedure(config, 'usp_Health', {},
+        { deps, budgetMs: PROBE_TIMEOUT_MS, killMs: PROBE_TIMEOUT_MS + SQLCMD_FLOOR_MS });
+    if (!probe.ok) {
+        if (probe.cause !== 'contention') markHostDown();
+        return { ok: false, standDown: 'unreachable', detail: probe.detail };
+    }
+    const schemaVersion = Number(counted(probe.rows).schemaVersion);
+    if (!(Number.isFinite(schemaVersion) && schemaVersion >= PLAN_USAGE_SCHEMA_VERSION)) {
+        const found = Number.isFinite(schemaVersion) ? 'schema version ' + schemaVersion : 'no schema version at all';
+        return {
+            ok: false,
+            standDown: 'schema',
+            detail: 'the memory database reports ' + found + ' where the plan usage read needs version '
+                + PLAN_USAGE_SCHEMA_VERSION + '; re-run plugins/grimoire/db/Install-MemoryDatabase.ps1 against the host'
+        };
+    }
+    const run = callProcedure(config, 'usp_GetPlanUsage', { '@p_PlanPath': String(opts.planPath) },
+        { deps, budgetMs: config.timeoutMs, textWidth: PLAN_PATH_WIDTH });
+    if (!run.ok) {
+        if (!hostAnswered(run.cause)) {
+            markHostDown();
+            return { ok: false, standDown: 'unreachable', detail: run.detail };
+        }
+        return {
+            ok: false,
+            standDown: 'refused',
+            detail: 'the memory database refused this usp_GetPlanUsage call: ' + run.detail
+        };
+    }
+    const rows = counted(run.rows);
+    if (!Array.isArray(rows)) {
+        return {
+            ok: false,
+            standDown: 'refused',
+            detail: 'the memory database answered usp_GetPlanUsage with a row that is not an array, so the answer could not be read'
+        };
+    }
+    return { ok: true, rows };
 }
 
 // ---------------------------------------------------------------- chunking --
@@ -6228,6 +6314,10 @@ module.exports = {
     curate,
     hostHealth,
     jevCalibration,
+    PLAN_USAGE_SCHEMA_VERSION,
+    PLAN_PATH_WIDTH,
+    planPathHolds,
+    planUsage,
     chunkBody,
     openQueue,
     queueBusy,
