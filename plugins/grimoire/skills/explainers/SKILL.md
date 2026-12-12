@@ -1,11 +1,11 @@
 ---
 name: explainers
-description: "Rules for an explainer video or a diagram made for the operator: what a plain request means, the machine check, the brief the session writes, the builder it dispatches, and the review before delivery. Use when the operator asks for an explainer video, a narrated or animated video showing how something works, or a diagram, in plain words or as a rough draft or a sketch."
+description: "Rules for an explainer video or a diagram made for the operator, and for the video of a feature's documentation pack, made for the team: what a plain request means, the machine check, the brief the session writes, the builder it dispatches, and the review before delivery. Use when the operator asks for an explainer video, a narrated or animated video showing how something works, or a diagram, in plain words or as a rough draft or a sketch."
 ---
 
 # Explainers
 
-The session writes what an explainer must show and say, a builder agent draws it, and the session reviews it before the operator sees it. The `explainer-builder` charter holds the builder's part, and `references/builder-brief.md` is the form of the brief. Below, `<plugin-root>` is the kit plugin root, two folders above this skill's folder.
+The session writes what an explainer must show and say, a builder agent draws it, and the session reviews it before the operator sees it. The `explainer-builder` charter holds the builder's part, and `references/builder-brief.md` is the form of the brief. The rules also bind the video of a feature's documentation pack, made for the team, as the finishing-work skill's `references/feature-pack.md` states. Below, `<plugin-root>` is the kit plugin root, two folders above this skill's folder.
 
 ## What a Request Means
 
@@ -70,7 +70,7 @@ A builder's own check does not replace this review, since a builder grading its 
 
 ## Delivery
 
-The delivered file is at most 8 MB, the check's default bound, since a larger file may not reach the operator's phone. A file over the bound goes back to the builder to be made smaller, never sent. The video goes attached to the channel message, by the reply tool's file argument. The message names each name the operator's ear has not yet approved, since no session can hear.
+The delivered file is at most 8 MB, the check's default bound, since a larger file may not reach the operator's phone. A file over the bound goes back to the builder to be made smaller, never sent. The video goes attached to the channel message, by the reply tool's file argument. The message names each name the operator's ear has not yet approved, since no session can hear. A pack's video is also attached to the plan's DevOps board item by the finishing pass.
 
 ## Diagrams
 

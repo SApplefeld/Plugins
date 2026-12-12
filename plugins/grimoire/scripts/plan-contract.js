@@ -35,6 +35,19 @@
 //     leading zero, the forms plugins/grimoire/scripts/board-item.js reads.
 //     An absent line is no fault. The engine does not read this line, so it
 //     is the kit's own row and no row of the contract table names it.
+//   Feature Pack header: a spec whose first `Feature Pack:` line is not
+//     `Feature Pack: ` followed by exactly `yes` or `no`, or a second
+//     `Feature Pack:` line in the header, or a header line whose key reads
+//     `Feature Pack:` in another case, such as `feature pack:`. An absent
+//     line reads as `no` and is no fault. Like Board Item, it is the kit's own
+//     row, which the engine does not read.
+//   QA Review header: the same three faults for the `QA Review:` line, whose
+//     two values are also exactly `yes` or `no`, and another kit-own row.
+//   QA Review section: a spec whose one `QA Review:` line reads exactly
+//     `QA Review: yes` and that holds no line reading exactly `## QA Review`,
+//     the section a tester's checks are written in. The fault names the
+//     `QA Review:` line. A `## QA Review` section under a line reading `no`
+//     is no fault.
 //   Sections of Work heading: a spec with no line reading exactly
 //     `## Sections of Work`, a line opening with it that carries more text,
 //     or a block holding no `### N.` heading.
@@ -60,8 +73,12 @@
 // plugins/personas/hooks/plan-record.ts reads. They are exported with the
 // block heading and the header end, so the test pins all six against that
 // file. The two Board Item value forms are exported too, and the test pins
-// them against board-item.js's own literals. The script reads only: it writes
-// no file, spawns nothing and reads no git state.
+// them against board-item.js's own literals. The Feature Pack key and the QA
+// Review key, each with its any-case form, are exported for board-item.js,
+// which reads both marks by them. The Feature Pack values are exported for the
+// test, which checks the key board-item.js exports and that `yes` is among
+// them. The script reads only: it writes no file, spawns nothing and reads
+// no git state.
 //
 // Exit codes:
 //   0  no fault, and the summary line printed
@@ -92,6 +109,20 @@ const MODELS = ['haiku', 'sonnet', 'opus', 'fable'];
 const BOARD_ITEM_KEY = 'Board Item:';
 const ITEM_VALUE = /^([A-Za-z0-9]{1,16}) ([1-9][0-9]{0,9})$/;
 const OWED_VALUE = /^owed ([A-Za-z0-9]{1,16})$/;
+// The two values a mark line takes.
+const MARK_VALUES = ['yes', 'no'];
+// The Feature Pack line's key and its two values. The line marks a plan whose
+// finish writes the documentation pack.
+const FEATURE_PACK_KEY = 'Feature Pack:';
+const FEATURE_PACK_VALUES = MARK_VALUES;
+// The Feature Pack key in any case, so a line the exact key misses still faults.
+const FEATURE_PACK_ANY_CASE = /^feature pack:/i;
+// The QA Review line's key, in exact and any case, with the same two values.
+// The line marks a plan with parts a person can test by hand, whose finish
+// writes a QA test guide, and `yes` needs the plan's `## QA Review` section.
+const QA_REVIEW_KEY = 'QA Review:';
+const QA_REVIEW_ANY_CASE = /^qa review:/i;
+const QA_REVIEW_SECTION = /^## QA Review$/;
 // The line that ends a section's search for its Model: line.
 const SECTION_END = /^###?\s/;
 
@@ -100,6 +131,36 @@ function contentType(relPath) {
     const name = String(relPath || '').split(/[\\/]/).pop();
     const m = /_([^_]*)_v[^_]*$/.exec(name);
     return m ? m[1] : null;
+}
+
+// The faults of one yes-or-no mark line in a spec's header, sent to `fault`:
+// a header line spelling `key` in another case, a first line that is not
+// `key`, one space and exactly yes or no, and each later line. `row` names the
+// contract row and `gets` what the mark gives the plan. Answers { at, yes },
+// `at` the first line's index and `yes` true where the header holds no fault
+// of this mark and that line reads yes.
+function markFaults(header, row, key, anyCase, gets, fault) {
+    const marks = [];
+    let otherCase = false;
+    header.forEach((l, i) => {
+        if (l.startsWith(key)) {
+            marks.push(i);
+        } else if (anyCase.test(l)) {
+            otherCase = true;
+            fault(i, row + ' header row: the line "' + l + '" spells its key in another case, and the key must be spelled exactly ' + key + ', so a later step reads the plan as having no mark.');
+        }
+    });
+    if (marks.length === 0) return { at: -1, yes: false };
+    const line = header[marks[0]];
+    const value = line.slice(key.length + 1);
+    const wellFormed = line.startsWith(key + ' ') && MARK_VALUES.includes(value);
+    if (!wellFormed) {
+        fault(marks[0], row + ' header row: the line "' + line + '" is not ' + key + ', one space and exactly yes or no, so a later step cannot tell whether the plan gets ' + gets + '.');
+    }
+    for (const at of marks.slice(1)) {
+        fault(at, row + ' header row: this is a second ' + key + ' line in the header, after the one on line ' + (marks[0] + 1) + ', so the mark reads two ways.');
+    }
+    return { at: marks[0], yes: wellFormed && value === 'yes' && marks.length === 1 && !otherCase };
 }
 
 // The faults in one document's text, as { line, fault } in line order.
@@ -153,6 +214,11 @@ function checkPlanText(text, relPath) {
         }
         for (const at of items.slice(1)) {
             fault(at, 'Board Item header row: this is a second Board Item: line in the header, after the one on line ' + (items[0] + 1) + ', and the board script reads only the first.');
+        }
+        markFaults(header, 'Feature Pack', FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, 'a documentation pack', fault);
+        const qa = markFaults(header, 'QA Review', QA_REVIEW_KEY, QA_REVIEW_ANY_CASE, 'a QA test guide', fault);
+        if (qa.yes && !lines.some((l) => QA_REVIEW_SECTION.test(l))) {
+            fault(qa.at, 'QA Review section row: the line reads QA Review: yes and the spec has no line reading exactly ## QA Review, so a tester has no list of what to check.');
         }
         if (!lines.some((l) => SECTIONS_HEADING.test(l))) {
             fault(absentAt, 'Sections of Work heading row: the spec has no line reading exactly ## Sections of Work, so the engine counts no section.');
@@ -279,7 +345,7 @@ function main(argv) {
     return 0;
 }
 
-module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, ITEM_VALUE, OWED_VALUE };
+module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, ITEM_VALUE, OWED_VALUE, FEATURE_PACK_KEY, FEATURE_PACK_VALUES, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE };
 
 if (require.main === module) {
     process.exitCode = main(process.argv.slice(2));

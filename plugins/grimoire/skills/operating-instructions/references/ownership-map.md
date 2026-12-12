@@ -73,6 +73,7 @@ Amending: a row changes when ownership moves. It lands in the same change as the
 | Clearing a finished plan's worktree, scratch folder and build output | `finishing-work` (step 10), with the script's mechanics in `plugins/grimoire/scripts/plan-cleanup.js` |
 | Sweeping idle worktrees, scratch entries and build output no finishing pass cleared | `coordinator` (the idle sweep passage) for the moment, `role` (`references/grants.md`, the idle sweep grant) for the grant, with the script's mechanics in `plugins/grimoire/scripts/plan-cleanup.js` |
 | A changelog entry for a change a user can see: its form, its folder, its draft, finalize and check, and the entry for work with no plan | `prose-register` (Changelog Entry) for the form, `curating-docs` for the folder, `finishing-work` for whether one is owed, the draft, the finalize and the check, doctrine (Every finished plan whose change a user can see) for work with no plan |
+| A feature's documentation pack at the finish of a plan marked `Feature Pack: yes`, and the QA test guide at the finish of a plan marked `QA Review: yes`: when each is made, the pack's documents and video and the guide, their attachment to the board item, how the documents reach a wiki and what the pack never does | `finishing-work` (`references/feature-pack.md`), with the documents' and the guide's forms in `prose-register` and the documents' folder in `curating-docs` |
 | The store's record of the effort, the after-query, decay, the applied-stamp ledger | `memory-system` |
 
 ## Git Acts
@@ -113,7 +114,7 @@ Amending: a row changes when ownership moves. It lands in the same change as the
 | Dispatching this session's own subagents | doctrine (Dispatch is requested standing) |
 | Posting a plan document to the operator's thread when the plan is reported | doctrine (A plan travels one way) |
 | A visual sent to the operator over the channel, and when its page file goes too | doctrine (On craft and visual work) |
-| An explainer video or a diagram made for the operator: the machine check, the brief, the builder's dispatch, the review and what the delivery message names | `explainers` |
+| An explainer video or a diagram made for the operator, and a documentation pack's video made for the team: the machine check, the brief, the builder's dispatch, the review and what the delivery message names | `explainers` |
 
 ## Memory and Kit Prose
 

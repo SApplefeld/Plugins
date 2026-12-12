@@ -13,6 +13,7 @@ Seed a new or retrofitted `docs/` library from these skeletons. Replace `<projec
 - **`plans/`** holds active plans only. See `plans/README.md`.
 - **`briefs/`** holds the plan brief of each active plan that has one, named after its plan, and each moves to `archive/briefs/` with its plan.
 - **`changelog/`** holds one entry per finished piece of work a user can see, each change an item, filed by month and never rewritten. See `changelog/README.md`.
+- **`features/`** holds one folder per finished feature, named after the plan that last remade its feature, with a technical document and a user guide, each kept current as the feature changes.
 - **`archive/`** holds finished and abandoned plans, their briefs and backlog snapshots. See `archive/README.md`.
 
 ## Living documents

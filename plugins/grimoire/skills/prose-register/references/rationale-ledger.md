@@ -1585,18 +1585,19 @@ Extracted at `6bc07fb`: whole document (`skills.scott-writing-style.references.a
 
 This document is the `prose-register` skill body: the recipe for applying the doctrine's structure bullets and checking them, the scaling that decides how much of the register a piece takes, the routing of a `Voice:` value to its reference, and the pointer at the tells catalog. It owns the moments of writing or reviewing any prose for a reader beyond a single passage and of any piece that names a voice, and it keeps out the rule (the doctrine's), the sentence bars (writing-skills') and the review procedure (the prose-reviewer charter's). Load class: named-trigger, per its description.
 
-Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec_v1.md` (`P` entries below). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `41e70e7b` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_direction-and-brief_spec_v1.md` section 3 on 2026-10-25, which added the Plan Brief section: P001 rewritten to its passage as it now reads, and DB001 to DB004 added under the plan's letters DB for the brief as a projection with its seven parts, its register and bound, its path and the steps that write and refresh it, and the sentence separating it from the other briefs. Its round 1 fix added DB005, for a part whose source is empty, and moved DB002 to DB004 to the line the Plan Brief paragraph now sits on. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 on 2026-11-11, which added the Changelog Entry section: P001 rewritten to its passage as it now reads, and BK001 to BK008 added under the plan's letters BK for the entry as a projection, its header, its five parts and their sources, the `None recorded.` rule, the Out of Scope routing, the register, bound and disclosure rule, the no-plan form, and the shared part shape with the owners of the folder and the write. Amended by `docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md` section 1 on 2026-11-17, which gave the brief's labels Title Case and rewrote the Changelog Entry section to the listed form: DB001 and BK001 to BK008 rewritten in place, BK001, BK003, BK006 and BK008 as splits whose reversed halves CE003 and CE007 record, and CE001 to CE007 added under the plan's letters CE for the title's form, Title Case labels, a part's own line, the What Changed list, the other parts' lists, the example entry and the absent byte bound. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 2 on 2026-12-10, which restored the units the architect seat's review named: P007, DB002, DB005, BK001, BK002, BK003, BK005, BK007, CE001 and CE002 returned to their text before the cut, each passage quoting the restored words, and DB001, BK004, BK006 and CE003 rewritten to their passages as they now read, each with its `source:` line re-pointed to where its passage now starts.
+Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec_v1.md` (`P` entries below). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `41e70e7b` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_direction-and-brief_spec_v1.md` section 3 on 2026-10-25, which added the Plan Brief section: P001 rewritten to its passage as it now reads, and DB001 to DB004 added under the plan's letters DB for the brief as a projection with its seven parts, its register and bound, its path and the steps that write and refresh it, and the sentence separating it from the other briefs. Its round 1 fix added DB005, for a part whose source is empty, and moved DB002 to DB004 to the line the Plan Brief paragraph now sits on. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 on 2026-11-11, which added the Changelog Entry section: P001 rewritten to its passage as it now reads, and BK001 to BK008 added under the plan's letters BK for the entry as a projection, its header, its five parts and their sources, the `None recorded.` rule, the Out of Scope routing, the register, bound and disclosure rule, the no-plan form, and the shared part shape with the owners of the folder and the write. Amended by `docs/plans/claude-kit_changelog-entry-lists-its-changes_spec_v1.md` section 1 on 2026-11-17, which gave the brief's labels Title Case and rewrote the Changelog Entry section to the listed form: DB001 and BK001 to BK008 rewritten in place, BK001, BK003, BK006 and BK008 as splits whose reversed halves CE003 and CE007 record, and CE001 to CE007 added under the plan's letters CE for the title's form, Title Case labels, a part's own line, the What Changed list, the other parts' lists, the example entry and the absent byte bound. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 2 on 2026-12-10, which restored the units the architect seat's review named: P007, DB002, DB005, BK001, BK002, BK003, BK005, BK007, CE001 and CE002 returned to their text before the cut, each passage quoting the restored words, and DB001, BK004, BK006 and CE003 rewritten to their passages as they now read, each with its `source:` line re-pointed to where its passage now starts. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 on 2026-12-11, which added the Technical Document and User Guide sections after the Changelog Entry section: P001 rewritten to its passage as it now reads, and CW001 to CW005 added under the plan's letter CW for each form's reader and parts, what each leaves out, and the source both are read from. The sections sit below every older passage, so no `source:` line moved. Its fix round 1 on the same day, on the plan author's ruling in record DEV-GRIMOIRE-b4263d0a-9b01-42f5-903b-521937763158-33, rewrote CW004 in place to its key, provenance, reason and passage as they now read: a user guide may show a command the person types, and a path only where the person must open a file. The words change within line 98, so no line of the source moved. Amended by that plan's section 5 on the same day, on the operator's words of 2026-12-11 recorded in that plan's Section 5, which added the QA Test Guide section after the User Guide section: P001 rewritten to its passage as it now reads, and CW006 to CW008 added under the plan's letter CW for the guide's reader and parts, its test cases, and its words and the source of each expected result. The section sits below every older passage, so no `source:` line moved. Its fix round 1 on the same day rewrote CW008 in place to its key, provenance, reason and passage as they now read: the guide may show a command the tester types, and names no credential, internal host or weakness's detail. The words change within line 114, so no line of the source moved. Amended by that plan's finishing pass on the same day, on review findings the orchestrator confirmed, which added CW009 for the bar on a credential, an internal host and a weakness's detail in the Technical Document and User Guide forms. The words change within lines 87 and 98, so no line of the source moved.
 
 ### P001
-- key: Hold the recipe, the scaling, the voice references, the tells catalog, the plan brief and the changelog entry in this skill, and keep out the rule, the sentence bars and the review procedure, each owned elsewhere.
+- key: Hold the recipe, the scaling, the voice references, the tells catalog, the plan brief, the changelog entry, the technical document, the user guide and the QA test guide in this skill, and keep out the rule, the sentence bars and the review procedure, each owned elsewhere.
 - class: rule
 - source: plugins/grimoire/skills/prose-register/SKILL.md:8
-- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 2026-11-11, which names the changelog entry among what the skill holds. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text.
+- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 2, on the operator's decision of 2026-09-18 recorded in that plan's Approach: the register supersedes the operator's voice skill, its voice rules moving into a reference, its structure rules replaced by the register, and its prohibitions that are machine-prose tells moving into the catalog. Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 1 2026-11-11, which names the changelog entry among what the skill holds. Rewritten by section 6 of `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` on 2026-12-10, the cold-read cut of ten skills, which removed the units both readers did not rank above the line and repaired the pointers and uneven terms they left; the passage quotes the kept text. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, which names the technical document and the user guide among what the skill holds. Amended by that plan's section 5 on the same day, which names the QA test guide among them.
 - verdict: rewrite
 - reason: The scope statement is a gating definition written against its exclusions, so a sentence that states a rule, a bar or a review step is routable to its owner on sight. Without the exclusions the skill would drift into restating the doctrine, which is the one-owner defect the plan's Approach names. The list names each form the skill states, so a reader looking for the changelog entry's form learns from the first paragraph that it is here.
-- passage: This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief and the changelog entry.
+- passage: This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief, the changelog entry, the technical document, the user guide and the QA test guide.
 - landed: c2ea420f0 section 1
 - landed: ea0de55a section 6
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
 
 ### P002
 - key: Apply the answer-first bullet by moving each unit's arrived-at point to its front, check it by reading first sentences alone, and take the marketing override only from a declaration on the piece, withholding that bullet alone.
@@ -1931,6 +1932,116 @@ Written on 2026-09-22 by section 2 of `docs/plans/claude-kit_prose-register_spec
 - passage: No byte count bounds it: an item's three sentences are its limit, and a longer entry reports more changes.
 - landed: 4bf64741d section 1
 - landed: ea0de55a section 6
+
+### CW001
+- key: Write a technical document for a developer who works on the product and knows nothing of the fleet, as a titled document in the prose register whose parts are, in order, the `##` headings What It Does, How It Is Built, How to Set It Up, How to Test It and Limits, How It Is Built naming the components, the data and the interfaces, each by its name in the code and its path.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:79
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 1, on the operator's words of 2026-12-11 quoted in that plan's Intent, asking for "technical and end user/customer facing documentation" for an entire feature.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- reason: A session asked for technical documentation with no form writes a Chapter in longer words, and the Chapters are written for sessions, the alternative that plan's Intent refuses. The parts are the questions a developer new to the feature opens the document with, in the order they meet them: what it does, where it lives, how to run it, how to check it and where it stops. How It Is Built names each part by its name in the code and its path, so the reader goes from the document to the file in one step. The parts are shown as literal `##` headings rather than bold labels behind list markers, since a writer copies a shown form, and the changelog entry's bulleted labels were copied with their markers (CE003).
+- passage: A technical document is written for a developer who works on the product and knows nothing of the fleet. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+- passage: 1. `## What It Does`
+- passage: 2. `## How It Is Built`, naming the components, the data and the interfaces, each by its name in the code and its path.
+- passage: 3. `## How to Set It Up`
+- passage: 4. `## How to Test It`
+- passage: 5. `## Limits`
+
+### CW002
+- key: Name no persona, session, plan section or Chapter in a technical document, and give any path in it as a repository path.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:87
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 1.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- reason: The reader works on the product and not in the fleet, so a persona, a session or a Chapter is a name with nothing behind it for them, and a plan section is in a document they never open. A repository path holds in every clone, where a machine path names one machine.
+- passage: It names no persona, session, plan section or Chapter, and a path it gives is a repository path.
+
+### CW003
+- key: Write a user guide for a person who uses the product and has never seen its code, as a titled document in the prose register whose parts are, in order, the `##` headings What It Is For, Before You Start, Steps and If Something Goes Wrong, Steps being a numbered list with one act to a step, each step naming what the person sees after it.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:91
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 2, on the operator's words of 2026-12-11 quoted in that plan's Intent, asking for "end user/customer facing documentation" for an entire feature.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- reason: The reader opens the guide to do a task, so the parts follow the task: why to use the feature, what to have ready, how to do it, and what to do when it fails. One act to a step, each naming what the person sees, lets the reader check after each act that they are on track. The parts are shown as literal `##` headings for the reason CW001 gives.
+- passage: A user guide is written for a person who uses the product and has never seen its code. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+- passage: 1. `## What It Is For`
+- passage: 2. `## Before You Start`
+- passage: 3. `## Steps`, a numbered list with one act to a step, each step naming what the person sees after it.
+- passage: 4. `## If Something Goes Wrong`
+
+### CW004
+- key: Write a user guide in the words the product's own screens use, or, for a product with no screen, the words its commands and messages print, and put in it no code but a command the person types, no path but one the person must open, and no name of a persona, a session, a plan or a skill.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:98
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 2. Rewritten by that section's fix round 1 on the same day, on the plan author's ruling in record DEV-GRIMOIRE-b4263d0a-9b01-42f5-903b-521937763158-33 that the guide may show a typed command and a path the person must open, in the words the plan's QA Test Guide form uses.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- reason: The reader matches the guide's words against what is in front of them, so a word the screen does not show is one they cannot find. A product with no screen shows its commands and messages instead. For such a product the command the person types is the step itself, so it is the one code the guide shows, and a file the person must open is the one path. Other code, other paths and the fleet's own names are things this reader has never seen and cannot act on.
+- passage: It uses the words the product's own screens use, or, for a product with no screen, the words its commands and messages print. It holds no code but a command the person types, and no name of a persona, a session, a plan or a skill. It gives a path only where the person must open a file.
+
+### CW005
+- key: State in a technical document and in a user guide only what the built product does, read from the code and the plan's Chapters at the finish, and leave out a claim the session cannot confirm in the code.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:87
+- source: plugins/grimoire/skills/prose-register/SKILL.md:98
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 3.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- reason: The documents go to people outside the fleet and onto the plan's board item, and the doctrine's "Nothing untrue ships" bullet bars a claim about behavior the code does not have. A plan states what was meant and its Chapters what each section built, so the code is the check, and a planned behavior the code lacks never reaches a customer as fact. The sentences stand in each section because each form is read on its own.
+- passage: It states only what the built product does, read from the code and the plan's Chapters at the finish. A claim the session cannot confirm in the code is left out.
+- passage: It states only what the built product does, read from the code and the plan's Chapters at the finish. A claim the session cannot confirm in the code is left out.
+
+### CW006
+- key: Write a QA test guide for a tester who knows the product and has seen neither its code nor the plan, as a titled document in the prose register whose parts are, in order, the `##` headings What Changed, Where to Test It, Before You Test, Test Cases, Check Nearby, Not Testable by Hand and Known Limits, each part from Where to Test It naming what its sentence names.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:102
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5 2026-12-11, item 6, on the operator's ask of 2026-12-11 recorded in that section, for a guide on how and what to test where a plan has parts a person can test by hand, since his team is improving its handoff to QA.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5
+- reason: A tester who opens a board item finds acceptance criteria that are commands a session runs, and nothing saying where to go in the product, what to do there and what to expect. The parts follow a test session in the order a tester meets it: what to look for, where it starts, what to set up, the cases, what must still behave as before, what no one asks the tester for, and what the guide could not confirm. Not Testable by Hand keeps a tester from spending time on what only the automated tests reach. The parts are shown as literal `##` headings for the reason CW001 gives.
+- passage: A QA test guide is written for a tester who knows the product and has seen neither its code nor the plan. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+- passage: 1. `## What Changed`
+- passage: 2. `## Where to Test It`, naming the build or environment and the screen or command where the change starts.
+- passage: 3. `## Before You Test`, naming each account, role, device, setting and piece of data the cases need.
+- passage: 4. `## Test Cases`
+- passage: 5. `## Check Nearby`, naming what the change touches that must behave as before, each as one short case.
+- passage: 6. `## Not Testable by Hand`, naming what only the automated tests cover, so no tester is asked for it.
+- passage: 7. `## Known Limits`
+
+### CW007
+- key: Give each test case a name, numbered steps with one act to a step, and the expected result, and cover a refusal the change makes with at least one case.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:112
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5 2026-12-11, item 6.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5
+- reason: One act to a step lets a tester say at which step a result went wrong, and the expected result is what the tester checks against. A refusal is behavior a person meets as often as the success, and a guide that tests only the path that works leaves the wrong input and the person with no right to the act untried.
+- passage: Each test case has a name, numbered steps with one act to a step, and the expected result. Where the change refuses something, such as a wrong input or a person with no right to the act, at least one case covers the refusal.
+
+### CW008
+- key: Write a QA test guide in the words the product's own screens use, with no code but a command the tester types with no machine path in it, no name of a persona, a session, a plan section or a skill, no path but one the tester must open, and no credential, internal host or detail of a security weakness beyond that one was fixed, read each expected result from the built code or a run, and move a case whose result the session cannot confirm from Test Cases to Known Limits.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:114
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5 2026-12-11, item 6. Amended by that section's fix round 1 on the same day, on review findings the orchestrator confirmed, which carved out a command the tester types and added the bar on a credential, an internal host and a weakness's detail.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5
+- reason: The tester matches the guide's words against the screen, as the user guide's reader does (CW004), and the fleet's own names mean nothing to them. For a product with no screen the typed command is the step, so the guide may show one, as the user guide may. The guide is attached to the board item, which the whole DevOps organization can fetch, and Before You Test names the accounts the cases need, so the bar takes the Changelog Entry form's words for a document a person outside the fleet reads. An expected result the code does not produce sends a tester to file a defect against correct behavior, the claim the doctrine's "Nothing untrue ships" bullet bars (CW005). A case the session could not confirm is still worth naming, so Known Limits holds it rather than the guide dropping it.
+- passage: It uses the words the product's own screens use. It holds no code but a command the tester types with no machine path in it, and no name of a persona, a session, a plan section or a skill, and it gives a path only where the tester must open a file. It names no credential or internal host, and no detail of a security weakness beyond that one was fixed. Each expected result is read from the built code or from a run. A case whose result the session cannot confirm is left out of Test Cases and named under Known Limits.
+
+### CW009
+- key: Name in a technical document and in a user guide no credential or internal host, and no detail of a security weakness beyond that one was fixed.
+- class: rule
+- source: plugins/grimoire/skills/prose-register/SKILL.md:87
+- source: plugins/grimoire/skills/prose-register/SKILL.md:98
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` finishing pass 2026-12-11, on review findings the orchestrator confirmed that the two forms lacked the bar the QA Test Guide form carries.
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` finishing pass
+- reason: Both documents are attached to the board item, which the whole DevOps organization can fetch, and reach a wiki from the trunk, so each is read by people outside the fleet as the QA test guide is (CW008). The finishing-work skill's closed list already bars these in either document, but a writer reads the form it writes to, so each form states the bar in the Changelog Entry form's words. The sentence stands in each section because each form is read on its own (CW005).
+- passage: It names no credential or internal host, and no detail of a security weakness beyond that one was fixed.
+- passage: It names no credential or internal host, and no detail of a security weakness beyond that one was fixed.
 
 ## plugins/grimoire/skills/prose-register/references/voice-scott.md
 

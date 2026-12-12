@@ -11,9 +11,9 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 ## plugins/grimoire/skills/explainers/SKILL.md
 
-This document is the session's part of an explainer video or a diagram made for the operator: a builder agent draws it, and the session checks the machine, writes the brief, dispatches the builder and reviews the result before the operator sees it. It owns what a plain request means, the preflight, who builds and at which dispatch table row, the draft exception, the storyboard rules, the narration's contents, the spellings and their read-back, the review, the delivery and the diagram route. Its load class is `named-trigger`: its description pulls it in on a request for an explainer video, a narrated or animated video showing how something works, or a diagram.
+This document is the session's part of an explainer video or a diagram made for the operator, and of the video of a feature's documentation pack, made for the team: a builder agent draws it, and the session checks the machine, writes the brief, dispatches the builder and reviews the result before the operator sees it. It owns what a plain request means, the preflight, who builds and at which dispatch table row, the draft exception, the storyboard rules, the narration's contents, the spellings and their read-back, the review, the delivery and the diagram route. Its load class is `named-trigger`: its description pulls it in on a request for an explainer video, a narrated or animated video showing how something works, or a diagram.
 
-Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into.
+Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 on 2026-12-11, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`: CW001 and CW002 added under the plan's letter CW for the description clause and opening sentence that bind a documentation pack's video, made for the team, and the delivery sentence that attaches it to the plan's DevOps board item. The words join existing lines, so no line of the source moved.
 
 ### C001
 - key: Load this skill when the operator asks for an explainer video, a narrated or animated video showing how something works, or a diagram, in plain words or as a rough draft or a sketch.
@@ -428,6 +428,28 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - verdict: keep
 - reason: The operator watches on the phone the channel reaches, and how a diagram's image goes out over the channel stays with the doctrine's visual rule, which the ownership map's rendered-visual row names.
 - passage: The video goes attached to the channel message, by the reply tool's file argument.
+
+### CW001
+- key: Apply these rules also to the video of a feature's documentation pack, made for the team, as finishing-work's `references/feature-pack.md` states.
+- class: pointer
+- source: plugins/grimoire/skills/explainers/SKILL.md:3
+- source: plugins/grimoire/skills/explainers/SKILL.md:8
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 2026-12-11, item 3, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`, "for an entire feature, we make a short explainer video walking through it, and attach that".
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4
+- reason: The finishing pass builds a pack's video with the same preflight, brief, builder, check and review, so the description pulls this skill in for it and the opening says so. Its watchers are the operator's team, which is the one thing about the build that plan changes, as its Intent states. The pack's own steps live in finishing-work's reference file, so the opening points there and restates none of them.
+- passage: Rules for an explainer video or a diagram made for the operator, and for the video of a feature's documentation pack, made for the team
+- passage: The rules also bind the video of a feature's documentation pack, made for the team, as the finishing-work skill's `references/feature-pack.md` states.
+
+### CW002
+- key: Know that a pack's video is also attached to the plan's DevOps board item by the finishing pass.
+- class: pointer
+- source: plugins/grimoire/skills/explainers/SKILL.md:73
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 2026-12-11, item 3, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`, "attach that".
+- verdict: keep
+- landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4
+- reason: A session reading the delivery rule for a pack's video learns that the channel is not its only destination. Finishing-work's reference file states the attach (CW006 under that ledger's `references/feature-pack.md` heading), so this sentence names it and no more. The 8 MB bound (C034) sits under the board script's bound of 10,485,760 bytes, so a video that passes the check can be attached.
+- passage: A pack's video is also attached to the plan's DevOps board item by the finishing pass.
 
 ## plugins/grimoire/skills/explainers/references/builder-brief.md
 

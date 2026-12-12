@@ -11,6 +11,8 @@
 //   node board-item.js move <plan> --to <word> [--notes <path>|--text <reason>]
 //   node board-item.js move --item "<board> <id>" --to <word> [--text <reason>]
 //   node board-item.js check <plan>|--item "<board> <id>" --expect <word>
+//   node board-item.js attach <plan> --file <path> --label <label>
+//   node board-item.js attach <plan> --file <path> --check-only [--label <label>]
 //
 // A word is started, ready, landed, abandoned or reopened. An area word is 2
 // to 12 letters A to Z, uppercase, and any other value is a usage fault. A
@@ -177,6 +179,46 @@
 // <word>` where the patch failed and nothing more ran, `board: owed sync`
 // where only the build failed. A note is never sent by `--item`.
 //
+// `attach` adds one file of a plan's documentation pack, or its QA test
+// guide, to its item, as an `AttachedFile` relation commented with its label:
+// `Technical document` or `User guide`, each a file named `.md`, or
+// `Explainer video`, a file named `.mp4`, the pack's three, or `QA test
+// guide`, a file named `qa-guide.md`. A pack label runs only on a plan path whose
+// header reads `Feature Pack: yes`, and the guide's only on one whose header
+// reads `QA Review: yes`, each as plugins/grimoire/scripts/plan-contract.js
+// passes it: one such line, the value exactly `yes`, and no second line of
+// that key in any case. Neither mark stands in for the other. The file
+// is a regular file of 1 to 10,485,760 bytes whose path, every link resolved,
+// sits where the plan writes it: under `docs/features/<plan stem>/` of the
+// plan's checkout for a document label, the plan stem being the plan file's
+// name without `.md`, and under the checkout's `.kit/scratch` for the video
+// label and the guide's. A plan whose stem is empty, `.` or `..` takes no document. The
+// checkout is read as the folder above the plan's `docs` folder, every link
+// resolved, and no git call confirms it is a checkout; the folder below it is
+// taken with its links unresolved, so a file reached through a link in the
+// folder's path is refused. Each of these is checked before any call, and
+// any other label, name, size or place is a usage fault, so no other file of
+// the checkout, such as `.git/config`, reaches an address the whole DevOps
+// organization can fetch. The verb uploads the file's bytes, then reads them
+// back by the vendor's Attachments - Get call at the address the upload
+// answered, held in memory, and compares their SHA-256 with the file's. A
+// failed upload, a failed read-back or a mismatch is `board: owed attach` at
+// exit 3 and adds no relation. Where they match, one patch document removes
+// each `AttachedFile` relation commented that label, by its place, highest
+// place first, after a test of the revision the item read answered, and adds
+// the new one, so the item holds one file per label. For the guide the same
+// document also sets the item's tags to those its read answered with `QA`
+// added, where no tag, trimmed, equals `QA` in any case, and it removes no
+// tag. The build then runs, and
+// a failed build is `board: owed sync` at exit 3. The built description lists
+// each relation commented one of the four labels under Documentation, after
+// Where. `--check-only` uploads, reads back and compares, and prints `board:
+// ok attach` or `board: owed attach`, adding no relation and running no
+// build: it needs no mark and no label, takes any file name, keeps the size
+// rule, takes a file only under the checkout's `.kit/scratch`, whatever its
+// label, and on a plan with no Board Item line or an owed one is a usage
+// fault, so it creates no item.
+//
 // `reopened` is the one word that takes an item back, and no other word may:
 // it moves an item in the Completed category to the first InProgress state
 // with the comment `Plan reopened: <reason>`, the reason given with `--text`,
@@ -198,22 +240,25 @@
 
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const { neutralize } = require('./kit-endpoint-lib.js');
 const { gitOutput } = require('../hooks/kit-git-lib.js');
-const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING } = require('./plan-contract.js');
+const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE } = require('./plan-contract.js');
 
 const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--link <address>] [--area <WORD>] [--title "<words>"] [--print]'
     + ' | sync <plan> [--repo <name>] [--area <WORD>] [--title "<words>"] | link <plan> --text <address> [--area <WORD>] [--title "<words>"]'
     + ' | comment <plan> --file <path> [--section <n>] | comment <plan>|--item "<board> <id>" --text <text>'
     + ' | move <plan> --to <word> [--notes <path>|--text <reason>] | move --item "<board> <id>" --to <word> [--text <reason>]'
     + ' | check <plan>|--item "<board> <id>" --expect <word>'
-    + '; a word is started, ready, landed, abandoned or reopened';
+    + ' | attach <plan> --file <path> --label <label> | attach <plan> --file <path> --check-only [--label <label>]'
+    + '; a word is started, ready, landed, abandoned or reopened'
+    + '; a label is Technical document or User guide, for a .md file, QA test guide, for a file named qa-guide.md, or Explainer video, for a .mp4 file';
 
-const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check'];
+const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check', 'attach'];
 const WORDS = ['started', 'ready', 'landed', 'abandoned', 'reopened'];
 const CATEGORIES = ['Proposed', 'InProgress', 'Resolved', 'Completed', 'Removed'];
 // Completed and Removed share the end. A move goes only forward in this
@@ -258,6 +303,23 @@ const PATCH_CAP = 512000;
 // item's attached plan.
 const UPLOAD_TYPE = 'application/octet-stream';
 const PLAN_DOCUMENT = 'Plan document';
+// The value of plan-contract.js's Feature Pack key that `attach` needs for
+// the documentation pack.
+const FEATURE_PACK_YES = FEATURE_PACK_KEY + ' yes';
+// The value of plan-contract.js's QA Review key that the QA test guide needs.
+const QA_REVIEW_YES = QA_REVIEW_KEY + ' yes';
+// The labels `attach` takes, each with the file name ending its file needs:
+// the pack's three, which need the Feature Pack mark, and the QA test guide,
+// which needs the QA Review mark, sits under `.kit/scratch` as the video
+// does, and is named `qa-guide.md`, the one name the finishing pass writes.
+// Then the tag the guide's attach adds to the item, and the largest file
+// `attach` uploads, which its read-back holds in memory.
+const PACK_LABELS = { 'Technical document': '.md', 'User guide': '.md', 'Explainer video': '.mp4' };
+const QA_GUIDE_LABEL = 'QA test guide';
+const QA_GUIDE_FILE = 'qa-guide.md';
+const ATTACH_LABELS = { ...PACK_LABELS, [QA_GUIDE_LABEL]: '.md' };
+const QA_TAG = 'QA';
+const PACK_FILE_CAP = 10485760;
 // A token goes in a request header, so it is printable ASCII with no space.
 const TOKEN = /^[\x21-\x7e]+$/;
 const AREA = /^[A-Z]{2,12}$/;
@@ -345,13 +407,14 @@ function boardText(text, cap) {
 function parseArgs(argv) {
     const verb = argv[0];
     if (!VERBS.includes(verb)) return { fault: 'the first word is not one of ' + VERBS.join(', ') };
-    const valued = ['--item', '--repo', '--link', '--text', '--to', '--expect', '--area', '--title', '--file', '--section', '--notes'];
+    const valued = ['--item', '--repo', '--link', '--text', '--to', '--expect', '--area', '--title', '--file', '--section', '--notes', '--label'];
     const a = { verb };
     for (let i = 1; i < argv.length; i++) {
         const w = argv[i];
-        if (w === '--print') {
-            if (a.print) return { fault: '--print is given twice' };
-            a.print = true;
+        if (w === '--print' || w === '--check-only') {
+            const key = w.slice(2);
+            if (a[key]) return { fault: w + ' is given twice' };
+            a[key] = true;
         } else if (valued.includes(w)) {
             const key = w.slice(2);
             if (argv[i + 1] === undefined) return { fault: w + ' has no value' };
@@ -371,16 +434,17 @@ function parseArgs(argv) {
         link: ['path', 'text', 'area', 'title'],
         comment: ['path', 'item', 'text', 'file', 'section'],
         move: ['path', 'item', 'to', 'notes', 'text'],
-        check: ['path', 'item', 'expect']
+        check: ['path', 'item', 'expect'],
+        attach: ['path', 'file', 'label', 'check-only']
     }[verb];
-    for (const key of ['path', 'item', 'repo', 'link', 'area', 'title', 'print', 'text', 'to', 'expect', 'file', 'section', 'notes']) {
+    for (const key of ['path', 'item', 'repo', 'link', 'area', 'title', 'print', 'text', 'to', 'expect', 'file', 'section', 'notes', 'label', 'check-only']) {
         if (a[key] !== undefined && !allowed.includes(key)) return { fault: verb + ' takes no ' + (key === 'path' ? 'plan path' : '--' + key) };
     }
     if (verb === 'resolve') return a;
     if (a.area !== undefined && !AREA.test(a.area)) return { fault: '--area is not 2 to 12 letters A to Z, uppercase' };
     if (a.title !== undefined && !titleWords(a.title, a.area)) return { fault: '--title is not 3 to 8 words on one line with no colon and no closing period' };
     if (a.title !== undefined && a.area === undefined) return { fault: '--title is given with no --area' };
-    if (verb === 'create' || verb === 'sync' || verb === 'link') {
+    if (verb === 'create' || verb === 'sync' || verb === 'link' || verb === 'attach') {
         if (a.path === undefined) return { fault: verb + ' takes a plan path' };
     } else if ((a.path === undefined) === (a.item === undefined)) {
         return { fault: verb + ' takes a plan path or --item, one of them' };
@@ -388,6 +452,16 @@ function parseArgs(argv) {
     if (verb === 'link' && a.text === undefined) return { fault: 'link takes --text' };
     if (verb === 'comment' && (a.text === undefined) === (a.file === undefined)) return { fault: 'comment takes --text or --file, one of them' };
     if (a.file !== undefined && a.item !== undefined) return { fault: '--file is given with --item, which has no plan to read' };
+    if (verb === 'attach') {
+        if (a.file === undefined) return { fault: 'attach takes --file' };
+        if (a.label === undefined && !a['check-only']) return { fault: 'attach takes --label, or --check-only' };
+        if (a.label !== undefined && !Object.prototype.hasOwnProperty.call(ATTACH_LABELS, a.label)) {
+            return { fault: '--label is not one of ' + Object.keys(ATTACH_LABELS).join(', ') };
+        }
+        if (!a['check-only'] && !a.file.toLowerCase().endsWith(ATTACH_LABELS[a.label])) {
+            return { fault: 'a ' + a.label + ' file is named ' + ATTACH_LABELS[a.label] };
+        }
+    }
     if (a.section !== undefined) {
         if (a.file === undefined) return { fault: '--section is given with no --file' };
         if (!/^[1-9][0-9]{0,3}$/.test(a.section)) return { fault: '--section is not a section number' };
@@ -569,7 +643,8 @@ function isLink(file) {
 }
 
 // The plan's lines, its line ending, its title, whether its header's
-// `Status:` line reads Abandoned, and its Board Item line:
+// `Status:` line reads Abandoned, whether it is marked for the documentation
+// pack and for QA review, and its Board Item line:
 // { kind: 'absent' | 'none' | 'owed' | 'board' | 'malformed', at, board, id }.
 function readPlan(file) {
     let text;
@@ -590,7 +665,26 @@ function readPlan(file) {
     // word, as `Status: Abandoned, superseded by <plan>`.
     const status = lines.slice(0, end).find((l) => /^status:/i.test(l));
     const abandoned = status !== undefined && /^abandoned\b/i.test(status.slice('Status:'.length).trim());
-    return { file, eol, lines, end, titleAt, title: titleAt < 0 ? null : lines[titleAt].slice(2).trim(), abandoned, item };
+    return { file, eol, lines, end, titleAt, title: titleAt < 0 ? null : lines[titleAt].slice(2).trim(), abandoned,
+        featurePack: marked(text, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE), qaReview: marked(text, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE), item };
+}
+
+// Whether the plan carries a yes-or-no mark as yes, the documentation pack's
+// or the QA review's, read by plan-contract.js's rule for the line, so a
+// header that checker passes as yes is marked and one it faults is not. The
+// header is the lines above the first line opening `##`, a leading byte
+// order mark dropped. It is marked where exactly one header line opens with
+// `key`, that line reads the key, one space and `yes` with nothing after it,
+// and no header line spells the key in another case.
+function marked(text, key, anyCase) {
+    const BOM = String.fromCharCode(0xfeff);
+    const lines = (text.startsWith(BOM) ? text.slice(1) : text).split(/\r?\n/);
+    let end = lines.findIndex((l) => HEADER_END.test(l));
+    if (end < 0) end = lines.length;
+    const header = lines.slice(0, end);
+    const marks = header.filter((l) => l.startsWith(key));
+    const otherCase = header.some((l) => !l.startsWith(key) && anyCase.test(l));
+    return marks.length === 1 && marks[0] === key + ' yes' && !otherCase;
 }
 
 // An owed line names the board of the machine whose create failed.
@@ -796,13 +890,16 @@ function memqReader() {
 
 // ----------------------------------------------------------------- requests --
 
-// The HTTPS sender: a function of { method, url, headers, body } answering a
-// promise of { status, body }, or of null where the request failed, ran past
-// 60 seconds in all, or answered past the output ceiling. It follows no
-// redirect, so a 3xx answer is a status outside 200 to 299.
+// The HTTPS sender: a function of { method, url, headers, body, cap }
+// answering a promise of { status, body, bytes }, the answer as text and as
+// its own bytes, or of null where the request failed, ran past 60 seconds in
+// all, or answered past its ceiling, `cap` bytes where given and
+// MAX_OUTPUT_BYTES where not. It follows no redirect, so a 3xx answer is a
+// status outside 200 to 299.
 function httpsSender() {
     const https = require('https');
     return (req) => new Promise((resolve) => {
+        const ceiling = Number.isSafeInteger(req.cap) && req.cap > 0 ? req.cap : MAX_OUTPUT_BYTES;
         let settled = false;
         let sent = null;
         const timer = setTimeout(() => finish(null), CALL_TIMEOUT_MS);
@@ -819,10 +916,13 @@ function httpsSender() {
                 let size = 0;
                 res.on('data', (chunk) => {
                     size += chunk.length;
-                    if (size > MAX_OUTPUT_BYTES) finish(null);
+                    if (size > ceiling) finish(null);
                     else chunks.push(chunk);
                 });
-                res.on('end', () => finish({ status: res.statusCode, body: Buffer.concat(chunks).toString('utf8') }));
+                res.on('end', () => {
+                    const bytes = Buffer.concat(chunks);
+                    finish({ status: res.statusCode, body: bytes.toString('utf8'), bytes });
+                });
                 res.on('error', () => finish(null));
             });
             sent.on('error', () => finish(null));
@@ -852,28 +952,33 @@ function onOrganization(address, organization) {
 }
 
 // One request to the board on `route`, { deps, board, token }, answering
-// { body } for a status of 200 to 299, else { why }. The address is checked
+// { body, bytes } for a status of 200 to 299, `bytes` being the answer's own
+// bytes where the sender gave them, else { why }. The address is checked
 // before a byte is sent, and before the token is asked for where the route
 // holds none yet. The token is asked for once for the route and kept on it.
-async function boardRequest(route, method, address, type, body) {
+// `options.accept` is the media type asked for, JSON where not given, and
+// `options.cap` the answer's ceiling in bytes, the sender's own where not.
+async function boardRequest(route, method, address, type, body, options = {}) {
     if (!onOrganization(address, route.board.organization)) return { why: 'a request address is not under the organization\'s address, so nothing was sent' };
     if (typeof route.deps.request !== 'function') return { why: 'no request can be sent here' };
     if (route.token === undefined) route.token = accessToken(route.deps);
     if (route.token === null) return { why: 'the token call failed' };
-    const headers = { Authorization: 'Bearer ' + route.token, Accept: 'application/json' };
+    const headers = { Authorization: 'Bearer ' + route.token, Accept: options.accept || 'application/json' };
     if (body !== undefined) {
         headers['Content-Type'] = type;
         headers['Content-Length'] = String(Buffer.byteLength(body));
     }
+    const req = { method, url: address, headers, body };
+    if (options.cap !== undefined) req.cap = options.cap;
     let res;
     try {
-        res = await route.deps.request({ method, url: address, headers, body });
+        res = await route.deps.request(req);
     } catch {
         res = null;
     }
     if (!isObject(res) || typeof res.status !== 'number') return { why: 'a ' + method + ' request failed or ran past its bound' };
     if (res.status < 200 || res.status > 299) return { why: 'a ' + method + ' request answered ' + res.status };
-    return { body: typeof res.body === 'string' ? res.body : '' };
+    return { body: typeof res.body === 'string' ? res.body : '', bytes: Buffer.isBuffer(res.bytes) ? res.bytes : undefined };
 }
 
 // A request's answer parsed as JSON, or null.
@@ -942,11 +1047,37 @@ async function uploadPlan(route, file) {
     } catch {
         return { why: 'the plan document could not be read for its upload' };
     }
+    return uploadBytes(route, path.basename(file), bytes);
+}
+
+// A file's bytes uploaded under `name` by the vendor's Attachments - Create
+// call, answering { url }, the address the board gives the file, or { why }.
+async function uploadBytes(route, name, bytes) {
     const sent = await boardRequest(route, 'POST', witAddress(route.board) + 'attachments?fileName='
-        + encodeURIComponent(path.basename(file)) + '&api-version=' + API_VERSION, UPLOAD_TYPE, bytes);
+        + encodeURIComponent(name) + '&api-version=' + API_VERSION, UPLOAD_TYPE, bytes);
     if (sent.why !== undefined) return sent;
     const out = answerJson(sent);
     return isObject(out) && typeof out.url === 'string' && out.url !== '' ? { url: out.url } : { why: 'the upload answered no address' };
+}
+
+// Whether the file the upload answered at `address` reads back as `bytes`:
+// one download by the vendor's Attachments - Get call on the run's route,
+// whose organization check holds for an address the board answered, held in
+// memory up to PACK_FILE_CAP, and its SHA-256 compared with theirs. Answers
+// {} where they match, else { why }.
+async function readBack(route, address, bytes) {
+    let url;
+    try {
+        url = new URL(address);
+    } catch {
+        return { why: 'the upload answered an address that is not a URL' };
+    }
+    url.searchParams.set('api-version', API_VERSION);
+    const got = await boardRequest(route, 'GET', url.href, undefined, undefined, { accept: UPLOAD_TYPE, cap: PACK_FILE_CAP });
+    if (got.why !== undefined) return { why: 'the read-back failed: ' + got.why };
+    if (got.bytes === undefined) return { why: 'the read-back answered no bytes' };
+    const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+    return sha(got.bytes) === sha(bytes) ? {} : { why: 'the read-back\'s bytes differ from the file\'s' };
 }
 
 // The patch operation adding `address` to the item as a Hyperlink relation
@@ -1061,6 +1192,67 @@ function readNote(file, flag, plan) {
     }
     if (Array.from(text).length > NOTE_CAP) return { why: 'the ' + flag + ' file holds more than ' + NOTE_CAP + ' characters' };
     return { text };
+}
+
+// The bytes of an `attach` file, { bytes }, or { why } where the plan is in
+// no docs/plans or docs/archive folder, so its checkout is not known; where
+// the file's path, every link resolved, is not inside the folder the plan
+// writes such a file to; where, with a label and no `--check-only`, that
+// resolved path's name does not end as the label needs, or, under the QA
+// test guide's label, is not QA_GUIDE_FILE; or where it is not
+// a regular file, cannot be read, or holds fewer than 1 or more than
+// PACK_FILE_CAP bytes. The folder is `docs/features/<plan stem>` for a
+// document label and `.kit/scratch` for the video label, the QA test guide's
+// label and every `--check-only` file, the plan stem being the plan file's name without
+// `.md`. A document's folder must sit directly under `docs/features`, so a
+// plan whose stem is empty, `.` or `..`, which names `docs/features` itself
+// or `docs`, takes no document. The folder is read below the checkout, the
+// folder above the plan's `docs` folder with every link resolved, which no
+// git call confirms is a checkout, and the folder's own path is taken as it
+// stands there, its links unresolved. So a file reached through a link, in
+// the folder's path or in the folder, to somewhere outside the checkout or to
+// another place inside it, resolves outside the folder and is refused: no
+// file of the checkout outside those folders, such as `.git/config`, reaches
+// the address an attached file sits at, which the whole DevOps organization
+// can fetch. This is stricter than readNote by intent: the bound is checked
+// on the real path, so a `.kit` or `.kit/scratch` that is a link is refused
+// rather than followed, even where it stays inside the checkout. The
+// resolved path is opened once, and the kind, the size and the bytes come
+// off that descriptor, as readNote reads a note.
+function readPackFile(file, a, plan) {
+    if (docsFolder(plan.file) === null) return { why: 'the plan is in no docs/plans or docs/archive folder, so its checkout is not known' };
+    const checkout = path.dirname(path.dirname(path.dirname(path.resolve(plan.file))));
+    const document = !a['check-only'] && PACK_LABELS[a.label] === '.md';
+    let bytes;
+    let fd = null;
+    try {
+        const realCheckout = fs.realpathSync(checkout);
+        const features = path.join(realCheckout, 'docs', 'features');
+        const folder = document ? path.join(features, path.basename(plan.file).replace(/\.md$/i, ''))
+            : path.join(realCheckout, '.kit', 'scratch');
+        if (document && path.dirname(folder) !== features) {
+            return { why: 'the plan\'s file name leaves no plan stem to name its own folder under docs/features' };
+        }
+        const real = fs.realpathSync(file);
+        if (!below(folder, real)) {
+            return { why: 'the --file file is not inside ' + (document ? 'the docs/features folder named for the plan' : 'the .kit/scratch folder') + ' of the plan\'s checkout' };
+        }
+        if (!a['check-only'] && !real.toLowerCase().endsWith(ATTACH_LABELS[a.label])) return { why: 'the --file file resolves to a name not ending ' + ATTACH_LABELS[a.label] };
+        if (!a['check-only'] && a.label === QA_GUIDE_LABEL && path.basename(real).toLowerCase() !== QA_GUIDE_FILE) return { why: 'the --file file resolves to a name other than ' + QA_GUIDE_FILE };
+        fd = fs.openSync(real, WINDOWS ? fs.constants.O_RDONLY : fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
+        const stat = fs.fstatSync(fd);
+        if (!stat.isFile()) return { why: 'the --file file is not a regular file' };
+        if (stat.size < 1 || stat.size > PACK_FILE_CAP) return { why: 'the --file file does not hold 1 to ' + PACK_FILE_CAP + ' bytes' };
+        bytes = fs.readFileSync(fd);
+    } catch {
+        return { why: 'the --file file cannot be read' };
+    } finally {
+        if (fd !== null) {
+            try { fs.closeSync(fd); } catch { /* already closed */ }
+        }
+    }
+    if (bytes.length < 1 || bytes.length > PACK_FILE_CAP) return { why: 'the --file file does not hold 1 to ' + PACK_FILE_CAP + ' bytes' };
+    return { bytes };
 }
 
 // A note's parts by label, each the lines from its label to the next label,
@@ -1217,13 +1409,34 @@ function whereParts(plan, a, deps) {
     return { repo, branch, at: folder !== null ? 'docs/' + folder + '/' + path.basename(plan.file) : path.basename(plan.file) };
 }
 
+// The labelled files on the item, the pack's and the QA test guide, in the
+// order its relations stand: each AttachedFile relation commented one of the
+// labels `attach` takes, as { label, name }. The name is the relation's own
+// `name` attribute, else the `fileName` of its address, else ''.
+function packFiles(relations) {
+    const files = [];
+    for (const r of relations) {
+        const label = isObject(r.attributes) ? r.attributes.comment : undefined;
+        if (r.rel !== 'AttachedFile' || typeof label !== 'string' || !Object.prototype.hasOwnProperty.call(ATTACH_LABELS, label)) continue;
+        let name = typeof r.attributes.name === 'string' ? r.attributes.name : '';
+        if (name === '' && typeof r.url === 'string') {
+            try {
+                name = new URL(r.url).searchParams.get('fileName') || '';
+            } catch { /* an address the parser refuses names no file */ }
+        }
+        files.push({ label, name });
+    }
+    return files;
+}
+
 // The item's fields built from the plan and its brief: { description,
 // acceptance, effort }, acceptance being '' where neither source holds it.
 // `fields` is the set the type holds; acceptance text it has no field for
 // joins the description. `pullRequest` is the pull request's address or
 // undefined. `section`, where given, is the number of a section counted done
-// though no Chapter names it yet, the run's `--section`.
-function itemContent(plan, brief, where, pullRequest, fields, section) {
+// though no Chapter names it yet, the run's `--section`. `pack` is the pack's
+// files on the item, from packFiles, listed under Documentation where any.
+function itemContent(plan, brief, where, pullRequest, fields, section, pack = []) {
     const parts = planParts(plan);
     const b = brief || {};
     const text = (...labels) => labels.map((l) => paragraphs(b[l] || '')).join('');
@@ -1241,12 +1454,14 @@ function itemContent(plan, brief, where, pullRequest, fields, section) {
     if (link !== null) placed.push('Pull request: ' + link);
     const acceptance = text('Good Enough') + list(parts.bullets.map(escapeHtml));
     const part = (heading, html) => (html === '' ? '' : '<h2>' + heading + '</h2>' + html);
+    const documentation = pack.map((f) => escapeHtml(f.label) + (neutralize(f.name) === '' ? '' : ': ' + escapeHtml(neutralize(f.name))));
     const description = [
         part('What It Is', paragraphs(parts.goal)),
         part('Why', text('Why It Opened', 'The Pain')),
         part('How', text('Approach', 'Solution')),
         part('Steps', steps),
         part('Where', list(placed)),
+        part('Documentation', list(documentation)),
         part('It Assumes', text('It Assumes')),
         fields.has(ACCEPTANCE_FIELD) ? '' : part('Acceptance', acceptance),
         part('Made By', '<p>An AI session of the fleet wrote this item and keeps it from the plan document attached to it.</p>')
@@ -1277,17 +1492,11 @@ async function build(plan, board, id, a, deps, shared) {
         const relation = item.relations.find((r) => r.rel === 'Hyperlink' && isObject(r.attributes) && r.attributes.comment === 'Pull request');
         const pullRequest = a.link !== undefined ? a.link : relation !== undefined && typeof relation.url === 'string' ? relation.url : undefined;
         const where = whereParts(plan, a, deps);
-        const content = itemContent(plan, readBrief(plan.file), where, pullRequest, fields, a.section);
+        const content = itemContent(plan, readBrief(plan.file), where, pullRequest, fields, a.section, packFiles(item.relations));
         const field = (name, value) => ({ op: 'add', path: '/fields/' + name, value });
-        const earlier = item.relations.map((r, at) => (r.rel === 'AttachedFile' && isObject(r.attributes) && r.attributes.comment === PLAN_DOCUMENT ? at : -1))
-            .filter((at) => at >= 0);
-        // A remove names a place in the order the read answered, so a patch
-        // holding one first tests the revision that read saw: an item changed
-        // since then refuses the whole document rather than losing another
-        // relation at a shifted place.
-        if (earlier.length > 0 && item.rev === undefined) return { why: 'the item read answered no revision, so no relation was removed' };
-        const operations = earlier.length > 0 ? [{ op: 'test', path: '/rev', value: item.rev }] : [];
-        for (const at of earlier.reverse()) operations.push({ op: 'remove', path: '/relations/' + at });
+        const removes = removeAttached(item, PLAN_DOCUMENT);
+        if (removes.why !== undefined) return removes;
+        const operations = removes.operations;
         operations.push(field('System.Description', content.description));
         const link = a.link !== undefined ? pullRequestLink(item, a.link) : null;
         if (link !== null) operations.push(link);
@@ -1303,6 +1512,60 @@ async function build(plan, board, id, a, deps, shared) {
         return await patchItem(route, id, operations);
     } catch {
         return { why: 'the build failed on an error of its own' };
+    }
+}
+
+// The patch operations removing each AttachedFile relation on the item
+// commented `comment`, by its place, highest place first, { operations }, or
+// { why } where there is one to remove and the item read answered no
+// revision. A remove names a place in the order the read answered, so a
+// patch holding one first tests the revision that read saw: an item changed
+// since then refuses the whole document rather than losing another relation
+// at a shifted place.
+function removeAttached(item, comment) {
+    const earlier = item.relations.map((r, at) => (r.rel === 'AttachedFile' && isObject(r.attributes) && r.attributes.comment === comment ? at : -1))
+        .filter((at) => at >= 0);
+    if (earlier.length > 0 && item.rev === undefined) return { why: 'the item read answered no revision, so no relation was removed' };
+    const operations = earlier.length > 0 ? [{ op: 'test', path: '/rev', value: item.rev }] : [];
+    for (const at of earlier.reverse()) operations.push({ op: 'remove', path: '/relations/' + at });
+    return { operations };
+}
+
+// An attach's own work on the run's route: the file's bytes uploaded and
+// read back, then, unless `--check-only`, one patch document that swaps each
+// relation carrying the label for the new one, then the build. For the QA
+// test guide the same patch document sets the item's tags to the tags the
+// item read answered with QA_TAG added, where no tag, trimmed, equals it
+// without regard to case. It removes no tag: the document first tests the
+// revision that read saw, so a tag another writer added since refuses the
+// whole document rather than being lost. A failed upload, read-back or item
+// read adds no relation and runs no build.
+async function attachFile(a, route, item, plan, bytes) {
+    try {
+        const upload = await uploadBytes(route, path.basename(a.file), bytes);
+        if (upload.why !== undefined) return owed(a, 'the file was not uploaded: ' + upload.why);
+        const back = await readBack(route, upload.url, bytes);
+        if (back.why !== undefined) return owed(a, back.why + ', so no relation was added');
+        if (a['check-only']) return result(0, 'board: ok attach', 'the file was uploaded and read back unchanged, and no relation was added');
+        const read = await readItem(route, item.id);
+        if (read === null) return owed(a, 'the file was uploaded and read back, and the item read failed, so no relation was added');
+        const removes = removeAttached(read, a.label);
+        if (removes.why !== undefined) return owed(a, removes.why);
+        const operations = removes.operations;
+        if (a.label === QA_GUIDE_LABEL && !read.tags.some((t) => t.toLowerCase() === QA_TAG.toLowerCase())) {
+            if (read.rev === undefined) return owed(a, 'the item read answered no revision, so no tag was set and no relation was added');
+            if (operations.length === 0) operations.push({ op: 'test', path: '/rev', value: read.rev });
+            operations.push({ op: 'add', path: '/fields/System.Tags', value: read.tags.concat(QA_TAG).join('; ') });
+        }
+        operations.push({ op: 'add', path: '/relations/-', value: { rel: 'AttachedFile', url: upload.url, attributes: { comment: a.label } } });
+        const sent = await patchItem(route, item.id, operations);
+        if (sent.why !== undefined) return owed(a, 'the relation was not added: ' + sent.why);
+        const built = await build(plan, route.board, item.id, a, route.deps, route);
+        return built.why === undefined
+            ? result(0, 'board: ok attach', 'the file was attached as ' + a.label + ' and the item was built from the plan')
+            : result(3, 'board: owed sync', 'the file was attached as ' + a.label + ' and the build failed: ' + built.why);
+    } catch {
+        return owed(a, 'the attach failed on an error of its own');
     }
 }
 
@@ -1427,6 +1690,19 @@ async function act(a, deps) {
     // starts none.
     const note = runNote(a, plan);
     if (note.why !== undefined) return usage(note.why);
+    // An attach's plan and file are checked, and the file read, before any
+    // call, so a file that may not go starts none.
+    let pack = {};
+    if (a.verb === 'attach') {
+        // Each label needs its own mark: the QA test guide the QA Review mark,
+        // and each pack label the Feature Pack mark, neither standing in for
+        // the other.
+        if (!a['check-only'] && a.label === QA_GUIDE_LABEL && !plan.qaReview) return usage('attach --label ' + QA_GUIDE_LABEL + ' takes a plan whose header reads ' + QA_REVIEW_YES);
+        if (!a['check-only'] && a.label !== QA_GUIDE_LABEL && !plan.featurePack) return usage('attach takes a plan whose header reads ' + FEATURE_PACK_YES);
+        if (a['check-only'] && (item.kind === 'absent' || item.kind === 'owed')) return usage('attach --check-only takes a plan that names its item, and creates none');
+        pack = readPackFile(a.file, a, plan);
+        if (pack.why !== undefined) return usage(pack.why);
+    }
     if (item.kind === 'none') return noneLine('the line reads none');
     if (a.verb === 'check' && item.kind === 'absent') return result(1, 'board: behind none', 'the plan has no Board Item line');
     if (a.verb === 'move' && a.to === 'abandoned' && item.kind === 'absent') {
@@ -1469,10 +1745,10 @@ async function act(a, deps) {
         // reason naming the failed build, since the coordinator runs again
         // only the verb a line names, and the next section close or ending
         // builds the item in any case.
-        const buildsInWork = a.verb === 'sync' || (a.verb === 'comment' && a.section !== undefined) || (a.verb === 'move' && note.html !== undefined);
+        const buildsInWork = a.verb === 'sync' || a.verb === 'attach' || (a.verb === 'comment' && a.section !== undefined) || (a.verb === 'move' && note.html !== undefined);
         if (!buildsInWork) {
             const built = await build(plan, machine.board, item.id, a.verb === 'link' ? { ...a, link: a.text } : a, deps, route);
-            const done = await actOn(a, route, item, plan, note);
+            const done = await actOn(a, route, item, plan, note, pack);
             if (built.why === undefined) return done;
             if (done.code === 0) {
                 return result(3, 'board: owed sync', 'the item ' + made.value + ' was created and its build failed: ' + built.why
@@ -1480,14 +1756,23 @@ async function act(a, deps) {
             }
             return result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created and its build failed: ' + built.why);
         }
+        // An attach builds only after its relation is added, so an attach that
+        // failed leaves the item this run created unbuilt, and its reason names
+        // that item.
+        if (a.verb === 'attach') {
+            const done = await actOn(a, route, item, plan, note, pack);
+            return done.code === 0 ? done : result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created by this run');
+        }
     }
-    return actOn(a, route, item, plan, note);
+    return actOn(a, route, item, plan, note, pack);
 }
 
 // The verb's own work on an item of the machine's board, its requests on the
-// run's `route`. `note` is the run's checked note, { html } or {}.
-async function actOn(a, route, item, plan, note) {
+// run's `route`. `note` is the run's checked note, { html } or {}, and `pack`
+// an attach's checked file, { bytes } or {}.
+async function actOn(a, route, item, plan, note, pack) {
     const { deps, board } = route;
+    if (a.verb === 'attach') return attachFile(a, route, item, plan, pack.bytes);
     if (a.verb === 'sync') {
         const built = await build(plan, board, item.id, a, deps, route);
         return built.why === undefined ? result(0, 'board: ok sync', 'the item was built from the plan') : owed(a, built.why);
@@ -1577,7 +1862,7 @@ async function run(argv, deps) {
     return act(a, deps);
 }
 
-module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP };
+module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP, FEATURE_PACK_KEY, FEATURE_PACK_YES };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);

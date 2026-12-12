@@ -80,6 +80,10 @@ The seat does not close an abandoned plan's open pull request, move its board it
 
 The seat reports each plan to the coordinator persona and to the operator, naming the branch, its base, the filename, the pull request number and any pull request a `Needs pull request:` line names. It names the direction item the plan serves, or that it serves none, as the plan's `Serves:` line reads. A plan with no `Serves:` line is reported as serving none. The report also names the plan's board item, in the form `curating-docs/references/board.md` gives. Attaching the plan document over the channel, and the re-send without it, are the plan-travel bullet's. The record to the coordinator persona goes once the report has posted and says whether the file posted. With no channel attached, that record is the whole report. Answering Records below says why it is never skipped.
 
+The report names the plan's `Feature Pack:` mark as `documentation pack: yes` or `documentation pack: no`, with one line of reason. The operator's word on a channel changes the mark. The session that holds the plan then edits the header line.
+
+Beside it the report names the plan's `QA Review:` mark as `QA review: yes` or `QA review: no`, with one line of reason. The operator's word on a channel changes this mark too. The session that holds the plan then edits the header line, and on a change to `yes` writes the `## QA Review` section. On a change to `no` the section may stay, and a `## QA Review` section under a line reading `no` is no fault.
+
 Before ending a turn with an ask still open, the seat reports where it got to, to the coordinator persona and the operator, naming the branch and what is left.
 
 Once a week the seat sends the operator one summary: the items it weighed, the plans it wrote, the changes it batched and the items it declined, each declined item with its reason, and the count of open drafts against the week before. On the persona surface a weekly routine carries it, added with `routine_add`. A kit session gives it when the operator asks. The seat keeps no separate list of declined items.

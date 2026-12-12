@@ -5,7 +5,7 @@ description: "The register every piece of prose takes, with its scaling by piece
 
 # Prose Register
 
-This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief and the changelog entry.
+This skill holds the recipe, the scaling, the voice layer, the tells catalog, the plan brief, the changelog entry, the technical document, the user guide and the QA test guide.
 
 ## Recipe
 
@@ -73,3 +73,42 @@ The bullets above name the parts, and an entry writes no marker before a part's 
 Where the plan records no such behavior, By Design reads `None recorded.` and nothing is invented. An `## Out of Scope` item goes to one part. One that leaves behavior a user will meet looking broken or odd goes to By Design, and one that is a feature the plan did not build goes to Not Included.
 
 The entry takes the doctrine's client-briefing register with no `Voice:` layer. The entry names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed. An entry for work with no plan holds the header and the What Changed and What to Check parts.
+
+## Technical Document
+
+A technical document is written for a developer who works on the product and knows nothing of the fleet. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+
+1. `## What It Does`
+2. `## How It Is Built`, naming the components, the data and the interfaces, each by its name in the code and its path.
+3. `## How to Set It Up`
+4. `## How to Test It`
+5. `## Limits`
+
+It names no persona, session, plan section or Chapter, and a path it gives is a repository path. It names no credential or internal host, and no detail of a security weakness beyond that one was fixed. It states only what the built product does, read from the code and the plan's Chapters at the finish. A claim the session cannot confirm in the code is left out.
+
+## User Guide
+
+A user guide is written for a person who uses the product and has never seen its code. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+
+1. `## What It Is For`
+2. `## Before You Start`
+3. `## Steps`, a numbered list with one act to a step, each step naming what the person sees after it.
+4. `## If Something Goes Wrong`
+
+It uses the words the product's own screens use, or, for a product with no screen, the words its commands and messages print. It holds no code but a command the person types, and no name of a persona, a session, a plan or a skill. It gives a path only where the person must open a file. It names no credential or internal host, and no detail of a security weakness beyond that one was fixed. It states only what the built product does, read from the code and the plan's Chapters at the finish. A claim the session cannot confirm in the code is left out.
+
+## QA Test Guide
+
+A QA test guide is written for a tester who knows the product and has seen neither its code nor the plan. It is a titled document in the prose register, and its parts, in order, are each a `##` heading:
+
+1. `## What Changed`
+2. `## Where to Test It`, naming the build or environment and the screen or command where the change starts.
+3. `## Before You Test`, naming each account, role, device, setting and piece of data the cases need.
+4. `## Test Cases`
+5. `## Check Nearby`, naming what the change touches that must behave as before, each as one short case.
+6. `## Not Testable by Hand`, naming what only the automated tests cover, so no tester is asked for it.
+7. `## Known Limits`
+
+Each test case has a name, numbered steps with one act to a step, and the expected result. Where the change refuses something, such as a wrong input or a person with no right to the act, at least one case covers the refusal.
+
+It uses the words the product's own screens use. It holds no code but a command the tester types with no machine path in it, and no name of a persona, a session, a plan section or a skill, and it gives a path only where the tester must open a file. It names no credential or internal host, and no detail of a security weakness beyond that one was fixed. Each expected result is read from the built code or from a run. A case whose result the session cannot confirm is left out of Test Cases and named under Known Limits.
