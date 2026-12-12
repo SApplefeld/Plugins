@@ -157,15 +157,19 @@
 // path, so `--file` and `--notes` by `--item` are each a usage fault. The
 // script writes no part of a note. It is escaped for HTML, its
 // line breaks kept and each run of lines opening `- ` set as a list, and sent
-// as the item's comment in a patch document. `comment --file` sends one.
+// as the item's comment in a patch document. In a section note and a final
+// note, each label is set in bold as its own paragraph with its closing colon
+// dropped, its text following as paragraphs and lists, and a run of lines
+// opening with a number, a period and a space is also a list, each line's
+// number kept. `comment --file` sends one.
 // With `--section <n>`, given with `--file` on a plan path alone, the note
 // holds the labels `Delivered:`, `Changed from the plan:` and `Concerns:`,
 // each opening a line and followed by text on that line or the lines below it
 // up to the next label, and `<n>` names a section of the plan's Sections of
-// Work. The comment opens with `Step <n> of <m>: <the section's title>`, and
-// the build then runs with section `<n>` counted done: `board: ok comment`
-// where both pass, `board: owed comment` where the comment failed and nothing
-// more ran, and `board: owed sync` where only the build failed.
+// Work. The comment opens with `Step <n> of <m>: <the section's title>` in
+// bold, and the build then runs with section `<n>` counted done: `board: ok
+// comment` where both pass, `board: owed comment` where the comment failed
+// and nothing more ran, and `board: owed sync` where only the build failed.
 //
 // `move --to ready` and `--to landed` take `--notes <path>`, the final note,
 // on a plan path alone. Its labels are `Delivered:`, `How to test:`,
@@ -1255,6 +1259,12 @@ function readPackFile(file, a, plan) {
     return { bytes };
 }
 
+// The label of `labels` a note line opens with that is not in the set `met`,
+// or undefined. A label met a second time is text. `noteParts` and `noteHtml`
+// both read a label line by this rule, so the check and the drawn comment
+// agree on where each part starts.
+const labelOf = (line, labels, met) => labels.find((l) => line.startsWith(l) && !met.has(l));
+
 // A note's parts by label, each the lines from its label to the next label,
 // the text after the label on its own line first, or { why } naming the
 // first label absent or holding no text. Each line is read with its control
@@ -1262,10 +1272,12 @@ function readPackFile(file, a, plan) {
 // line, and a label met a second time is text of the part it falls in.
 function noteParts(text, labels) {
     const parts = {};
+    const met = new Set();
     let current = null;
     for (const line of text.split(/\r?\n/).map(neutralize)) {
-        const label = labels.find((l) => line.startsWith(l) && parts[l] === undefined);
+        const label = labelOf(line, labels, met);
         if (label !== undefined) {
+            met.add(label);
             current = label;
             parts[label] = [line.slice(label.length).trim()];
         } else if (current !== null) {
@@ -1281,26 +1293,50 @@ function noteParts(text, labels) {
 
 // A note's text as HTML: each line escaped, a run of lines opening `- ` set
 // as a list, other lines kept as paragraphs whose line breaks stay, and a
-// blank line closing either.
-function noteHtml(text) {
+// blank line closing any of them. Where `labels` are given, a line opening
+// with a label the note has not yet shown, by the rule `noteParts` reads,
+// closes what is open and is drawn as the label in bold, without its closing
+// colon, as its own paragraph, and the rest of the line, where it holds
+// text, is read as any other line. In such a note a run of lines opening
+// with a number, a period and a space is one list, each item the whole line
+// with its number kept, and a `- ` run beside it is a list of its own.
+function noteHtml(text, labels = []) {
     const html = [];
+    const met = new Set();
     let lines = [];
     let items = [];
+    let numbered = false;
     const close = () => {
         if (lines.length > 0) html.push('<p>' + lines.join('<br>') + '</p>');
         if (items.length > 0) html.push(list(items));
         lines = [];
         items = [];
+        numbered = false;
     };
-    for (const line of text.split(/\r?\n/).map(neutralize)) {
+    const draw = (line) => {
         if (line === '') {
             close();
         } else if (line.startsWith('- ')) {
-            if (lines.length > 0) close();
+            if (lines.length > 0 || numbered) close();
             items.push(escapeHtml(line.slice(2)));
+        } else if (labels.length > 0 && /^[0-9]+\. /.test(line)) {
+            if (lines.length > 0 || (items.length > 0 && !numbered)) close();
+            numbered = true;
+            items.push(escapeHtml(line));
         } else {
             if (items.length > 0) close();
             lines.push(escapeHtml(line));
+        }
+    };
+    for (const line of text.split(/\r?\n/).map(neutralize)) {
+        const label = labelOf(line, labels, met);
+        if (label === undefined) {
+            draw(line);
+        } else {
+            met.add(label);
+            close();
+            html.push('<p><strong>' + escapeHtml(label.slice(0, -1)) + '</strong></p>');
+            draw(line.slice(label.length).trim());
         }
     }
     close();
@@ -1311,9 +1347,10 @@ function noteHtml(text) {
 // `--file` or a move's `--notes`, {} where the run takes none, or { why }
 // for a note that may not go. A section note is checked for its three labels
 // and the section it names, and opens with the line `Step <n> of <m>: <the
-// section's title>`. A final note is checked for its five labels and a line
-// under `Steps:` opening with each section's number and a period, a `- `
-// before the number allowed.
+// section's title>` in bold. A final note is checked for its five labels and
+// a line under `Steps:` opening with each section's number and a period, a
+// `- ` before the number allowed. Both are drawn with their labels as bold
+// paragraphs; a note sent with no `--section` is drawn with none.
 function runNote(a, plan) {
     const file = a.verb === 'comment' ? a.file : a.verb === 'move' ? a.notes : undefined;
     if (file === undefined) return {};
@@ -1328,7 +1365,7 @@ function runNote(a, plan) {
         const at = sections.findIndex((s) => Number(s.number) === Number(a.section));
         if (at < 0) return { why: '--section ' + a.section + ' names no section of the plan' };
         const step = 'Step ' + a.section + ' of ' + sections.length + ': ' + sections[at].title;
-        return { html: '<p>' + escapeHtml(neutralize(step)) + '</p>' + noteHtml(note.text) };
+        return { html: '<p><strong>' + escapeHtml(neutralize(step)) + '</strong></p>' + noteHtml(note.text, SECTION_LABELS) };
     }
     const named = (s) => parts.parts['Steps:'].some((l) => {
         const m = /^(?:- )?([0-9]+)\./.exec(l);
@@ -1336,7 +1373,7 @@ function runNote(a, plan) {
     });
     const missing = sections.find((s) => !named(s));
     if (missing !== undefined) return { why: 'the note\'s Steps: part has no line for section ' + missing.number };
-    return { html: noteHtml(note.text) };
+    return { html: noteHtml(note.text, FINAL_LABELS) };
 }
 
 // The folder a file sits in, `plans` or `archive`, where that folder sits
