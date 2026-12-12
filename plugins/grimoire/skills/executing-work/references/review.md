@@ -154,8 +154,9 @@ Part of the executing-work skill: step 3 of the section loop, with the dispatch 
    Scope Adjudicator Brief (all REQUIRED for the shape dispatched):
    - What, every shape: the plan's ## Goal, each ### N. section body less
      its Model:, Locus: and Method: lines and tier reason, ## Out of Scope,
-     and ## Intent, ## Related and ## Standing Brief Amendments where the
-     plan carries each, quoted or given by path.
+     and ## Intent, ## Related, ## Standing Brief Amendments and the
+     header's Test Reserve: line where the plan carries each, quoted or
+     given by path.
    - Single finding: the finding verbatim with its lens and severity.
      Provenance: the base ref with the fix commits, or the latest
      fix-round capture path under .kit/.

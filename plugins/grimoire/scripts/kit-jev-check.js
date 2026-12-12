@@ -32,8 +32,9 @@
 // THE SCREENS. The gatherer refuses a credential or settings file by name
 // before reading it, and the run stops at `not checked (screened file)` with
 // the path on stderr and never its content. The client refuses a body
-// carrying a credential shape as `not checked (screened)`. This tool screens
-// nothing itself.
+// carrying a credential shape as `not checked (screened)`, and stderr names
+// the shape's class from the client's refusal detail, never the match, its
+// position or any content. This tool screens nothing itself.
 //
 // ALL OR NOTHING. The arguments, the questions file, any `--against` record
 // and the source files are read before the config, and a screened, binary or
@@ -143,6 +144,14 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 // character is on this list.
 const ID_SHAPE = /^[A-Za-z0-9_.-]+$/;
 
+// The form, named after its own rule by every refusal of the file's shape or
+// an entry's shape: a file that is not a non-empty array, an entry that is not
+// an object, and an entry with no id, an id outside `ID_SHAPE` or no promise.
+// A repeated id and a promise holding a control character are refused without
+// it, since each entry there has the form. So are an unreadable file and one
+// that is not JSON.
+const ENTRY_FORM = '; every entry is { id, promise }';
+
 // The questions file, read entry by entry, or a described refusal. Every
 // entry must carry a non-empty `id` of `ID_SHAPE` no other entry carries and a
 // non-empty `promise` holding no control character. A repeated id would key
@@ -161,26 +170,26 @@ function readQuestions(file) {
         return { ok: false, detail: 'the questions file is not JSON' };
     }
     if (!Array.isArray(parsed) || parsed.length === 0) {
-        return { ok: false, detail: 'the questions file is not a non-empty array' };
+        return { ok: false, detail: 'the questions file is not a non-empty array' + ENTRY_FORM };
     }
     const entries = [];
     const seen = new Set();
     for (const entry of parsed) {
         if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) {
-            return { ok: false, detail: 'a question is not an object' };
+            return { ok: false, detail: 'a question is not an object' + ENTRY_FORM };
         }
         if (typeof entry.id !== 'string' || entry.id === '') {
-            return { ok: false, detail: 'a question has no id' };
+            return { ok: false, detail: 'a question has no id' + ENTRY_FORM };
         }
         if (!ID_SHAPE.test(entry.id)) {
-            return { ok: false, detail: 'a question id holds a character outside A-Z, a-z, 0-9, `_`, `.` and `-`' };
+            return { ok: false, detail: 'a question id holds a character outside A-Z, a-z, 0-9, `_`, `.` and `-`' + ENTRY_FORM };
         }
         if (seen.has(entry.id)) {
             return { ok: false, detail: 'a question id is repeated' };
         }
         seen.add(entry.id);
         if (typeof entry.promise !== 'string' || entry.promise === '') {
-            return { ok: false, detail: 'a question has no promise' };
+            return { ok: false, detail: 'a question has no promise' + ENTRY_FORM };
         }
         if (CONTROL.test(entry.promise)) {
             return { ok: false, detail: 'a question promise holds a control character' };
@@ -340,7 +349,10 @@ async function promises(args) {
     if (gathered.code.length > MAX_CODE_CHARS) return notChecked('code too long');
 
     const answer = await askJev({ code: gathered.code }, questionsFor(questions.entries), TIMEOUT_MS, RETRY_DELAYS_MS);
-    if (!answer.ok) return notChecked(answer.reason);
+    if (!answer.ok) {
+        if (answer.reason === 'screened' && typeof answer.detail === 'string') process.stderr.write(`kit-jev-check: screened shape: ${answer.detail}\n`);
+        return notChecked(answer.reason);
+    }
 
     // No prototype, so an id such as `__proto__` is a key like any other.
     const doubts = Object.create(null);

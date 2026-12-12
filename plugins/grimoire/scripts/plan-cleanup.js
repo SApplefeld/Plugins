@@ -36,7 +36,8 @@
 // naming the check that refused, with git's exit code where git refused,
 // since gitRun keeps no error text.
 //
-// `--worktree <path>` removes one linked worktree, by these checks in order:
+// `--worktree <path>` removes one linked worktree, or the folder a stopped
+// removal of one left, by these checks in order:
 //
 //   place test    the path resolves, links followed, to a folder under
 //                 <repo>/.claude/worktrees/ as that folder is spelled, so a
@@ -45,7 +46,21 @@
 //   listing test  `git worktree list --porcelain -z` names the resolved path
 //                 as a linked worktree of the repository, so a link at the
 //                 path that resolves to another registered tree passes both
-//                 tests, and that tree is the one checked and removed
+//                 tests, and that tree is the one checked and removed. A
+//                 folder it does not name is the leftover of a removal that
+//                 stopped partway, where git lists no worktree, so it takes
+//                 no fetch, commit or status test. It is removed where five
+//                 things hold, read in this order: no linked worktree git
+//                 lists sits below it, the nested test; it sits inside none,
+//                 the inside test; it holds no repository at any depth,
+//                 neither an entry named `.git` of any type nor a folder
+//                 holding `HEAD`, `objects` and `refs`, the shape of a bare
+//                 clone, each name in any letter case, or it is left on this
+//                 test, as it is where an entry in it cannot be read; the cwd
+//                 test passes; and it holds no file the repository tracks,
+//                 the tracked test. The main worktree holds every path, and so
+//                 does a linked worktree that is the repository or holds it,
+//                 so none of these counts as a tree the folder sits inside
 //   cwd test      this process's working directory is outside the tree
 //   fetch test    `git fetch --all --prune` in the repository exits 0
 //   commit test   `git rev-list --max-count=1 HEAD --not --remotes=<name>` in
@@ -74,7 +89,8 @@
 // a worktree record is branch-hygiene's. A registered worktree nested under
 // the path is taken first, deepest first, by the cwd, commit and status tests,
 // and a nested tree that is left leaves every tree above it, on the nested
-// test. The removal is `git worktree remove <path>` with no flag. Where git
+// test. The removal is `git worktree remove <path>` with no flag, and a
+// leftover git does not list is removed by Node's recursive remove. Where git
 // exits non-zero the tree is left and nothing more is done to it, whatever
 // git's list then reads. Where git exits 0 and a folder still stands, which is
 // what git for Windows leaves around a junction in an ignored folder, the
@@ -167,7 +183,8 @@
 // and checks no free space. Its fetch's `--prune` does prune remote-tracking
 // refs whose remote branch is gone. A second run with the same arguments is
 // safe and prints `freed 0` where nothing remains. A folder git left whose own
-// removal then failed is an unlisted folder on that second run, and is left.
+// removal then failed is an unlisted folder on that second run, and is removed
+// where the listing test's five conditions hold.
 //
 // It needs git 2.36 or later, the first to take `worktree list -z`.
 //
@@ -183,6 +200,11 @@
 //   test skips, so a commit that move strands on the reflog has no seven-day
 //   grace either.
 //   The branch for a tree git lists whose folder is gone has no test.
+//   Any folder under .claude/worktrees/ that git does not list and that
+//   holds no git repository in either shape the listing test reads goes
+//   when a `--worktree` call names it, whatever made it: a folder made by
+//   hand, or a former worktree whose `.git` file was lost and whose record
+//   was pruned, its uncommitted edits with it.
 //
 // Exit codes:
 //   0  everything asked for was removed, kept or not there
@@ -356,6 +378,35 @@ function quiet(root, cutoffMs) {
     return true;
 }
 
+// Whether a repository stands under a folder at any depth, the folder itself
+// included: an entry named `.git` of any type, or a folder holding `HEAD`,
+// `objects` and `refs`, which a bare clone and a separated git folder take.
+// Those are the two git shapes the walk reads; a git folder of another shape
+// and another tool's repository are not read. Each name matches in any
+// letter case. The walk reads a link and never follows one, and an entry it cannot
+// read counts as a repository.
+function holdsRepository(root) {
+    const stack = [root];
+    while (stack.length > 0) {
+        const p = stack.pop();
+        let names;
+        try {
+            const st = fs.lstatSync(p);
+            if (!st.isDirectory() || st.isSymbolicLink()) continue;
+            names = fs.readdirSync(p);
+        } catch {
+            return true;
+        }
+        const lower = new Set(names.map((n) => n.toLowerCase()));
+        if (lower.has('head') && lower.has('objects') && lower.has('refs')) return true;
+        for (const name of names) {
+            if (name.toLowerCase() === '.git') return true;
+            stack.push(path.join(p, name));
+        }
+    }
+    return false;
+}
+
 // Whether a worktree's git admin folder is quiet: no file or link in it was
 // modified after the cutoff. It reads no folder's own time and skips the
 // folder's top-level `logs`, since a `git gc` or `git reflog expire` any
@@ -513,7 +564,7 @@ function clearWorktree(run, repo, asked) {
     if (!realDir(target) || !below(anchor, target)) {
         return run.left(target, 'place test: the path does not resolve to a folder under .claude/worktrees/ of the repository');
     }
-    if (!isListed) return run.left(target, 'listing test: git worktree list does not name the path as a linked worktree of the repository');
+    if (!isListed) return clearLeftover(run, repo, listed, target);
 
     // A descendant's path is longer than its ancestor's, so the longest first
     // puts every nested tree ahead of each tree above it.
@@ -543,6 +594,44 @@ function clearWorktree(run, repo, asked) {
         if (reason !== null) leave(tree, reason);
         else if (!removeTree(run, repo, anchor, tree)) leftTrees.push(tree);
     }
+    return undefined;
+}
+
+// A folder under .claude/worktrees/ that passed the place test and that git
+// does not list: the leftover of a removal that stopped partway. Git lists no
+// worktree there, so no fetch, commit or status test can read it, and it goes
+// only where no listed linked worktree sits below it or holds it, it holds no
+// repository at any depth, neither a `.git` entry of any type nor a folder of
+// the bare shape, the cwd test passes, and the repository tracks no file at or
+// under it. The tests run in that order, since a listed tree below the folder
+// holds a `.git` file of its own and would otherwise be reported on the
+// listing test, and the tracked test runs last so each earlier refusal keeps
+// its own reason. A repository that is the main
+// worktree holds every path, so `trees`, which drops it, is the list read. A
+// linked worktree that is the repository or holds it holds every path under
+// .claude/worktrees/ of the repository as well, so the inside test skips it.
+// Neither sits below the folder, so the nested test needs no such skip.
+function clearLeftover(run, repo, listed, target) {
+    if (listed.trees.some((t) => below(target, t))) {
+        return run.left(target, 'nested test: a linked worktree git lists sits below the folder');
+    }
+    if (listed.trees.some((t) => !(same(t, repo) || below(t, repo)) && below(t, target))) {
+        return run.left(target, 'inside test: the folder sits inside a linked worktree git lists');
+    }
+    if (holdsRepository(target)) {
+        return run.left(target, 'listing test: git worktree list does not name the path as a linked worktree of the repository, and a repository stands in it or an entry in it could not be read');
+    }
+    let cwd = null;
+    try {
+        cwd = canon(process.cwd());
+    } catch { /* a working directory that cannot be read is not shown outside */ }
+    if (cwd === null || same(target, cwd) || below(target, cwd)) {
+        return run.left(target, 'cwd test: this process\'s working directory is inside the folder, or could not be read');
+    }
+    const tracked = trackedUnder(repo, path.relative(repo, target).split(path.sep).join('/'));
+    if (tracked.status !== 0) return run.left(target, 'tracked test: ' + tracked.why);
+    if (tracked.out !== '') return run.left(target, 'tracked test: the folder holds a file the repository tracks');
+    run.remove(target, measure(target));
     return undefined;
 }
 

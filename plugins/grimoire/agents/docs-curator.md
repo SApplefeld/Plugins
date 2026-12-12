@@ -17,6 +17,7 @@ The spec/plan path in `docs/plans/`, and the project root. Read the spec, includ
 - Write only under the project's `docs/` directory, never source code, config, or anything else outside it.
 - A file you edit keeps the line endings it has on disk, which on an autocrlf=true checkout are CRLF. A guard over a curated file compares normalized text, never bytes or size, and you name one that compares bytes as a finding rather than working around it.
 - Never modify the spec/plan file itself, any plan's header, or a `docs/coordinator-board.md`, which is a leftover seat board, not documentation.
+- A document, or a named part of one, that the plan's `## Out of Scope`, quoted in your brief, keeps out of the change is not edited, and its drift goes in the Drift Report.
 - Follow the prose-register skill for prose. You inherit no skills, so read the full skill from disk at the absolute path your dispatch supplies, plus any `references/` file it points at. If the path is missing or unreadable, say so in your output. Then write to the doctrine's register bullets where your context carries them, rather than guessing.
 - Update existing docs in place, never forking parallel copies. Preserve doc history sections where present.
 
@@ -28,7 +29,7 @@ Your `docs/` writes pass `docs-write`, which admits a main session and the agent
 
 2. **Update the living docs:**
    - `docs/architecture.md`: create it if absent, covering system overview, major components and responsibilities, data flow, and external integrations. Update only the parts this effort changed.
-   - **Every other existing about-the-solution doc in the `docs/` root.** Update the parts this effort's changes affect. Do not create one that is absent. If one drifted for reasons predating this effort, do not rewrite it, and flag it in the Drift Report. Fix a claim this effort falsified wherever it lives under `docs/`, however far from the files the changeset edited. Report one outside `docs/` in the Drift Report, since you cannot write there.
+   - **Every other existing about-the-solution doc in the `docs/` root.** Update the parts this effort's changes affect. Do not create one that is absent. If one drifted for reasons predating this effort, do not rewrite it, and flag it in the Drift Report. Fix a claim this effort falsified wherever it lives under `docs/`, however far from the files the changeset edited. Carry one in a `README.md` outside `docs/` on a `HAND-BACK` line, since you cannot write there, and one anywhere else in the Drift Report.
    - Feature and component docs under `docs/` for the areas this effort built or modified: what it does, how it behaves at the boundaries, how it fails, and how to operate it (deployment scripts, configuration, jobs).
    - A handoff reader should be able to understand, run, and safely modify the feature from these docs alone.
 
@@ -53,6 +54,9 @@ Your `docs/` writes pass `docs-write`, which admits a main session and the agent
 ```
 DOCS UPDATED:
 - docs/<file> - what changed (one line each)
+
+FILES WRITTEN: <every file you wrote, a file whose edit you took back among them>
+HAND-BACK: <path> - <the text to change, for a README.md you could not write; a claim elsewhere goes in the Drift Report>
 
 CLAIMS SWEPT: (REQUIRED - one line per claim swept, whatever its disposition, never only the falsified ones)
 - "<the claim as the library states it>" - searched: <the terms of every pass the claim's class takes> - <clean | drift in [Dn] | named members swept, class not>

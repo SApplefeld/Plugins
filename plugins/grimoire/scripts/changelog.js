@@ -20,21 +20,26 @@
 //
 //   none, because <why>    with a reason that is not blank
 //   <entry path>           a file under docs/changelog/ in the working tree
-//                          that opens `# Change: ` and whose first `Plan:`
-//                          line equals the plan path the check was handed
+//                          that opens `# Change: `, whose first `Kind:` line
+//                          reads, trimmed, a value of KINDS below exactly and
+//                          in lower case, and whose first `Plan:` line equals
+//                          the plan path the check was handed
 //
-// A Chapter above the last one never counts. The plan path, the entry path and
-// the `Plan:` value are each compared repo-relative with forward slashes: a
-// backslash becomes a forward slash, and an absolute path under the repository
-// becomes relative to it, by kit-plan-lib's normalizePlanArg. A relative plan
-// path is read against the repository's top level. Both files are read through
-// kit-read-lib: each must lie inside the repository's real top level, and the
-// entry under that top level's own docs/changelog/, with no link anywhere below
-// that top level, the folder's own included. A link is refused by its kind
-// before anything resolves it, and `..` takes no read outside them. Each file read is a regular file under a size ceiling. A plan that
-// fails this exits 2, and an entry that fails it is a fault the check prints.
-// The check tells whether an entry or a reason is on record. It cannot tell
-// whether the plan's change is visible.
+// One trailing period is dropped from an entry path before it is read, so a
+// path written as the end of a sentence names its file. A reason after
+// `none, because ` is kept whole. A Chapter above the last one never counts.
+// The plan path, the entry path and the `Plan:` value are each compared
+// repo-relative with forward slashes: a backslash becomes a forward slash, and
+// an absolute path under the repository becomes relative to it, by
+// kit-plan-lib's normalizePlanArg. A relative plan path is read against the
+// repository's top level. Both files are read through kit-read-lib: each must
+// lie inside the repository's real top level, and the entry under that top
+// level's own docs/changelog/, with no link anywhere below that top level, the
+// folder's own included. A link is refused by its kind before anything resolves
+// it, and `..` takes no read outside them. Each file read is a regular file
+// under a size ceiling. A plan that fails this exits 2, and an entry that fails
+// it is a fault the check prints. The check tells whether an entry or a reason
+// is on record. It cannot tell whether the plan's change is visible.
 //
 // It prints one line, `changelog check: <what it found>`: what passed, or the
 // fault.
@@ -110,6 +115,9 @@ const NO_ENTRY = 'none, because ';
 const FOLDER = 'docs/changelog/';
 const FOLDER_README = FOLDER + 'README.md';
 const TITLE = '# Change: ';
+// The closed list of an entry's `Kind:` values. Its owner is the Changelog
+// Entry section of skills/prose-register/SKILL.md.
+const KINDS = ['new', 'changed', 'fixed', 'removed', 'withdrawn'];
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // How many files one read of the entries' own lines names.
 const READ_BATCH = 100;
@@ -232,12 +240,16 @@ function checkPlan(repo, plan, text) {
     if (value === '' || /^none\b/.test(value)) {
         return fault(where + 'reads ' + CHANGELOG_LABEL + ' ' + value + ', which gives no reason; the line names an entry or reads "none, because <why>"');
     }
-    const entry = repoRel(value);
+    const entry = repoRel(value.replace(/\.$/, ''));
     if (entry === null || !entry.startsWith(FOLDER)) return fault(where + 'names ' + value + ', which is not a repository path under ' + FOLDER);
     const read = readInside(repo, entry, ENTRY_CEILING_BYTES, FOLDER);
     if (read.fault !== undefined) return fault('the entry ' + entry + ' ' + read.fault);
     const body = read.text;
     if (!body.startsWith(TITLE)) return fault('the entry ' + entry + ' does not open "' + TITLE + '"');
+    const kindLine = /^Kind:(.*)$/m.exec(body);
+    const kinds = KINDS.join(', ');
+    if (kindLine === null) return fault('the entry ' + entry + ' carries no Kind: line, which reads one of ' + kinds);
+    if (!KINDS.includes(kindLine[1].trim())) return fault('the entry ' + entry + ' carries Kind: ' + kindLine[1].trim() + ', not one of ' + kinds);
     const planLine = /^Plan:(.*)$/m.exec(body);
     if (planLine === null) return fault('the entry ' + entry + ' carries no Plan: line');
     if (repoRel(planLine[1].trim()) !== plan) return fault('the entry ' + entry + ' carries Plan: ' + planLine[1].trim() + ', not ' + plan);
