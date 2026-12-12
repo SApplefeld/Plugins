@@ -7,13 +7,13 @@
 #   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File <this script's path>
 #
 # -InstallerRoot names the installer's tree, by default C:\Program Files\SandboxSetup\installer.
-# -SessionProgram names the session program, by default claude. Each function's comment in
+# -SessionProgram names the session program, by default node. Each function's comment in
 # installer-functions.ps1 states what the wake does. The script runs in Windows PowerShell 5.1 and
 # refuses PowerShell 7 with one line and exit 1.
 [CmdletBinding()]
 param(
     [string]$InstallerRoot,
-    [string]$SessionProgram = 'claude'
+    [string]$SessionProgram = 'node'
 )
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {

@@ -3606,7 +3606,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // The refusals are a closed set, checked in this order, and each one
   // writes nothing: the ground, the setting, the roster read, a name an
   // entry already carries, the caller's own persona, the entry's own fields
-  // through validateRosterEntry, and for an entry carrying repo, the
+  // through validateRosterEntry, an engine of claude-code where the caller's
+  // own entry names claude-sdk, and for an entry carrying repo, the
   // repository an enabled entry already carries, a working directory that
   // exists and cannot be listed as a directory or is a directory with
   // anything in it, and a run directory that is missing or inside the
@@ -3661,11 +3662,22 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     if (givenName !== null && asciiLower(givenName) === asciiLower(sess.persona)) {
       return refuse(`'${shown}' is this session's own persona.`);
     }
-    const validated = validateRosterEntry(input, fleetRoster, existing);
+    // Where this session's own entry, the first whose name matches its persona
+    // under rosterNameTaken's fold, names engine claude-sdk, the new entry
+    // starts through the Agent SDK too: one naming no engine is written with
+    // claude-sdk, and one naming claude-code is refused, so a persona added on
+    // a sandbox never starts on headless Claude Code. Any other caller's
+    // entry leaves the engine as the call gives it.
+    const own = existing.find((x) => typeof x === "object" && x !== null && typeof (x as { name?: unknown }).name === "string" && asciiLower((x as { name: string }).name) === asciiLower(sess.persona));
+    const onSdk = own !== undefined && (own as { engine?: unknown }).engine === "claude-sdk";
+    const validated = validateRosterEntry(onSdk && !("engine" in input) ? { ...input, engine: "claude-sdk" } : input, fleetRoster, existing);
     if (!validated.ok) {
       return refuse(`the entry breaks a roster rule: ${boundedText(validated.refusal)}.`);
     }
     const entry = validated.entry;
+    if (onSdk && entry.engine === "claude-code") {
+      return refuse("this session's own roster entry names engine 'claude-sdk', so a persona on this roster starts through the Agent SDK, and an entry naming engine 'claude-code' would start headless; name no engine, or 'claude-sdk'.");
+    }
     // Every value echoed from here on, save the goal block's texts, has passed
     // the validator's text rule, so it carries no control character and no
     // double quote. The goal texts may carry either. The glob rule

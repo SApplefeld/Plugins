@@ -314,16 +314,19 @@ if [ -n "${EFFORT:-}" ]; then
   esac
 fi
 # ENGINE names the program that runs the persona: claude-code, the default
-# where ENGINE is unset or empty, or agy, which is started through the engine
-# stand-in, plugins/personas/engine/run.mjs. The keeper sets it from the
-# roster's engine field and holds an agy entry to three rules, which are
-# checked here again on the launcher's own names, with the roster's reasons,
-# so a launch that reaches this script by another route meets them too.
+# where ENGINE is unset or empty; claude-sdk, which starts the same Claude
+# Code session through the Claude Agent SDK's child, plugins/personas/sdk/
+# child.mjs, and takes claude-code's rules; or agy, which is started through
+# the engine stand-in, plugins/personas/engine/run.mjs. The keeper sets it
+# from the roster's engine field and holds an agy entry to three rules, which
+# are checked here again on the launcher's own names, with the roster's
+# reasons, so a launch that reaches this script by another route meets them
+# too.
 ENGINE="${ENGINE:-}"
 case "$ENGINE" in
-  ''|claude-code|agy) : ;;
+  ''|claude-code|claude-sdk|agy) : ;;
   *)
-    echo "ERROR: ENGINE '$ENGINE' is not one of claude-code, agy" >&2
+    echo "ERROR: ENGINE '$ENGINE' is not one of claude-code, claude-sdk, agy" >&2
     exit 1
     ;;
 esac
@@ -5545,11 +5548,11 @@ while true; do
     # The second check, relay_registration_check, reads the registration file
     # the installed relay's start-up reads, under LOCALAPPDATA. A file that is
     # absent, names no usable channel-relay entry, or points its entry at a
-    # file that does not exist starts no relay, so a Claude Code launch is
-    # refused with the fix named. An agy child's stand-in reads the same file
-    # and carries on without a relay, so for agy the relay-check line is logged
-    # and the launch goes on. It reads its status through the tee the same way
-    # and sits under the same skips.
+    # file that does not exist starts no relay, so a Claude Code launch, on
+    # claude-code or claude-sdk, is refused with the fix named. An agy child's
+    # stand-in reads the same file and carries on without a relay, so for agy
+    # the relay-check line is logged and the launch goes on. It reads its
+    # status through the tee the same way and sits under the same skips.
     if [ "$NO_CHANNEL" -ne 1 ]; then
       if ! relay_installed_check "$AGENTIC_MARKETPLACE" 2>&1 | tee -a "$LOG"; then
         echo "ERROR: the relay channel is not installed for this marketplace; fix: claude plugin install relay@$AGENTIC_MARKETPLACE, and see the relay-check line in $LOG for any other relay to uninstall" | tee -a "$LOG" >&2
@@ -5698,9 +5701,12 @@ fs.writeFileSync(to, JSON.stringify(options));
     fi
 
     # The child stage is child_wrapper, so a TERM to `$!` reaches the child,
-    # `claude` or the engine stand-in, and the marker records the child's real
-    # exit code. GOAL_FILE goes beside the seat names, since the holder builds
-    # a goal persona's priming on whether it is set. ENGINE goes with
+    # `claude`, the SDK child or the engine stand-in, and the marker records
+    # the child's real exit code. A claude-sdk child takes the claude child's
+    # flags but for the four headless ones, since the SDK child speaks the
+    # same stream-json lines on its own and refuses any flag it does not
+    # take. GOAL_FILE goes beside the seat names, since the holder builds a
+    # goal persona's priming on whether it is set. ENGINE goes with
     # NO_CHANNEL, since the holder's channel sentences differ by engine.
     PERSONA="$PERSONA" NO_CHANNEL="$NO_CHANNEL" ENGINE="$ENGINE" \
     COORDINATOR_PERSONA="${COORDINATOR_PERSONA:-}" ARCHITECT_PERSONA="${ARCHITECT_PERSONA:-}" \
@@ -5720,6 +5726,16 @@ fs.writeFileSync(to, JSON.stringify(options));
             --model "$MODEL" \
             --options-file "$ENGINE_OPTIONS_FILE" \
             "${ENGINE_CHANNEL_ARGS[@]}" \
+            > "$OUT" 2> "$ERR"
+        elif [ "$ENGINE" = "claude-sdk" ]; then
+          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" node "$PLUGIN_DIR/sdk/child.mjs" \
+            "${PLUGIN_DIR_ARGS[@]}" \
+            "${CHANNEL_ARGS[@]}" \
+            --settings "$(cygpath -w "$SETTINGS_FILE")" \
+            --model "${MODEL:-$SUPERVISOR_MODEL}" \
+            --effort "${EFFORT:-$SUPERVISOR_EFFORT}" \
+            --permission-mode "$PERMISSION_MODE" \
+            --debug-file "$DEBUG" \
             > "$OUT" 2> "$ERR"
         else
           child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" claude -p --input-format stream-json --output-format stream-json --verbose \

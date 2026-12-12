@@ -369,6 +369,8 @@ async function check({ runDir, lineage, launchedAt, engine, debugLogPath, now })
   const launch = state.launch && state.launch.launchedAt === launchedAt
     ? state.launch
     : { launchedAt, lastProbeAt: null, answeredSince: null, notAttachedSince: null, flags: freshFlags() };
+  // claude-code and claude-sdk both run Claude Code, which starts the relay
+  // and writes the debug file, so only agy is read apart.
   const agy = engine === 'agy';
   if (!probeDue(launch, elapsedMs, at, agy)) return none;
 

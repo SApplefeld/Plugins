@@ -366,10 +366,11 @@ written as the roster holds it. LIFETIME is set on every invocation, to the entr
 standing where the entry has none; a lifetime present and not exactly standing or goal, null
 included, is a thrown error naming the field.
 
-engine names the program that runs the persona, claude-code or agy, and an entry without it runs on
-claude-code with ENGINE set to claude-code, so an ENGINE in the keeper's own environment never
-reaches the supervisor for that entry. An engine present and not exactly one of the
-two, null and the empty string included, is a thrown error, and so is an agy entry that carries no
+engine names the program that runs the persona, claude-code, claude-sdk or agy, and an entry
+without it runs on claude-code with ENGINE set to claude-code, so an ENGINE in the keeper's own
+environment never reaches the supervisor for that entry. A claude-sdk entry starts Claude Code
+through the Agent SDK and meets claude-code's rules. An engine present and not exactly one of the
+three, null and the empty string included, is a thrown error, and so is an agy entry that carries no
 model, carries effort, or runs on any permission mode but bypassPermissions. Each sentence is the
 one hooks/roster.ts refuses the entry with, after the roster path and the persona.
 
@@ -412,8 +413,8 @@ function Build-SupervisorInvocation {
     $engineProperty = $Entry.PSObject.Properties['engine']
     if ($null -ne $engineProperty) {
         $engine = $engineProperty.Value
-        if (-not ($engine -is [string] -and ($engine -ceq 'claude-code' -or $engine -ceq 'agy'))) {
-            throw "roster '$RosterPath' entry '$name' field 'engine' must be one of claude-code, agy"
+        if (-not ($engine -is [string] -and ($engine -ceq 'claude-code' -or $engine -ceq 'claude-sdk' -or $engine -ceq 'agy'))) {
+            throw "roster '$RosterPath' entry '$name' field 'engine' must be one of claude-code, claude-sdk, agy"
         }
         if ($engine -ceq 'agy') {
             # A null or blank model sets no MODEL in the loop below, so it reads as absent here.

@@ -32,6 +32,7 @@
     "workdir": "D:/ai-os",
     "permissionMode": "bypassPermissions",
     "rundir": "D:/personas/aios/run",
+    "engine": "claude-sdk",
     "coordinatorPersona": "steward",
     "architectPersona": "architect",
     "enabled": true

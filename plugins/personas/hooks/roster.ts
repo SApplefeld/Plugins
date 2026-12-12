@@ -118,13 +118,14 @@ const MODEL_RE = /^[a-z0-9][a-z0-9.-]*(\[[a-z0-9.-]+\])?$/;
 // The effort: bin/supervise.sh's EFFORT case.
 const EFFORTS: readonly string[] = ["low", "medium", "high", "xhigh", "max"];
 
-// The engine: the program that runs the persona, Claude Code or Google's agy,
-// with claude-code where the entry carries none. bin/keeper-functions.ps1
+// The engine: the program that runs the persona, Claude Code started headless
+// (claude-code) or through the Agent SDK (claude-sdk), or Google's agy, with
+// claude-code where the entry carries none. bin/keeper-functions.ps1
 // Build-SupervisorInvocation holds the same list and the same three agy rules
 // below. Both sides compare the engine value and permissionMode byte-exact,
 // never trimmed or folded. The keeper's model rule also refuses a blank model,
 // which is stricter than this file's missing-only check.
-const ENGINES: readonly string[] = ["claude-code", "agy"];
+const ENGINES: readonly string[] = ["claude-code", "claude-sdk", "agy"];
 
 // jevMode: bin/agentic-common.sh emit_settings_json's JEV_MODE case.
 const JEV_MODES: readonly string[] = ["off", "shadow"];
@@ -430,8 +431,8 @@ function fieldProblem(field: RosterField, value: unknown, rosterPath: string): s
 
 // The rules an entry whose engine is agy meets beyond its own fields, each a
 // sentence Build-SupervisorInvocation throws word for word after naming the
-// roster and the entry. An entry on claude-code, or with no engine, meets
-// none of them.
+// roster and the entry. An entry on claude-code or claude-sdk, or with no
+// engine, meets none of them.
 function rosterAgyProblem(entry: { engine?: unknown; model?: unknown; effort?: unknown; permissionMode?: unknown }): string | null {
   if (entry.engine !== "agy") return null;
   if (entry.model === undefined) return "field 'model' is required where field 'engine' is agy, since the fleet's default model is a Claude model";

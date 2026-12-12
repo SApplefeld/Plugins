@@ -18,8 +18,8 @@
 # after it, and every caller here then reaches that one, which is how the suite stands in for the
 # machine and registers nothing.
 #
-# The file reads no environment variable but ProgramFiles. It runs in Windows PowerShell 5.1 and
-# refuses PowerShell 7.
+# The file reads no environment variable but ProgramFiles, and in the wake AGENTIC_SDK_DIR, which
+# places the SDK files it tests. It runs in Windows PowerShell 5.1 and refuses PowerShell 7.
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
     throw 'installer-functions.ps1 runs in Windows PowerShell 5.1 and refuses PowerShell 7.'
@@ -27,6 +27,9 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
 
 # The folder this file sits in, which holds the entry, the charter and the session settings.
 $script:InstallerScriptFolder = $PSScriptRoot
+# The SDK child the session runs, in the persona plugin's sdk folder two folders above this one. On
+# a sandbox that is the administrator's clone, never a folder under the fleet account's profile.
+$script:InstallerChildPath = [System.IO.Path]::GetFullPath((Join-Path $script:InstallerScriptFolder '..\..\sdk\child.mjs'))
 $script:InstallerDefaultRoot = Join-Path $env:ProgramFiles 'SandboxSetup\installer'
 $script:InstallerSetupFolder = Join-Path $env:ProgramFiles 'SandboxSetup'
 $script:InstallerProgramDataFolder = 'C:\ProgramData\ClaudeCode'
@@ -1461,19 +1464,22 @@ function Write-InstallerAnswer {
     [System.IO.File]::WriteAllBytes((Join-Path (Join-Path $Root 'answers') $Name), [byte[]]($headerBytes + $bodyBytes))
 }
 
-# The session's argument list, with the charter and the settings file beside this file unless a
-# caller passes others. NoCharter leaves the charter's flag out. --setting-sources project,local and
+# The session's argument list for node: the SDK child's path first, then --once, the child's
+# one-prompt mode, which prints one JSON object whose result field holds the session's text. The
+# child, the charter and the settings file are the ones the installer ships unless a caller passes
+# others. NoCharter leaves the charter's flag out. --setting-sources project,local and
 # --strict-mcp-config keep the session from loading the running account's user settings, user
 # plugins and user-scope servers.
 function Get-InstallerArguments {
     param(
+        [string]$ChildPath = $script:InstallerChildPath,
         [string]$CharterPath = (Join-Path $script:InstallerScriptFolder 'charter.md'),
         [string]$SettingsPath = (Join-Path $script:InstallerScriptFolder 'settings.json'),
         [switch]$NoCharter
     )
-    $list = @('-p', '--model', 'fable', '--permission-mode', 'bypassPermissions')
+    $list = @($ChildPath, '--once', '--model', 'fable', '--permission-mode', 'bypassPermissions')
     if (-not $NoCharter) { $list += @('--append-system-prompt-file', $CharterPath) }
-    $list += @('--settings', $SettingsPath, '--setting-sources', 'project,local', '--strict-mcp-config', '--max-turns', '200', '--output-format', 'json')
+    $list += @('--settings', $SettingsPath, '--setting-sources', 'project,local', '--strict-mcp-config', '--max-turns', '200')
     , $list
 }
 
@@ -1487,9 +1493,10 @@ function Stop-InstallerProcessTree {
     & (Join-Path ([Environment]::SystemDirectory) 'taskkill.exe') /PID $Id /T /F 2>&1 | Out-Null
 }
 
-# Starts the session program in WorkFolder with Arguments, the frame and RequestText on its
-# standard input, ANTHROPIC_API_KEY set from Key for that process alone unless NoKey is given, and
-# CLAUDE_CODE_DISABLE_CLAUDE_MDS set to 1. Both output streams are read as they arrive, each by a
+# Starts the session program, by default node, which runs the SDK child that Arguments names first,
+# in WorkFolder with Arguments, the frame and RequestText on its standard input, ANTHROPIC_API_KEY
+# set from Key for that process alone unless NoKey is given, and CLAUDE_CODE_DISABLE_CLAUDE_MDS set
+# to 1. Both output streams are read as they arrive, each by a
 # reader on its own thread. The session's process joins a job object straight after it starts, so
 # each process the session's own process tree creates is in the job and none may break away, save
 # a child created with another process named as its parent (PROC_THREAD_ATTRIBUTE_PARENT_PROCESS),
@@ -1516,7 +1523,7 @@ function Invoke-InstallerSession {
         [int]$LimitSeconds,
         [string]$Key,
         [switch]$NoKey,
-        [string]$Program = 'claude'
+        [string]$Program = 'node'
     )
     # Each step is named, so a throw out of this function names the step it came from.
     $step = 'locate'
@@ -1703,7 +1710,12 @@ function Write-InstallerWakeFailure {
 function Invoke-InstallerWake {
     param(
         [string]$Root = $script:InstallerDefaultRoot,
-        [string]$SessionProgram = 'claude',
+        [string]$SessionProgram = 'node',
+        [string]$ChildPath = $script:InstallerChildPath,
+        # The SDK folder by the child's own rule: AGENTIC_SDK_DIR where set and not empty, else the
+        # child's default folder. The session inherits this process's environment, so the child
+        # loads from the folder named here.
+        [string]$SdkFolder = $(if ($env:AGENTIC_SDK_DIR) { $env:AGENTIC_SDK_DIR } else { 'C:\Program Files\SandboxSetup\agent-sdk' }),
         [string]$CharterPath = (Join-Path $script:InstallerScriptFolder 'charter.md'),
         [string]$SettingsPath = (Join-Path $script:InstallerScriptFolder 'settings.json'),
         [string]$ClonePath = ([System.IO.Path]::GetFullPath((Join-Path $script:InstallerScriptFolder '..\..\..\..'))),
@@ -1818,19 +1830,72 @@ function Invoke-InstallerWake {
             return 'refused'
         }
 
-        # 7. Run the session. The session program runs by its full path, and only where no standard
-        # account can alter that file; otherwise the request fails as a failed check does.
+        # 7. Run the session. Files are tested each by full path, and the session runs only where
+        # each is a file no standard account can alter: the session program; the SDK child it runs;
+        # and the SDK's entry, node_modules\@anthropic-ai\claude-agent-sdk\sdk.mjs in the SDK folder.
+        # Each place a Claude Code binary can sit in the SDK folder is tested too: claude.exe in
+        # node_modules\@anthropic-ai\claude-agent-sdk-win32-x64, -win32-arm64 and -win32-ia32, one
+        # for each value Node's process.arch takes on Windows, and in any other
+        # claude-agent-sdk-win32-* folder there. A binary that is there must be a file no standard
+        # account can alter. A place where nothing is must be one no standard account can create,
+        # read as the alter test reads a missing path, from the create rights on its nearest
+        # existing folder; a link there whose target is missing is not a file and fails. At least
+        # one binary must be there. The child names the entry and the binary for its own Node's
+        # architecture by those paths, so no package search decides what runs, and a binary missing
+        # for that architecture fails at the SDK's start. The SDK's other packages are not tested.
+        # Where a test fails, the request fails as a failed check does.
         $wake.Step = 'program'
+        $standard = Get-StandardSids
         $program = Resolve-InstallerProgram $SessionProgram
-        if (-not $program -or (Test-StandardCanAlter -Path $program -Standard (Get-StandardSids))) {
+        $child = if ([System.IO.Path]::IsPathRooted($ChildPath)) { Resolve-InstallerProgram $ChildPath } else { $null }
+        $sdkPackages = Join-Path $SdkFolder 'node_modules\@anthropic-ai'
+        $binaryFolders = @('claude-agent-sdk-win32-x64', 'claude-agent-sdk-win32-arm64', 'claude-agent-sdk-win32-ia32')
+        if ([System.IO.Path]::IsPathRooted($sdkPackages) -and (Test-InstallerLocalPath $sdkPackages) -and (Test-Path -LiteralPath $sdkPackages -PathType Container)) {
+            $binaryFolders += @(Get-ChildItem -LiteralPath $sdkPackages -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'claude-agent-sdk-win32-*' } | ForEach-Object { $_.Name })
+        }
+        $binaryPlaces = @($binaryFolders | Sort-Object -Unique | ForEach-Object { Join-Path $sdkPackages (Join-Path $_ 'claude.exe') })
+        $sdkFiles = @(Join-Path $sdkPackages 'claude-agent-sdk\sdk.mjs') + $binaryPlaces
+        $binaryCount = 0
+        $reason = $null
+        if (-not $program -or (Test-StandardCanAlter -Path $program -Standard $standard)) {
             $named = if ($program) { $program } else { $SessionProgram }
             $reason = "the session program cannot be placed, or a standard account can alter it: $named"
+            $failedText = 'The session program failed its test'
+        } elseif (-not $child -or (Test-StandardCanAlter -Path $child -Standard $standard)) {
+            $reason = "the SDK child is not a file, or a standard account can alter it: $ChildPath"
+            $failedText = 'The SDK child failed its test'
+        } else {
+            foreach ($sdkFile in $sdkFiles) {
+                $placed = if ([System.IO.Path]::IsPathRooted($sdkFile)) { Resolve-InstallerProgram $sdkFile } else { $null }
+                $absent = (-not $placed) -and ($binaryPlaces -contains $sdkFile) -and (Test-InstallerLocalPath $sdkFile) -and
+                    -not (Test-Path -LiteralPath $sdkFile) -and -not (Test-InstallerLinkEntry $sdkFile)
+                if ($absent) {
+                    if (Test-StandardCanAlter -Path $sdkFile -Standard $standard) {
+                        $reason = "a standard account can create a Claude Code binary in the SDK folder: $sdkFile"
+                        $failedText = 'The SDK failed its test'
+                        break
+                    }
+                    continue
+                }
+                if (-not $placed -or (Test-StandardCanAlter -Path $placed -Standard $standard)) {
+                    $reason = "a file of the SDK is not a file in the SDK folder, or a standard account can alter it: $sdkFile"
+                    $failedText = 'The SDK failed its test'
+                    break
+                }
+                if ($binaryPlaces -contains $sdkFile) { $binaryCount++ }
+            }
+            if (-not $reason -and $binaryCount -eq 0) {
+                $reason = "the SDK folder holds no bundled Claude Code binary: $(Join-Path $sdkPackages 'claude-agent-sdk-win32-*\claude.exe')"
+                $failedText = 'The SDK failed its test'
+            }
+        }
+        if ($reason) {
             Write-InstallerText (Join-Path $Root 'stopped.txt') (Hide-InstallerSecrets ($reason + "`r`n") $secrets)
             Write-InstallerEvent -Id $script:InstallerEventCheckFailed -Level Error -Message (Hide-InstallerSecrets ('The check stopped the installer. Changed: ' + $reason) $secrets)
-            Write-InstallerAnswer -Root $Root -Name $name -Hash $hash -Started $started -SessionExit 'none' -Check $before -New $before.New -Body "FAILED`nThe session program failed its test, so no session ran and the installer has stopped until a person reads it." -Secrets $secrets
+            Write-InstallerAnswer -Root $Root -Name $name -Hash $hash -Started $started -SessionExit 'none' -Check $before -New $before.New -Body "FAILED`n$failedText, so no session ran and the installer has stopped until a person reads it." -Secrets $secrets
             return 'failed'
         }
-        $arguments = Get-InstallerArguments -CharterPath $CharterPath -SettingsPath $SettingsPath
+        $arguments = Get-InstallerArguments -ChildPath $child -CharterPath $CharterPath -SettingsPath $SettingsPath
         # The precondition's instruction-file search runs again here, after every other step before
         # the session, since a file planted above the working folder since the preconditions would
         # be loaded at the session's start. It refuses as the precondition does, with stopped.txt and

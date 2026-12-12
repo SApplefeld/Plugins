@@ -46,7 +46,8 @@
 //  30 when that ask was written, epoch ms ('' if none)
 //  31 the shutdown ask's text, which bin/supervise.sh holds as
 //     SUPERVISOR_SHUTDOWN_TEXT
-//  32 the engine, claude-code or agy (claude-code where absent). An agy child
+//  32 the engine, claude-code, claude-sdk or agy (claude-code where absent).
+//     A claude-sdk child is read as a claude-code child is. An agy child
 //     is the engine stand-in, which keeps no harness transcript and whose own
 //     process acknowledges the probe whatever agy does, so its liveness
 //     verdict is read with no transcript expected
@@ -391,8 +392,9 @@ export function poll(argv) {
   const childSessionId = knownSessionId || safe(() => readChildSessionId(streamPath), '');
   const facts = safe(() => readStoreFacts(storePath, persona), readStoreFacts('', persona));
   // A plugin Claude Code unloaded: read before the request file, since a
-  // request written here is read below on this same poll.
-  const isClaude = engine === undefined || engine === '' || engine === 'claude-code';
+  // request written here is read below on this same poll. A claude-sdk child
+  // runs the same Claude Code program, which writes the same debug log.
+  const isClaude = engine === undefined || engine === '' || engine === 'claude-code' || engine === 'claude-sdk';
   const unload = isClaude && debugLogPath && runDir
     ? safe(() => checkPluginUnload({ runDir, logPath: debugLogPath, launchedAt: intOrNull(launchedAt),
       childIndex: intOr(childIndex, 0), now }), { requested: false, notes: [] })
