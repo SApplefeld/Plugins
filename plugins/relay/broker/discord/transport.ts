@@ -246,6 +246,56 @@ export type MessageReader = {
 };
 
 /**
+ * The delete of one message in a named thread, on its own surface because `DELETE
+ * /channels/{threadId}/messages/{messageId}` is addressed to the thread, where `ChannelPins`'s
+ * `deleteMessage` is addressed to the host's channel, and because its caller budgets it apart from
+ * every other route. A message the thread no longer holds answers `failed` with `missing` set.
+ *
+ * Its one caller is the restart notice keeper, which hands it only ids its own posts of the restart
+ * line returned, ids read back from its own file, and ids its one read of the thread's history found
+ * on messages this bot wrote that carry no attachment or embed and whose whole content equals the
+ * restart line it has just posted there, each checked against `SNOWFLAKE`. That source of the ids is
+ * the guard. Deleting this bot's own message needs no Manage Messages grant. Discord refuses the
+ * delete of a message another account wrote unless the bot holds Manage Messages in the broker's
+ * channel, whose threads take their permissions from it, by a channel override, a server role or
+ * Administrator, and the install guide asks for none of those. The optional Pin Messages override
+ * permits pinning and unpinning only.
+ */
+export type ThreadMessageDeleter = {
+  deleteInThread: (input: { threadId: string; messageId: string }) => Promise<CallOutcome<null>>;
+};
+
+/** The most messages one page of a thread's history carries, the most Discord's `limit` allows. */
+export const HISTORY_PAGE_SIZE = 100;
+
+/**
+ * One message of a page of a thread's history: its id and the channel Discord says it was posted in,
+ * beside the facts a read by id answers. Every string is Discord's, unscreened.
+ */
+export type HistoryMessage = MessageFacts & { messageId: string; channelId: string };
+
+/**
+ * One page of a thread's messages, newest first, on its own surface because `GET
+ * /channels/{threadId}/messages` is a route no other verb here uses and its caller budgets it apart.
+ * Asked with no `before`, the page holds the newest messages; with one, the messages older than it.
+ *
+ * An element that does not read as a message is left out of `messages`, and `returned` still counts
+ * it, since a page shorter than `HISTORY_PAGE_SIZE` as Discord returned it is what says the thread has
+ * no older messages. `lastId` is the id of the page's last element as returned, the one the next page
+ * is asked before, and null where that element carries none. A body that is not a list answers
+ * `failed` and permanent.
+ *
+ * Its one caller is the restart notice keeper, which reads a thread whose history it has not read
+ * whole. A bot without the Read Message History permission is answered an empty page, which reads
+ * exactly as an empty thread, so the caller proves each read against the line it has just posted.
+ */
+export type ThreadHistoryReader = {
+  readHistory: (input: { threadId: string; before?: string }) => Promise<
+    CallOutcome<{ messages: readonly HistoryMessage[]; returned: number; lastId: string | null }>
+  >;
+};
+
+/**
  * The interaction callback: how a component press is answered.
  *
  * Its own surface beside `ThreadMessenger`, and its own rate bucket at every caller, because

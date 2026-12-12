@@ -1811,7 +1811,7 @@ const VOICE_LINE_SLOT: Readonly<Record<VoiceLineRole, string>> = {
  * channel or the session chose, so it takes the escape and the bound a peer's name takes.
  */
 export function renderVoiceLine(role: VoiceLineRole, name: string, text: string): string[] {
-  const attribution = `${inertField(name, MAX_PEER_NAME_DRAWN)} (${VOICE_LINE_SLOT[role]}): `;
+  const attribution = `${labelName(name)} (${VOICE_LINE_SLOT[role]}): `;
   return attributed(withoutInvisible(text).trim(), attribution);
 }
 
@@ -1843,12 +1843,23 @@ export function renderDoorLine(name: string, text: string): string[] {
 }
 
 /**
- * A person's typed line under `<name> (<slot>): `. The name takes the escape and the bound a peer's
- * name takes, the text loses the invisible class, and the attribution is composed after the escape
- * and spent against every message's budget.
+ * A person's typed line under `<name> (<slot>): `. The name is drawn by `labelName`, the text loses
+ * the invisible class, and the attribution is composed after the escape and spent against every
+ * message's budget.
  */
 function labelledLine(name: string, slot: string, text: string): string[] {
-  return attributed(withoutInvisible(text).trim(), `${inertField(name, MAX_PEER_NAME_DRAWN)} (${slot}): `);
+  return attributed(withoutInvisible(text).trim(), `${labelName(name)} (${slot}): `);
+}
+
+/**
+ * The name at the head of a page, door or voice line: the escape and the bound a peer's name takes,
+ * and the attribution openers escaped as in a peer's body. The name is the first thing the line
+ * draws and the caller chooses it, so a name opening with an attribution glyph would otherwise draw
+ * the line as a notice of this broker's in the thread where the operator answers prompts. Escaped
+ * before the bound, so the bound counts the backslash and a cut never takes it off.
+ */
+function labelName(name: string): string {
+  return fit(withoutAttributions(inertText(name)), MAX_PEER_NAME_DRAWN);
 }
 
 /**

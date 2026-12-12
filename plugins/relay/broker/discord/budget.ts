@@ -1,4 +1,4 @@
-// The rename budget, driven entirely by response headers.
+// A rate budget for one Discord route, driven entirely by response headers.
 //
 // Discord's published documentation states no limit on modifying a channel or a thread, says
 // explicitly that limits "should not be hard-coded", and tells an app to parse response headers
@@ -14,11 +14,14 @@ import type { RateLimitObservation } from "./transport.ts";
 const BLIND_BACKOFF_MS = 5_000;
 
 export type Budget = {
-  /** Whether a call may be attempted now. A call that cannot be afforded is dropped, not queued. */
+  /**
+   * Whether a call may be attempted now. Each caller decides what to do with a call it cannot
+   * afford: drop it, or wait until `blockedUntil`.
+   */
   affordable: (now: number) => boolean;
   /** Folds what a completed call learned about the bucket. */
   observe: (rate: RateLimitObservation, now: number) => void;
-  /** When the block lifts, for logging. Zero when nothing is blocked. */
+  /** When the block lifts, which is the time a caller that waits waits until. Zero when nothing is blocked. */
   blockedUntil: () => number;
 };
 

@@ -38,10 +38,14 @@ takes down one machine rather than all of them.
    Send Messages, Send Messages in Threads, Create Public Threads, Manage Threads, Read Message
    History, Add Reactions. Add Reactions carries the stage marks on each person's message: without
    it every mark is refused, logged once per five minutes and dropped, and delivery is unaffected.
+   Read Message History is how the broker finds a thread's older restart lines to clear them: without
+   it those lines stay, and each restart logs one line naming the thread. Deleting the bot's own
+   restart lines needs no further permission.
    **Pin Messages** is optional and buys one thing: the channel's pin list becomes the
    sessions that are running. Grant it as a channel-level override on the broker's own channel
-   rather than server-wide, since it also permits deleting other people's messages. Without it the
-   pin list simply does not populate and one log line says so; nothing else changes. Note that
+   rather than server-wide, since the broker pins only there and the grant lets the bot pin and
+   unpin any message in every channel it covers. Without it the pin list simply does not populate
+   and one log line says so; nothing else changes. Note that
    Discord's older pin route reports a missing-permission error naming Manage Messages when Pin
    Messages is the one actually required, so that error points at the wrong grant.
    **Connect** and **Speak** are needed only for the voice. Without Connect the join fails and the

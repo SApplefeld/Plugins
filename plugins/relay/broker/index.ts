@@ -54,6 +54,9 @@ import { toView, typingDeadline } from "./discord/state.ts";
 import { createBlockedDesk, createDeskWaitsOn } from "./discord/blocked.ts";
 import type { BlockedDesk } from "./discord/blocked.ts";
 import { loadBindings, saveBindings } from "./discord/bindings.ts";
+import { createBudget } from "./discord/budget.ts";
+import { createRestartNotices, loadRestartNotices } from "./discord/restart-notices.ts";
+import type { RestartNotices } from "./discord/restart-notices.ts";
 import { createUsageCard } from "./usage/thread.ts";
 import type { UsageCard, UsageCardChannel, UsageCardOptions } from "./usage/thread.ts";
 import { loadUsageBinding, saveUsageBinding } from "./usage/binding.ts";
@@ -1417,16 +1420,52 @@ export function decisionsSessionSeam(options: {
  * The thread's receipts are restored too. The status reader closes an error episode through the
  * session's thread, and the departed session no longer has one, so its ⚠️ mark would otherwise stay
  * on the thread for every later message.
+ *
+ * The new line is posted before any earlier one is deleted, so the thread never shows no restart
+ * line, and only a post that answered ok reaches the restart notice keeper, which deletes the
+ * earlier lines by the ids it holds and then, for a thread whose history it has not read whole,
+ * reads it once for older restart lines. A post that failed deletes nothing. One rebind runs at a
+ * time per thread: a second for a thread whose first is still posting, deleting or reading runs
+ * after it, so two restarts in quick succession end with one remembered line. The handler itself
+ * returns at once and never holds the surface's reconciliation pass.
  */
 export function rebindHandling(options: {
   /** Absent for a caller with no receipt tracker, which leaves the restore a no-op. */
   receipts?: Pick<ReceiptTracker, "restore"> | null;
   post: (input: { threadId: string; text: string }) => Promise<CallOutcome<{ messageId: string | null }>>;
+  /** Null for a caller that keeps no restart notices, which posts the line and deletes nothing. */
+  notices: Pick<RestartNotices, "landed" | "retires"> | null;
+  /** Null for a caller with no log, which leaves a rebind that threw unreported. */
+  log: ((message: string) => void) | null;
 }): (event: { lineage: string; fromSessionId: string; toSessionId: string; threadId: string | null }) => void {
+  // The rebind in flight for each thread, the tail the next one for that thread runs after.
+  const inFlight = new Map<string, Promise<void>>();
   return (event) => {
     if (event.threadId === null) return;
-    options.receipts?.restore(event.threadId);
-    void options.post({ threadId: event.threadId, text: renderRestartNotice(event.lineage) });
+    const threadId = event.threadId;
+    options.receipts?.restore(threadId);
+    // Read when the event fires, so a retire that lands while this rebind waits its turn is seen.
+    const since = options.notices?.retires(threadId) ?? 0;
+    const run = async (): Promise<void> => {
+      const posted = await options.post({ threadId, text: renderRestartNotice(event.lineage) });
+      if (posted.status !== "ok") return;
+      await options.notices?.landed(threadId, posted.value.messageId, since);
+    };
+    const previous = inFlight.get(threadId);
+    // Started at once where nothing is in flight, so the post is sent in this call as it always was.
+    // Settled either way before the next one runs, so one rebind that threw cannot stop the thread's
+    // later ones; the post reports its own failures as outcomes and the keeper catches its own file
+    // write, so nothing here is expected to throw, and one that does is logged with its thread.
+    const current = (previous === undefined ? run() : previous.then(run)).then(
+      () => undefined,
+      (error: unknown) => {
+        options.log?.(`broker: the restart notice rebind for thread ${threadId} threw: ${String(error)}`);
+      },
+    );
+    inFlight.set(threadId, current);
+    void current.then(() => {
+      if (inFlight.get(threadId) === current) inFlight.delete(threadId);
+    });
   };
 }
 
@@ -2819,6 +2858,23 @@ export async function startBroker(
       describe,
       onNoted: (threadId, messageId) => inbound?.noteNoted(threadId, messageId),
     });
+    // The restart line each thread shows, remembered by id so the next rebind deletes it once the new
+    // one has posted. Its file sits beside the bindings, and its delete route rides a budget of its
+    // own, since a thread-scoped delete reports its limits apart from every other route. A thread
+    // whose history it has not read whole is read once, on the list route's own budget, as this bot:
+    // the bot's id is read through the gateway at each rebind, since the gateway starts below and
+    // knows the id only once it is ready.
+    const restartNoticesFile = path.join(path.dirname(config.stateFile), "restart-notices.json");
+    const restartNoticesRead = new Set<string>();
+    const restartNotices = createRestartNotices({
+      file: restartNoticesFile,
+      entries: loadRestartNotices(restartNoticesFile, { log: warn, read: restartNoticesRead }),
+      read: restartNoticesRead,
+      deleter: transport,
+      budget: createBudget(),
+      history: { reader: transport, budget: createBudget(), selfId: () => gateway?.selfId() ?? null },
+      log: note,
+    });
     const surface = createSurface({
       transport,
       now: Date.now,
@@ -2832,6 +2888,7 @@ export async function startBroker(
       onRetired: (threadId) => {
         receipts?.forget(threadId);
         typingKeeper?.forget(threadId);
+        restartNotices.forget(threadId);
       },
       onBind: (bindings) => {
         try {
@@ -2850,12 +2907,13 @@ export async function startBroker(
       // The reconciler itself never posts (see ThreadMessenger's own comment on why), so this is
       // the caller that turns a rebind into the one-line notice the thread gets. A rebind with no
       // thread ID yet (the surface has posted the starter message but has not opened the thread on
-      // it) has nowhere to post into; the very
-      // next pass opens it, and there is nothing here worth retrying for, since the notice is a
-      // courtesy line, not state anything depends on.
+      // it) has nowhere to post into, so it posts nothing and the keeper remembers nothing for it;
+      // the very next pass opens the thread.
       onRebind: rebindHandling({
         receipts: { restore: (threadId) => receipts?.restore(threadId) },
         post: (input) => messenger.postToThread(input),
+        notices: restartNotices,
+        log: note,
       }),
     });
     // The channel's pin list, driven from the same timer the surfaces are. Its own budgets and its

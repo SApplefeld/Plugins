@@ -7,16 +7,19 @@ import type {
   CallOutcome,
   ChannelPins,
   DiscordTransport,
+  HistoryMessage,
   InteractionResponder,
   MessageFacts,
   MessageReactions,
   MessageReader,
   RateLimitObservation,
   ThreadMessage,
+  ThreadHistoryReader,
+  ThreadMessageDeleter,
   ThreadMessenger,
   ThreadTyping,
 } from "./transport.ts";
-import { NO_RATE_INFO } from "./transport.ts";
+import { HISTORY_PAGE_SIZE, NO_RATE_INFO } from "./transport.ts";
 
 /** What one HTTP attempt produced. A refusal for rate limiting is its own result, never an error. */
 export type RawResult =
@@ -235,6 +238,28 @@ function readThreadMessage(body: unknown): ThreadMessage | null {
   return { ...facts, reply: { messageId, referenced } };
 }
 
+/**
+ * One page of a thread's history, as the route answers it: a list of message objects, newest first.
+ * An element is read by `readFacts` with its id and its channel id, and one missing any of them is
+ * left out rather than guessed at, while `returned` counts every element the list held. A body that
+ * is not a list is no page, which the caller reports as a refusal rather than as an empty thread.
+ */
+function readHistoryPage(
+  body: unknown,
+): { messages: HistoryMessage[]; returned: number; lastId: string | null } | null {
+  if (!Array.isArray(body)) return null;
+  const messages: HistoryMessage[] = [];
+  for (const element of body) {
+    const facts = readFacts(element);
+    const messageId = readId(element);
+    const channelId = readId(element, "channel_id");
+    if (facts === null || messageId === null || channelId === null) continue;
+    messages.push({ ...facts, messageId, channelId });
+  }
+  const last: unknown = body.length === 0 ? null : body[body.length - 1];
+  return { messages, returned: body.length, lastId: readId(last) };
+}
+
 /** How much of Discord's own refusal message rides in an outcome, past which a log line is noise. */
 const MAX_REASON_CHARS = 120;
 
@@ -368,7 +393,14 @@ export type AdapterOptions = {
 
 export function createDiscordTransport(
   options: AdapterOptions,
-): DiscordTransport & ThreadMessenger & ChannelPins & MessageReactions & ThreadTyping & MessageReader {
+): DiscordTransport &
+  ThreadMessenger &
+  ChannelPins &
+  MessageReactions &
+  ThreadTyping &
+  MessageReader &
+  ThreadMessageDeleter &
+  ThreadHistoryReader {
   const { channelId, request } = options;
 
   async function write(
@@ -594,6 +626,35 @@ export function createDiscordTransport(
     deleteMessage: async ({ messageId }): Promise<CallOutcome<null>> => {
       const deleted = await write(`/channels/${channelId}/messages/${messageId}`, "DELETE");
       return deleted.status === "ok" ? { status: "ok", value: null, rate: deleted.rate } : deleted;
+    },
+
+    // The same message route addressed to the thread rather than the channel, since a thread is its
+    // own channel and a message in one is not reachable under the parent's id. No body. A 404
+    // reaches the caller as a missing message, the way a read by id reports one.
+    deleteInThread: async ({ threadId, messageId }): Promise<CallOutcome<null>> => {
+      const deleted = await write(`/channels/${threadId}/messages/${messageId}`, "DELETE");
+      return deleted.status === "ok" ? { status: "ok", value: null, rate: deleted.rate } : deleted;
+    },
+
+    // The thread's message list, addressed to the thread, a page at a time. The query rides in the
+    // route, which the REST client places in the URL as written; `before` is sent only when the
+    // caller names one. An answer that is not a list is reported permanent: read as an empty thread
+    // it would pass for a thread holding nothing to clear.
+    readHistory: async ({
+      threadId,
+      before,
+    }): Promise<CallOutcome<{ messages: readonly HistoryMessage[]; returned: number; lastId: string | null }>> => {
+      const query =
+        before === undefined
+          ? `limit=${String(HISTORY_PAGE_SIZE)}`
+          : `limit=${String(HISTORY_PAGE_SIZE)}&before=${encodeURIComponent(before)}`;
+      const read = await write(`/channels/${threadId}/messages?${query}`, "GET");
+      if (read.status !== "ok") return read;
+      const page = readHistoryPage(read.value);
+      if (page === null) {
+        return { status: "failed", error: "the message list was not a list", rate: read.rate, permanent: true };
+      }
+      return { status: "ok", value: page, rate: read.rate };
     },
   };
 }

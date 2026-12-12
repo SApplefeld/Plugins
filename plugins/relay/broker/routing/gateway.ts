@@ -224,7 +224,9 @@ export type MessageDecision = "deliver" | "delete" | "drop" | "report";
  * notice allows because the delete is irreversible and the channel is the operator's own: this
  * host's channel, Discord's type for that notice, and this bot as the author, all three. A notice
  * behind a pin the operator made by hand carries their user id and is left where it is, a broker
- * sharing the guild deletes nothing here, and no message's content is read at all.
+ * sharing the guild deletes nothing here, and this decision reads no message's content at all. The
+ * broker's other delete, of its own restart lines in a thread, is not made here: it is the restart
+ * notice keeper's, in discord/restart-notices.ts.
  */
 export function classifyMessage(facts: MessageFacts, channelId: string): MessageDecision {
   if (!facts.inThread) {
