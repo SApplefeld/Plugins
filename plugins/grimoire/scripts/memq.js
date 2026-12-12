@@ -31,7 +31,7 @@
 //                     [(--body "..."|--body-file "<path>") --confirm-shared]
 //   memq put <name> "<description>" (--body "..."|--body-file "<path>")
 //            [--tag t]... [--author <a>]
-//            [--trigger <type>:<pattern>]...
+//            [--trigger <type>:<pattern>]... [--supersedes <name>]
 //            (inside a run it lands in memory/pending/<run-id>/)
 //   memq forget <name> --confirm
 //   memq delete-type <type> <name> --confirm-shared
@@ -5038,13 +5038,11 @@ function pinState(file) {
 // hand-written list of two names names no record here rather than being cut
 // down to whichever one a looser parse happened to take. Absence is the safe
 // answer to every doubt because of what the pointer costs: a label and a rank
-// demotion, never a decision about whether a record lives. The project tier's
-// field is hand-written frontmatter, like `tags:` and `pinned:`, so for that
-// tier this reader is the only gate between what a file says and what a line
-// claims. The two shared tiers have a second: --supersedes writes the field
-// there, holding its value to this same grammar and its target to a live
-// record of the tier, so a value there that this grammar refuses is one an
-// edit outside the store's own verbs left.
+// demotion, never a decision about whether a record lives. Every tier has a
+// second gate: --supersedes on put, add-type and add-operator writes the
+// field, holding its value to this same grammar and its target to a live
+// record of the tier, so a value this grammar refuses is one a hand-written
+// file or an edit outside the store's own verbs left.
 function supersedesName(value) {
     if (typeof value !== 'string') return null;
     const name = value.trim();
@@ -5331,7 +5329,7 @@ function usage(problem) {
         + '                         [(--body "..."|--body-file "<path>") --confirm-shared]\n'
         + '       memq put <name> "<description>" (--body "..."|--body-file "<path>")\n'
         + '                [--tag t]... [--author <a>] [--replace]\n'
-        + '                [--trigger <type>:<pattern>]...\n'
+        + '                [--trigger <type>:<pattern>]... [--supersedes <name>]\n'
         + '                (inside a run it lands in memory/pending/<run-id>/)\n'
         + '       memq forget <name> --confirm\n'
         + '       memq delete-type <type> <name> --confirm-shared\n'
@@ -13640,6 +13638,12 @@ async function cmdAddOperator(argv, options) {
 // note prints where a record lands without one, since the project block
 // surfaces a project record without a trigger.
 //
+// --supersedes names the live project-tier record this one replaces, add-type's
+// flag under add-type's checks: the record-name grammar, the refusal under the
+// engine store signals, and the target read from the project tier at the key
+// the write uses. It is sent on a create and on a --replace; a replace that
+// names none keeps the pointer the record carries.
+//
 // A name the project tier holds live or retired, or the run's pending tier
 // holds, is refused with exit 1 and a stderr
 // line opening `memq: '<name>' already exists`, the opening a caller reads as
@@ -13648,10 +13652,11 @@ async function cmdAddOperator(argv, options) {
 //
 // The refusals are add-type's wherever they apply to a create: the name
 // grammar, the tag grammar and count, one body over exactly one channel, a
-// blank body, the record cap, --body-file and --trigger under the engine store
-// signals, a refused trigger entry, and
-// for the pending file the link refusal ahead of the existence check. Each
-// answers before anything is written or sent.
+// blank body, the record cap, --body-file, --trigger and --supersedes under the
+// engine store signals, a refused trigger entry, a --supersedes target that is
+// no record, is retired or already points back at this name, and for the
+// pending file the link refusal ahead of the existence check. Each answers
+// before anything is written or queued.
 async function cmdPut(argv, options) {
     const opts = options || {};
     const positionals = [];
@@ -13660,6 +13665,7 @@ async function cmdPut(argv, options) {
     let body;
     let bodyFile;
     let author;
+    let supersedes;
     let replace = false;
     for (let i = 0; i < argv.length; i++) {
         const a = argv[i];
@@ -13667,6 +13673,12 @@ async function cmdPut(argv, options) {
             const v = argv[++i];
             if (v === undefined || v.startsWith('--')) return usage('--tag needs a value');
             tags.push(v);
+        } else if (a === '--supersedes') {
+            const v = argv[++i];
+            if (v === undefined || v.startsWith('--')) return usage('--supersedes needs a value');
+            // One pointer, given once, add-type's rule and its reason.
+            if (supersedes !== undefined) return usage('--supersedes is given once');
+            supersedes = v;
         } else if (a === '--trigger') {
             const v = argv[++i];
             if (v === undefined || v.startsWith('--')) return usage('--trigger needs a value');
@@ -13714,6 +13726,14 @@ async function cmdPut(argv, options) {
     if (author !== undefined && !isAuthorValue(author)) {
         return usage('author must be characters from [A-Za-z0-9_.-], at most ' + NAME_CAP);
     }
+    // add-type's grammar for a pointer, ahead of the tier for add-type's
+    // reason: a value no record could be called is a malformed pointer rather
+    // than a missing record, and the closed charset keeps it from forging
+    // fields on the line it lands on.
+    if (supersedes !== undefined && !isMemoryFilename(supersedes + '.md')) {
+        return usage('supersedes must name a record: characters from [A-Za-z0-9_.-], at most '
+            + (MEMORY_FILE_CAP - 3) + ', and not the memory index');
+    }
     if (body !== undefined && bodyFile !== undefined) {
         return usage('--body and --body-file are two ways to give one body; pass one, not both');
     }
@@ -13729,6 +13749,18 @@ async function cmdPut(argv, options) {
         return usage('--body-file reads a path the caller names, which is refused under the'
             + ' engine store signals (KIT_MEMORY_ROOT with KIT_MEMORY_ROOT_ALLOW_DATA=1). This'
             + ' path crosses no shell wrapper, so --body carries a body of any shape here');
+    }
+    // add-type's refusal, for add-type's reason: no pin bounds which record a
+    // pointer may name, so an unattended run could demote the records a pin
+    // exempts from every other demotion. It answers before anything is read
+    // or written, and a run needs these signals, so a pending file never
+    // carries a pointer.
+    if (supersedes !== undefined && storeSignalsPresent()) {
+        return usage('--supersedes demotes and labels a record this store still serves, which'
+            + ' is refused under the engine store signals (KIT_MEMORY_ROOT with'
+            + ' KIT_MEMORY_ROOT_ALLOW_DATA=1): no pin bounds which record a pointer may name,'
+            + ' so the retirement flags\' pin exemption does not bound this one. The record'
+            + ' still lands without it');
     }
     // add-type's refusal, for add-type's reason: the grant vector's second
     // lock behind the hook's `--trigger` screen, since a line written at a
@@ -13791,7 +13823,8 @@ async function cmdPut(argv, options) {
     if (tags.length > 0) front.push('tags: ' + tags.join(', '));
     // A triggers: line counts toward the frontmatter bound below and never
     // reaches a pending file, since a run needs the store signals and they
-    // refuse --trigger before this point.
+    // refuse --trigger before this point. They refuse --supersedes there too,
+    // so the block carries no pointer.
     if (wantedTriggers.length > 0) front.push('triggers: ' + wantedTriggers.join(', '));
     front.push('created: ' + new Date().toISOString().slice(0, 10));
     if (author !== undefined) front.push('author: ' + author);
@@ -13857,7 +13890,23 @@ async function cmdPut(argv, options) {
     const key = projectKey(cwd);
     const where = ' in the project tier ' + sanitize(key, PATH_DISPLAY_CAP);
     const space = projectSpace(cwd);
+    // The pointer's target, checked on the host in the project tier at the
+    // key this write uses, add-type's check (supersedesTargetRefusal): a
+    // refused pointer writes nothing, and a host that could not be asked
+    // leaves the pointer as given with one line saying so. A pointer naming
+    // the record being written meets the same check: on a create the target
+    // is not yet a record, and on a --replace the readers drop a record that
+    // names itself.
+    let probed;
+    if (supersedes !== undefined) {
+        const target = supersedesTargetRefusal({ tier: 'project', projectKey: key }, name, supersedes, where, opts);
+        if (target.refused) return;
+        probed = target.probed;
+    }
     const lists = writtenLists(replace, tags, wantedTriggers);
+    // With no --supersedes the pointer is sent NULL, which the procedure
+    // reads as keep on a --replace, so a replace keeps a pointer the record
+    // carries.
     const answered = memoryDatabase.writeThrough(memoryDatabase.recordEntry({
         tier: 'project',
         projectKey: key,
@@ -13868,9 +13917,10 @@ async function cmdPut(argv, options) {
         ...lists,
         pinned: replace ? null : false,
         machine: '',
+        supersedes: supersedes === undefined ? null : supersedes,
         author: author !== undefined ? author : (replace ? authorValue() : null),
         replace
-    }), { config: opts.config, deps: opts.deps });
+    }), { config: opts.config, deps: opts.deps, probed });
     if (reportUndelivered(answered, 'the record \'' + shown + '\'' + where)) {
         if (answered.state === 'queued') noteOwnHeadingDropped(headingDropped);
         return;
@@ -13888,6 +13938,7 @@ async function cmdPut(argv, options) {
         return;
     }
     process.stdout.write('stored ' + shown + where + ' (body ' + body.length + ' chars'
+        + (supersedes === undefined ? '' : ', superseding ' + sanitize(supersedes, NAME_CAP))
         + (replace ? ', replaced' : '') + ')\n');
     noteOwnHeadingDropped(headingDropped);
     if (replace) keptListsNote(name, lists, '');

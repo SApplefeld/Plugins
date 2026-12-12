@@ -6519,7 +6519,7 @@ Extracted at `6bc07fb`: lines 1-39 (`skills.memory-system.c1.md`); lines 40-146 
 
 This document is the reference file of the memory-system skill that a session reads before running a `memq` verb. It owns the memq Reference table, each verb's form, flags, output and refusals, with the rule that a record read with `get` is never written back; the Repair and Delete Verbs, what a shared-tier repair and a shared-tier delete do and refuse; the `supersedes:` field's grammar; and the `triggers:` field's six types with the `cmd:` pattern's credential rule. Load class: `named-trigger` - the skill's main file names it in its contents table, to be read before running a `memq` verb.
 
-Written on 2026-12-10 by section 3 of `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md`, which moved this text out of the memory-system skill's `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at that section's tree rather than at the commit its id layer names. c1.C043, c3.C045 and c4.C084 re-quoted to the text as it now reads: the positional pointer in c1.C043 and c4.C084 names the heading its target sits under in the main file, and c3.C045 is without the example phrase the section cut. The keys of c1.C043 and c3.C045 are brought level, and each verdict stands as it stood. The `CU` entry below records this file's opening line, which that section added. Retired entries whose claims were about the moved text stay under the `SKILL.md` heading, where each was retired, as history.
+Written on 2026-12-10 by section 3 of `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md`, which moved this text out of the memory-system skill's `SKILL.md`: each live entry below keeps the id it carried under the `SKILL.md` heading, and its `source:` line is read at that section's tree rather than at the commit its id layer names. c1.C043, c3.C045 and c4.C084 re-quoted to the text as it now reads: the positional pointer in c1.C043 and c4.C084 names the heading its target sits under in the main file, and c3.C045 is without the example phrase the section cut. The keys of c1.C043 and c3.C045 are brought level, and each verdict stands as it stood. The `CU` entry below records this file's opening line, which that section added. Retired entries whose claims were about the moved text stay under the `SKILL.md` heading, where each was retired, as history. Amended by section 1 of `docs/archive/grimoire_memq-put-supersedes_spec_v1.md` on 2026-12-11, which gave `memq put` the `--supersedes` flag: CY001 added under the plan's letter CY for the `supersedes:` Field's opening sentence, and D004 re-quoted to the `put` row as it now reads.
 
 ### c1.C027
 - key: Append one outcome to the project journal with `memq log <key> pass|fail "<summary>" [--tag t]... [--detail "..."]`.
@@ -7010,11 +7010,12 @@ Written on 2026-12-10 by section 3 of `docs/archive/claude-kit_skill-cut-by-kind
 - key: Write an unindexed project-tier record with `memq put <name> "<description>"`, which files it where memq resolves the store and writes no `MEMORY.md` line.
 - class: mechanic
 - source: plugins/grimoire/skills/memory-system/references/running-memq.md:20
-- provenance: the persona-memory-port plan's section 4 built the verb and section 6 wrote its row, on the operator's ruling of 2026-09-25 that the persona's distillates stay out of session start's opening text.
+- provenance: the persona-memory-port plan's section 4 built the verb and section 6 wrote its row, on the operator's ruling of 2026-09-25 that the persona's distillates stay out of session start's opening text. Rewritten in place by section 1 of `docs/archive/grimoire_memq-put-supersedes_spec_v1.md` on 2026-12-11, which gave `put` the `--supersedes` flag; the passage quotes the row as it now reads.
 - verdict: rewrite
-- landed: e09d31a8 section 5
+- landed: `docs/archive/grimoire_memq-put-supersedes_spec_v1.md` section 1
 - reason: A caller that spawns memq cannot reproduce the resolver's legs, a store pin, a worktree's main checkout and a transcript filing, so a path it derived itself files records where no reader looks. The index is what session start prints, so a record written without a line ranks and publishes on its frontmatter description (D001) while staying out of every session's opening text. The caller owns its names, which is why a duplicate is refused rather than updated and why there is no neighbours block. Rewritten on 2026-10-04 by section 5 of `docs/archive/claude-kit_memory-in-sql_spec_v1.md`, which made the memory database the record; the passage now quotes the text that carries the rule; the verdict before it was keep.
-- passage: `memq put <name> "<description>" (--body "..."\|--body-file <path>) [--tag t]... [--trigger <type>:<pattern>]... [--author <a>] [--replace]` | Write one project-tier record, carrying the checkout's space; `--replace` overwrites an existing name, restating every scalar but the pin and keeping every list the call does not name.
+- reason: `put` is the only memq verb that authors a project-tier record, and a run's pending record, which the engine promotes into the project tier, carries no pointer, so its `--supersedes` flag is the project tier's one writer of the pointer (CY001).
+- passage: `memq put <name> "<description>" (--body "..."\|--body-file <path>) [--tag t]... [--trigger <type>:<pattern>]... [--supersedes <name>] [--author <a>] [--replace]` | Write one project-tier record, carrying the checkout's space; `--replace` overwrites an existing name, restating every scalar but the pin and keeping every list the call does not name.
 
 ### E007
 - key: Delete a shared record that was never true with `delete-type` or `delete-operator` under `--confirm-shared`, which marks its database row deleted so no database read serves it, removes only its snapshot copy, and queues where the host does not answer.
@@ -7061,3 +7062,13 @@ Written on 2026-12-10 by section 3 of `docs/archive/claude-kit_skill-cut-by-kind
 - landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 3
 - reason: The placement rule has a reference file's first sentence say when a session reads it (CU002 under the writing-skills heading), so a session that opens the file without the contents table in hand learns its moment.
 - passage: Part of the memory-system skill, read before running a `memq` verb.
+
+### CY001
+- key: Write the `supersedes:` field with `--supersedes <name>` on `put`, `add-type` or `add-operator`.
+- class: mechanic
+- source: plugins/grimoire/skills/memory-system/references/running-memq.md:37
+- provenance: `docs/archive/grimoire_memq-put-supersedes_spec_v1.md` section 1 2026-12-11, from kit issue 1720: a session closing a plan ran `memq put ... --supersedes <old>` as the finishing pass directs and was refused with `memq: unknown option --supersedes`.
+- verdict: keep
+- landed: `docs/archive/grimoire_memq-put-supersedes_spec_v1.md` section 1
+- reason: Each tier's records live in the memory database, and these three verbs are the only ones that author their records. A run's pending record, which the engine promotes into the project tier, carries no pointer, so the flag alone sets one, and `db-promote` copies it unchecked (D004); a `supersedes:` line in a record's body is read by nothing. Each verb holds the value to the record-name grammar and the target to a live record of its own tier (c3.C044, c3.C045), and refuses the flag under the engine store signals (`cmdPut`, `cmdAddType` and `cmdAddOperator` in `scripts/memq.js`).
+- passage: `--supersedes <name>` on `put`, `add-type` and `add-operator` writes the field.
