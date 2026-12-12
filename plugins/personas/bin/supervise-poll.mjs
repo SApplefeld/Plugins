@@ -10,15 +10,15 @@
 // Git for Windows costs tenths of a second on a loaded box, so a poll that
 // launches one process per reading spends longer reading than it sleeps.
 //
-// Beside the plugin-unload step below and the relay attach step at the foot of
-// the file, each of which writes its own state file and restart.request, it
-// writes to one file, the mailbox, through one writer
-// (appendMailboxRecord):
-// a probe where the child's heartbeat is stale and no probe has been written
-// inside supervisorProbeMs, and the shutdown ask where <rundir>/shutdown.request
-// is present and no ask to this child is open. Each record is built with
-// JSON.stringify and ends in a newline, since the plugin parses that file and
-// leaves a line with no newline yet for its next tick.
+// Beside the two lost-plugin steps below, which share one state file, and the
+// relay attach step at the foot of the file, each of which writes its state
+// file and restart.request, it writes to one file, the mailbox, through one
+// writer (appendMailboxRecord): a probe where the child's heartbeat is stale
+// and no probe has been written inside supervisorProbeMs, and the shutdown
+// ask where <rundir>/shutdown.request is present and no ask to this child is
+// open. Each record is built with JSON.stringify and ends in a newline, since
+// the plugin parses that file and leaves a line with no newline yet for its
+// next tick.
 //
 // Arguments, all positional so the MSYS launcher converts each path:
 //   1 the child's own heartbeat file, <rundir>/heartbeat.json
@@ -29,8 +29,9 @@
 //  10 minRunMs             11 maxRestartsPerHour  12 crashCount
 //  13 restartCount         14 crashLimit
 //  15 run directory, which holds the restart.request file the coordinator's
-//     fleet_restart tool and the supervisor's own plugin-unload and relay
-//     attach checks write ('' or absent where there is none to read)
+//     fleet_restart tool and the supervisor's own plugin-unload,
+//     plugin-silent and relay attach checks write ('' or absent where there
+//     is none to read)
 //  16 working directory in Windows form, which names the transcript's project
 //  17 the process walk this poll ran: live, none, or failed
 //  18 the stream's size as the last poll saw it ('' before any poll has)
@@ -59,11 +60,22 @@
 // A caller passing no mailbox writes no record of either kind.
 //
 // For a Claude Code child whose debug log is named, the poll also reads that
-// log for the line Claude Code writes when it unloads the personas plugin
-// (bin/supervise-plugin-unload.mjs), ahead of reading restart.request. Where
-// it finds one inside the bounds that module keeps, it writes restart.request
-// with the reason "plugin unloaded" itself, so this same poll reads the
-// request and decides restart_passive. An agy child keeps no such log.
+// log for either of the two lines Claude Code writes when the personas plugin
+// is gone, the plugin unloaded or every plugin in the hooks worker switched
+// off (bin/supervise-plugin-unload.mjs), ahead of reading restart.request.
+// Where it finds one inside the bounds that module keeps, it writes
+// restart.request with the reason "plugin unloaded" itself, so this same poll
+// reads the request and decides restart_passive. An agy child keeps no such
+// log.
+//
+// For a Claude Code child with a launch time, the poll also takes the
+// answered-ask reading through the same module, after the liveness reading
+// it needs. The poll that clears an open final ask on a reading alive with
+// the reason signal, while the heartbeat and the probe both read silent,
+// starts a wait. The first later poll at least 60 seconds on where both still
+// read silent writes restart.request with the reason "plugin silent", under
+// the same bounds, and the next poll reads it. An agy child is not read
+// this way.
 //
 // Where a lineage is named, the entry at the foot of the file first awaits
 // the relay attach step (bin/supervise-relay-attach.mjs), which asks the
@@ -85,14 +97,14 @@
 //     startup grace is over, or "-"
 //   the open shutdown ask's id for the next poll to hand in, or an empty line
 //   that ask's time, or an empty line
-//   the plugin-unload lines, then the relay attach lines, for the
-//     supervisor's log, separated by tabs, or an empty line
+//   the plugin-unload lines, the plugin-silent line, then the relay attach
+//     lines, for the supervisor's log, separated by tabs, or an empty line
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { decide } from './supervise-decide.mjs';
 import { readRestartRequest } from './supervise-restart-request.mjs';
-import { checkPluginUnload } from './supervise-plugin-unload.mjs';
+import { checkPluginUnload, checkPluginSilent } from './supervise-plugin-unload.mjs';
 import { liveness, transcriptPathsFor, isUsageLimitRecord } from './supervise-liveness.mjs';
 import { readChildHeartbeat } from './supervise-heartbeat.mjs';
 
@@ -388,8 +400,9 @@ export function poll(argv) {
   // A restart can be asked for in two places: the persona's own store, which
   // its owner writes through supervisor_restart, and the run directory's
   // request file, which the coordinator writes through fleet_restart and the
-  // supervisor's plugin-unload and relay attach checks write themselves. They
-  // are one fact, so the later of the two is the one the decide unit reads.
+  // supervisor's plugin-unload, plugin-silent and relay attach checks write
+  // themselves. They are one fact, so the later of the two is the one the
+  // decide unit reads.
   const requestAt = safe(() => readRestartRequest(runDir, now), null);
   const restartRequestedTs = facts.restartRequestedTs === null ? requestAt
     : requestAt === null ? facts.restartRequestedTs
@@ -466,6 +479,17 @@ export function poll(argv) {
   const nextAskAt = result.action === 'final_ask' ? now
     : clearsAsk ? null
       : askAt;
+
+  // A Claude Code child that answers the final ask while its heartbeat and
+  // its probe stay silent has lost its plugin. The poll that clears the ask on
+  // a moved signal starts the wait, and a later poll asks for the restart.
+  // Read after the liveness reading it needs, so its request is read at the
+  // next poll.
+  const answered = askAt !== null && reading.verdict === 'alive' && reading.reason === 'signal';
+  const silentPlugin = isClaude && runDir
+    ? safe(() => checkPluginSilent({ runDir, launchedAt: intOrNull(launchedAt), childIndex: intOr(childIndex, 0), now,
+      answered, silent: reading.silent, ages: reading.ages }), { requested: false, notes: [] })
+    : { requested: false, notes: [] };
   const heartbeatNote = heartbeat === null && now - launched >= silenceMs ? 'HEARTBEAT_ABSENT' : '-';
 
   // One value per line, so a reason carrying a newline cannot shift the lines
@@ -483,7 +507,7 @@ export function poll(argv) {
     heartbeatNote,
     oneLine(askId),
     oneLine(askAtMs),
-    unload.notes.map((note) => oneLine(note).replace(/\t/g, ' ')).join('\t'),
+    [...unload.notes, ...silentPlugin.notes].map((note) => oneLine(note).replace(/\t/g, ' ')).join('\t'),
   ];
 }
 
@@ -497,11 +521,11 @@ export function poll(argv) {
 // argument 35, means no check, and the step's module is not loaded, so a
 // poll with no lineage loads no network code. The module is loaded inside the
 // same try that awaits the step, so a module that fails to load costs only
-// the attach lines. Its lines join the plugin-unload notes on the twelfth
-// line, separated by tabs. The twelve lines print whether the step's module
-// fails to load or the step throws, rejects or runs to its fetch limit, and
-// the process exits once they are written, so nothing the step left open
-// holds it.
+// the attach lines. Its lines join the plugin-unload and plugin-silent notes
+// on the twelfth line, separated by tabs. The twelve lines print whether the
+// step's module fails to load or the step throws, rejects or runs to its
+// fetch limit, and the process exits once they are written, so nothing the
+// step left open holds it.
 const argv = process.argv.slice(2);
 let attachLines = [];
 if (argv[34]) {

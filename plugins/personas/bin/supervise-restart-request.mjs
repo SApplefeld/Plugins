@@ -28,13 +28,16 @@
 //
 // writeRestartRequest(runDir, at, by, reason) is the supervisor's own writer
 // of the same file, beside the reader so the two cannot disagree on the
-// shape. The supervisor asks for its own child's restart through it in two
-// checks: where Claude Code has unloaded the child's personas plugin
-// (bin/supervise-plugin-unload.mjs), and where the child's session has not
-// attached to the Channels relay 16 minutes after its launch
-// (bin/supervise-relay-attach.mjs). It writes { at, by, reason } through a
-// temporary name and a rename, so this reader never meets a half-written
-// request from it, and returns whether the file was written. Never throws.
+// shape. The supervisor asks for its own child's restart through it in three
+// checks: where Claude Code's debug log says the child's personas plugin is
+// gone, with the reason "plugin unloaded", and where the child's session
+// answered the final ask while its heartbeat and its probe stayed silent,
+// with the reason "plugin silent" (both bin/supervise-plugin-unload.mjs), and
+// where the child's session has not attached to the Channels relay 16
+// minutes after its launch (bin/supervise-relay-attach.mjs). It writes
+// { at, by, reason } through a temporary name and a rename, so this reader
+// never meets a half-written request from it, and returns whether the file
+// was written. Never throws.
 //
 // Exports the reader, a pure function, and the writer, and runs nothing at
 // load, so bin/supervise-poll.mjs can import it and bin/supervise.sh can call

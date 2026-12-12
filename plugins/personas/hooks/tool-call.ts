@@ -3444,10 +3444,14 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // persona's supervisor reads as the same fact as its store's
   // restart_requested (bin/supervise-restart-request.mjs), so no session
   // writes into a store another session owns. That supervisor writes the
-  // same file itself, with the reason "plugin unloaded", where Claude Code
-  // has unloaded its child's personas plugin (bin/supervise-plugin-unload.mjs),
-  // so the fifteen-minute refusal below also holds over a request the
-  // supervisor wrote. The refusals are a closed set,
+  // same file itself in three cases: with the reason "plugin unloaded"
+  // where Claude Code's debug log says its child's personas plugin is gone,
+  // with the reason "plugin silent" where the child answered the
+  // supervisor's final ask while its heartbeat and its probe stayed silent
+  // (both bin/supervise-plugin-unload.mjs), and with the reason "relay not
+  // attached" where the child's session did not attach to the Channels relay
+  // (bin/supervise-relay-attach.mjs). So the fifteen-minute refusal below
+  // also holds over a request the supervisor wrote. The refusals are a closed set,
   // checked in this order, and each one writes nothing. The ground is the
   // one the reach rule computes for fleet_status, narrowed to COORDINATOR
   // alone, since a reader claim reads the fleet without steering it. That
