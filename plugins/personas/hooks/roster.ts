@@ -1,5 +1,5 @@
-// roster.ts: the roster validator and writer behind fleet_add and
-// fleet_retire. Three readers parse the roster at three strictnesses, so one
+// roster.ts: the roster validator and writer behind fleet_add,
+// fleet_retire and fleet_remove. Three readers parse the roster at three strictnesses, so one
 // entry the tool writes is held here to the strictest rule each reader owns,
 // and to the launch checks the supervisor runs on the values a keeper hands
 // it. Each rule below names its owning reader in a comment, and

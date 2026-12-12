@@ -502,7 +502,7 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Read in the coordinator skill that an agreed change is the operator's edit of the persona's roster entry.
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:94
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the coordinator skill's add-and-retire paragraph, whose sentence "A field change or a removal is the operator's edit" owns the rule.
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the coordinator skill's add-and-retire paragraph, whose sentence "A field change stays the operator's edit" owns the rule.
 - verdict: retire
 - landed: a22213fc section 3
 - reason: cut by the cold-read cut; not ranked above the line by both readers

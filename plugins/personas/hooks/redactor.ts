@@ -292,6 +292,7 @@ export const REFUSED_TOOLS: ReadonlySet<string> = new Set([
   "mcp__personas__agentic_resolve",
   "mcp__personas__fleet_add",
   "mcp__personas__fleet_retire",
+  "mcp__personas__fleet_remove",
   "mcp__plugin_relay_channel-relay__reply",
   "Agent",
   "SendMessage",

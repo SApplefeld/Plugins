@@ -244,7 +244,7 @@
 // session.compact and classic.PostModelSwitch.
 //
 // The stand-in members of the handle take their bodies here: prompt.submit
-// is the turn queue, tool.register records each definition but the four in
+// is the turn queue, tool.register records each definition but the five in
 // REFUSED_TOOL_NAMES, and agent.list is
 // an empty list. model.fork's body is here too, answered from the record as
 // Forks above states. tool.call's body, for the reply tool
@@ -434,7 +434,7 @@ export function stepCounts(): { opened: number; done: number } {
 // The tools tool.register refuses, as the engine refuses a tool it will not
 // take: each acts on the machine's roster and its supervisors. The served set
 // is whatever else the module registered, which an owner's session makes 25.
-export const REFUSED_TOOL_NAMES: ReadonlySet<string> = new Set(["fleet_add", "fleet_retire", "fleet_restart", "fleet_interrupt"]);
+export const REFUSED_TOOL_NAMES: ReadonlySet<string> = new Set(["fleet_add", "fleet_retire", "fleet_remove", "fleet_restart", "fleet_interrupt"]);
 
 // The keys a tool.call event reserves, which an argument never sets.
 const RESERVED_EVENT_KEYS = ["tool", "tool_use_id", "agentId", "consent", "requestMeta"] as const;

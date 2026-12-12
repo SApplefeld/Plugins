@@ -3803,7 +3803,185 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return refuse(`${boundedText(written.problem)}.`);
     }
     const because = reason === "" ? "" : ` The reason given: ${bracketSafeText(reason)}.`;
-    return { result: `Retired '${shown}': its entry in the roster '${fleetRoster}' now reads enabled false, with the roster's previous text in '${written.backupPath}'. Where a fleet supervisor runs, it writes a stop request at its next tick, and the persona's supervisor asks the persona to stop at its next poll. The ask is delivered at the first controller tick that finds the persona idle. A persona that has not stopped 20 minutes after the ask, the default wait, is stopped through the stop phases. The entry stays in the roster disabled, so fleet_status keeps its row, and this tool touches no run directory, store or goal tree.${because}` };
+    return { result: `Retired '${shown}': its entry in the roster '${fleetRoster}' now reads enabled false, with the roster's previous text in '${written.backupPath}'. Where a fleet supervisor runs, it writes a stop request at its next tick, and the persona's supervisor asks the persona to stop at its next poll. The ask is delivered at the first controller tick that finds the persona idle. A persona that has not stopped 20 minutes after the ask, the default wait, is stopped through the stop phases. Once it has stopped, fleet_remove takes the disabled entry out of the roster. This tool touches no run directory, store or goal tree.${because}` };
+  }
+
+  // Serve fleet_remove (the coordinator takes a stopped, retired persona's
+  // entry out of the roster). The ground, the roster read once and handed to
+  // writeRoster as the backup, the lookup and the role-field reading are
+  // fleet_retire's. The refusals are a closed set, checked in this order, and
+  // each one writes nothing: the ground, the setting, the roster read, no
+  // such entry, an entry whose enabled is true, a persona another entry
+  // names in a role field, no row for the persona in the fleet reading, a live
+  // claim on the persona, a persona not shown stopped, and a failed write,
+  // reported as fleet_retire reports one.
+  // An enabled value other than true is not enabled, as fleet_retire reads it.
+  // The role check reads every other entry, enabled or not, since a disabled
+  // entry naming a removed persona would name a seat the roster no longer
+  // carries once it is enabled again.
+  // The claim and the stop are read from the persona's row in readFleetRows,
+  // the reading fleet_status serves, so the two cannot differ on whether a
+  // persona is up. A persona is shown stopped in three cases alone: its run
+  // directory does not exist, since no keeper runs without one; its keeper
+  // standing is held, which a keeper.hold or keeper.park marker gives; or its
+  // commons entry has aged out of the store, the reading under which
+  // fleet_status calls a disabled row healthy, over the keeper standing
+  // stopped, a signalled exit after which the keeper left without
+  // relaunching. Where the run
+  // directory exists and holds no hold or park marker, every other standing
+  // refuses. A ladder standing (backing off or relaunching) refuses, since
+  // its keeper may be asleep before a relaunch and reads neither the roster
+  // nor a marker when it wakes. An unknown standing refuses, an unreadable
+  // marker and an unwritten keeper.json among them: bin/Start-Persona.ps1
+  // writes that file only once the supervisor returns, so a keeper on its
+  // first launch reads the same as one that stopped before its loop, and
+  // nothing read here tells the two apart. The ladder refusal and the
+  // unwritten keeper.json refusal name a keeper.hold marker as what shows the
+  // persona held. Under no live claim a row's action is its keeper standing
+  // (fleetActionOf), so the action is read as the standing.
+  // The stop proof reads the roster array this handler parsed, so the roster
+  // file is read once. A run directory whose existence check throws is not
+  // shown absent.
+  // The roster is a file every persona of the fleet can write, so every
+  // roster-supplied string in a refusal or the result is bracket-safed and
+  // bounded, the printed entry each string value of it; the printed entry's
+  // keys are bracket-safed and never cut.
+  // The tool deletes nothing, takes no lock, and writes to no store, goal
+  // tree, working directory or run directory; the roster and its backup are
+  // its only writes.
+  if ((e as any).tool === "mcp__personas__fleet_remove") {
+    const now = Date.now();
+    const target = String((e as any).persona || "").trim();
+    const reason = headPoints(String((e as any).reason || "").trim(), FLEET_RESTART_REASON_MAX);
+    const shown = boundedText(bracketSafeText(target));
+    const refuse = (why: string) => {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `fleet_remove refused: ${why}` };
+    };
+    const entries = await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now);
+    const ground = deliveryGroundIn(liveClaimsOf(entries, sess.staleAfterMs, now), coordinatorPersona, sess.mySessionId, coordinatorPersona, { persona: architectPersona, records: [] });
+    if (!("ground" in ground) || ground.ground !== COORDINATOR_GROUND) {
+      const standing = "ground" in ground ? `the ground '${ground.ground}'` : "no ground on that persona at all";
+      return refuse(`only the session holding the '${coordinatorPersona}' persona may remove a persona's roster entry, and this session holds ${standing}.`);
+    }
+    if (fleetRoster === "") {
+      return refuse("the plugin's fleetRoster setting names no roster file, so there is no entry to remove.");
+    }
+    let currentText: string;
+    let roster: unknown;
+    try {
+      currentText = String(await host().readFile(fleetRoster));
+      roster = JSON.parse(stripBom(currentText));
+    } catch (err) {
+      return refuse(`the roster '${fleetRoster}' could not be read or parsed: ${boundedText(safeErrorText(err))}`);
+    }
+    if (!Array.isArray(roster)) {
+      return refuse(`the roster '${fleetRoster}' does not hold a JSON array of persona entries.`);
+    }
+    const existing = roster as unknown[];
+    const entry = existing.find((candidate) => {
+      const name = ((candidate ?? {}) as RosterEntry).name;
+      return typeof name === "string" && name.trim() === target;
+    }) as RosterEntry | undefined;
+    if (entry === undefined) {
+      return refuse(`the roster '${fleetRoster}' carries no entry named '${shown}'.`);
+    }
+    if (entry.enabled === true) {
+      return refuse(`the roster entry for '${shown}' reads enabled true, so the persona is still in service: retire it first with fleet_retire, and remove the entry once the persona has stopped.`);
+    }
+    for (const other of existing) {
+      if (other === entry || typeof other !== "object" || other === null) continue;
+      const fields = other as Record<string, unknown>;
+      for (const field of ["coordinatorPersona", "architectPersona", "liaisonPersona", "roadmapPersona"]) {
+        const value = fields[field];
+        const blank = value === null || value === undefined || String(value).trim() === "";
+        const omitted = blank && field === "coordinatorPersona";
+        if (blank && !omitted) continue;
+        const named = omitted ? "coordinator" : String(value);
+        if (named !== target) continue;
+        const otherName = typeof fields.name === "string" ? boundedText(bracketSafeText(fields.name)) : "(no name)";
+        const how = omitted ? " by leaving the field out or blank, which the launch reads as 'coordinator'" : "";
+        const state = fields.enabled === true ? "enabled" : "disabled";
+        return refuse(`the ${state} entry '${otherName}' names '${shown}' as its ${field}${how}, so removing it would leave that entry naming a persona the roster no longer carries.`);
+      }
+    }
+    const report = await readFleetRows(host(), fleetRoster, entries, sess.staleAfterMs, now, { value: existing });
+    const row = report.rows.find((candidate) => candidate.name === target);
+    if (row === undefined) {
+      return refuse(`the fleet reading gives '${shown}' no row, so neither its claim nor its stop can be read and the persona is not shown stopped.`);
+    }
+    if (row.claimHeld) {
+      return refuse(`a live session holds the claim 'persona:${shown}', so the persona is still running.`);
+    }
+    const runDir = rosterRunDir(entry);
+    if (runDir === null) {
+      return refuse(`the roster entry for '${shown}' names neither a run directory nor a working directory, so the persona is not shown stopped.`);
+    }
+    const shownRunDir = boundedText(bracketSafeText(runDir));
+    let runDirPresent: boolean;
+    try {
+      runDirPresent = await fsExists(runDir);
+    } catch (err) {
+      return refuse(`the run directory '${shownRunDir}' for '${shown}' could not be checked, so the persona is not shown stopped: ${boundedText(safeErrorText(err))}`);
+    }
+    // Under a run directory that exists and holds no hold or park marker, an
+    // unknown standing refuses, an unreadable marker and an unwritten
+    // keeper.json among them, and so does a ladder standing. A keeper.json
+    // never written is a keeper on its first launch or one that stopped before
+    // its loop, and a ladder keeper may be asleep before a relaunch; no reading
+    // here tells either from a stopped keeper, so both refusals name the hold
+    // marker that places it. Only the stopped standing reaches the commons
+    // check below.
+    if (runDirPresent && row.action !== "held") {
+      const holdRoute = `a keeper.hold marker in '${shownRunDir}', placed once no keeper process runs for it, shows it held.`;
+      if (row.action === "unknown") {
+        const note = row.note === undefined ? "" : `: ${boundedText(bracketSafeText(row.note))}`;
+        const route = row.keeperStateUnwritten ? ` A keeper that has written no keeper.json may still be on its first launch, which this tool cannot tell from one that stopped; ${holdRoute}` : "";
+        return refuse(`the keeper standing for '${shown}' cannot be placed from its run directory, so the persona is not shown stopped${note.replace(/\.$/, "")}.${route}`);
+      }
+      if (row.action === "backing off" || row.action === "relaunching") {
+        return refuse(`the keeper standing for '${shown}' reads '${row.action}', so its keeper may be asleep before a relaunch and reads neither the roster nor a marker when it wakes, and the persona is not shown stopped; ${holdRoute}`);
+      }
+      if (row.heartbeatAgeMs !== null) {
+        return refuse(`'${shown}' is not shown stopped: its run directory '${shownRunDir}' holds no hold or park marker, and its commons entry, last seen ${Math.round(row.heartbeatAgeMs / 1000)} seconds ago, has not aged out of the store.`);
+      }
+    }
+    const remaining = existing.filter((candidate) => candidate !== entry);
+    const written = await writeRoster(host(), fleetRoster, remaining, currentText);
+    if (!written.ok) {
+      return refuse(`${boundedText(written.problem)}.`);
+    }
+    // The printed entry is a reading copy of what was removed, not an exact
+    // one: <roster>.prev holds the exact earlier text until the next roster
+    // write. The copy is never cut as a whole, since a cut leaves JSON that
+    // does not parse. Each string value is bracket-safed, so a [ or ] reads
+    // back as a parenthesis, and held to the free-text bound where it sits
+    // instead, so the framing stays parseable and no roster text carries a
+    // delivery bracket. Each key is bracket-safed and never cut, so no cut
+    // folds two long keys sharing a head into one; keys that differ only in a
+    // bracket the safing swaps can still fold, which only a hand edit writes.
+    // The validator holds
+    // every goal text under that bound, so a goal entry prints whole; the
+    // bound cuts only a string field outside the goal block or one a hand
+    // edit wrote. No later step cuts the result, since the engine stand-in's
+    // tool server, which bounds every result it serves, refuses this tool.
+    const printed = JSON.stringify(entry, (_key: string, value: unknown) => {
+      if (typeof value === "string") return boundedText(bracketSafeText(value));
+      if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+        return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([k, v]) => [bracketSafeText(k), v]));
+      }
+      return value;
+    });
+    const workDir = report.workdir.get(row.name) ?? null;
+    const workDirText = workDir === null ? "It names no working directory" : `This tool did not touch its working directory '${boundedText(bracketSafeText(workDir))}'`;
+    const runDirText = runDirPresent ? `its run directory '${shownRunDir}' is on disk and untouched by this tool` : `its run directory '${shownRunDir}' does not exist`;
+    const because = reason === "" ? "" : ` The reason given: ${bracketSafeText(reason)}.`;
+    // The name is free only where no entry left in the roster takes it under
+    // fleet_add's own case-folded compare, which a hand-edited twin can.
+    const freeText = rosterNameTaken(remaining, target)
+      ? `Another entry in the roster still takes the name '${shown}' under fleet_add's compare, which ignores letter case, so fleet_add refuses it.`
+      : `The name '${shown}' is free for fleet_add.`;
+    return { result: `Removed '${shown}' from the roster '${fleetRoster}', with the roster's previous text in '${written.backupPath}'. The entry as it stood: ${printed}. ${workDirText}, and ${runDirText}: this tool deleted nothing. ${freeText} fleet_status no longer lists this entry.${because}` };
   }
 
   // Section 12: serve agentic_resolve (the owner marks a record's work

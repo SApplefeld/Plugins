@@ -753,7 +753,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       required: ["persona", "reason"],
     },
   },
-  // The coordinator's two roster writers, which write the roster through
+  // The coordinator's three roster writers, which write the roster through
   // hooks/roster.ts. fleet_add's schema properties are the fields of
   // ROSTER_FIELDS in that module, in its order, with the three the keeper's
   // invocation builder needs required and enabled absent, since the tool
@@ -814,8 +814,8 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     hold: "owner",
     description:
       "Retire a persona from the fleet: sets enabled to false on its entry in the roster the plugin's fleetRoster setting " +
-      "names, keeping every other field and every other entry. The entry stays in the roster, so fleet_status still " +
-      "reports a row for it. The roster's current text goes to <roster>.prev beside it first. Where a fleet supervisor " +
+      "names, keeping every other field and every other entry. Once the persona has stopped, fleet_remove takes the " +
+      "disabled entry out of the roster. The roster's current text goes to <roster>.prev beside it first. Where a fleet supervisor " +
       "runs it writes a stop request at its next tick, and the persona's supervisor asks the persona to stop at its " +
       "next poll. The ask is delivered at the first controller tick that finds the persona idle, and a persona that " +
       "has not stopped 20 minutes after the ask, the default wait, is stopped through the stop phases. The persona's " +
@@ -834,6 +834,45 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         reason: {
           type: "string",
           description: "Why the persona is retired, echoed in the result and written nowhere else, since the roster carries no reason. Trimmed and cut at 200 characters.",
+        },
+      },
+      required: ["persona", "reason"],
+    },
+  },
+  {
+    name: "fleet_remove",
+    hold: "owner",
+    description:
+      "Remove a retired persona's entry from the roster the plugin's fleetRoster setting names, once the persona has " +
+      "stopped. The roster is read once, that text is written to <roster>.prev, and the roster is then written with " +
+      "that one entry left out and every other entry as it was. The result prints the removed entry as JSON, a " +
+      "reading copy in which brackets read as parentheses and long strings are cut, while <roster>.prev holds the " +
+      "exact text until the next roster write. It names the entry's working directory and run directory, which this " +
+      "tool leaves on disk untouched. After it, the name is free for fleet_add unless another entry takes it under " +
+      "fleet_add's compare, and fleet_status no longer lists the entry. It deletes nothing, takes no lock, and writes " +
+      "to no persona's store, goal tree, working directory or run directory. The persona counts as stopped in three " +
+      "cases alone: its run directory does not exist; that directory holds a keeper.hold or keeper.park marker; or " +
+      "its commons entry has aged out of the store and keeper.json records a signalled exit after which the keeper " +
+      "left without relaunching. Refused, with nothing written, in this order: this session does not hold the " +
+      "coordinator persona; no roster is set, or it cannot be read or is not an array; no entry carries the name; the " +
+      "entry reads enabled true, which fleet_retire must change first; another entry, enabled or not, names the " +
+      "persona as its coordinatorPersona, architectPersona, liaisonPersona or roadmapPersona; the fleet reading gives " +
+      "the persona no row; a live session holds the persona's claim; the persona is not shown stopped, which includes " +
+      "keeper markers that cannot be read, a keeper.json never written or holding no standing, a keeper on its " +
+      "restart ladder, which may be asleep before a relaunch, and an entry naming no directory; and the backup or the " +
+      "roster cannot be written. The refusals for a keeper.json never written and for a restart ladder name a " +
+      "keeper.hold marker in the run directory, placed once no keeper process runs, as what shows the persona held. " +
+      "Callable from the coordinator persona's session alone.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        persona: {
+          type: "string",
+          description: "The roster name of the retired persona whose entry is removed.",
+        },
+        reason: {
+          type: "string",
+          description: "Why the entry is removed, echoed in the result alone, since the roster keeps no record of it. Trimmed and cut at 200 characters.",
         },
       },
       required: ["persona", "reason"],

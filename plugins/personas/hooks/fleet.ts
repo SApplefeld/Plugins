@@ -617,13 +617,19 @@ export const readFleetRows = async (
   entries: CommonsEntry[],
   staleAfterMs: number,
   now: number,
+  // A roster the caller has already read and parsed, so a tool that writes
+  // the roster back takes its stop proof from the one text it read. Where it
+  // is given, the roster file is not read here, and the caller has already
+  // checked the value is an array, since the read-and-catch path below is
+  // skipped.
+  parsedRoster?: { value: unknown },
 ): Promise<FleetReport> => {
   if (fleetRoster === "") {
     return { roster: null, rows: [], ladderDueToReset: new Set(), cadence: new Map(), workdir: new Map(), problem: { composed: "the plugin's fleetRoster setting names no roster file, so there is no fleet to read.", carried: null } };
   }
   let roster: unknown;
   try {
-    roster = await readRosterFile(host, fleetRoster);
+    roster = parsedRoster !== undefined ? parsedRoster.value : await readRosterFile(host, fleetRoster);
   } catch (err) {
     // The read's own message rides a carried half of its own. Node builds a
     // JSON parse failure's message out of the bytes it stopped on, so about
