@@ -114,8 +114,8 @@
 //
 //   GET /door/plans
 //     -> 200 {"plans": [{"plan", "title", "column", "onHold", "summary", "stepsDone", "stepsTotal",
-//        "steps", "persona", "movedAt", "ask"}], "dropped": 0}
-//        These two keys and no other, and in each row these eleven keys and no other: a row for
+//        "steps", "persona", "movedAt", "ask", "spend", "estimate"}], "dropped": 0}
+//        These two keys and no other, and in each row these thirteen keys and no other: a row for
 //        each plan a roster persona's queue names, as the door's own plan reading in
 //        `./door-plans.ts` lists it, with the column it works out from the fleet's records. The
 //        list keeps at most 40 rows whose column is not `done` and at most 20 whose column is.
@@ -123,8 +123,20 @@
 //        true for a plan stopped for a reason other than an open ask. `summary` is the brief's
 //        parts, each {"label", "text"}, `steps` the document's sections, each {"number", "name",
 //        "done"}, `movedAt` epoch milliseconds or null, and `ask` null or {"id", "title"}, the open
-//        ask the plan waits on. `dropped` counts the open rows the 40-row cap left out; the done
-//        rows past their cap are not counted.
+//        ask the plan waits on. `spend` is null or {"dollars", "turns", "partial", "asOf"}: what
+//        the plan has cost so far as the kit's plan costs file, `~/.claude/kit-plan-costs.json`,
+//        states it, `dollars` null where no turn of the plan ran on a priced model, `partial` true
+//        where some of its tokens or turns are not in `dollars`, and `asOf` when the kit wrote the
+//        file, in epoch milliseconds; it is null where the host has no such file or the file does
+//        not name the plan. `estimate` is null or {"low", "high", "from"}: for a row not `done`
+//        that has sections, its section count times the lower and the upper quartile of dollars for
+//        each section over this list's `done` rows with a whole figure and a section count, `from`
+//        being how many there were. It is a range for the whole plan, not for the sections left,
+//        and is null on a `done` row, on a row with no sections, and on every row while fewer than
+//        five such rows exist.
+//        Both carry numbers and one boolean only, and no string from the costs file.
+//        `dropped` counts the open rows the 40-row cap left out; the done rows past their cap are
+//        not counted.
 //        The text is model-written and screened, and a reader draws it as text. The route takes no
 //        lineage and reads no query. On a host with no roster the list is empty and `dropped` 0.
 //
@@ -784,9 +796,11 @@ export function createDoorRoutes(
    */
   async function plans(response: ServerResponse, listPlans: NonNullable<DoorRoutesOptions["plans"]>): Promise<void> {
     const listing = await listPlans();
-    // A row's eleven keys and an ask's two are composed here, field by field, so a key added to the
-    // reading's rows or asks does not reach the door unless it is named here. The summary parts and
-    // the steps are passed as the reading builds them.
+    // A row's thirteen keys, `plan`, `title`, `column`, `onHold`, `summary`, `stepsDone`,
+    // `stepsTotal`, `steps`, `persona`, `movedAt`, `ask`, `spend` and `estimate`, an ask's two, a
+    // spend's four and an estimate's three are composed here, field by field, so a key added to the
+    // reading's rows, asks, spends or estimates does not reach the door unless it is named here.
+    // The summary parts and the steps are passed as the reading builds them.
     send(response, 200, {
       plans: listing.plans.map((row) => ({
         plan: row.plan,
@@ -800,6 +814,11 @@ export function createDoorRoutes(
         persona: row.persona,
         movedAt: row.movedAt,
         ask: row.ask === null ? null : { id: row.ask.id, title: row.ask.title },
+        spend:
+          row.spend === null
+            ? null
+            : { dollars: row.spend.dollars, turns: row.spend.turns, partial: row.spend.partial, asOf: row.spend.asOf },
+        estimate: row.estimate === null ? null : { low: row.estimate.low, high: row.estimate.high, from: row.estimate.from },
       })),
       dropped: listing.dropped,
     });

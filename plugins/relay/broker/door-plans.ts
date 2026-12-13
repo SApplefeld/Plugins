@@ -31,6 +31,12 @@
 // Every string a row carries is model-written text from this host's disk, screened here: a one-line
 // field through `visible` and cut in code points at its bound, and a brief part's text with the
 // invisible class stripped line by line.
+//
+// A reading also takes the kit's plan costs, where the broker hands a function that reads them, and
+// joins them to each row by the group's whole stem compared without case. A row's `spend` and
+// `estimate` carry numbers and one boolean only: the costs file's plan names are matched and never
+// sent. The estimate is worked out from the `done` rows the listing kept, so it reads no document
+// and prices nothing.
 import { realpathSync } from "node:fs";
 import path from "node:path";
 import { comparablePath, initialEventState } from "./board/events.ts";
@@ -42,6 +48,7 @@ import type { RosterPersona, RosterReading } from "./board/roster.ts";
 import { personaStatus } from "./board/status.ts";
 import type { StatusWord } from "./board/status.ts";
 import type { DoorOpenAsk } from "./door-asks.ts";
+import type { PlanCostsReading } from "./door-plan-costs.ts";
 import { sliceCodePoints, visible, withoutInvisible } from "./sanitize.ts";
 import { MAX_BRIEF_FILE_BYTES, MAX_BRIEF_LABEL, briefPath, parseBrief, readBriefFile } from "./web/brief.ts";
 import type { Brief, BriefFolder, BriefHold } from "./web/brief.ts";
@@ -65,6 +72,13 @@ export const MAX_DOOR_PLAN_STEPS = 60;
 export const MAX_DOOR_PLAN_FIELD = 120;
 
 /**
+ * The fewest values of dollars for each section, one from each kept `done` row with a whole figure
+ * and a section count, a listing needs before any row carries an estimate. A range drawn from one or
+ * two plans would read as knowledge the host does not have.
+ */
+const MIN_DOOR_PLAN_ESTIMATE_SAMPLE = 5;
+
+/**
  * Where a plan stands. `needs-you` is a plan not finished that an open ask of a persona holding it
  * is tied to; `building` is a worker on it, or stopped on it where `onHold` is true; `queued` is a
  * plan waiting for its worker; `designing` is the design persona on it; `done` is finished.
@@ -84,13 +98,33 @@ export type DoorPlanStep = { number: number; name: string; done: boolean };
 export type DoorPlanAsk = { id: string; title: string };
 
 /**
+ * What a plan has cost so far, as the kit's plan costs file states it: `dollars` at the vendor's
+ * list prices, null where no turn of the plan ran on a priced model; `turns` the count of metered
+ * turns; `partial` true where some of the plan's tokens or turns are not in `dollars`, so it is a
+ * floor; and `asOf` when the kit wrote the file, in epoch milliseconds.
+ */
+export type DoorPlanSpend = { dollars: number | null; turns: number; partial: boolean; asOf: number };
+
+/**
+ * A range for what the whole plan costs, not for its sections left: its section count times the
+ * lower and the upper quartile of dollars for each section over the listing's `done` rows with a
+ * whole figure and a section count, each rounded to the cent. `from` is how many such rows there
+ * were.
+ */
+export type DoorPlanEstimate = { low: number; high: number; from: number };
+
+/**
  * One plan as the door lists it. `plan` is its stem; `title` its brief's title, else its goal
  * entry's title, else the stem; `summary` its brief's parts, empty with no brief; `stepsDone` and
  * `stepsTotal` the counts the queue reading holds, else the document's, else 0, the document's
  * also where a reading from the store alone holds no section count; `steps` the
  * document's sections, empty with no document; `persona` the persona whose entry the row reads;
- * `movedAt` when the document last moved, in epoch milliseconds, null with no document; and `ask`
- * the open ask the plan waits on, null where it waits on none.
+ * `movedAt` when the document last moved, in epoch milliseconds, null with no document; `ask`
+ * the open ask the plan waits on, null where it waits on none; `spend` what the costs file states
+ * the plan has cost, null where the reading holds no costs or they do not name the plan; and
+ * `estimate` the range `withEstimates` gives, null on a `done` row, on a row with no sections and
+ * on every row while fewer than `MIN_DOOR_PLAN_ESTIMATE_SAMPLE` `done` rows have a whole figure
+ * and a section count.
  */
 export type DoorPlanRow = {
   plan: string;
@@ -104,6 +138,8 @@ export type DoorPlanRow = {
   persona: string;
   movedAt: number | null;
   ask: DoorPlanAsk | null;
+  spend: DoorPlanSpend | null;
+  estimate: DoorPlanEstimate | null;
 };
 
 /** A listing: the rows kept, and how many rows whose column is not `done` were left out. */
@@ -125,6 +161,12 @@ export type DoorPlansOptions = {
    * reading made without it logs nothing.
    */
   log?: (line: string) => void;
+  /**
+   * The kit's plan costs, or null where there are none, read once for each reading and held with
+   * it. A reading made without it, or whose call throws, holds no costs, so every row's `spend` and
+   * `estimate` are null.
+   */
+  costs?: () => PlanCostsReading | null;
 };
 
 export type DoorPlans = {
@@ -161,8 +203,11 @@ type Group = {
 /** A plan's document as found: its parse, its brief, and when it last moved. */
 type Found = { parse: PlanParse; brief: Brief | null; movedAt: number };
 
-/** A reading: the groups in the order their read entries were met, and each group's document once read. */
-type Reading = { groups: readonly Group[]; documents: Map<string, Promise<Found | null>> };
+/**
+ * A reading: the groups in the order their read entries were met, each group's document once read,
+ * and the plan costs read with it, or null.
+ */
+type Reading = { groups: readonly Group[]; documents: Map<string, Promise<Found | null>>; costs: PlanCostsReading | null };
 
 /**
  * A branch read's answer, and how it stands: `holds` for the commit; `absent`, a plan the commit
@@ -235,6 +280,41 @@ function tied(ask: DoorOpenAsk, ids: ReadonlySet<string>, key: string): boolean 
   const segments = ask.planPath.split(/[\\/]/);
   const last = segments[segments.length - 1] ?? "";
   return last !== "" && planStem(last).toLowerCase() === key;
+}
+
+/** A value rounded to the cent. */
+function cents(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * `rows` with each row's `estimate` set, in the same order. The sample is one value for each `done`
+ * row whose `spend` is a whole figure, `dollars` above 0 and `partial` false, and whose `stepsTotal`
+ * is 1 or more: its dollars divided by its `stepsTotal`. With fewer than
+ * `MIN_DOOR_PLAN_ESTIMATE_SAMPLE` values every row's `estimate` is null. Otherwise, with the `n`
+ * values sorted from least to greatest, the low value is the one at index `floor((n - 1) / 4)` and
+ * the high the one at `ceil(3 * (n - 1) / 4)`, nothing interpolated, and a row not `done` whose
+ * `stepsTotal` is 1 or more carries each times its `stepsTotal`, rounded to the cent, with `from`
+ * as `n`. A `done` row and a row with no sections carry null. The range is for the whole plan, not
+ * for the sections left.
+ */
+export function withEstimates(rows: readonly DoorPlanRow[]): DoorPlanRow[] {
+  const values: number[] = [];
+  for (const row of rows) {
+    const { spend } = row;
+    if (row.column !== "done" || row.stepsTotal < 1 || spend === null || spend.partial) continue;
+    if (spend.dollars === null || !(spend.dollars > 0)) continue;
+    values.push(spend.dollars / row.stepsTotal);
+  }
+  const n = values.length;
+  if (n < MIN_DOOR_PLAN_ESTIMATE_SAMPLE) return rows.map((row) => ({ ...row, estimate: null }));
+  values.sort((left, right) => left - right);
+  const low = values[Math.floor((n - 1) / 4)];
+  const high = values[Math.ceil((3 * (n - 1)) / 4)];
+  return rows.map((row) => ({
+    ...row,
+    estimate: row.column === "done" || row.stepsTotal < 1 ? null : { low: cents(low * row.stepsTotal), high: cents(high * row.stepsTotal), from: n },
+  }));
 }
 
 /** Makes the door's reading of plans. Called once for a broker process, so one reading is reused. */
@@ -320,6 +400,19 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   }
 
   /**
+   * The plan costs for a new reading, or null where none were handed or the call throws. A throw is
+   * the costs reader's own to log, so it is dropped here unlogged and never fails the reading.
+   */
+  function costsNow(): PlanCostsReading | null {
+    if (options.costs === undefined) return null;
+    try {
+      return options.costs();
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * Takes a new reading and holds it for the listings that follow. A read that throws leaves the
    * last good reading standing, or none, and logs one line until a reading succeeds, its error
    * dropped unread, since it can quote a path.
@@ -349,7 +442,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       if (failing.size === 0) failingBranch.delete(workdir);
     }
     triedBranch = new Map();
-    held = { groups, documents: new Map() };
+    held = { groups, documents: new Map(), costs: costsNow() };
     return held;
   }
 
@@ -663,8 +756,12 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     return { id: best.ask.id, title: screenedLine(best.ask.title ?? best.ask.question, MAX_DOOR_PLAN_FIELD) };
   }
 
-  /** The row for a group, from its column and its document. */
-  function rowOf(group: Group, column: DoorPlanColumn, onHold: boolean, ask: DoorPlanAsk | null, found: Found | null): DoorPlanRow {
+  /**
+   * The row for a group, from its column, its document and the reading's costs. Its `spend` is
+   * joined by the group's key, the whole stem lowercased, never by the row's `plan`, which is cut at
+   * its bound. Its `estimate` is null here, and `withEstimates` sets it over the listing's rows.
+   */
+  function rowOf(group: Group, column: DoorPlanColumn, onHold: boolean, ask: DoorPlanAsk | null, found: Found | null, costs: PlanCostsReading | null): DoorPlanRow {
     const { entry, reading, name } = group.read;
     const stem = planStem(name);
     // A store-only reading with no section count names no total, so a document found counts both.
@@ -673,6 +770,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     const title = [found?.brief?.title ?? "", entry.title, stem]
       .map((value) => screenedLine(value, MAX_DOOR_PLAN_FIELD))
       .find((value) => value !== "");
+    const figures = costs?.plans.get(group.key);
     return {
       plan: screenedLine(stem, MAX_DOOR_PLAN_FIELD),
       title: title ?? "",
@@ -692,6 +790,11 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       persona: screenedLine(group.read.persona.name, MAX_DOOR_PLAN_FIELD),
       movedAt: found?.movedAt ?? null,
       ask,
+      spend:
+        costs === null || figures === undefined
+          ? null
+          : { dollars: figures.dollars, turns: figures.turns, partial: figures.partial, asOf: costs.asOf },
+      estimate: null,
     };
   }
 
@@ -767,9 +870,11 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       for (const item of kept) {
         const found = await documentOf(reading, item.group);
         if (abandoned(found)) continue;
-        plans.push(rowOf(item.group, item.column, item.onHold, item.ask, found));
+        plans.push(rowOf(item.group, item.column, item.onHold, item.ask, found, reading.costs));
       }
-      return { plans, dropped: Math.max(0, open.length - MAX_DOOR_PLAN_OPEN_ROWS) };
+      // The estimate reads the rows kept, so its sample is at most the `done` bound and reads no
+      // document of its own.
+      return { plans: withEstimates(plans), dropped: Math.max(0, open.length - MAX_DOOR_PLAN_OPEN_ROWS) };
     },
   };
 }

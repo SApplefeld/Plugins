@@ -918,8 +918,8 @@ door hands in lines with the operator's standing and can also answer held questi
 deny tool calls, and answer a persona's open ask with `POST /door/ask`, which takes the ask off
 the operator's page. It also lists those asks with `GET /door/pending`, reads each live
 session's state, model, last activity time and goal with `GET /door/status`, and lists the plans on
-the host with `GET /door/plans`, each with its title, brief, steps and the column that says where it
-stands. So any process that reads
+the host with `GET /door/plans`, each with its title, brief, steps, cost so far from the kit's
+plan costs file, an estimated range and the column that says where it stands. So any process that reads
 the key, a session on the host included, can take those four acts as the operator: a line, an
 answer to a held question, a verdict on a tool call and an answer to an ask, and a fifth where
 `CHANNEL_ATTACHMENTS` is not `off`, a file written for a line to name. Use the value

@@ -20,6 +20,7 @@ import type { BrokerConfig } from "./config.ts";
 import { createAnnounceSpool } from "./announce-spool.ts";
 import { createDoorRoutes } from "./door.ts";
 import { createDoorAsks } from "./door-asks.ts";
+import { createPlanCostsReader, defaultPlanCostsPath } from "./door-plan-costs.ts";
 import { createDoorPlans } from "./door-plans.ts";
 import { announceSession, createHandler, createRefusalLog } from "./intake.ts";
 import { createLogger } from "./log.ts";
@@ -1616,6 +1617,12 @@ export async function startBroker(
      * web surface spawns nothing. The real `runCswap` when not given.
      */
     loginRunner?: LoginRunner;
+    /**
+     * The kit's plan costs file the local door's plan reading joins to its rows, so a test names a
+     * file under its own folder and never reads the account's home. `defaultPlanCostsPath()` when
+     * not given. It is read only where the door's plan reading is built.
+     */
+    planCostsPath?: string;
   } = {},
 ): Promise<Broker> {
   const exit = options.exit ?? ((code: number): void => process.exit(code));
@@ -2338,7 +2345,9 @@ export async function startBroker(
   // The door's own reading of plans, at operator standing with a roster path set: a queue reader of
   // its own, the open asks from the door's ask reading, and the broker's one git runner, which the
   // reading calls only for a bounded local read inside a roster persona's workdir. Both readers keep
-  // their own wall clock, since the status words compare it with the times a store records.
+  // their own wall clock, since the status words compare it with the times a store records. The
+  // reading also takes the kit's plan costs from one reader built here alone, which keeps its own
+  // wall clock too, since it checks the file's `written` against the time of day.
   const doorQueues = doorRoster === null ? null : createQueueReader({ log: note });
   const doorPlans =
     doorRoster === null || doorQueues === null || doorAsks === null
@@ -2349,6 +2358,7 @@ export async function startBroker(
           asks: (lineage) => doorAsks.openOf(lineage),
           git: runGit,
           log: note,
+          costs: createPlanCostsReader({ path: options.planCostsPath ?? defaultPlanCostsPath(), log: note }).read,
         });
   // The local door's routes, which exist only where the door key was read. Whether these routes
   // exist is the door's one switch: the inbound router below is told the door is on by the same
