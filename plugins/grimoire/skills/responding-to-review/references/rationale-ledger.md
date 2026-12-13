@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document governs how a session weighs and answers review output and operator feedback before acting on either. It owns the moments where a review agent returns findings, where the operator gives feedback or a correction, and where a session is about to implement a suggestion from either source, especially one that looks wrong, unclear, or larger than the problem; it also owns how a session counts corroboration across independent review lenses, how it treats a reviewer's clearance or a pair of contradicting verdicts, how it handles a claim finding's fix brief, and the tone of a review reply. It does not own severity triage itself, which it hands to executing-work's "Address findings" step, nor the claim-finding class and its dispositions, which it hands to executing-work, nor the docs-curator Drift Report route, which it hands to finishing-work. Load class: `named-trigger` - the skill is loaded before a specific act, when review output arrives to be adjudicated, when the operator gives feedback, or before implementing a suggestion from either.
 
-Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (S021 and S022 below, S010 retired). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `f862acf0` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_kit-copy-at-dispatch_spec_v1.md` section 1 on 2026-11-13 (BN001 to BN003 below, under the plan's letter BN, for the kit-drift adjudication).
+Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`). Re-extracted at `d9540ad` over the hunks the Section 5 merge changed (`R` entries below). Re-extracted at `4b2e64c` over the hunks the Section 8 merge changed (`S` entries below). Amended by `docs/plans/claude-kit_reviewer-reranking_spec_v1.md` section 1 on 2026-09-20 (S021 and S022 below, S010 retired). Redrafted on 2026-09-26 by section 8 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `f862acf0` with its fix round at `6f26f01a`, so every live entry's `passage:` line quotes the text at `6f26f01a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_kit-copy-at-dispatch_spec_v1.md` section 1 on 2026-11-13 (BN001 to BN003 below, under the plan's letter BN, for the kit-drift adjudication). Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again the three sentences that settle two lenses' contradiction, which the cold-read cut of pull request 1743 removed: C048 to C053 restored from retire to their passages, the cut's section 6 `landed:` line dropped from the six, since their provenance records the retirement, and their `source:` lines re-pointed. The words change within line 34, so no line of the source moved.
 
 ### C001
 - key: Treat a review finding as an input to your judgment rather than an order, and evaluate it before you act on it.
@@ -492,66 +492,60 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 ### C048
 - key: For a contradiction about what the code does, trace the code yourself and record the trace.
 - class: rule
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28; tracing the gate's own branch order is what settled the incident.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28; tracing the gate's own branch order is what settled the incident. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: The incident's remedy stated as the rule.
 - passage: For what the code does, trace it yourself and record the evidence, such as the file:line, not the verdict you sided with.
 
 ### C049
 - key: Record the trace's evidence, the branch order you read, the file:line and the path you followed, rather than the verdict you sided with.
 - class: mechanic
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28, review-and-record plan section 1. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: What makes a recorded trace checkable later rather than a vote count.
 - passage: For what the code does, trace it yourself and record the evidence, such as the file:line, not the verdict you sided with.
 
 ### C050
 - key: For a contradiction about whether the code does what was asked, read the section's own words in the spec and record that reading.
 - class: rule
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28, review-and-record plan section 1. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: The intent half of the artifact rule; the code cannot settle it.
 - passage: For whether it does what was asked, read the spec section's own words and record that reading.
 
 ### C051
 - key: Do not break a contradiction tie on severity.
 - class: rule
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28; in the incident the higher severity happened to be right, which is why severity is named as no tie-break.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28; in the incident the higher severity happened to be right, which is why severity is named as no tie-break. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: Consistent with C024's currency distinction; unenforced.
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 
 ### C052
 - key: Do not break a contradiction tie on the lens's specialty.
 - class: rule
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28; the security lens cleared inside its own specialty and was wrong.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28; the security lens cleared inside its own specialty and was wrong. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: The incident's sharpest lesson, and the clause the compress proposal would have deleted (A034).
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 
 ### C053
 - key: Treat a verdict from a lens structurally denied the relevant input as evidence about the artifact it held, never a ruling on the one it did not.
 - class: rule
-- source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
-- provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
+- provenance: a738710 2026-08-28, review-and-record plan section 1. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: Follows from the blind lens being denied the spec on purpose; it is how a blind clearance over a spec question is weighed.
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 

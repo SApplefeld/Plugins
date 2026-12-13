@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the procedure for convening a read-only, multi-lens "design council" that pressure-tests competing approaches at a genuine architecture fork, built specifically against false convergence (models agreeing by capitulation rather than by evidence). It owns the moments of framing a design fork as an outcome plus candidate approaches, picking and dispatching the lens roster, running the blind first round, running the neutral facilitator's convergence verdict, running cross-examination rounds up to a cap, and delivering the synthesis and any unresolved fork to the operator for decision; it also owns the opt-in and cost-envelope gate for that spend. Its load class is `named-trigger`: the description states it is offered by the brainstorming skill when a decision is material and hard to reverse, and is directly invocable when the operator asks to convene the council, pressure-test an approach, or get multiple angles on a design before building, and it explicitly does not govern code review, non-code judgment calls, or a session stuck mid-execution.
 
-Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `6128340d` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags.
+Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `6128340d` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again step 2's dispatch sentence that the cold-read cut of pull request 1743 removed: C017 restored from retire to its passage, its reason's citation of where the council's result goes re-pointed from line 8 to step 5, the cut's section 6 `landed:` line dropped, since its provenance records the retirement, and its `source:` line re-pointed. The words change within line 20, so no line of the source moved.
 
 ### C001
 - key: Do not let the orchestrator judge convergence or act as a council member.
@@ -185,12 +185,11 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 ### C017
 - key: Dispatch each council member separately and in parallel for round one.
 - class: rule
-- source: plugins/grimoire/skills/design-council/SKILL.md:28
-- provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Separate dispatch is how blindness is achieved; brainstorming's bar on delegating the conversation does not reach it, since the council argues the fork and returns to the conversation (line 8).
+- source: plugins/grimoire/skills/design-council/SKILL.md:20
+- provenance: f62fc16 2026-06-15, the design-council install. Retired on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
+- reason: Separate dispatch is how blindness is achieved; brainstorming's bar on delegating the conversation does not reach it, since the council argues the fork and the orchestrator brings its synthesis back for the decision (step 5, Synthesis and Decision).
 - passage: Dispatch each member separately and in parallel.
 
 ### C018

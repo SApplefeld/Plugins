@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the operator's personal T-SQL house style: the deployment idioms, layout rules, comment conventions, antipatterns, and a completion checklist for SQL work, plus a procedure exemplar and a recipe for outlining a large SQL file. It owns the moments in which a session writes or modifies any SQL (stored procedures, tables, functions, indexes, install or deployment scripts, ad-hoc queries), the moment a session decides whether a repository's own contract overrides the house style, the moment a session opens a large SQL file to find one thing, and the moment a session declares SQL work complete. Its frontmatter says to use it whenever writing or modifying any SQL, even when style is not named, so the load class is `named-trigger`: it is loaded before the act of writing or changing SQL rather than at session start or at every plan run.
 
-Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 4 on 2026-09-22 (`P` entries below). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `0c092893` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags.
+Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by `docs/plans/claude-kit_prose-register_spec_v1.md` section 4 on 2026-09-22 (`P` entries below). Redrafted on 2026-09-26 by section 9 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `0c092893` with its fix round at `5288cfb5`, so every live entry's `passage:` line quotes the text at `5288cfb5` and the `flag:` lines record that pass's flags. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again rule 3's leading-comma sentence that the cold-read cut of pull request 1743 removed: C008 restored from retire to that sentence alone, its key and passage narrowed to it, its reason brought level with the retired antipattern and checklist entries it cites, the cut's section 7 `landed:` line dropped, since its provenance records the retirement, and its `source:` line re-pointed. The words change within line 13, so no line of the source moved.
 
 ### C001
 - key: Load and apply this T-SQL style before writing or modifying any SQL of any kind.
@@ -81,15 +81,14 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - passage: **Tab alignment.** In parameter, DECLARE, column and SET lists, names align, then types, then defaults. Non-negotiable.
 
 ### C008
-- key: Start each continuation line of a list with a leading comma so items line up.
+- key: Start each continuation line of a list with a leading comma.
 - class: rule
-- source: plugins/grimoire/skills/sql-style/SKILL.md:14
-- provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Antipattern (C029) and checklist (C048) are the same rule at the writing and completion moments; the reference §12 enumeration is the detail layer.
-- passage: A comma starts each continuation line. The items then line up.
+- source: plugins/grimoire/skills/sql-style/SKILL.md:13
+- provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative. Retired on 2026-12-12 by section 7 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads, to this sentence alone, without the one after it.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
+- reason: The skill's one statement of the leading-comma rule, since its antipattern line (C029) and its checklist item (C048) are retired; the reference §12 enumeration is the detail layer.
+- passage: A comma starts each continuation line.
 
 ### C009
 - key: Begin statements with a leading semicolon.

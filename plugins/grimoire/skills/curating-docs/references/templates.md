@@ -84,7 +84,7 @@ Each file under a `<YYYY-MM>/` folder here is one entry: an account of finished 
 
 Active cross-effort next-steps and handoffs only. Per-plan history stays in the plan's Chapters.
 
-Every active item carries the date it was parked: `- **<item> (YYYY-MM-DD).** <body>`. Items age from the first date on their line, so a keep at the aging check writes its fresh date first and keeps the original beside it (`(2026-11-07, parked 2026-05-01)`). An undated item is past the threshold by definition, so the prune pass backfills its date and adjudicates it in the same pass.
+Every active item carries the date it was parked: `- **<item> (YYYY-MM-DD).** <body>`. Items age from the first date on their line, so a keep at the aging check writes its fresh date first and keeps the original beside it (`(2026-11-07, parked 2026-05-01)`). An undated item is past the threshold by definition, so the prune pass backfills its date and adjudicates it in the same pass. A close past the bound of ten does neither, and leaves both to a prune pass of its own.
 
 An item that waits on the operator, a check only the operator can run or a decision only the operator can make, is never parked here. Its one record is an open ask on the operator's ledger.
 

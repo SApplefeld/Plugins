@@ -1011,7 +1011,7 @@ function main() {
             ? ' The file was not read in full, so every figure here is of what was read rather than of'
             + ' the whole backlog.'
             : '';
-        blocks.push(`docs/backlog.md holds ${backlog.count} active item(s)${oldestClause}.${boundedClause} If any bear on this session's work, read the backlog and say so; items older than 90 days get a promote/retire/keep call at the close-out. Reminder, not a blocker.`);
+        blocks.push(`docs/backlog.md holds ${backlog.count} active item(s)${oldestClause}.${boundedClause} If any bear on this session's work, read the backlog and say so; items older than 90 days are named or counted at the close-out. Reminder, not a blocker.`);
     }
 
     if (siblings && siblings.count === 0) {

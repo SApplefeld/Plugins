@@ -31,4 +31,4 @@ A claim about a contract cites its owning surface, such as the schema or the too
 
 A load-bearing clearance owes step 1's verification before the section closes on it, never adoption on the agent's word. A clearance is load-bearing when believing it retires a check you would otherwise run.
 
-When two lenses contradict on one passage, adopt neither verdict.
+When two lenses contradict on one passage, adopt neither verdict. For what the code does, trace it yourself and record the evidence, such as the file:line, not the verdict you sided with. For whether it does what was asked, read the spec section's own words and record that reading. Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.

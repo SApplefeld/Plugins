@@ -43,12 +43,13 @@ This is the create path.
 
 Move a completed item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating it if absent and appending within the quarter. Do not strike items through in place.
 
-The prune pass is also the aging check. Name every active item parked over 90 days, with its date, for a promote, retire or keep call. Promote: spec it now, where it passes `brainstorming`'s worth test. An item that passes on no ground retires instead, its reason naming the test. Retire: move it to the snapshot with the reason. Keep: write the fresh adjudication date ahead of the original, `(YYYY-MM-DD, parked YYYY-MM-DD)`, with the reason it stays. An undated item is past the threshold: date it from git history, or today's marked `backfilled`, and adjudicate it in the same pass.
+The prune pass is also the aging check. Name every active item parked over 90 days, with its date, for a promote, retire or keep call. Promote: spec it now, where it passes `brainstorming`'s worth test. An item that passes on no ground retires instead, its reason naming the test. Retire: move it to the snapshot with the reason. Keep: write the fresh adjudication date ahead of the original, `(YYYY-MM-DD, parked YYYY-MM-DD)`, with the reason it stays. An undated item is past the threshold: date it from git history, or today's marked `backfilled`, and adjudicate it in the same pass. At a plan's close, where more than ten active items are past the threshold, the pass names their count and the oldest date among the dated ones in one line, and where none is dated, the line says so. An undated item counts toward the ten and is in that count. That close makes no call on any item and backfills no date, since the calls belong to a prune pass of its own. The 90-day threshold and the bound of ten are the aging check's two knobs.
 
 ## Retrofitting an Existing Tree
 
 When asked to tidy or retrofit a `docs/` that predates this structure:
 
+1. **Audit, read-only.** List every doc, read each plan's `Status` header, and classify each: active plan, completed or abandoned plan, about-the-solution doc, or stray.
 2. **Propose the migration.** Move nothing until it is confirmed.
 3. **Apply on approval.** Relocate a file, never delete it.
 

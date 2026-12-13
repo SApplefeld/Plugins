@@ -25,7 +25,7 @@ Report each plan the architect returns to the coordinator persona by `agentic_sa
 
 Watch each plan's outcome on the controller tick, from its pull request's state read with `gh pr view <number> --json state` and from the goal tree, since no record reports an outcome to the seat. A pull request read CLOSED does not say whether its plan was abandoned or landed by a push, which step 7 of the finishing-work skill tests in a checkout the seat does not hold. Ask the coordinator persona once by `agentic_say` which it was, naming the plan's filename and its pull request, and leave the step open until its report.
 
-An active step waiting on a plan still spends a turn at each quiet interval.
+Pausing a step with `goal_edit` while its plan is out lets the controller start the next pending step. So pause a step only where the next one does not wait on the same plan, name the plan in the reason, and give the seat's own persona name as its `releasedBy`. Resume a paused step with `goal_resume` in the turn that reads its plan's outcome. An active step waiting on a plan still spends a turn at each quiet interval.
 
 Close a step with `goal_done` once its plan has merged, has landed by a push, or has been abandoned, the note naming the plan and what it changed.
 
@@ -35,7 +35,7 @@ The memory-system skill owns how a record is written.
 
 ## Turn Budget
 
-The goal context block shows the turns spent against the root's budget. A record its sender marked quiet, a mark unrelated to the quiet interval above, opens no turn at its receiver and spends none there. The `agentic_say` description says when to mark a record.
+The goal context block shows the turns spent against the root's budget. Every completed turn spends one, a nudge and a record delivered as a prompt among them. So the seat's lever is ending each turn once its act is done. A record its sender marked quiet, a mark unrelated to the quiet interval above, opens no turn at its receiver and spends none there. The `agentic_say` description says when to mark a record.
 
 ## Completing the Goal
 

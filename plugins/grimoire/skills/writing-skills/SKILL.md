@@ -58,7 +58,7 @@ Curated prose in the kit's own voice meets three sentence-shape bars:
 
 ## Correcting a Curated Claim
 
-**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it.
+**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** Re-derive the whole paragraph from the corrected claim. The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it.
 
 An insertion anchored on a block's tail, or on the next entry's first line, restores every byte of that anchor in the replacement. It then re-greps the neighbour's lead-in, with a control at HEAD proving the pattern matches the intact form.
 

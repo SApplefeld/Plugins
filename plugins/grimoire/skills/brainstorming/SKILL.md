@@ -39,7 +39,7 @@ A session does not run `board-item.js create` on a spec, or send a spec for the 
 
 6. **Offer the design council at a hard fork.** When options with tradeoffs surface a hard or material decision with more than one defensible approach, offer the `design-council` skill before settling it 1:1.
 
-7. **Derive the files in scope from the tree.** Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract.
+7. **Derive the files in scope from the tree.** Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract. Band it and state its return contract per `executing-work/references/implementing.md`'s "Band the scout by question shape, and state its return contract", on the Explore subagent carrying that band's explicit model override.
 
 8. **Plan sketch before full spec.** The sketch and every later recap I approve carry an `Assumptions` block naming the route (a) and (b) items in plain words.
 
@@ -57,13 +57,13 @@ A session does not run `board-item.js create` on a spec, or send a spec for the 
 
    A dispatched section is written so that an implementer without the conversation could build it from the section text alone.
 
-   Where a section carries real behavioral risk, give it a `Tests:` line naming the behaviors that earn one per the testing-discipline skill's Triage (`skills/testing-discipline/SKILL.md` under the kit plugin root), and the risk driving each, in both directions where a guard or flag is involved. It is a floor over the named contracts and a ceiling at the section's allocation, stated on the line as a count of tests or of test lines by layer. A candidate past the allocation goes to the orchestrator for the plan's reserve, which the spec header names as `Test Reserve: <n> tests` or `<n> lines`, in the unit the plan's allocations use. A plan whose header names no `Test Reserve:`, every plan written before the header, reads each `Tests:` line as a floor alone.
+   Where a section carries real behavioral risk, give it a `Tests:` line naming the behaviors that earn one per the testing-discipline skill's Triage (`skills/testing-discipline/SKILL.md` under the kit plugin root), and the risk driving each, in both directions where a guard or flag is involved. It is a floor over the named contracts and a ceiling at the section's allocation, stated on the line as a count of tests or of test lines by layer. A candidate past the allocation goes to the orchestrator for the plan's reserve, which the spec header names as `Test Reserve: <n> tests` or `<n> lines`, in the unit the plan's allocations use. The orchestrator grants a request from the reserve or declines it with a reason, and a spent reserve declines. The Chapter's `Gate:` line records each draw and the reserve left. A plan whose header names no `Test Reserve:`, every plan written before the header, reads each `Tests:` line as a floor alone.
 
    Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line, and the fact-base paths its claims are checked against. The `Voice:` value names a voice reference in the `prose-register` skill, or names none. When any persona is outside the operator and the operator's sessions, the body also carries a `Disclosure:` list of what the documents must not reveal.
 
    Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill. Executing-work's capacity reading and finishing-work's unavailability rule state how a session detects exhaustion and what it does to a dispatch.
 
-   Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context.
+   Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context. Such a session writes in its own thread only a section whose Files in scope all sit under `docs/`, that section's fixes, and the `docs/` files a dispatched section leaves the orchestrator.
 
 ## Spec Format
 

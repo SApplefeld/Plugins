@@ -17,7 +17,7 @@ State the decision as an **outcome**, what is true when done, plus the 2–N can
 
 ## 2. Blind First Round
 
-Each brief carries verbatim the outcome, the approaches, that member's lens, and the repo paths and data worth reading. Members inherit nothing but their brief, and they must not see each other's briefs or outputs this round.
+Dispatch each member separately and in parallel. Each brief carries verbatim the outcome, the approaches, that member's lens, and the repo paths and data worth reading. Members inherit nothing but their brief, and they must not see each other's briefs or outputs this round.
 
 ## 3. Facilitator Pass
 

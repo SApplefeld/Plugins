@@ -51,9 +51,11 @@ Run the check with a sheets folder in the build folder, and read every contact s
 node <plugin-root>/scripts/explainer-check.js <video> [--max-mb <n>] [--still <seconds>] [--sheets <folder>] [--ffmpeg <path>]
 ```
 
+Send the builder each fault by name, and review again after its fix.
+
 ## Delivery
 
-The delivered file is at most 8 MB, the check's default bound, since a larger file may not reach the operator's phone. A file over the bound goes back to the builder to be made smaller, never sent. The channel message names each name the operator's ear has not yet approved, since no session can hear.
+The delivered file is at most 8 MB, the check's default bound, since a larger file may not reach the operator's phone. A file over the bound goes back to the builder to be made smaller, never sent. The video goes attached to the channel message, by the reply tool's file argument. The channel message names each name the operator's ear has not yet approved, since no session can hear.
 
 ## Diagrams
 

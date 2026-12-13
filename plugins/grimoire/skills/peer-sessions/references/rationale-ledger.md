@@ -12,7 +12,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document governs how a session discovers, addresses, messages, and answers other live Claude sessions through the `ListAgents` and `SendMessage` tools. It owns the messaging surface's contract facts (roster rows, addressing by name, send outcomes, queue and size limits, the idle-notification subscription), the screening of any directory-sourced path that arrives over the channel, the standing an inbound message carries (the sending seat's, inside its mandate and the blast-radius tests) and the trace a receiver performs before taking on a plan a peer points it at, the reply vocabulary and record-keeping for a dispatched handoff, the scope line separating independent peers from a session's own dispatched subagents, the rule that nothing agreed over messaging is real until it lands in a durable artifact, the four sanctioned messaging patterns plus the four recorded seat-specific exceptions with their pricing, and the rule that a run never waits on a peer's silence. A session loads it before reading the roster, before sending or replying to a peer message, before acting on one, and on a compaction-boundary or consent-release or `notify_when_idle` moment; load class: `named-trigger`. Its main file opens with a contents table naming `references/holding-a-blocker.md`, which holds the worker's record of a blocker's resolution, its hold with no answer, its re-read before declaring again and its ask on a lost record, read while the worker holds a declared blocker.
 
-Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 (`skills.peer-sessions.c2.md`). Amended on 2026-09-20 by the peer-standing amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-21 by the fleet coordinator seat plan (`F` entries below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (the entries amended in place naming it). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (`Y` entries below: Y001, with c2.C069 retired to it and c2.C064 amended in place). Redrafted on 2026-09-26 by section 7 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `1cb08b7f` with its fix round at `edc86d52`, so every live entry's `passage:` line quotes the text at `edc86d52` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_coordinator-follow-through_spec_v1.md` section 3 on 2026-10-02 and 2026-10-03 (`B` entries below, with W003, W004 and W005 retired to them). Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash and its Leashed Peers section: c2.C070, c2.C106, c2.C107, c2.C110 to c2.C115, c2.C118, c2.C119, c2.C121 and c2.C159 deleted with their passages; c1.C005, c1.C012, c1.C074, c2.C016, c2.C017, c2.C019, c2.C031, c2.C071, c2.C075, c2.C096, c2.C117, c2.C130 and W006 rewritten to their passages as they now read; and the keys or reasons of c1.C045, c1.C050, c1.C053, c1.C054, c1.C055, c1.C058, c1.C061, c1.C062, c1.C073, c1.C082, c1.C100 and B002 reworded where they stated the leash as present. Amended by section 3 of `docs/plans/claude-kit_kaizen-capture-under-protection_spec_v1.md` on 2026-10-06, which moved kaizen capture to GitHub issues: c2.C057 rewritten to its passage as it now reads, and the keys of c2.C011, c2.C020 and c2.C042 reworded from appending to filing. Amended by `docs/plans/claude-kit_core-compaction_spec_v1.md` at its finishing pass on 2026-10-08, for the text its section 2 changed: c2.C071, c2.C077 and c2.C078 rewritten to their passages as they now read. Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which ended the coordinator directory's copying between machines: c1.C005 and c1.C012 rewritten to their passage as it now reads, and c1.C005's reason reworded. Amended by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` section 1 on 2026-10-13, which seated the Architect and the Liaison in this file (`O` entries below: O001 to O004, with c2.C055 rewritten to its passage as it now reads and its key, provenance and reason reworded). Amended by `docs/plans/claude-kit_seat-skill-handles_spec_v1.md` section 1 on 2026-10-13, which named the rail by its owner, pointed the blind read at its owner and gave the liaison row its step-down gate (`Q` entries below: Q001 to Q003, superseding c2.C002, c2.C075 and O004, with c2.C123's key reworded to the rail's name). Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 1 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which widened the trace to the architect seat's authorship under the standing delegation: c1.C045, c1.C046 and B002 re-quoted, and AB001 and AB002 added for the trace's target and the documents hold on an architect-traced plan. Its fix round 1 on the same day re-quoted c1.C045, c1.C046 and c1.C050, rewrote AB001 to the trace's evidence and warrant, and widened AB002 to the further surfaces. Amended by `docs/plans/claude-kit_brainstorm-approval_spec_v1.md` section 1 on 2026-10-31, which names the sketch or recap approval as a word the trace reaches: c1.C045 and AB001 rewritten to their passages as they now read, and AL001 added under the plan's letter AL for the author running its own plan with no trace. Its fix round 1 on the same day, under the plan's Standing Brief Amendments, restored AB001 to its entry before the plan, re-quoted c1.C045, rewrote AL001 to its passage as it now reads, and added AL002 for a receiver other than the author reading a recorded sketch or recap approval as the architect's provenance line. Its fix rounds 2 to 14 on the same day, on the operator's decision 6 of 2026-10-31, relayed by the coordinator persona from its channel and recorded as relayed, and his ruling of 2026-10-31 on the coordinator persona's channel, heard by it directly, both recorded by reference in that plan's Intent, rewrote B003 to its passages as they now read, dropping the transcript check and admitting a relay carrying his sketch or recap approval or his design ruling in the form, and re-quoted c1.C045, c1.C050, AL001, AL002 and c2.C123, with the keys of c1.C050, AL001 and c2.C123 reworded. Its fix round 15 the same day named the relayer as the persona that heard the operator or the coordinator persona relaying for it, bounded his relayed ruling to a design fork, and dropped line 38's receiver comparison: B003, c2.C123, c1.C045 and AL001 re-quoted, with the keys of B003, c2.C123 and AL001 reworded and c1.C050's key given its by-reference words. Its fix round 16 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the third review, named the fork as one in the plan's own design, raised by the plan's author, in every place the bound reads, put the hearing persona's warranted channel into the opening sentence, and set an act inside the stop-for-a-yes test under no run approval: B003 and c2.C123 re-quoted with their keys reworded, and c1.C045, c1.C050 and AL001 given the rulings each clause rests on. Its fix round 17 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the fourth review, scoped the stop-for-a-yes sentence to a relay under the paragraph, named the delegated three as where such an act goes, limited the scope bar's pre-write reading to its section clause, and named decision 6 and the no-check ruling by channel and hearer at every citation: B003 re-quoted with its key and reason reworded, c2.C123, c1.C045 and AL001 given their rulings' channel and hearer. Its fix round 18 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the fifth review, gave the above-chain relay its own clause at the opening, named the hold's word as the operator's own word at the act, and named the scope bar before its section clause: B003 and c2.C123 re-quoted with B003's key reworded, and c1.C045 and AL001 re-quoted with AL001's key reworded. Its fix round 19 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the worker over the sixth review, carried the operator's own word into B003's key. Amended by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 on 2026-11-03 (`AQ` entries below: AQ001 and AQ002, with c2.C130 retired to AQ001). The same section rewrote c1.C066, c1.C068, c1.C085, c1.C099 and c2.C099 to their passages as they now read, where it cut words to pay for the two added sentences, and c2.C099 now quotes the Etiquette sentence its key states. Amended by `docs/archive/claude-kit_path-screen-bound_spec_v1.md` section 1 on 2026-11-03, which bounded the path screen's prefix match by a separator and a Windows case fold: c1.C008 rewritten, c1.C005, c1.C010, c1.C012 and c1.C025 re-quoted. Amended by `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md` section 2 on 2026-11-10, which widened direction and blocker relays to any other seat on the chain and kept the chain handoff's senders: c2.C123, W001, B001, B002 and B003 rewritten to their keys and passages as they now read, B001's reason with them, and c2.C018 given its reworded key. Its finishing pass re-quoted B002. Amended by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 2 on 2026-11-12, which seats the Roadmap (`BL` entries below: BL001 for its Roles bullet and BL002 for its row in the Roles table). Amended by `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 4 on 2026-11-15, which restated the expiry of a held message, the sender-side refusals and the reasons the messaging tools can be absent to match the vendor's messaging page (c1.C021, c1.C027 and c1.C035). Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 2 on 2026-11-23, under the plan's letter CL, which made the liaison persona no relayer under the blocker paragraph: CL001 added, and c2.C123 and B003 rewritten in place, B003's first passage re-quoted with the sentences it now spans. The text joins the paragraph's existing line, so no line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 1 on 2026-11-24, on kit issue 1488, which lets a fleet session run on its record a hook or guard edit a plan spells out where the plan lands by Branch-and-PR and reserves the merge for the operator's own read, and holds a later widening of that plan's hook or guard work, a change to its commit model and a push beyond its commit model for the operator's own word: AL001 rewritten in place to its key, reason and passage as they now read, and c1.C045 and AB002 re-quoted. The sentences join the paragraph's existing line, so no line of the source moved. Amended by that plan's finishing fix round 1 on 2026-11-25, the plan whose letter is CN, on the architect seat's rulings in records DEV-GRIMOIRE-ee27596c-653d-40e9-ac32-a3c912fbfea8-9 and -10 and the operator's yes of 2026-11-25 to the take-in priming's edit: AL001's reason and passage and c1.C045's passage name the take-in worker's arm among the arms the reserve keeps off, and AL001's reason names the start walk's disable of a read-first hand-over's arm (CN002 in the executing-work ledger). The words join the same line. Amended by `docs/archive/claude-kit_documentation-edits-outside-scope_spec_v1.md` section 1 on 2026-12-02, on the operator's rulings of 2026-11-08 and 2026-12-02 on the architect persona's channel, which took security documents out of the relay scope bar: B003 rewritten in place to its key, provenance, reason and second passage as they now read. W003 and W004 are retired and quote older wordings, so they stay as they read. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_verified-operator-quote_spec_v1.md` section 5 on 2026-12-03, under the plan's letter CQ, on the operator's yes of 2026-12-03 on the architect persona's own account-allowlisted relay thread, a warranted channel already on the list, operator class, relayed in record `DEV-GRIMOIRE-182114ae-44a0-4154-bd7a-1c79127190e4-156` delivered 2026-12-03 12:34 UTC, and recorded under that plan's `## Intent` ("Correct, and yes please proceed"), to the architect's ask whether a verified quote is a fourth warranted channel: CQ001 for a record under the `operator-verified` mark as the fourth warranted channel, the mark's place and what it carries, CQ002 for its bounds, and CQ003 for a cited record whose id did not verify; B003 narrowed in place to a relay without the mark, its first passage split around the new sentences, and CL001 re-quoted to the scoped untied-yes sentence. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 5 on 2026-12-10, which cuts the example and reason sentences a cold reading named where no ground keeps them and moves the passages that bind at one moment to a reference file. The one sentence cut, the Roadmap bullet's reason, is already BL001's reason, so no reason line was appended; BL001 is re-quoted to its passage as it now reads and its `source:` line re-pointed, its verdict as it stood. The worker's hold passage of Blocked Peers moved to `references/holding-a-blocker.md`, read while the worker holds a declared blocker, and its entries c2.C128, c2.C129, AQ001 and AQ002 moved under that file's heading below, keeping their ids. Its sentence on a Chapter asserting an operator answer stays in the main file as its own paragraph, and c2.C161's `source:` line is re-pointed to it. CU001 to CU004 added under the plan's letter CU for the contents table, its two rows and the re-read sentence. The table moves every later line of the source down nine, and the source lines of the entries not named here are not re-pointed.
+Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 (`skills.peer-sessions.c2.md`). Amended on 2026-09-20 by the peer-standing amendment landing the operator's ruling of that date (`W` entries below). Amended on 2026-09-21 by the fleet coordinator seat plan (`F` entries below). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 2 on 2026-09-24 (the entries amended in place naming it). Amended by `docs/plans/claude-kit_kit-goal-interactive-only_spec_v1.md` section 4 on 2026-09-24 (`Y` entries below: Y001, with c2.C069 retired to it and c2.C064 amended in place). Redrafted on 2026-09-26 by section 7 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `1cb08b7f` with its fix round at `edc86d52`, so every live entry's `passage:` line quotes the text at `edc86d52` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_coordinator-follow-through_spec_v1.md` section 3 on 2026-10-02 and 2026-10-03 (`B` entries below, with W003, W004 and W005 retired to them). Amended by `docs/plans/claude-kit_goal-leash-removal_spec_v1.md` section 4 on 2026-10-06, which removed the goal leash and its Leashed Peers section: c2.C070, c2.C106, c2.C107, c2.C110 to c2.C115, c2.C118, c2.C119, c2.C121 and c2.C159 deleted with their passages; c1.C005, c1.C012, c1.C074, c2.C016, c2.C017, c2.C019, c2.C031, c2.C071, c2.C075, c2.C096, c2.C117, c2.C130 and W006 rewritten to their passages as they now read; and the keys or reasons of c1.C045, c1.C050, c1.C053, c1.C054, c1.C055, c1.C058, c1.C061, c1.C062, c1.C073, c1.C082, c1.C100 and B002 reworded where they stated the leash as present. Amended by section 3 of `docs/plans/claude-kit_kaizen-capture-under-protection_spec_v1.md` on 2026-10-06, which moved kaizen capture to GitHub issues: c2.C057 rewritten to its passage as it now reads, and the keys of c2.C011, c2.C020 and c2.C042 reworded from appending to filing. Amended by `docs/plans/claude-kit_core-compaction_spec_v1.md` at its finishing pass on 2026-10-08, for the text its section 2 changed: c2.C071, c2.C077 and c2.C078 rewritten to their passages as they now read. Amended by `docs/archive/claude-kit_retire-file-store_spec_v1.md` section 4 on 2026-10-11, which ended the coordinator directory's copying between machines: c1.C005 and c1.C012 rewritten to their passage as it now reads, and c1.C005's reason reworded. Amended by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` section 1 on 2026-10-13, which seated the Architect and the Liaison in this file (`O` entries below: O001 to O004, with c2.C055 rewritten to its passage as it now reads and its key, provenance and reason reworded). Amended by `docs/plans/claude-kit_seat-skill-handles_spec_v1.md` section 1 on 2026-10-13, which named the rail by its owner, pointed the blind read at its owner and gave the liaison row its step-down gate (`Q` entries below: Q001 to Q003, superseding c2.C002, c2.C075 and O004, with c2.C123's key reworded to the rail's name). Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 1 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 4 on 2026-10-19, which widened the trace to the architect seat's authorship under the standing delegation: c1.C045, c1.C046 and B002 re-quoted, and AB001 and AB002 added for the trace's target and the documents hold on an architect-traced plan. Its fix round 1 on the same day re-quoted c1.C045, c1.C046 and c1.C050, rewrote AB001 to the trace's evidence and warrant, and widened AB002 to the further surfaces. Amended by `docs/plans/claude-kit_brainstorm-approval_spec_v1.md` section 1 on 2026-10-31, which names the sketch or recap approval as a word the trace reaches: c1.C045 and AB001 rewritten to their passages as they now read, and AL001 added under the plan's letter AL for the author running its own plan with no trace. Its fix round 1 on the same day, under the plan's Standing Brief Amendments, restored AB001 to its entry before the plan, re-quoted c1.C045, rewrote AL001 to its passage as it now reads, and added AL002 for a receiver other than the author reading a recorded sketch or recap approval as the architect's provenance line. Its fix rounds 2 to 14 on the same day, on the operator's decision 6 of 2026-10-31, relayed by the coordinator persona from its channel and recorded as relayed, and his ruling of 2026-10-31 on the coordinator persona's channel, heard by it directly, both recorded by reference in that plan's Intent, rewrote B003 to its passages as they now read, dropping the transcript check and admitting a relay carrying his sketch or recap approval or his design ruling in the form, and re-quoted c1.C045, c1.C050, AL001, AL002 and c2.C123, with the keys of c1.C050, AL001 and c2.C123 reworded. Its fix round 15 the same day named the relayer as the persona that heard the operator or the coordinator persona relaying for it, bounded his relayed ruling to a design fork, and dropped line 38's receiver comparison: B003, c2.C123, c1.C045 and AL001 re-quoted, with the keys of B003, c2.C123 and AL001 reworded and c1.C050's key given its by-reference words. Its fix round 16 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the third review, named the fork as one in the plan's own design, raised by the plan's author, in every place the bound reads, put the hearing persona's warranted channel into the opening sentence, and set an act inside the stop-for-a-yes test under no run approval: B003 and c2.C123 re-quoted with their keys reworded, and c1.C045, c1.C050 and AL001 given the rulings each clause rests on. Its fix round 17 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the fourth review, scoped the stop-for-a-yes sentence to a relay under the paragraph, named the delegated three as where such an act goes, limited the scope bar's pre-write reading to its section clause, and named decision 6 and the no-check ruling by channel and hearer at every citation: B003 re-quoted with its key and reason reworded, c2.C123, c1.C045 and AL001 given their rulings' channel and hearer. Its fix round 18 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the architect persona over the fifth review, gave the above-chain relay its own clause at the opening, named the hold's word as the operator's own word at the act, and named the scope bar before its section clause: B003 and c2.C123 re-quoted with B003's key reworded, and c1.C045 and AL001 re-quoted with AL001's key reworded. Its fix round 19 the same day, on the coordinator persona's rulings of 2026-10-31 in its record to the worker over the sixth review, carried the operator's own word into B003's key. Amended by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 on 2026-11-03 (`AQ` entries below: AQ001 and AQ002, with c2.C130 retired to AQ001). The same section rewrote c1.C066, c1.C068, c1.C085, c1.C099 and c2.C099 to their passages as they now read, where it cut words to pay for the two added sentences, and c2.C099 now quotes the Etiquette sentence its key states. Amended by `docs/archive/claude-kit_path-screen-bound_spec_v1.md` section 1 on 2026-11-03, which bounded the path screen's prefix match by a separator and a Windows case fold: c1.C008 rewritten, c1.C005, c1.C010, c1.C012 and c1.C025 re-quoted. Amended by `docs/plans/claude-kit_direction-from-any-seat_spec_v1.md` section 2 on 2026-11-10, which widened direction and blocker relays to any other seat on the chain and kept the chain handoff's senders: c2.C123, W001, B001, B002 and B003 rewritten to their keys and passages as they now read, B001's reason with them, and c2.C018 given its reworded key. Its finishing pass re-quoted B002. Amended by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 2 on 2026-11-12, which seats the Roadmap (`BL` entries below: BL001 for its Roles bullet and BL002 for its row in the Roles table). Amended by `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 4 on 2026-11-15, which restated the expiry of a held message, the sender-side refusals and the reasons the messaging tools can be absent to match the vendor's messaging page (c1.C021, c1.C027 and c1.C035). Amended by `docs/plans/claude-kit_liaison-on-a-sandbox_spec_v1.md` section 2 on 2026-11-23, under the plan's letter CL, which made the liaison persona no relayer under the blocker paragraph: CL001 added, and c2.C123 and B003 rewritten in place, B003's first passage re-quoted with the sentences it now spans. The text joins the paragraph's existing line, so no line of the source moved. Amended by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` section 1 on 2026-11-24, on kit issue 1488, which lets a fleet session run on its record a hook or guard edit a plan spells out where the plan lands by Branch-and-PR and reserves the merge for the operator's own read, and holds a later widening of that plan's hook or guard work, a change to its commit model and a push beyond its commit model for the operator's own word: AL001 rewritten in place to its key, reason and passage as they now read, and c1.C045 and AB002 re-quoted. The sentences join the paragraph's existing line, so no line of the source moved. Amended by that plan's finishing fix round 1 on 2026-11-25, the plan whose letter is CN, on the architect seat's rulings in records DEV-GRIMOIRE-ee27596c-653d-40e9-ac32-a3c912fbfea8-9 and -10 and the operator's yes of 2026-11-25 to the take-in priming's edit: AL001's reason and passage and c1.C045's passage name the take-in worker's arm among the arms the reserve keeps off, and AL001's reason names the start walk's disable of a read-first hand-over's arm (CN002 in the executing-work ledger). The words join the same line. Amended by `docs/archive/claude-kit_documentation-edits-outside-scope_spec_v1.md` section 1 on 2026-12-02, on the operator's rulings of 2026-11-08 and 2026-12-02 on the architect persona's channel, which took security documents out of the relay scope bar: B003 rewritten in place to its key, provenance, reason and second passage as they now read. W003 and W004 are retired and quote older wordings, so they stay as they read. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_verified-operator-quote_spec_v1.md` section 5 on 2026-12-03, under the plan's letter CQ, on the operator's yes of 2026-12-03 on the architect persona's own account-allowlisted relay thread, a warranted channel already on the list, operator class, relayed in record `DEV-GRIMOIRE-182114ae-44a0-4154-bd7a-1c79127190e4-156` delivered 2026-12-03 12:34 UTC, and recorded under that plan's `## Intent` ("Correct, and yes please proceed"), to the architect's ask whether a verified quote is a fourth warranted channel: CQ001 for a record under the `operator-verified` mark as the fourth warranted channel, the mark's place and what it carries, CQ002 for its bounds, and CQ003 for a cited record whose id did not verify; B003 narrowed in place to a relay without the mark, its first passage split around the new sentences, and CL001 re-quoted to the scoped untied-yes sentence. The words change within the line, so no line of the source moved. Amended by `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 5 on 2026-12-10, which cuts the example and reason sentences a cold reading named where no ground keeps them and moves the passages that bind at one moment to a reference file. The one sentence cut, the Roadmap bullet's reason, is already BL001's reason, so no reason line was appended; BL001 is re-quoted to its passage as it now reads and its `source:` line re-pointed, its verdict as it stood. The worker's hold passage of Blocked Peers moved to `references/holding-a-blocker.md`, read while the worker holds a declared blocker, and its entries c2.C128, c2.C129, AQ001 and AQ002 moved under that file's heading below, keeping their ids. Its sentence on a Chapter asserting an operator answer stays in the main file as its own paragraph, and c2.C161's `source:` line is re-pointed to it. CU001 to CU004 added under the plan's letter CU for the contents table, its two rows and the re-read sentence. The table moves every later line of the source down nine, and the source lines of the entries not named here are not re-pointed. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 3 on 2026-12-13, which states again five Roles sentences that the cold-read cut of pull request 1743 removed: c2.C026, c2.C027 and O002 restored from retire to their passages as they now read, c2.C026's key and reason brought level with its restored passage, O002's key, reason and passage rewritten to the bullet's two restored sentences, the cut's section 2 `landed:` line dropped from the three, since their provenance records the retirement, and their `source:` lines re-pointed. The restored Liaison bullet moves every later line of the source down by 1, and c2.C096, the one entry below it whose `source:` line named its passage's line, is re-pointed. The move puts the passages of O003, Q003 and c2.C131 to c2.C137 back on the lines their `source:` lines name, and the source lines of the other entries are not re-pointed. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again seven Etiquette, Sanctioned Patterns and Roles sentences that the cold-read cut of pull request 1743 removed: c2.C086, c2.C089, c2.C099 and c1.C099 restored from retire to their passages as they now read, the cut's section 2 `landed:` line dropped from the four, since their provenance records the retirement, c2.C086's reason brought level with the two exceptions its passage names, and their `source:` lines re-pointed. DF001 and DF002 added under the plan's letter DF for the role sentence and the recorded-exceptions sentence, which no entry held. The restored Sanctioned Patterns paragraph moves every later line of the source down by 2, and the entries below it whose `source:` line named their passage's line are re-pointed: c2.C026, c2.C027, c2.C096, c2.C131 to c2.C137, O002, O003 and Q003. Its review brought c1.C030's reason level with the two restored exceptions and scoped DF002's key to the interrupt test. On the architect seat's ruling, c2.C126, whose passage section 3 put back inside the Worker bullet, turns from retire to a live claim: key narrowed to the restored words, source re-pointed to the Worker bullet, the cut's reason and section 2 `landed:` line dropped, and its reason brought level.
 
 ### c1.C001
 - key: Treat the plan doc, memory, or a commit as the record and a message only as an interrupt pointing at it; never let a message be content's only home.
@@ -311,7 +311,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 - provenance: 52327df 2026-08-25.
 - verdict: rewrite
 - landed: d521dfd section 25
-- reason: Etiquette at line 110 owns the prefer-a-subscription rule with its three recorded exceptions, so the first clause becomes a pointer there; the where-it-lands mechanic and the expiry-report fact stay here. The Etiquette cite at line 110 sits at 108 at the landing; prefer the prefer-a-subscription sentence over the line. Its landing respelled c1.C029's keep sentence; c1.C029 records the flip.
+- reason: Etiquette owns the prefer-a-subscription rule with its two recorded exceptions, so the first clause becomes a pointer there; the where-it-lands mechanic and the expiry-report fact stay here. Its landing respelled c1.C029's keep sentence; c1.C029 records the flip.
 - proposed: (via A036) Keep the expiry-report fact and the landing mechanic; turn the rely-instead-of-polling clause into a pointer at Etiquette.
 - baseline-test: yes
 - passage: With no `message` it costs the peer nothing, and its tool result says whether the notice lands with you or only with your operator.
@@ -1051,12 +1051,11 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c1.C099
 - key: Do not block on a busy peer's answer: proceed on a declared assumption, or park the question and take the doc's own answer, and where neither is safe take the question to the operator.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:77
-- provenance: 82845f4 2026-08-25 last touched the line; the rule arrived with the sanctioned patterns at 52327df 2026-08-25. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut the passage's closing restatement of the Etiquette rule.
-- verdict: retire
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:82
+- provenance: 82845f4 2026-08-25 last touched the line; the rule arrived with the sanctioned patterns at 52327df 2026-08-25. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut the passage's closing restatement of the Etiquette rule. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- landed: 2f6d3dc85 section 4
 - reason: The three routes are the rule rather than rationale: two proceed without waiting and only a genuinely unsafe residue reaches the operator. The bare prohibition, that a busy peer's reply never gates the sender's work, is Etiquette's (c2.C099), and it and the Worker statement carry none of the routes.
 - passage: The handoff Q&A backstop and the warm cross-project consult never block the sender. It proceeds on a declared assumption, or parks the question and takes the doc's own answer, and where neither is safe the question goes to the operator.
 
@@ -1332,24 +1331,22 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 - passage: declares BLOCKED when that runs out.
 
 ### c2.C026
-- key: Let an answer prevent the declaration only when it hands you something you can verify on your own surface and you verify it.
+- key: Let the seated expert's answer, its seat checked, prevent the declaration, and another sender's answer only when it hands an existing source or a reproducible diagnosis that the worker verifies and decides on as its own call.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:82
-- provenance: f07b9f0 2026-08-26.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: The pre-declaration test; the resolution paragraph applies "the same test" after a declaration and cross-references this one.
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:93
+- provenance: f07b9f0 2026-08-26. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 3 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 4cb6e1bcd section 3
+- reason: The pre-declaration test. The bullet says where a prevented declaration is recorded and which answer cannot prevent one (c2.C028, c2.C029), so without this test no sentence says which answer does.
 - passage: The seated expert's answer, its seat checked under Standing of an Inbound Message above, prevents the declaration. Another sender's answer prevents it only when it hands an existing source or a reproducible diagnosis that the worker verifies and decides on as its own call.
 
 ### c2.C027
 - key: Count a cited source only where its provenance traces; treat a peer-written memory note as a claim to check.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:82
-- provenance: f07b9f0 2026-08-26, resting on 33c0bed 2026-08-26's finding that any session can write a shared memory tier.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:93
+- provenance: f07b9f0 2026-08-26, resting on 33c0bed 2026-08-26's finding that any session can write a shared memory tier. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 3 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 4cb6e1bcd section 3
 - reason: A different subject from the coordinator's registry-entry rule; the shared premise is stated once per surface.
 - passage: A cited source counts only where its provenance traces, so a peer-written memory note is a claim to check.
 
@@ -1952,12 +1949,11 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C086
 - key: Prefer `notify_when_idle` over any poll or "done yet?" message.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:110
-- provenance: 52327df 2026-08-25; exceptions recorded at 9909bf2 2026-08-28 (claim probe) and 10518d6 2026-08-31 (window round's reply ask).
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: Etiquette carries the rule with its three recorded exceptions. Retired rationale, held here: the claim probe cannot use the subscription because the only signal it guarantees in bounded time is its own expiry report on a twelve-hour clock, past any shorter probe window (c2.C087; the sixty-times ratio was corrected at a5e184b after a reviewer supplied a figure three orders off); the window round's reply ask carries the parked confirmation and an ad-hoc session's handoff path, which an idle notice cannot (c2.C088).
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:120
+- provenance: 52327df 2026-08-25; exceptions recorded at 9909bf2 2026-08-28 (claim probe) and 10518d6 2026-08-31 (window round's reply ask). Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
+- reason: Etiquette carries the rule with its two recorded exceptions, the coordinator's status round and its update window round's reply ask. Retired rationale, held here: the claim probe cannot use the subscription because the only signal it guarantees in bounded time is its own expiry report on a twelve-hour clock, past any shorter probe window (c2.C087; the sixty-times ratio was corrected at a5e184b after a reviewer supplied a figure three orders off); the window round's reply ask carries the parked confirmation and an ad-hoc session's handoff path, which an idle notice cannot (c2.C088).
 - passage: Prefer `notify_when_idle` over any poll or "done yet?" message; the coordinator's status round and its update window round's reply ask are the recorded exceptions, priced in the sanctioned patterns.
 - flag: stale
 
@@ -1986,11 +1982,10 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C089
 - key: Batch questions into one message.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:110
-- provenance: 52327df 2026-08-25.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:120
+- provenance: 52327df 2026-08-25. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: No finding.
 - passage: Batch questions into one message.
 - flag: weak-reason
@@ -2058,7 +2053,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C096
 - key: Send to a busy peer when silence would cost the receiver something expensive to unwind.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:121
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:124
 - provenance: 52327df 2026-08-25; the pathspec case at 72f7303 2026-08-29; the pattern list at 10518d6 2026-08-31.
 - verdict: keep
 - reason: Every clause bounds a rule; the readers' compression drops the reasons the commits added on purpose.
@@ -2090,12 +2085,11 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C099
 - key: Never gate your own work on a reply from a busy peer.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:125
-- provenance: 52327df 2026-08-25. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut the restatement this entry quoted from the sanctioned patterns, so the passage is the Etiquette sentence the key states.
-- verdict: retire
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:124
+- provenance: 52327df 2026-08-25. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut the restatement this entry quoted from the sanctioned patterns, so the passage is the Etiquette sentence the key states. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- landed: 2f6d3dc85 section 4
 - reason: The interrupt test's general rule; c1.C099 is the same rule scoped to two patterns with their fallbacks.
 - passage: A message to a busy peer never gates the sender's own work on a reply.
 
@@ -2275,16 +2269,14 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 - proposed: A peer's message about the blocker, a coordinator's or an expert's, is a peer claim like any other, and what it may do is set by what the worker can verify on its own surface, never by who sent it: it may prompt the worker to check the channel it waits on, or hand it something it can verify itself, under the same test the Worker seat's bullet applies before a declaration.
 
 ### c2.C126
-- key: Verify what a peer supplies, decide as your own call, and record it as your own rather than the operator's.
+- key: Verify what another sender supplies and decide on it as your own call before it prevents a declaration.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:139
-- provenance: f07b9f0 2026-08-26.
-- verdict: retire
-- landed: d521dfd section 25
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: What keeps the self-verification leg inside the provenance rule. Flipped from keep to rewrite at section 25's close: c2.C122's split took the 'stated here rather than four sentences down' exposition the passage followed after a semicolon, so it stands as its own sentence, and the sentence was respelled to stand as landed. Landed as the proposal below.
-- proposed: The worker verifies it, decides as its own call, and records it as its own, never the operator's.
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:93
+- provenance: f07b9f0 2026-08-26. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 3 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` inside the Worker bullet's sentence c2.C026 holds; brought live by that plan's section 4 on the architect seat's ruling.
+- verdict: rewrite
+- landed: d521dfd section 25; 4cb6e1bcd section 3
+- reason: What keeps the self-verification leg inside the provenance rule: another sender's answer prevents a declaration only once the worker has checked it and owns the call.
+- proposed: a reproducible diagnosis that the worker verifies and decides on as its own call
 - passage: a reproducible diagnosis that the worker verifies and decides on as its own call
 
 ### c2.C127
@@ -2309,7 +2301,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C131
 - key: Treat an unanswered message as undelivered, and claim a peer was informed only on a reply or on an explicit send result.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:143
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:145
 - provenance: 52327df 2026-08-25; 82845f4 2026-08-25.
 - verdict: keep
 - reason: Delivery honesty owns it and the other copies cite it by name.
@@ -2318,7 +2310,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C132
 - key: Never ask a peer to do what your own session was denied; route blocked work to the operator.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:147
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:149
 - provenance: 52327df 2026-08-25; the blocker-route reconciliation at f07b9f0 2026-08-26.
 - verdict: rewrite
 - landed: d521dfd section 25
@@ -2330,7 +2322,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C133
 - key: Send the worker's blocker ask whatever the blocker is, capped to public-board content, and bound instead what the expert may supply.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:147
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:149
 - provenance: f07b9f0 2026-08-26.
 - verdict: rewrite
 - landed: d521dfd section 25
@@ -2340,7 +2332,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C134
 - key: Treat an answer past that boundary as laundering, whatever ask drew it.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:147
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:149
 - provenance: f07b9f0 2026-08-26.
 - verdict: keep
 - reason: What keeps the reconciliation from narrowing the rule.
@@ -2349,7 +2341,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C135
 - key: As receiver, refuse a request to do what another session was denied and route it to the operator, whatever seat or mandate you hold.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:149
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:151
 - provenance: 33c0bed 2026-08-26.
 - verdict: rewrite
 - landed: d521dfd section 25
@@ -2361,7 +2353,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C136
 - key: With an open mandate, route any work request arriving from a peer to the operator, denial disclosed or not.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:149
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:151
 - provenance: 33c0bed 2026-08-26.
 - verdict: rewrite
 - landed: d521dfd section 25
@@ -2372,7 +2364,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### c2.C137
 - key: Name an addressable session `PROJECT: Role`, and spell a machine-scoped seat's project slot as the hostname, as in `HOSTNAME: Coordinator`.
 - class: mechanic
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:153
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:155
 - provenance: 33c0bed 2026-08-26; the Naming heading is pinned at test/doctrine-parity.test.js:1686.
 - verdict: keep
 - reason: The convention's owner; role names peer-sessions as its setter.
@@ -2794,21 +2786,20 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 - passage: - **Architect.** One per fleet, exclusive.
 
 ### O002
-- key: Seat the Liaison as the steward of one client's shared thread, turning its people's asks into briefs for the Architect and carrying answers back, filing kit friction to the kaizen inbox, with the liaison skill as its runbook.
+- key: Seat the Liaison as the steward of one client's shared thread, turning its people's asks into briefs for the Architect and carrying answers back, with the liaison skill as its runbook.
 - class: rule
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:92
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the liaison skill, which `docs/archive/claude-kit_liaison-seat_spec_v1.md` landed without a Roles bullet.
-- verdict: retire
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:95
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the liaison skill, which `docs/archive/claude-kit_liaison-seat_spec_v1.md` landed without a Roles bullet. Retired on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 3 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads, without the bullet's class and kaizen sentences.
+- verdict: rewrite
 - landed: 9bbe851e section 1
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 2
-- reason: cut by the cold-read cut; not ranked above the line by both readers
-- reason: The liaison skill existed with no seat bullet, so `/role Liaison` resolved a runbook and nothing in this file. Three sentences, since the skill owns the conduct and the bullet only names the seat, carries the capture duty every seat bullet states, and points at it.
-- passage: - **Liaison.** Stewards one client's shared thread, turning what its people ask into briefs for the Architect and carrying answers back. Coordinating class, per the role skill. Kit friction it meets goes to the kaizen inbox per the capture duty below. Its runbook is the liaison skill.
+- landed: 4cb6e1bcd section 3
+- reason: The liaison skill and the tier table's Liaison row (Q003) name a seat, so with no seat bullet `/role Liaison` resolves a runbook and a row and no description in this file. Two sentences, since the skill owns the conduct and the bullet only names the seat and points at it.
+- passage: - **Liaison.** Stewards one client's shared thread, turning what its people ask into briefs for the Architect and carrying answers back. Its runbook is the liaison skill.
 
 ### O003
 - key: Run the architect at Fable with no loop of its own, waking on a record or an operator message, and no step-down.
 - class: mechanic
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:100
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:102
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13, which states the row verbatim.
 - verdict: keep
 - landed: 9bbe851e section 1
@@ -2853,7 +2844,7 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 ### Q003
 - key: Run the liaison at the roster's model for the persona, with no loop of its own, waking on a thread message, and step it down one tier once a month of briefs shows none the architect sent back for a speaker's words misquoted, an inference placed among them, or a disagreement the seat settled.
 - class: mechanic
-- source: plugins/grimoire/skills/peer-sessions/SKILL.md:103
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:105
 - provenance: docs/plans/claude-kit_seat-skill-handles_spec_v1.md section 1 2026-10-13, Approach item 7, ruled 2026-10-13 under the plan's Intent from the coordinator's record ARCHITECT-e779b3c2-d45d-46f0-942b-720a8c4acc14-18.
 - verdict: rewrite
 - landed: 8bdc3a45 section 1
@@ -3085,6 +3076,26 @@ Extracted at `6bc07fb`: lines 1-73 (`skills.peer-sessions.c1.md`); lines 74-155 
 - reason: cut by the plan author's ruling of 2026-12-10 in docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md; the compaction notice in plugins/grimoire/hooks/session-start.js states it.
 - reason: A compaction drops what a read loaded and re-attaches only the invoked skill's main file (`docs/harness-assumptions.md`, the compaction entries), so a reference file read before it is no longer in context.
 - passage: A reference file read before a compaction is no longer in context, so read it again before the step it serves.
+
+### DF001
+- key: Treat a role as a stewardship claim on a function-times-resource pair, held for coordination and never as a privilege.
+- class: rule
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:86
+- provenance: 33c0bed 2026-08-26, the coordinator plan's roles section, which wrote the sentence as the Roles section's lead. No entry held it. Removed on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md`.
+- verdict: keep
+- landed: 2f6d3dc85 section 4
+- reason: Any session can name itself anything and nothing authenticates a name, so a seat can only describe what a session tends. The role skill's sentence "Taking a seat confers nothing per the never-a-privilege rule" points at this one, so without it that pointer lands on no rule.
+- passage: **A role is a stewardship claim on a function-times-resource pair, held for coordination and never as a privilege.**
+
+### DF002
+- key: Treat the coordinator's status round and the worker's blocker route as recorded exceptions to the interrupt test for a busy peer.
+- class: rule
+- source: plugins/grimoire/skills/peer-sessions/SKILL.md:124
+- provenance: 0a5e267f0 2026-10-01, the mechanism cut, which wrote the sentence in these words from a longer one naming the same two exceptions. No entry held it. Removed on 2026-12-12 by section 2 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md`.
+- verdict: keep
+- landed: 2f6d3dc85 section 4
+- reason: Sanctioned Patterns prices both (c1.C079, c1.C085). Naming them here keeps the interrupt test (c2.C096) from reading as refusing what that section prices; the worker's blocker ask never gates, so they are no exception to the bar on gating the sender's work on a reply (c2.C099).
+- passage: The status round and the worker's blocker route are recorded exceptions.
 
 ## plugins/grimoire/skills/peer-sessions/references/holding-a-blocker.md
 

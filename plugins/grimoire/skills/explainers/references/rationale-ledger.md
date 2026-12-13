@@ -13,7 +13,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the session's part of an explainer video or a diagram made for the operator, and of the video of a feature's documentation pack, made for the team: a builder agent draws it, and the session checks the machine, writes the brief, dispatches the builder and reviews the result before the operator sees it. It owns what a plain request means, the preflight, who builds and at which dispatch table row, the draft exception, the storyboard rules, the narration's contents, the spellings and their read-back, the review, the delivery and the diagram route. Its load class is `named-trigger`: its description pulls it in on a request for an explainer video, a narrated or animated video showing how something works, or a diagram.
 
-Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 on 2026-12-11, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`: CW001 and CW002 added under the plan's letter CW for the description clause and opening sentence that bind a documentation pack's video, made for the team, and the delivery sentence that attaches it to the plan's DevOps board item. The words join existing lines, so no line of the source moved.
+Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 on 2026-12-11, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`: CW001 and CW002 added under the plan's letter CW for the description clause and opening sentence that bind a documentation pack's video, made for the team, and the delivery sentence that attaches it to the plan's DevOps board item. The words join existing lines, so no line of the source moved. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again the Review Before Delivery sentence that sends the builder each fault and the Delivery sentence that attaches the video to the channel message, both of which the cold-read cut of pull request 1743 removed: C031 and C046 restored from retire to their passages, the cut's section 5 `landed:` line dropped from both, since their provenance records the retirement, and their `source:` lines re-pointed. The restored paragraph moves every later line of the source down by 2, and no entry below it had a `source:` line naming its passage's line, so no other entry is re-pointed.
 
 ### C001
 - key: Load this skill when the operator asks for an explainer video, a narrated or animated video showing how something works, or a diagram, in plain words or as a rough draft or a sketch.
@@ -316,11 +316,10 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 ### C031
 - key: Send the builder each fault by name, and review again after its fix.
 - class: rule
-- source: plugins/grimoire/skills/explainers/SKILL.md:65
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/explainers/SKILL.md:54
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Retired on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: A fault named by the check or the sheets is the builder's to fix, and a fix can break another scene.
 - passage: Send the builder each fault by name, and review again after its fix.
 
@@ -467,11 +466,10 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 ### C046
 - key: Attach the video to the channel message through the reply tool's file argument.
 - class: mechanic
-- source: plugins/grimoire/skills/explainers/SKILL.md:73
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: retire
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
-- reason: cut by the cold-read cut; not ranked above the line by both readers
+- source: plugins/grimoire/skills/explainers/SKILL.md:58
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Retired on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut of pull request 1743, and restored on 2026-12-13 by section 4 of `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` to the passage as it now reads.
+- verdict: rewrite
+- landed: 2f6d3dc85 section 4
 - reason: The operator watches on the phone the channel reaches, and how a diagram's image goes out over the channel stays with the doctrine's visual rule, which the ownership map's rendered-visual row names.
 - passage: The video goes attached to the channel message, by the reply tool's file argument.
 
