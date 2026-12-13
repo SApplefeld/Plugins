@@ -11,137 +11,93 @@
 // refuses, and so does a file whose path holds a .git segment.
 //
 // Covers Write, Edit and MultiEdit exactly, by the file they name. A shell
-// command is read deny-by-default: every simple command in it that names a
-// docs/ path in the project must be a read, its command word on the closed
-// read list DOCS_READ_COMMANDS below with that word's conditions met, and no
-// >, >> or >| redirect and no tee may aim at docs/. Any other command word
-// naming a docs/ path refuses, so no list of writers is kept. An assignment
-// whose own value is a docs/ path or the docs directory (f=docs/x.md, d=docs)
-// is a command word off the list naming one, and refuses where it stands,
-// except on a line of reads, below.
-// A pipeline is read whole: where any command in it names a docs/ path,
-// every command in it must be a read, so
-// ls docs/*.md | xargs sed -i s/a/b/ and Get-ChildItem docs | Remove-Item
-// refuse. A tee naming no docs/ path counts as a read there, so
-// grep -n foo docs/x.md | tee .kit/hits.txt runs. A pipeline runs on across
-// a line break after a trailing |, before a | opening the next line, and
-// across a PowerShell trailing backtick. A quoted heredoc body is data only
-// where cat or tee receives it standing alone in its pipeline; any other
-// receiver (python3 - <<'EOF', or cat <<'EOF' | bash) names the docs/ paths
-// its body names. A command substitution ($(...) or backticks) or an input
-// process substitution (<(...)) naming a docs/ path at any depth makes the
-// command around it name one, so rm $(ls docs/x.md) refuses while
-// echo $(cat docs/x.md) runs.
+// command refuses only by these rules, at any depth the reading walks to, and
+// every other command runs. A target that is the docs directory itself counts
+// as inside docs/, so rm -rf docs refuses.
 //
-// One exception runs on the Bash tool, a line of reads. A shell text runs,
-// whatever docs/ path it names, binds to a variable or changes into, where
-// every simple command in it and in every substitution inside it is a read
-// under the list's conditions, a for header, a bare assignment, a directory
-// switch, or a closing done, fi or }, each after any leading do, then, else,
-// elif, while, until, if or !. Such a text carries no tee, no heredoc body
-// and no output process substitution, and each output redirect in it goes to
-// a descriptor, to /dev/null, or to a literal path outside docs/, which is
-// absolute where the text, or a text around it, changes directory. So
-// for f in docs/a.md docs/b.md; do sed -n 1,5p $f; done,
-// f=docs/x.md; grep -n foo $f and cd docs && ls | head run, while
-// for f in docs/*.md; do rm $f; done, f=docs/x.md; echo hi > $f and
-// cd docs && echo hi > y.md refuse. A text that is not a line of reads is
-// judged by the rules above. awk reads where no > stands after a { in any
-// word of its command: awk's grammar takes a redirect only in a print or
-// printf statement inside an action's braces, so a comparison in a pattern
-// (NR>=505, $3 > 5 {print $1}) runs and a comparison inside an action
-// ({ if (NF>3) print $1 }) refuses.
+// 1. An output redirect (>, >> or >|) whose target is inside docs/, or holds
+//    a substitution that names a docs/ path, as rule 2 reads a writer's.
+// 2. A writer command whose target is inside docs/, or holds a substitution
+//    that names a docs/ path. A command is a writer where its command word,
+//    read past any leading LINE_LEADERS word, NAME=value word and wrapper
+//    word (xargs, env, command, builtin, exec, nohup, time, sudo, with the
+//    options WRAPPER_OPTIONS reads), is on DOCS_WRITE_COMMANDS; or is sed,
+//    gsed, awk or gawk run in place, by inPlaceRewrite; perl or ruby with an
+//    i in a short option cluster before a value letter; or git rm, mv,
+//    checkout, restore, clean or apply. A copy word's target is its
+//    destination, as writerOf reads it, dd's is its of= value, and every
+//    other writer's is each word after it. So cp .kit/r.md docs/r.md and
+//    rm $(ls docs/x.md) refuse, and cp docs/x.md .kit/x.md runs.
+// 3. A writer that takes its targets from the pipe, behind xargs or as a
+//    PowerShell writer cmdlet (where read as PowerShell, on that tool or in a
+//    nested payload, its alias rm, mv, cp or rmdir too) with no path of its
+//    own, as writerOf reads one, where an earlier command in its pipeline
+//    names a docs/ path; Out-File and Tee-Object take only content from it.
+//    So ls docs/*.md | xargs rm and Get-ChildItem docs | Remove-Item refuse,
+//    and ls docs/*.md | xargs cp -t .kit/b runs.
+// 4. find with -delete, -fprint, -fls or a FIND_RUN_PRIMARIES primary running
+//    a writer, whose targets are its words; a find so run is no writer itself.
+// 5. A bound path. Where the text binds a docs/ path or the docs directory to
+//    a name, by a NAME=value word (a first word too, past a subshell's (), a
+//    PowerShell $name = value or a for header's list, a redirect or writer
+//    target holding a $ or a substitution other than a >( ) refuses. That
+//    name is kept, as is one whose value holds a substitution naming a docs/
+//    path or expands a kept name, and a target expanding a kept name ($name
+//    or ${name), in its text or in a substitution in it, refuses. Where a
+//    DIRECTORY_SWITCHES command word (read past builtin, command, time -p,
+//    eval, whose quoted operand is read as the words it holds, PowerShell's
+//    . and &) switches into docs/, by an operand inside it, expanding a kept
+//    name or holding a substitution naming a docs/ path, a relative redirect
+//    or writer target refuses, and so does a writer fed by the pipe. Both
+//    reach substitutions, >( ) too, and nested payloads, which take this
+//    scope from the text around them alone, and past DEPTH_BOUND such a text
+//    holding a $ or expanding a kept name, or any such text after the switch,
+//    refuses. So (f=$(ls docs/y.md); rm $f) and d=docs; cd $d && rm y.md
+//    refuse, and f=docs/x.md; grep -n foo $f and cd docs && ls | head run.
+// 6. A nested shell's payload, by nestedPayloads (bash -c, pwsh -Command,
+//    cmd /c, eval and their kin), read one level deeper as a substitution is.
+// 7. A text the guard cannot read: a heredoc fault, more in-word line
+//    continuations than the cap, and a substitution or nested payload past
+//    DEPTH_BOUND, or any payload of a text holding more than PAYLOAD_CAP,
+//    that names a docs/ path or that rule 5 reaches, each refused whatever it
+//    names. The payload count alone refuses nothing.
 //
-// A line continuation is read as the tool's shell reads it. On Bash a
-// backslash-newline is joined as bash joins it, so the next line's words are
-// operands of the command before it, except the pair ending a word-start #
-// comment, at the top level or inside a $( ) or <( ) substitution, which is a
-// line break, since bash ends the comment at the newline and the next line is
-// its own command. On PowerShell every backslash-newline is left as typed and
-// read as a line break, as PowerShell reads its own line, since it continues a
-// line on a trailing backtick alone, so a Windows path ending in a backslash
-// never glues the next line's command onto the one naming it. That holds
-// inside a PowerShell string handed to bash -c or piped into bash too: the
-// pair is left as typed there, though bash reads such a payload byte for byte
-// and joins the pair.
+// A quoted heredoc body is data where cat or tee receives it standing alone
+// in its pipeline; a body any other command receives names the docs/ paths in
+// it, which rule 3 and a substitution around it read.
 //
-// Two writes stay out of reach. A path assembled at run time is one: a
-// variable or function (echo hi > $TARGET/x.md), a substitution standing as
-// a redirect's target (echo hi > $(echo docs/x.md)), a path list xargs reads
-// from a file, or a spelling the shell expands into docs/ (do?s/, d{o,}cs/,
-// d\ocs/). A script file that writes docs/ when run with no docs/ token in its
-// command (bash x.sh, node tool.js) is the other. A file an agent writes at a
-// path ending in one of the two checker names runs as a read, and it is the
-// script-file miss under a second spelling. The read list's residuals
-// are writes a read word performs only when spelled on purpose: sed's w and e
-// script commands, awk's system(), print | cmd and | getline, gawk's
-// --dump-variables, --pretty-print and --profile and their short forms, git's
-// -c values, grep -O and --ext-diff, and sort's --compress-program. On a line
-// of reads the guard tests each read word's words as they are written, so such
-// a write reaches docs/ wherever the piece that writes is carried outside the
-// word. That piece can be a path, a writing option, a second operand or a whole
-// sed or awk program in a variable (f=docs/x.md; sed -n "w $f" a.md, d=docs;
-// o=-delete; find $d $o, p='{print > "docs/y.md"}'; awk "$p" a.md). It can be a
-// path made relative by a directory switch (cd docs && sed -n 'w y.md' a.md),
-// or an absolute path that leads back into the directory, such as one under
-// /proc/self/cwd. On any line, awk writes through a redirect where the guard
-// does not see its action's brace: the brace spelled by an escape ($'\x7b'), or
-// the program read through -f. read, test -v and [[ run a substitution inside
-// an array subscript they evaluate (read 'a[$(rm docs/y.md)]' <<< x). A
-// variable the environment exports, such as PATH, changes
-// what a read word runs once an assignment or a read sets it. A NODE_OPTIONS
-// value set earlier on the line or in the session makes node load code of the
-// agent's choosing before a checker runs, the same class as the script-file
-// miss. These are
-// examples of the class, which is open. A control
-// character splits or joins commands where the shell and this lexer disagree:
-// Bash keeps a \x01 byte inside a word the lexer splits at, and PowerShell
-// breaks a line at a lone carriage return the lexer does not. A whole-tree git
-// write naming no docs/ path (git checkout -- ., git stash) is not read here;
-// shared-state refuses it for an implementer. Two shell forms are residuals
-// as well: an output process substitution (echo hi > >(tee docs/x.md)) is
-// not read as a command, and a directory switch off DIRECTORY_SWITCHES
-// (env -C, make -C, pnpm -C, npm --prefix) leaves its targets judged
-// against the session's directory. A session whose working directory is
-// inside docs/ is a residual too: only a word shaped like a docs/ path is
-// judged, so a bare relative target there (echo hi > y.md) runs unjudged.
-// A cd into docs/ reaches no later call of an Agent-tool agent, whose shell
-// the harness returns to the session's directory between calls. No record
-// states that for a Workflow-dispatched agent or a teammate, so a relative
-// redirect in such an agent's later call after that cd is a residual.
-// Eleven false denies are accepted. A line that is wholly a # comment naming a
-// docs/ path refuses, though bash runs nothing on it, and on a line that
-// binds a docs/ path or changes into one, a comment anywhere but after a
-// read, a directory switch or a for header's word list refuses. An option's value ending in a docs
-// directory is read as that directory on any command that is not a read, so
-// node --test --test-name-pattern=docs x.test.js refuses. A clustered short
-// option whose leading letters end in docs is read as the docs directory,
-// so cp -tmydocs .kit/x.md refuses. An assignment's value naming the docs
-// directory refuses on a line that is not a line of reads, so
-// d=docs; node tool.js $d refuses. An unquoted heredoc body
-// (cat > .kit/ch.md <<EOF) is read as commands, so a body line naming a
-// docs/ path refuses where the quoted <<'EOF' spelling runs. And a lone
-// cat's quoted heredoc inside a substitution names the docs/ paths its body
-// names to the command around it, since that text is what the substitution
-// hands on: node x.js "$(cat <<'EOF' ...)" refuses on a body naming docs/,
-// as rm $(cat <<'EOF' ...) must. A checker run after a cd into docs/ refuses,
-// since a node command is never a member of a line of reads, and one given
-// its docs/ path through a variable refuses on the word shapes below. A
-// checker whose source argument is written with
-// a glob or a variable refuses, since the node read admits a word only in one
-// of two shapes: a bare run of ASCII letters, digits and _ . / : - (with a
-// backslash too on PowerShell), which may open with a ~ standing alone or
-// before a separator, or one quoted string wrapping the whole word with only
-// those characters and a space inside, never a ~, whose inside on PowerShell
-// does not end in a backslash. A checker naming a docs/ source after its
-// --record refuses, since every word after a --record is judged as that
-// flag's operand. A
-// checker whose word after node is quoted only in part
-// (C:/Users/'Jo Ann'/x.js) refuses, since the node read admits a quoted word
-// only where one string wraps it whole. And a checker with any word after
-// node holding a character outside those shapes refuses, whether its source
-// path or plugin root holds @ + , = or a non-ASCII name, or a base ref holds
-// a ~ past the start (--base HEAD~1).
+// A line continuation is read as the tool's shell reads it. Bash joins a
+// backslash-newline, save one ending a word-start # comment (at the top level
+// or in a $( ) or <( )), which ends the comment and so is a line break.
+// PowerShell continues a line on a trailing backtick alone, so there every
+// backslash-newline is left as typed and read as a line break, and a Windows
+// path ending in a backslash never glues on the next line's command, in a
+// string handed to or piped into bash too, though bash joins the pair there.
+//
+// What the rules do not stop, each a write that runs: a script's write
+// (node -e, python3 -, perl -e, a heredoc fed to an interpreter or to bash,
+// a script file run by path); a write through a variable the text does not
+// bind, one set in an earlier call, in the environment or by read; and a
+// write by a word off the list, or one a read word makes when spelled on
+// purpose (sed's w command, awk's print >). The reading also misses a path
+// the shell assembles past what it reads: a spelling the shell expands into
+// docs/ (d{o,}cs/, find . -path '*docs*' -delete), a writer word with a
+// directory prefix (/bin/rm), a directory switch off DIRECTORY_SWITCHES
+// (git -C docs, make -C), and docs/ paths a writer takes from a file
+// (xargs rm < .kit/list). For a read-only agent the readonly-agent guard
+// still refuses some of these; an implementer's shows in the section's diff.
+//
+// Seven false refusals are accepted: git checkout -b docs/tidy, a branch name
+// read as a path; cd docs && ls > ../.kit/list.txt, a relative redirect
+// leaving docs/; a target expanding a kept name that lands outside docs/
+// (slug=$(basename docs/plans/x.md .md); mkdir -p .kit/scratch/$slug); a kept
+// name in single quotes, which does not expand (f=$(ls docs/x.md); rm '$f');
+// a wrapper option on no list followed by a read word then a writer word
+// (xargs --verb grep install after a pipeline naming docs/); a copy out of
+// docs/ by a PowerShell writer cmdlet whose path follows a switch PS_SWITCHES
+// does not name; and a copy whose last operand is a trailing option's value
+// naming docs/ (rsync -a docs/ .kit/b --exclude docs/archive). The list is
+// not closed.
 //
 // The tree the guard protects is the session project's own: a target is
 // resolved and judged by containment against the git root at or above the
@@ -179,9 +135,9 @@
 
 import type { BeforeGuard, GuardCall, GuardContext } from "./runner";
 import {
-  CONTINUATION_CAP_ADVICE, GIT_VALUE_FLAGS, IN_WORD_PAIR_CAP, QUOTED_HEREDOC_INTRO, delimiterAdvice, delimiterWhat, exactMasker, exactReadingDiffers,
-  excludedPairs, heredocBodies, heredocWalk, maskQuoted, memoized, offendingDelimiter, readUnderContinuations, repoRoot, segment, spliceContinuations,
-  tokens, type DelimiterFault, type LexHost, type PairExclusion, type VerdictMemo,
+  CONTINUATION_CAP_ADVICE, CREATING_CMDS, DESTRUCTIVE_CMDS, GIT_VALUE_FLAGS, IN_WORD_PAIR_CAP, PS_CREATING, PS_DESTRUCTIVE, PS_WRITE, QUOTED_HEREDOC_INTRO,
+  cmdletOperands, delimiterAdvice, delimiterWhat, exactMasker, exactReadingDiffers, excludedPairs, heredocBodies, heredocWalk, maskQuoted, memoized, nestedPayloads,
+  offendingDelimiter, readUnderContinuations, repoRoot, segment, spliceContinuations, tokens, type DelimiterFault, type LexHost, type PairExclusion, type VerdictMemo,
 } from "./readonly-agent";
 
 type Span = { from: number; to: number };
@@ -190,6 +146,11 @@ type Span = { from: number; to: number };
 // bound the read-only guard's siblings use. Past it a substitution's text is
 // judged by its docs/ paths alone, which refuses any it names.
 const DEPTH_BOUND = 2;
+
+// The most nested payloads a text's payloads are read deeper for; past it each
+// is judged as one past DEPTH_BOUND, since a run of evals hands on a payload
+// per eval holding the rest, and reading each costs the run's length cubed.
+const PAYLOAD_CAP = 16;
 
 // The tools the guard reads, as the kit's dispatch table routed it.
 const DOCS_WRITE_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "Bash", "PowerShell"]);
@@ -358,46 +319,6 @@ const DIRECTORY_SWITCHES: ReadonlySet<string> = new Set([
   "cd", "pushd", "popd", "chdir", "set-location", "sl", "push-location", "pop-location",
 ]);
 
-// The command words a governed agent's simple command may carry while it
-// names a docs/ path, lowercased, since both shells' command words are
-// compared case-insensitively. Each is a read, and ten read only under a
-// condition `readsOnly` holds them to: sed without -i or --in-place, less
-// without a log-file flag, rg without --pre or --pre-glob, awk with no >
-// after a { in any word of its command, no -i, --include, -l or --load and no
-// inplace operand, find
-// without a primary that runs a command, deletes or writes a file, sort
-// without -o or --output, uniq with at most one operand, file without -C or
-// --compile, git only with a read subcommand and no --output, and node only
-// running one of DOCS_READ_SCRIPTS, named by the first word after node, with
-// every word after node spelled as NODE_WORD_BASH or NODE_WORD_POWERSHELL
-// admits, no word but --record itself holding --record once its wrapping
-// quotes come off, and no word after a --record shaped like a docs/ path. A
-// long flag abbreviated to three characters or more (sed --in-pl) counts as
-// the flag it abbreviates. The word is
-// compared as written: a directory prefix (/usr/bin/cat) or a leading
-// VAR=value assignment makes a word the list does not hold, and refuses.
-// fold, od, read, true and [[ take no option that writes a file.
-export const DOCS_READ_COMMANDS: ReadonlySet<string> = new Set([
-  "cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg", "sed", "awk", "ls", "wc", "diff", "cmp",
-  "stat", "file", "test", "[", "[[", "find", "sort", "uniq", "cut", "tr", "fold", "od", "read", "true", "jq", "md5sum", "sha256sum",
-  "shasum", "realpath", "readlink", "dirname", "basename", "echo", "printf", "git",
-  "get-content", "gc", "select-string", "sls", "get-childitem", "gci", "get-item", "gi", "test-path",
-  "resolve-path", "compare-object", "measure-object", "get-filehash", "node",
-]);
-
-// The two kit checkers node runs as a read, by the last two segments of the
-// script's path, since the checkout's plugins/grimoire/scripts/ and an
-// installed plugin's scripts/ folder both end in them. plan-contract.js writes
-// no file, and kit-jev-check.js writes one, the path after its --record.
-const DOCS_READ_SCRIPTS: ReadonlySet<string> = new Set(["scripts/plan-contract.js", "scripts/kit-jev-check.js"]);
-
-// The git subcommands that read, the first operand a git command naming a
-// docs/ path may carry.
-const GIT_READ_SUBCOMMANDS: ReadonlySet<string> = new Set([
-  "diff", "show", "log", "status", "ls-files", "ls-tree", "grep", "blame", "cat-file", "rev-parse",
-  "rev-list", "merge-base", "shortlog", "describe",
-]);
-
 // The find primaries that delete, run a command, or write a file.
 const FIND_WRITE_PRIMARIES: ReadonlySet<string> = new Set([
   "-delete", "-exec", "-execdir", "-ok", "-okdir", "-fprint", "-fprint0", "-fprintf", "-fls",
@@ -495,17 +416,13 @@ function docsPathsIn(word: string): string[] {
 }
 
 // One simple command of a shell line: its words in order, with each word's
-// spelling as the agent wrote it, its quotes kept and a substitution as its
-// sentinel, or null where the masked piece splits into a different count of
-// words than the piece, whether each is spelled bare, holding no quote or
-// escape, whether each is the operand
-// of an input redirect, and whether each opens with an unquoted NAME=, the
-// shape bash reads as an assignment whatever the value's quoting; the targets
-// of its output redirects, with whether each is a descriptor duplication's,
-// its operator ending in & (>&2, 2>&1); the quoted heredoc bodies it
-// receives, the pipeline it stands in, and the span of the line it covers.
+// span and whether it is an input redirect's operand or opens with an unquoted
+// NAME=, the shape bash reads as an assignment whatever the value's quoting;
+// its output redirects' targets, with each one's span and whether it is a
+// descriptor duplication's, its operator ending in & (>&2, 2>&1); the quoted
+// heredoc bodies it receives, its pipeline, and the span of the line it covers.
 type SimpleCommand = {
-  words: string[]; spellings: (string | null)[]; bare: boolean[]; inputs: boolean[]; assignments: boolean[]; outputs: string[]; duplicates: boolean[]; bodies: string[]; pipeline: number; from: number; to: number;
+  words: string[]; spans: Span[]; inputs: boolean[]; assignments: boolean[]; outputs: string[]; outSpans: Span[]; duplicates: boolean[]; bodies: string[]; pipeline: number; from: number; to: number;
 };
 
 // The heredoc introductions the reading took a data body for, each mapped
@@ -564,23 +481,23 @@ function bodyIntros(cmd: string, maskAt: (i: number) => string, bodies: readonly
 // time. A segment ends at a separator, a pipe, a redirect or a line break; at
 // a redirect the command goes on, and the first word after a >, >>, >|, &> or
 // >& is an output target, a descriptor duplication's where the operator ends
-// in &, while the word after a < or << is read as an operand, marked as an
-// input redirect's. A word is bare where its masked spelling, in which a
-// quoted run keeps its quotes and blanks its inside, is the word itself; where
-// the masked piece splits into a different count of words than the piece, no
-// word of it is bare. A word is an assignment where its masked spelling opens
-// with NAME=, under the same alignment, so f="x" is one and 'x=y' and "x"=y
-// are not. A single | or |& ends the command and keeps its pipeline, and so
-// does a line break whose next non-blank character is such a |; every other
-// cut ends both, except that an empty command after a pipe (the blank space
-// and line breaks a trailing | continues across) keeps it. A quoted-delimiter
-// heredoc body is stepped over as shell text and handed to the command whose
-// << `intros` maps to it.
+// in &, while the word after a < or << is an operand, marked as an input
+// redirect's. A word's span is its run on the mask, where a quoted run blanks
+// its inside and a substitution is one sentinel run, or the whole piece where
+// the masked piece splits into a different count of words than the piece. A
+// word is an assignment where its masked run, a first word's past a leading (,
+// opens with NAME=, under the same alignment, so f="x" and (f=x are and 'x=y'
+// and "x"=y are not. A single | or |& ends the command and keeps its pipeline,
+// and so does a line break whose next non-blank character is such a |; every
+// other cut ends both, except that an empty command after a pipe (the blank
+// space and line breaks a trailing | continues across) keeps it. A
+// quoted-delimiter heredoc body is stepped over as shell text and handed to
+// the command whose << `intros` maps to it.
 function simpleCommands(cmd: string, masked: string, bodies: readonly Span[], intros: ReadonlyMap<number, number>): SimpleCommand[] {
   const out: SimpleCommand[] = [];
   const n = cmd.length;
   let pipeline = 0;
-  const fresh = (at: number): SimpleCommand => ({ words: [], spellings: [], bare: [], inputs: [], assignments: [], outputs: [], duplicates: [], bodies: [], pipeline, from: at, to: at });
+  const fresh = (at: number): SimpleCommand => ({ words: [], spans: [], inputs: [], assignments: [], outputs: [], outSpans: [], duplicates: [], bodies: [], pipeline, from: at, to: at });
   let cur = fresh(0);
   let pending: "out" | "dup" | "in" | null = null;
   let afterPipe = false;
@@ -628,15 +545,16 @@ function simpleCommands(cmd: string, masked: string, bodies: readonly Span[], in
     const runs = [...masked.slice(p, end).matchAll(/\S+/g)];
     const spelled = runs.map((m) => m[0]);
     words.forEach((word, i) => {
+      const at = spelled.length === words.length ? { from: p + (runs[i].index ?? 0), to: p + (runs[i].index ?? 0) + spelled[i].length } : { from: p, to: end };
       if (pending === "out" || pending === "dup") {
         cur.outputs.push(word);
+        cur.outSpans.push(at);
         cur.duplicates.push(pending === "dup");
       } else {
         cur.words.push(word);
-        cur.spellings.push(spelled.length === words.length ? piece.slice(runs[i].index, runs[i].index + spelled[i].length) : null);
-        cur.bare.push(spelled.length === words.length && spelled[i] === word);
+        cur.spans.push(at);
         cur.inputs.push(pending === "in");
-        cur.assignments.push(spelled.length === words.length && ASSIGNMENT_WORD.test(spelled[i]));
+        cur.assignments.push(spelled.length === words.length && ASSIGNMENT_WORD.test(cur.words.length === 1 ? spelled[i].replace(/^\(+/, "") : spelled[i]));
       }
       pending = null;
     });
@@ -671,88 +589,147 @@ function simpleCommands(cmd: string, masked: string, bodies: readonly Span[], in
   return out;
 }
 
-// True when a simple command's words are a read the list admits: the command
-// word is on DOCS_READ_COMMANDS, no tee stands among the words, and the
-// word's own condition holds. awk's is that no word after the first holds a >
-// anywhere after a {. awk reads a redirect only in a print or printf
-// statement, and those stand only inside an action's braces, so a > with no {
-// before it in its word is a comparison in a pattern. The test reads no string,
-// parenthesis or regular expression, so none of them hides a redirect from it.
-// It reads the word as it is written, so it does not see a brace spelled by an
-// escape such as $'\x7b', carried in a variable or read from a program file,
-// and the documents state that residual. node's condition also reads
-// `spellings`, each word as the agent wrote it, and `bash`, true where the
-// tool is Bash.
-function readsOnly(words: readonly string[], spellings: readonly (string | null)[], bash: boolean): boolean {
-  const word = (words[0] ?? "").toLowerCase();
-  if (!DOCS_READ_COMMANDS.has(word)) return false;
-  if (words.some((w) => /^(?:tee|tee-object)$/i.test(w))) return false;
-  const args = words.slice(1);
-  switch (word) {
-    case "sed":
-      return !inPlaceRewrite(words);
-    case "less":
-      return !args.some((a) => /^-[A-Za-z]*[oO]/.test(a) || a.startsWith("--log-file") || a.startsWith("--LOG-FILE")
-        || longFlag(a, "--log-file") || longFlag(a, "--LOG-FILE"));
-    case "rg":
-      return !args.some((a) => a.startsWith("--pre"));
-    case "awk":
-      return !args.some((a) => a.includes("{") && a.indexOf(">", a.indexOf("{")) >= 0) && !inPlaceRewrite(words);
-    case "find":
-      return !args.some((a) => FIND_WRITE_PRIMARIES.has(a));
-    case "sort":
-      return !args.some((a) => /^-[A-Za-z]*o/.test(a) || a.startsWith("--output") || longFlag(a, "--output"));
-    case "file":
-      return !args.some((a) => /^-[A-Za-z]*C/.test(a) || a.startsWith("--compile") || longFlag(a, "--compile"));
-    case "uniq":
-      return args.filter((a) => a === "-" || !a.startsWith("-")).length < 2;
-    case "git": {
-      if (args.some((a) => a.startsWith("--output"))) return false;
-      let k = 0;
-      while (k < args.length && args[k].startsWith("-")) k += GIT_VALUE_FLAGS.test(args[k]) ? 2 : 1;
-      return k < args.length && GIT_READ_SUBCOMMANDS.has(args[k]);
-    }
-    // Every word after node, the script word included, is judged by its
-    // spelling, as the agent wrote it before its quotes come off. The spelling
-    // is one the shell's constant admits, NODE_WORD_BASH or
-    // NODE_WORD_POWERSHELL, whose comments state each set whole: a bare run of
-    // ASCII letters, digits and _ . / : -, with a backslash too on PowerShell,
-    // which may open with a ~ standing alone or before a separator, or one
-    // quoted string wrapping the whole word with only those characters and a
-    // space inside, never a ~, whose inside on PowerShell does not end in a
-    // backslash. Any other
-    // spelling refuses, so no word holds an expansion, an escape, a splat, an
-    // expression, a stop-parsing token, a here-string, a quote inside it or a
-    // non-ASCII quote. PowerShell still splits a bare word that opens with a
-    // dash at a dot (-x.y reaches the script as -x and .y), and the dot stays
-    // at the head of the later piece, so the pieces joined are the word's text
-    // and a test of the whole word covers each piece. No word but --record
-    // itself holds --record once its wrapping quotes come off, since the flag
-    // is read here only in that spelling and a word holding it among other
-    // text can reach the script as the flag (PowerShell 5.1 hands ,--record
-    // on as --record).
-    // The script is the first word after node, so an option of node's own
-    // (--require runs any file) refuses there, and it matches a checker where,
-    // read with each backslash as a slash and without case, it is one of
-    // DOCS_READ_SCRIPTS or ends in a slash and one of them. The one
-    // write a checker makes is the path after --record, so a command refuses
-    // where any word after its first --record docsPathsIn reads as a docs/
-    // path. Every later word is judged, not only the next, since an input
-    // redirect's operand or a descriptor number the cut leaves as a word
-    // (--record <q.json docs/r.json, --record 2>/dev/null docs/r.json) stands
-    // between the flag and the operand the shell hands on.
-    case "node": {
-      const shape = bash ? NODE_WORD_BASH : NODE_WORD_POWERSHELL;
-      if (spellings.length !== words.length || !spellings.slice(1).every((s) => s !== null && shape.test(s) && !holdsRecord(s))) return false;
-      const script = (args[0] ?? "").replace(/\\/g, "/").toLowerCase();
-      if (!script || script.startsWith("-")) return false;
-      if (![...DOCS_READ_SCRIPTS].some((s) => script === s || script.endsWith(`/${s}`))) return false;
-      const record = args.indexOf("--record");
-      return !args.some((a, i) => record >= 0 && i > record && docsPathsIn(a).length > 0);
-    }
-    default:
-      return true;
+// The writer words, compared in lower case: the read-only guard's lists of
+// commands and cmdlets that destroy, create or write a file, less chmod,
+// which changes no content, and the words this guard adds. Set-Content's
+// alias sc stays out, for the reason readonly-agent.ts gives beside PS_WRITE.
+// sed, gsed, awk, gawk, perl, ruby, git and find write only under a
+// condition, which `writerOf` reads.
+export const DOCS_WRITE_COMMANDS: ReadonlySet<string> = new Set(
+  [...DESTRUCTIVE_CMDS, ...CREATING_CMDS.filter((w) => w !== "chmod"), ...PS_WRITE, ...PS_DESTRUCTIVE, ...PS_CREATING,
+    "tee", "mkdir", "md", "ln", "dd", "install", "rsync", "shred", "unlink", "patch", "xcopy", "robocopy"].map((w) => w.toLowerCase()),
+);
+
+// The writer words whose target is their destination, as `writerOf` reads it.
+const COPY_WORDS: ReadonlySet<string> = new Set(["cp", "install", "rsync", "ln", "copy-item", "cpi", "copy", "xcopy", "robocopy"]);
+
+// The PowerShell writer cmdlets rule 3 reads; `writerOf` adds the aliases.
+const PS_WRITERS: ReadonlySet<string> = new Set([...PS_WRITE, ...PS_DESTRUCTIVE, ...PS_CREATING].map((w) => w.toLowerCase()));
+
+// The parameters cmdletOperands in readonly-agent.ts reads by full name, its
+// PS_VALUE_PARAMS first; a shortened name is read as the first one it begins.
+const PS_PARAM_NAMES = ["encoding", "value", "delimiter", "filter", "include", "exclude", "itemtype", "name", "newname", "width", "inputobject", "stream", "filepath", "path", "literalpath", "destination"];
+
+// The writer cmdlets' switch parameters, after which a path is the cmdlet's.
+const PS_SWITCHES = ["force", "recurse", "whatif", "confirm", "verbose", "debug", "passthru", "nonewline", "noclobber", "append", "asbytestream", "container"];
+
+// The words a command word is read past, each with options of its own.
+const WRAPPERS: ReadonlySet<string> = new Set(["xargs", "env", "command", "builtin", "exec", "nohup", "time", "sudo"]);
+
+// Each wrapper's options by its manual (xargs --help, env --help, bash's help
+// exec and help command, the GNU time and sudo(8) pages): those taking the
+// next word as a value, then the switches taking none; builtin takes none.
+// One glued to its value takes none, and one on neither is read both ways:
+// the next word is the command word where it leads a writer, and is skipped
+// as the value only where the word after it does. env -S's value is its words.
+const WRAPPER_OPTIONS: Readonly<Record<string, readonly [RegExp, RegExp]>> = {
+  xargs: [/^(?:-[aEdILnPs]|--(?:arg-file|delimiter|max-lines|max-args|max-procs|max-chars|process-slot-var))$/, /^(?:-[0eiloprtx]|--(?:null|eof|replace|open-tty|interactive|no-run-if-empty|show-limits|verbose|exit|help|version))$/],
+  env: [/^(?:-[uCS]|--(?:unset|chdir|split-string))$/, /^(?:-[i0v]?|--(?:ignore-environment|null|debug|block-signal|default-signal|ignore-signal|list-signal-handling|help|version))$/],
+  command: [/^$/, /^-[pvV]+$/],
+  exec: [/^-a$/, /^-[cl]+$/],
+  nohup: [/^$/, /^--(?:help|version)$/],
+  time: [/^(?:-[fo]|--(?:format|output))$/, /^(?:-[apqvV]|--(?:append|portability|quiet|verbose|help|version))$/],
+  sudo: [/^(?:-[CDgpRrTtUu]|--(?:close-from|chdir|group|host|prompt|chroot|role|command-timeout|type|other-user|user))$/,
+    /^(?:-[ABbEeHiKklNnPSsVv]|--(?:askpass|bell|background|preserve-env|edit|set-home|login|remove-timestamp|reset-timestamp|list|no-update|non-interactive|preserve-groups|stdin|shell|validate|help|version))$/],
+};
+
+// True when a word leads a writer: a writer word, or one that writes only
+// under a condition `writerOf` reads.
+const leadsWriter = (w = ""): boolean => DOCS_WRITE_COMMANDS.has(w.toLowerCase()) || /^(?:sed|gsed|awk|gawk|perl|ruby|git|find)$/i.test(w);
+
+// The git subcommands that write the work tree.
+const GIT_WRITE_SUBCOMMANDS: ReadonlySet<string> = new Set(["rm", "mv", "checkout", "restore", "clean", "apply"]);
+
+// The find primaries that run a command, which write where that command does.
+const FIND_RUN_PRIMARIES = /^-(?:exec|execdir|ok|okdir)$/;
+
+// A writer's targets, whether it takes them from the pipe, and the words its
+// targets are cut from, where they are cut out of option words.
+type Writer = { targets: string[]; piped: boolean; words?: string[] };
+
+// Where the value of a copy word's own target option stands, or null, by its
+// word's index and its start past a name glued to it: cp's, install's and
+// ln's -t (apart, glued or clustered, -rtdocs) or --target-directory, and the
+// -Destination of Copy-Item, cpi, copy or cp, cut to three letters or more.
+function copyTarget(verb: string, args: readonly string[]): { at: number; from: number } | null {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    const name = a.split(":")[0].toLowerCase();
+    const short = /^-[A-Za-z]*?t(.*)$/.exec(a);
+    const from = /^(?:copy-item|cpi|copy|cp)$/.test(verb) && name.length >= 3 && "-destination".startsWith(name) ? a.indexOf(":") + 1
+      : !/^(?:cp|install|ln)$/.test(verb) ? -1 : longFlag(a, "--target-directory") ? a.indexOf("=") + 1 : short && a[1] !== "-" ? a.length - short[1].length : -1;
+    if (from > 0 && from < a.length) return { at: i, from };
+    if (from >= 0) return i + 1 < args.length ? { at: i + 1, from: 0 } : null;
   }
+  return null;
+}
+
+// The writer a simple command's words make, or null, by rules 2 to 4 of the
+// header, with a leading ( or { taken off each word read up to the command
+// word, a word so emptied read past, and a wrapper's options read by
+// WRAPPER_OPTIONS. A copy word's target is its copyTarget
+// value; else xcopy's and robocopy's second operand past their /switches,
+// robocopy's source too under /MOV or /MOVE, and every operand where under two
+// stand, since a one-segment path (/src) reads as a switch; else its last
+// operand and the last one no option word precedes. A target cut from an
+// option word (of=, -tdocs) holds that word's substitutions, which the caller
+// reads. `ps` marks a text read as PowerShell; a path-shaped word is as
+// looksLikePath reads one. `inFind` marks a find's run
+// primary's command, where a nested find is no writer: the outer scan reads
+// its primaries, and reading them again per level costs twice per level.
+function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer | null {
+  const words = all.slice();
+  let k = 0;
+  let wrapper = "";
+  while (k < words.length) {
+    const w = (words[k] = words[k].replace(/^[({]+/, ""));
+    if (w === "" || LINE_LEADERS.has(w) || ASSIGNMENT_WORD.test(w)) k++;
+    else if (WRAPPERS.has(w.toLowerCase())) { wrapper = w.toLowerCase(); k++; }
+    else if (wrapper === "env" && /^(?:-S|--split-string)$/.test(w)) words.splice(k, 2, ...tokens(words[k + 1] ?? ""));
+    else if (wrapper && w.startsWith("-")) {
+      const [value, flag] = WRAPPER_OPTIONS[wrapper] ?? [/^$/, /^$/];
+      const name = w.replace(/^(--[^=]+)=.*$/, "$1");
+      k += flag.test(name) || (name !== w && value.test(name)) ? 1 : value.test(w) ? 2 : leadsWriter(words[k + 1]) || !leadsWriter(words[k + 2]) ? 1 : 2;
+    } else break;
+  }
+  const xargs = words.slice(0, k).some((w) => w.toLowerCase() === "xargs");
+  const verb = (words[k] ?? "").toLowerCase();
+  if (inFind && verb === "find") return null;
+  const args = words.slice(k + 1);
+  const operands = args.filter((a) => !a.startsWith("-") && !DESCRIPTOR.test(a));
+  let depth = 0;
+  const own = args.filter((a) => { if (!depth && !/^(?:-\w+:)?\{/.test(a)) return true; depth += a.split("{").length - a.split("}").length; return false; });
+  const { named, positional } = cmdletOperands(own.map((a) => { const m = /^-([A-Za-z]+)(:.*)?$/.exec(a); const p = m ? PS_PARAM_NAMES.find((n) => n.startsWith(m[1].toLowerCase())) : undefined; return m && p ? `-${p}${m[2] ?? ""}` : a; }));
+  // The cmdlet's own path: its first word, a path-shaped word after a word that
+  // is no parameter, after one glued to its value or after a PS_SWITCHES
+  // switch, or a -Path, -LiteralPath or -FilePath value, named whole or
+  // shortened; a script block is none.
+  const owns = own.some((a, i) => positional.includes(a) && !DESCRIPTOR.test(a) && (i === 0 || (/[\\/]|^\.|\.[A-Za-z0-9]{1,8}$/.test(a)
+    && (!own[i - 1].startsWith("-") || own[i - 1].includes(":") || PS_SWITCHES.some((n) => n.startsWith(own[i - 1].slice(1).toLowerCase())))))) || named.path || named.literalpath || named.filepath;
+  const piped = xargs || ((PS_WRITERS.has(verb) || (ps && /^(?:rm|mv|cp|rmdir)$/.test(verb))) && !/^(?:out-file|tee-object)$/.test(verb) && !owns);
+  if (verb === "xcopy" || verb === "robocopy") {
+    const paths = operands.filter((a) => !/^\/[A-Za-z]+\+?(?::.*)?$/.test(a));
+    return { targets: paths.length < 2 ? operands : verb === "robocopy" && args.some((a) => /^\/mov(?:e)?$/i.test(a)) ? paths.slice(0, 2) : paths.slice(1, 2), piped: false };
+  }
+  if (COPY_WORDS.has(verb)) {
+    const own = copyTarget(verb, args);
+    const free = args.filter((a, i) => !a.startsWith("-") && !DESCRIPTOR.test(a) && !/^-[^=]*$/.test(args[i - 1] ?? ""));
+    return own !== null ? { targets: [args[own.at].slice(own.from)], words: [args[own.at]], piped: false } : { targets: [...operands.slice(-1), ...free.slice(-1)], piped };
+  }
+  if (verb === "dd") { const of = args.filter((a) => /^of=/i.test(a)); return { targets: of.map((a) => a.slice(3)), words: of, piped: false }; }
+  if (DOCS_WRITE_COMMANDS.has(verb)) return { targets: args, piped };
+  let writes = false;
+  if (verb === "sed" || verb === "gsed") writes = inPlaceRewrite(["sed", ...args]);
+  else if (verb === "awk" || verb === "gawk") writes = inPlaceRewrite([verb, ...args]);
+  else if (verb === "perl" || verb === "ruby") writes = args.some((a) => /^-[0-9ABGHJLNOPQRSTUVWXYZabcfghjklnopqstuvwyz]*i/.test(a));
+  else if (verb === "find") writes = args.some((a, i) => FIND_WRITE_PRIMARIES.has(a) && (!FIND_RUN_PRIMARIES.test(a) || writerOf(args.slice(i + 1), ps, true) !== null));
+  else if (verb === "git") {
+    let j = 0;
+    while (j < args.length && args[j].startsWith("-")) j += GIT_VALUE_FLAGS.test(args[j]) ? 2 : 1;
+    writes = GIT_WRITE_SUBCOMMANDS.has(args[j] ?? "");
+    if (writes) return { targets: args.slice(j + 1), piped: xargs };
+  }
+  return writes ? { targets: args, piped: xargs } : null;
 }
 
 // True when any of `words` carries a docs/ path inside the project tree. A
@@ -783,13 +760,9 @@ function changesDirectory(c: SimpleCommand): boolean {
   const git = words.indexOf("git");
   return git >= 0 && c.words.slice(git + 1).some((w) => GIT_DIRECTORY_FLAG.test(w));
 }
-
-// The shell words dropped from the front of a command before it is asked
-// whether it is a member of a line of reads, and the words that close a
-// compound command. Each is compared as written and only where it is bare,
-// since bash reads a reserved word in that one spelling, unquoted.
+// The shell words read past at the front of a command to reach its command
+// word, compared as written.
 const LINE_LEADERS: ReadonlySet<string> = new Set(["do", "then", "else", "elif", "while", "until", "if", "!"]);
-const LINE_CLOSERS: ReadonlySet<string> = new Set(["done", "fi", "}"]);
 
 // A NAME=value word, and a word that is a descriptor number, which is what
 // the cut leaves of a redirect such as 2>&1.
@@ -799,187 +772,96 @@ const DESCRIPTOR = /^\d+$/;
 // A NAME, the word a for header binds.
 const NAME_WORD = /^[A-Za-z_][A-Za-z0-9_]*$/;
 
-// The directory switches bash runs as builtins, compared as written. The
-// other DIRECTORY_SWITCHES words are PowerShell's, which bash runs as
-// external programs with any operands.
-const BASH_DIRECTORY_SWITCHES: ReadonlySet<string> = new Set(["cd", "pushd", "popd"]);
-
-// True when a simple command is a member of a line of reads. The command is
-// first reduced: a leading ( or { is stripped from its first word, a first
-// word emptied by the strip is dropped, and then each leading bare
-// LINE_LEADERS word is dropped. A reduced command whose second word is bare
-// and opens with a ( is a function definition (cat () { ...; }) and is never
-// a member. Otherwise the reduced command is a member where it is empty,
-// which is also what a closing ) leaves, since the cut ends a command at it;
-// where its first word is a bare LINE_CLOSERS word and each word after it is
-// an input redirect's operand or a descriptor number, since bash takes only a
-// redirect there; where it is a for header, a bare for, a NAME, and either
-// nothing more or a bare in and the words of its list, with no do or { among
-// them; where each of its words is a NAME=value whose NAME= is unquoted or a
-// descriptor number and at least one is such a NAME=value, a bare assignment,
-// since bash runs a quoted 'x=y' or "x"=y as a command word; where its first
-// word is on BASH_DIRECTORY_SWITCHES; or where its first word is not node,
-// compared without case, and `readsOnly` holds for its words. So tee, a
-// command with an assignment in front of its command word, xargs, eval, a
-// nested shell, an interpreter, a function definition and a command word that
-// is a variable or a substitution are never members. node stays among the
-// interpreters though the read list holds it: its condition admits only
-// words in its two shapes and judges the words after --record by their spelling,
-// which a directory switch changes the meaning of, so after a cd into docs/
-// on such a line a relative --record path (r.json) would reach the checker's
-// one write unjudged.
-function lineMember(c: SimpleCommand): boolean {
-  const words = [...c.words];
-  let k = 0;
-  if (/^[({]/.test(words[0] ?? "")) {
-    words[0] = words[0].slice(1);
-    if (!words[0]) k = 1;
-  }
-  const reserved = (i: number, set: ReadonlySet<string>): boolean => c.bare[i] && set.has(words[i]);
-  while (k < words.length && reserved(k, LINE_LEADERS)) k++;
-  if (k === words.length) return true;
-  const rest = words.slice(k + 1);
-  if (c.bare[k + 1] && rest[0].startsWith("(")) return false;
-  if (reserved(k, LINE_CLOSERS)) return rest.every((w, j) => c.inputs[k + 1 + j] || DESCRIPTOR.test(w));
-  if (c.bare[k] && words[k] === "for") {
-    return NAME_WORD.test(rest[0] ?? "") && (rest.length === 1 || (c.bare[k + 2] && rest[1] === "in"))
-      && !rest.some((w) => w === "do" || w === "{");
-  }
-  const reduced = words.slice(k);
-  const assigns = (i: number): boolean => c.assignments[k + i] && ASSIGNMENT_WORD.test(reduced[i]);
-  if (reduced.every((w, i) => assigns(i) || DESCRIPTOR.test(w)) && reduced.some((_, i) => assigns(i))) return true;
-  if (reduced[0].toLowerCase() === "node") return false;
-  return BASH_DIRECTORY_SWITCHES.has(reduced[0]) || readsOnly(reduced, c.spellings.slice(k), true);
-}
-
-// The characters an output redirect's target holds where the guard cannot
-// read it to its end: an expansion, a glob, a brace, a home prefix, an
-// escape, or the sentinel a substitution rides as.
-const UNREAD_TARGET = /[$`*?[\]{}~\\\x02]/;
-
-// The spellings a word after node may take on Bash: a bare run of ASCII
-// letters, digits and _ . / : -, which may open with a ~ standing alone or
-// before a /, or one single- or double-quoted string wrapping the whole word
-// with only those characters and a space inside. A home prefix stays allowed,
-// since ~/.claude/plugins/ names an installed checker and a docs/ path spelled
-// with one is still judged by its shape. A backslash escapes on Bash, so it
-// stands in neither form.
-const NODE_WORD_BASH = /^(?:(?:~(?=\/|$))?[A-Za-z0-9_./:-]*|'[A-Za-z0-9_./: -]*'|"[A-Za-z0-9_./: -]*")$/;
-
-// The spellings a word after node may take on PowerShell: those of
-// NODE_WORD_BASH with a backslash allowed too, since PowerShell reads it as a
-// path separator and escapes with the backtick, and a ~ allowed before a \ as
-// well. A quoted string's inside may not end in a backslash, since PowerShell
-// 5.1 hands a word holding a space on inside quotes it adds, and the program
-// reads that backslash as an escape of the closing quote, joining the words
-// after it into one argument.
-const NODE_WORD_POWERSHELL = /^(?:(?:~(?=[\/\\]|$))?[A-Za-z0-9_./:\\-]*|'(?:[A-Za-z0-9_./: \\-]*[A-Za-z0-9_./: -])?'|"(?:[A-Za-z0-9_./: \\-]*[A-Za-z0-9_./: -])?")$/;
-
-// True when a word's spelling, with its wrapping quotes taken off, holds
-// --record and is not exactly --record.
-function holdsRecord(spelling: string): boolean {
-  const text = spelling.replace(/^(['"])([\s\S]*)\1$/, "$2");
-  return text.includes("--record") && text !== "--record";
-}
-
-// True when an output redirect's target is safe on a line of reads: a
-// descriptor number where `duplicate` is true, the operator having ended in &,
-// /dev/null, or a plain literal path that is absolute where `switched` is
-// true, a command having changed directory in the text or in a text around
-// it. A number after any other operator (> 2, 2>1) names a file. The caller
-// has already refused a target the judge reads as inside docs/.
-function safeTarget(target: string, duplicate: boolean, switched: boolean): boolean {
-  if ((duplicate && DESCRIPTOR.test(target)) || target === "/dev/null") return true;
-  return !UNREAD_TARGET.test(target) && (!switched || /^(?:\/|[A-Za-z]:\/)/.test(target));
-}
-
-// What one shell text does to docs/: whether it writes or may write there,
-// and whether any command in it, at any depth, names a docs/ path in the
-// project in its words, any heredoc body it receives (a lone cat's data
-// included, since a substitution hands that text on), or its substitutions.
-// `delimiter` is the heredoc fault the shared walk refused, any
-// `DelimiterFault` kind, through `offendingDelimiter` on the legacy reading or
-// `heredocWalk` directly on the exact one, that stopped the read before any
-// body was taken, at any depth, or null. `capped` is true where a text at any
-// depth carried more in-word line continuations than `IN_WORD_PAIR_CAP`, so
-// it was refused unread. `reads` is true where the text was allowed as a line
-// of reads, which the text around a substitution asks of it.
-type ShellReading = { writes: boolean; names: boolean; delimiter: DelimiterFault | null; capped: boolean; reads: boolean };
+// What one shell text does to docs/: whether it writes there by a rule the
+// header states, and whether any command in it, at any depth, names a docs/
+// path in the project in its words, any heredoc body it receives (a lone
+// cat's data included, since a substitution hands that text on), or its
+// substitutions. `delimiter` is the heredoc fault, `offendingDelimiter`'s or
+// `heredocWalk`'s, that stopped the read at any depth before any body was
+// taken, or null. `capped` is true where a text at any depth carried more
+// in-word line continuations than `IN_WORD_PAIR_CAP`, refused unread.
+type ShellReading = { writes: boolean; names: boolean; delimiter: DelimiterFault | null; capped: boolean };
 
 // The reading of a text refused unread for its in-word continuations.
-const CAPPED: ShellReading = { writes: true, names: true, delimiter: null, capped: true, reads: false };
+const CAPPED: ShellReading = { writes: true, names: true, delimiter: null, capped: true };
 
 // Whether a reading is a refusal rather than an allow.
 const refusedReading = (r: ShellReading): boolean => r.delimiter !== null || r.capped || r.writes;
 
-// The allow composed from the allows of every reading of one text: it names
-// a docs/ path where any reading does, so the caller weighing `names` loses
-// none, and it is a line of reads only where every reading is one.
-const allowedReading = (rs: readonly ShellReading[]): ShellReading => ({ writes: false, names: rs.some(r => r.names), delimiter: null, capped: false, reads: rs.every(r => r.reads) });
+// The allow composed from every reading of one text, naming a docs/ path
+// where any reading does, so the caller weighing `names` loses none.
+const allowedReading = (rs: readonly ShellReading[]): ShellReading => ({ writes: false, names: rs.some(r => r.names), delimiter: null, capped: false });
 
-// Reads a shell command for a docs/ write: a simple command whose output
-// redirect aims at the project's docs/, or a pipeline in which a command
-// names a docs/ path while some command in it is not a read the list admits
-// or a tee naming no docs/ path. A command names the docs/ paths in its
-// words, in a quoted heredoc body it receives unless it is cat or tee
-// standing alone in its pipeline, and in any $(...), backtick or <(...)
-// substitution inside it that names one at any depth, so
-// rm $(ls docs/x.md) refuses while echo $(cat docs/x.md) reads. Where any
-// command in the line changes directory, every target in the line is judged
-// by shape alone. The command is read the read-only guard's way, under the
-// reading `exact` selects. The legacy reading: heredoc bodies found on a
-// body-blind mask through `heredocBodies`, continuations spliced, then the
-// quote mask `maskQuoted`. The exact reading: the data and live bodies
-// `heredocWalk` finds, continuations spliced outside the data bodies, a live
-// body's among them since bash removes them as it reads the body, then the
-// exact masker, which reads a word-start # as a comment and a body's quotes
-// as bytes, a live body walked as shell text since bash runs its
-// substitutions. Under either, the splice reads the reading's own quote mask
-// of the text as handed in, so a pair inside a single-quoted span stays as
-// typed.
-// Under either, each substitution's interior is collected and read one level
-// deeper to DEPTH_BOUND, past which its text refuses on any docs/ path it
-// names. A nested shell's payload (bash -c "...") is a quoted word of a
-// command word off the list, so a docs/ path in it refuses. A heredoc fault
-// the reading returns, `offendingDelimiter`'s or the walk's, any
-// `DelimiterFault` kind, at any depth, ends the read before any body is taken,
-// with the fault as the reading's refusal, since bash and the guard would
-// bound that body at different lines.
-// `join` and `boundary` are the splice's reading of this text alone, as
+// What a text takes from the texts around it: whether a docs/ path or the docs
+// directory is bound, the names kept and whether a switch goes into docs/
+// (rule 5), and whether it is read as PowerShell, on that tool or as a payload.
+type Scope = { bound: boolean; kept: readonly string[]; inDocs: boolean; ps: boolean };
+
+// True when a target may expand to a bound name's value: it holds a $ or a
+// substitution's sentinel other than a >( )'s, which rides as a > before it.
+const expands = (t: string): boolean => /[$\x02]/.test(t.replace(/>\x02+/g, ""));
+
+// True when a target is placed against the directory the shell runs in.
+const relativeTarget = (t: string): boolean => !/^(?:[\\/]|[A-Za-z]:[\\/]|~)/.test(t);
+
+// The mask with each >( ) the masker leaves standing masked as a substitution
+// is, to the ) balancing it on the mask, where quotes and substitutions are
+// blanked: its interior pushed onto `subs`, its > masked as \x03, which
+// `segment` passes on as the >, and the rest as the sentinel. A >( at an
+// index `hidden` reads, in a heredoc body or a comment, opens nothing.
+function maskOutputSubs(masked: string, hidden: (i: number) => boolean, subs: Span[]): string {
+  const chars = masked.split("");
+  for (let i = 0; i + 1 < chars.length; i++) {
+    if (chars[i] !== ">" || chars[i + 1] !== "(" || hidden(i)) continue;
+    let j = i + 2;
+    for (let depth = 1; j < chars.length && (chars[j] !== ")" || --depth > 0); j++) if (chars[j] === "(") depth++;
+    subs.push({ from: i + 2, to: j });
+    chars[i] = "\x03";
+    chars.fill("\x02", i + 1, j + 1);
+    i = j;
+  }
+  return chars.join("");
+}
+
+// Reads a shell text for a write into docs/ under the seven rules the header
+// states. A command names the docs/ paths in its words, in a quoted heredoc
+// body it receives unless it is cat or tee standing alone in its pipeline, and
+// in any substitution inside it that names one at any depth. Where a command
+// changes directory, the line's targets are judged by shape alone. `outer` is
+// the scope of the texts around this one, which this text's own bindings
+// and switches widen for itself and every text inside it. The command is read
+// the read-only guard's way, under the reading `exact` selects. The legacy
+// reading: heredoc bodies found on a body-blind mask through `heredocBodies`,
+// continuations spliced, then the quote mask `maskQuoted`. The exact reading:
+// the data and live bodies `heredocWalk` finds, continuations spliced outside
+// the data bodies, a live body's among them since bash removes them as it reads
+// the body, then the exact masker, which reads a word-start # as a comment and
+// a body's quotes as bytes, a live body walked as shell text since bash runs
+// its substitutions. Under either, the splice reads the reading's own quote
+// mask of the text as handed in, so a pair inside a single-quoted span stays as
+// typed; each substitution's interior and each nested shell's payload is read
+// one level deeper to DEPTH_BOUND, past which rules 5 and 7 judge it; and a
+// heredoc fault the reading returns, `offendingDelimiter`'s or the walk's, at
+// any depth, ends the read before any body is taken, as the reading's refusal,
+// since bash and the guard would bound that body at different lines. `join` and
+// `boundary` are the splice's reading of this text alone, as
 // `spliceContinuations` takes them, and `exact` is the reading the guard's
 // decide chose for this pass, carried unchanged to every depth, as is
-// `exclusion`, the pairs the tool's shell reads as line breaks: under the
-// exact reading a comment-ending pair, since bash reads a comment inside
-// `$( )` by the same rule, and on PowerShell every pair. The joined
-// readings shorten the command, so every span found on the text as handed in,
-// the body spans and each introduction's << index among them, is read through
-// the splice's map onto its text; under the two-space reading the map is the
-// identity. Each substitution interior is read under `readUnderContinuations`
-// on its own text, and its composed reading is held in `memo`, the call's,
-// keyed on the text, its depth, its judge and `exact`. A call holds two
-// judges, the one placed against its cwd and `SHAPE_JUDGE`, so the key names
-// which of the two the interior is read under.
-// `bash` is true where the tool is Bash, carried unchanged to every depth as
-// `exclusion` is, and there a text that is a line of reads is allowed,
-// whatever docs/ path it names, binds or changes into. It is one where every
-// command the cut found is a `lineMember`, the text holds no heredoc body and
-// no output process substitution, each output redirect's target is a
-// `safeTarget`, and each substitution inside it was read as a line of reads,
-// one past DEPTH_BOUND never being one. The rule is asked on this reading's
-// own commands, after every output redirect is judged and every substitution
-// read, and before the pipeline check, so a redirect into docs/ and a write
-// inside a substitution refuse first. A text that is not a line of reads goes
-// on to the pipeline check.
-async function readShell(command: string, placed: DocsJudge, depth: number, join: boolean, boundary: number, exact: boolean, exclusion: PairExclusion, bash: boolean, memo: VerdictMemo): Promise<ShellReading> {
-  const WRITES: ShellReading = { writes: true, names: true, delimiter: null, capped: false, reads: false };
+// `exclusion`, the pairs the tool's shell reads as line breaks: under the exact
+// reading a comment-ending pair, since bash reads a comment inside `$( )` by
+// the same rule, and on PowerShell every pair. Every span found on the text as
+// handed in, the body spans and each << index among them, is read through the
+// splice's map onto the joined text. Each inner text is read under
+// `readUnderContinuations` on its own text, its composed reading held in
+// `memo`, the call's, keyed on the text, its depth, its judge (the placed one
+// or `SHAPE_JUDGE`), `exact` and its scope.
+async function readShell(command: string, placed: DocsJudge, depth: number, join: boolean, boundary: number, exact: boolean, exclusion: PairExclusion, outer: Scope, memo: VerdictMemo): Promise<ShellReading> {
+  const WRITES: ShellReading = { writes: true, names: true, delimiter: null, capped: false };
   const subs: Span[] = [];
-  let bodies: Span[];
-  let cmd: string;
-  let masked: string;
-  let intros: Map<number, number>;
+  let bodies: Span[], cmd: string, masked: string, intros: Map<number, number>;
   if (exact) {
     const walk = heredocWalk(command, "", true);
-    if (walk.fault !== null) return { writes: true, names: true, delimiter: walk.fault, capped: false, reads: false };
+    if (walk.fault !== null) return { writes: true, names: true, delimiter: walk.fault, capped: false };
     // The splice is handed the data bodies and the exact mask of the text as
     // handed in, whose comment test the exclusion reads, and the data and
     // live spans the masker reads are shifted through its map; the
@@ -992,13 +874,13 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
     bodies = joined.bodies;
     const live = walk.live.map((s) => ({ from: joined.at(s.from), to: joined.at(s.to) }));
     const masker = exactMasker(cmd, bodies, live, subs);
-    masked = masker.full();
     const passed = [...bodies, ...live].sort((a, b) => a.from - b.from);
+    masked = maskOutputSubs(masker.full(), (i) => masker.at(i) === "\x00" || passed.some((s) => i >= s.from && i < s.to), subs);
     intros = bodyIntros(cmd, masker.at, bodies, { passed, arithOpenAt: (i) => masker.counter.arithOpenAt(i) });
   } else {
     const bare = maskQuoted(command);
     const delimiter = offendingDelimiter(command, bare);
-    if (delimiter !== null) return { writes: true, names: true, delimiter, capped: false, reads: false };
+    if (delimiter !== null) return { writes: true, names: true, delimiter, capped: false };
     // The introduction map is built on the text as handed in, where the
     // body-blind mask reads, and each << index is then read through the
     // splice's map onto the joined text.
@@ -1007,53 +889,95 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
     cmd = joined.cmd;
     bodies = joined.bodies;
     intros = new Map([...bodyIntros(command, (i) => bare[i], found, null)].map(([at, body]) => [joined.at(at), body]));
-    masked = maskQuoted(cmd, bodies, subs);
+    masked = maskOutputSubs(maskQuoted(cmd, bodies, subs), (i) => bodies.some((s) => i >= s.from && i < s.to), subs);
   }
   const commands = simpleCommands(cmd, masked, bodies, intros);
   const judge = commands.some(changesDirectory) ? SHAPE_JUDGE : placed;
-  const subNames: boolean[] = [];
-  let subsRead = true;
-  for (const s of subs) {
-    const text = cmd.slice(s.from, s.to);
-    if (depth >= DEPTH_BOUND) {
-      if (await namesGuardedDocs([text], judge)) return WRITES;
-      subNames.push(false);
-      subsRead = false;
-      continue;
+  // Rule 5's scope: a NAME=value word, a PowerShell $name = value (one word,
+  // or every word after its =) or a for header's list binds where its value
+  // is a docs/ path or the docs directory, and keeps its name there or where
+  // its value holds a substitution naming a docs/ path or expands a kept name.
+  const scope: Scope = { ...outer };
+  // Whether a substitution inside a span names a docs/ path, read by its words
+  // with any nested in it opened; whether a text, or a substitution inside
+  // `at`, expands a kept name.
+  const subDocs = async (at: Span): Promise<boolean> =>
+    (await Promise.all(subs.filter((s) => s.from >= at.from && s.to <= at.to).map((s) => namesGuardedDocs(tokens(cmd.slice(s.from, s.to).replace(/[$`()]/g, " ")), judge)))).some(Boolean);
+  const keptAt = (t: string, at: Span | null): boolean => {
+    if (!scope.kept.length) return false;
+    const re = new RegExp(`\\$\\{?(?:${scope.kept.join("|")})(?!\\w)`, scope.ps ? "i" : "");
+    return re.test(t) || (at !== null && subs.some((s) => s.from >= at.from && s.to <= at.to && re.test(cmd.slice(s.from, s.to))));
+  };
+  for (const c of commands) {
+    let words = c.words.map((w) => w.replace(/^[({]+/, ""));
+    let k = 0;
+    while (k < words.length && (LINE_LEADERS.has(words[k]) || words[k] === "")) k++;
+    const binds: [string, string[], Span[]][] = [];
+    words.forEach((w, i) => {
+      if (c.assignments[i] && ASSIGNMENT_WORD.test(w)) binds.push([w.slice(0, w.indexOf("=")), [w.slice(w.indexOf("=") + 1)], [c.spans[i]]]);
+      const ps = /^\$([A-Za-z_][\w:]*)(=?)/.exec(w);
+      if (ps && ps[2]) binds.push([ps[1], [w.slice(ps[0].length)], [c.spans[i]]]);
+      else if (ps && ps[0] === w && words[i + 1] === "=" && i + 2 < words.length) binds.push([ps[1], words.slice(i + 2), c.spans.slice(i + 2)]);
+    });
+    if (words[k] === "for" && NAME_WORD.test(words[k + 1] ?? "") && words[k + 2] === "in") binds.push([words[k + 1], words.slice(k + 3), c.spans.slice(k + 3)]);
+    for (const [name, values, spans] of binds) {
+      const literal = await namesGuardedDocs(values, judge);
+      if (literal) scope.bound = true;
+      if (scope.kept.includes(name)) continue;
+      let held = literal || values.some((v, j) => keptAt(v, spans[j] ?? null));
+      for (const at of spans) held ||= await subDocs(at);
+      if (held) scope.kept = [...scope.kept, name];
     }
-    const inner = await memoized(memo, `${depth + 1}:${judge === SHAPE_JUDGE ? "shape" : "placed"}:${exact ? "exact" : "legacy"}`, text, () =>
-      readUnderContinuations(text, exact, (t, j, b) => readShell(t, judge, depth + 1, j, b, exact, exclusion, bash, memo), refusedReading, () => CAPPED, allowedReading, exclusion));
-    if (inner.delimiter !== null || inner.capped) return inner;
-    if (inner.writes) return WRITES;
+    // A switch counts only as the command word, read past the words rule 5
+    // names, an eval's operands read again as the words they hold.
+    let s = k;
+    for (; s < words.length && (/^(?:builtin|command|time|-p|eval|)$/i.test(words[s]) || (scope.ps && /^[.&]$/.test(words[s])) || ASSIGNMENT_WORD.test(words[s])); s++) if (/^eval$/i.test(words[s])) words = [...words.slice(0, s + 1), ...tokens(words.slice(s + 1).join(" "))];
+    const to = DIRECTORY_SWITCHES.has((words[s] ?? "").toLowerCase()) ? words.slice(s + 1).find((w) => !w.startsWith("-")) : undefined;
+    const sub = to?.includes("\x02") ? c : null;
+    if (to !== undefined && ((await namesGuardedDocs([to], judge)) || keptAt(to, sub) || (sub !== null && (await subDocs(sub))))) scope.inDocs = true;
+  }
+  // Rules 6 and 7: each substitution and nested payload, a payload read as
+  // PowerShell, is read one level deeper, past DEPTH_BOUND by rules 5 and 7,
+  // and so is every payload of a text holding more than PAYLOAD_CAP of them.
+  const subNames: boolean[] = [];
+  const payloads = nestedPayloads(cmd, masked);
+  for (const [i, text] of [...subs.map((s) => cmd.slice(s.from, s.to)), ...payloads].entries()) {
+    const past = depth >= DEPTH_BOUND || (payloads.length > PAYLOAD_CAP && i >= subs.length);
+    const within: Scope = { ...scope, ps: scope.ps || i >= subs.length };
+    const key = `${depth + 1}:${judge === SHAPE_JUDGE ? "shape" : "placed"}:${exact ? "exact" : "legacy"}:${within.bound ? "b" : ""}${within.inDocs ? "d" : ""}${within.ps ? "p" : ""}:${within.kept.join(",")}`;
+    if (past && ((scope.bound && text.includes("$")) || scope.inDocs || keptAt(text, null) || (await namesGuardedDocs([text], judge)))) return WRITES;
+    const inner = past ? allowedReading([]) : await memoized(memo, key, text, () =>
+      readUnderContinuations(text, exact, (t, j, b) => readShell(t, judge, depth + 1, j, b, exact, exclusion, within, memo), refusedReading, () => CAPPED, allowedReading, exclusion));
+    if (refusedReading(inner)) return inner;
     subNames.push(inner.names);
-    subsRead &&= inner.reads;
   }
   const sizes = new Map<number, number>();
   for (const c of commands) sizes.set(c.pipeline, (sizes.get(c.pipeline) ?? 0) + 1);
-  const pipelines = new Map<number, { names: boolean; reads: boolean }>();
+  const pipeNames = new Map<number, boolean>();
   let named = false;
+  // True when a substitution naming a docs/ path stands inside a span.
+  const docsSub = (at: Span): boolean => subs.some((s, i) => subNames[i] && s.from >= at.from && s.to <= at.to);
   for (const c of commands) {
+    // Rules 1 and 5 on the redirects; a descriptor duplication names no file.
     if (await namesGuardedDocs(c.outputs, judge)) return WRITES;
-    const word = (c.words[0] ?? "").toLowerCase();
-    const bodyData = (word === "cat" || word === "tee") && sizes.get(c.pipeline) === 1;
+    if (c.outputs.some((o, i) => !(c.duplicates[i] && DESCRIPTOR.test(o)) && ((o.includes("\x02") && docsSub(c.outSpans[i])) || (scope.bound && expands(o)) || keptAt(o, c.outSpans[i])
+      || (scope.inDocs && relativeTarget(o))))) return WRITES;
+    const bodyData = /^(?:cat|tee)$/i.test(c.words[0] ?? "") && sizes.get(c.pipeline) === 1;
     const inWords = await namesGuardedDocs(c.words, judge);
     const inBodies = await namesGuardedDocs(c.bodies, judge);
-    const inSubs = subs.some((s, i) => subNames[i] && s.from >= c.from && s.to <= c.to);
-    const names = inWords || (inBodies && !bodyData) || inSubs;
-    named ||= inWords || inBodies || inSubs;
-    // A tee or Tee-Object that names no docs/ path itself copies the
-    // pipeline's text off docs/, so it reads in the pipeline check.
-    const reads = readsOnly(c.words, c.spellings, bash) || (/^(?:tee|tee-object)$/.test(word) && !names);
-    const seen = pipelines.get(c.pipeline) ?? { names: false, reads: true };
-    pipelines.set(c.pipeline, { names: seen.names || names, reads: seen.reads && reads });
+    const names = inWords || (inBodies && !bodyData) || docsSub(c);
+    named ||= names || inBodies;
+    // Rules 2 to 5 on a writer, its input redirects' operands left out; a
+    // target cut from an option word holds that word's substitutions.
+    const w = writerOf(c.words.filter((_, i) => !c.inputs[i]), scope.ps);
+    if (w !== null) {
+      if ((await namesGuardedDocs(w.targets, judge)) || c.words.some((x, i) => x.includes("\x02") && (w.words ?? w.targets).includes(x) && (docsSub(c.spans[i]) || keptAt(x, c.spans[i])))
+        || (scope.bound && w.targets.some(expands)) || w.targets.some((t) => keptAt(t, null)) || (scope.inDocs && (w.piped || w.targets.some((t) => !t.startsWith("-") && relativeTarget(t))))
+        || (w.piped && pipeNames.get(c.pipeline))) return WRITES;
+    }
+    pipeNames.set(c.pipeline, (pipeNames.get(c.pipeline) ?? false) || names);
   }
-  // The mask shows a heredoc introduction as a << that is no part of a <<<
-  // here-string, and an output process substitution as its >(.
-  const lineOfReads = bash && subsRead && bodies.length === 0 && !/(?<!<)<<(?!<)|>\(/.test(masked)
-    && commands.every((c) => lineMember(c) && c.outputs.every((o, i) => safeTarget(o, c.duplicates[i], judge === SHAPE_JUDGE)));
-  if (lineOfReads) return { writes: false, names: named, delimiter: null, capped: false, reads: true };
-  for (const { names, reads } of pipelines.values()) if (names && !reads) return WRITES;
-  return { writes: false, names: named, delimiter: null, capped: false, reads: false };
+  return { writes: false, names: named, delimiter: null, capped: false };
 }
 
 // The fixed words of the hook's refusal after the agent type, which the
@@ -1062,8 +986,8 @@ export const DOCS_WRITE_COMMAND_PHRASE = "subagent may not write into docs/. doc
 
 // The sentence a shell command's refusal carries after the file refusal's
 // text, one space after its closing period and before its trailing newline.
-export const DOCS_READ_SENTENCE =
-  "A shell command naming a docs/ path runs for a governed agent only as a read (cat, grep, sed -n, git diff and their kin).";
+export const DOCS_WRITE_SENTENCE =
+  "A shell command is refused only where a redirect or a file-changing command aims at docs/.";
 
 // What the guard reaches through hooks/index.ts: the path host for one call,
 // and the fold and bracket guard a quoted command word takes on its way to
@@ -1072,8 +996,8 @@ export type DocsWriteDeps = { lexHost(): Promise<LexHost>; quote(text: string): 
 
 /**
  * Denies a subagent's write into the project's docs/, by the file a Write,
- * Edit or MultiEdit names or by a shell command naming a docs/ path other
- * than as a read, with the hook's refusal as the reason. A call from the main loop matches
+ * Edit or MultiEdit names or by a recognised write in a shell command, with
+ * the hook's refusal as the reason. A call from the main loop matches
  * nothing, since the hook allowed every call that carried no agent type; the
  * bare "claude" type allows. The docs-curator's file writes are bounded: a
  * Write, Edit or MultiEdit it makes outside the docs/ and .kit/ folders at a
@@ -1167,7 +1091,7 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
       // stands. The memo holds each nested text's composed reading for this
       // call.
       const memo: VerdictMemo = new Map();
-      const under = (exact: boolean) => readUnderContinuations(command, exact, (text, join, boundary) => readShell(text, judge, 0, join, boundary, exact, exclusion, e.tool === "Bash", memo), refusedReading, () => CAPPED, allowedReading, exclusion);
+      const under = (exact: boolean) => readUnderContinuations(command, exact, (text, join, boundary) => readShell(text, judge, 0, join, boundary, exact, exclusion, { bound: false, kept: [], inDocs: false, ps: exclusion === "all" }, memo), refusedReading, () => CAPPED, allowedReading, exclusion);
       let reading = await under(false);
       if (!refusedReading(reading) && exactReadingDiffers(command)) reading = await under(true);
       // A delimiter fault stops the read before any docs/ path is weighed, so
@@ -1190,7 +1114,7 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
             `${CONTINUATION_CAP_ADVICE}.\n`,
         };
       }
-      if (reading.writes) return { deny: `${refusal} ${DOCS_READ_SENTENCE}\n` };
+      if (reading.writes) return { deny: `${refusal} ${DOCS_WRITE_SENTENCE}\n` };
       return {};
     },
   };

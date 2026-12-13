@@ -2879,8 +2879,8 @@ function writeTargets(cmd: string, masked: string): { target: string; at: number
 // create, aimed at one that does (or forced) they overwrite and destroy its
 // content, so the gate-runner is denied only their overwriting form
 // (overwriteTargets below) while the strict class is denied both forms.
-const DESTRUCTIVE_CMDS = ['rm', 'rmdir', 'mv', 'truncate'];
-const CREATING_CMDS = ['cp', 'touch', 'chmod'];
+export const DESTRUCTIVE_CMDS = ['rm', 'rmdir', 'mv', 'truncate'];
+export const CREATING_CMDS = ['cp', 'touch', 'chmod'];
 
 // The PowerShell cmdlets that write or truncate a file's content, the ones that
 // destroy or displace a file, and the ones that only create a copy or a new item.
@@ -2890,9 +2890,9 @@ const CREATING_CMDS = ['cp', 'touch', 'chmod'];
 // deliberately absent: it collides with sc.exe, the Windows service controller,
 // and that false positive costs more than the alias covers. Matched in command
 // position, so an embedded name (Reset-Content) does not hit.
-const PS_WRITE = ['Out-File', 'Set-Content', 'Add-Content', 'ac', 'Clear-Content', 'clc', 'Tee-Object'];
-const PS_DESTRUCTIVE = ['Remove-Item', 'ri', 'rd', 'del', 'erase', 'Move-Item', 'mi', 'move', 'Rename-Item', 'ren', 'rni'];
-const PS_CREATING = ['Copy-Item', 'cpi', 'copy', 'New-Item', 'ni'];
+export const PS_WRITE = ['Out-File', 'Set-Content', 'Add-Content', 'ac', 'Clear-Content', 'clc', 'Tee-Object'];
+export const PS_DESTRUCTIVE = ['Remove-Item', 'ri', 'rd', 'del', 'erase', 'Move-Item', 'mi', 'move', 'Rename-Item', 'ren', 'rni'];
+export const PS_CREATING = ['Copy-Item', 'cpi', 'copy', 'New-Item', 'ni'];
 
 // The cmdlet names whose destination operand is the only one that matters, since
 // they leave their source in place.
