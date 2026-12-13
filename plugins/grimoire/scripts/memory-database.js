@@ -372,8 +372,10 @@ function queuePath() {
 }
 
 // The down marker: the file a failed probe or a failed host call leaves beside
-// the config, so that every verb in the next minute queues its write, or reads
-// its snapshot, without spending a timeout of its own. A burst of calls in an
+// the config, save the plan list call after a probe that answered, which
+// leaves none (planUsageList says why), so that every verb in the next
+// minute queues its write, or reads its snapshot, without spending a
+// timeout of its own. A burst of calls in an
 // outage then costs one timeout rather than one per call. Its age is its mtime,
 // and nothing removes it: a marker older than the window is simply not fresh,
 // and the next call that reaches the host leaves it to age out.
@@ -2729,6 +2731,77 @@ function planUsage(options) {
         };
     }
     return { ok: true, rows };
+}
+
+// The schema version that carries mem.usp_ListPlanUsage, and the floor
+// planUsageList stands down below. A lower host has no such procedure, so it
+// is sent nothing.
+const PLAN_COSTS_SCHEMA_VERSION = 18;
+
+// Every plan's metered token counts in one call: mem.usp_ListPlanUsage under
+// the config's own publisher login, at the procedure's own bound, as {ok: true,
+// rows, plansLeftOut} or a stand-down. `rows` is the procedure's own array, one
+// {planPath, model, turns, inputTokens, outputTokens, cacheReadTokens,
+// cacheCreationTokens, firstEnded, lastEnded} per pair of plan path and model,
+// handed back unshaped, and `plansLeftOut` is the count of plan paths the
+// procedure's bound left out. Pricing, the screens on the free text and the
+// file are the CLI's.
+//
+// The read honors the down marker, probes first and stands down naming both
+// versions on a host below PLAN_COSTS_SCHEMA_VERSION, as planUsage does. A
+// read that failed, or answered with anything but an object holding a `rows`
+// array and a whole `plansLeftOut` of 0 or more, is a stand-down and never an
+// empty list: the procedure re-throws every error rather than answer one.
+//
+// A failed probe leaves the down marker, save one the host answered with
+// contention, as planUsage does. A list call the host did not answer
+// leaves none and stands down 'unreachable': the probe answered a moment
+// before, so that failure is far more often the whole-table read outrunning
+// its budget than an outage, and a marker would hold every other memory
+// database call on this machine back for DOWN_MARKER_FRESH_MS.
+function planUsageList(options) {
+    const opts = options || {};
+    const loaded = hostConfig(opts);
+    if (!loaded.ok) return { ok: false, standDown: loaded.reason, detail: loaded.detail, path: loaded.path };
+    const config = loaded.config;
+    const deps = opts.deps || {};
+    const now = (typeof deps.now === 'function') ? deps.now : Date.now;
+    if (hostMarkedDown(now())) return { ok: false, standDown: 'down', detail: hostDownDetail() };
+    const probe = callProcedure(config, 'usp_Health', {},
+        { deps, budgetMs: PROBE_TIMEOUT_MS, killMs: PROBE_TIMEOUT_MS + SQLCMD_FLOOR_MS });
+    if (!probe.ok) {
+        if (probe.cause !== 'contention') markHostDown();
+        return { ok: false, standDown: 'unreachable', detail: probe.detail };
+    }
+    const schemaVersion = Number(counted(probe.rows).schemaVersion);
+    if (!(Number.isFinite(schemaVersion) && schemaVersion >= PLAN_COSTS_SCHEMA_VERSION)) {
+        const found = Number.isFinite(schemaVersion) ? 'schema version ' + schemaVersion : 'no schema version at all';
+        return {
+            ok: false,
+            standDown: 'schema',
+            detail: 'the memory database reports ' + found + ' where the plan usage list needs version '
+                + PLAN_COSTS_SCHEMA_VERSION + '; re-run plugins/grimoire/db/Install-MemoryDatabase.ps1 against the host'
+        };
+    }
+    const run = callProcedure(config, 'usp_ListPlanUsage', {}, { deps, budgetMs: config.timeoutMs });
+    if (!run.ok) {
+        if (!hostAnswered(run.cause)) return { ok: false, standDown: 'unreachable', detail: run.detail };
+        return {
+            ok: false,
+            standDown: 'refused',
+            detail: 'the memory database refused this usp_ListPlanUsage call: ' + run.detail
+        };
+    }
+    const answer = counted(run.rows);
+    if (Array.isArray(answer) || !Array.isArray(answer.rows)
+        || !(Number.isSafeInteger(answer.plansLeftOut) && answer.plansLeftOut >= 0)) {
+        return {
+            ok: false,
+            standDown: 'refused',
+            detail: 'the memory database answered usp_ListPlanUsage with a row that is not the plan list, so the answer could not be read'
+        };
+    }
+    return { ok: true, rows: answer.rows, plansLeftOut: answer.plansLeftOut };
 }
 
 // ---------------------------------------------------------------- chunking --
@@ -6318,6 +6391,8 @@ module.exports = {
     PLAN_PATH_WIDTH,
     planPathHolds,
     planUsage,
+    PLAN_COSTS_SCHEMA_VERSION,
+    planUsageList,
     chunkBody,
     openQueue,
     queueBusy,

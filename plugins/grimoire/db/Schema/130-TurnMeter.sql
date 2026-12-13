@@ -24,10 +24,14 @@
 	mem.usp_ListDailyUsage sums the token counts by UTC day, sandbox, persona
 	and plan path across every sandbox. mem.usp_GetPlanUsage sums one plan
 	path's token counts by persona and model across every sandbox, with the
-	first and last end times. Each returns counts and the names they are
-	grouped by, and no other field of any turn. No index serves the plan path:
-	the plan read runs once at a plan's finish and by hand, and an index on it
-	would be paid on every turn's insert.
+	first and last end times. mem.usp_ListPlanUsage sums the token counts of
+	the plan paths with the newest turns by plan path and model across every
+	sandbox, with the first and last end times and the count of paths its
+	bound left out. Each returns counts and the names they are grouped by, and
+	no other field of any turn. No index serves the plan path: the one-plan
+	read runs once at a plan's finish and by hand, the every-plan read about
+	once in ten minutes on each machine, and an index on it would be paid on
+	every turn's insert.
 *********************************************************************************/
 ;IF NOT EXISTS(	SELECT	NULL
 				FROM	sys.schemas S

@@ -1,8 +1,8 @@
 // token-prices.js: the vendor price table the kit prices tokens by, and the one
-// copy of it in the repository. `memq plan-cost` reads it from the installed
-// plugin, and test-personas/reading-prices.mjs imports it and hands the same
-// names to the journal reading scripts and their suites. It runs nothing on
-// load.
+// copy of it in the repository. `memq plan-cost` and `memq plan-costs` read it
+// from the installed plugin, and test-personas/reading-prices.mjs imports it
+// and hands the same names to the journal reading scripts and their suites. It
+// runs nothing on load.
 
 // The vendor's published prices, USD per million tokens, and where and when
 // they were read. A row matches the model id equal to its `model`, or its

@@ -314,6 +314,12 @@ export const METER_DRAIN_EVERY_MS = 10 * 60_000;
 // leaves every file it had not deleted, and the next drain sends them again.
 export const METER_DRAIN_TIMEOUT_MS = 120_000;
 
+// How long one `memq plan-costs` run, started after each drain that came
+// back, may run before $.process.run kills it. The verb renames a whole
+// temporary file over the plan costs file, so a killed run never leaves half
+// a file, and the run after the next drain writes it again.
+export const PLAN_COSTS_TIMEOUT_MS = 120_000;
+
 // The id a persona carries in the kit's memory store, in its record names,
 // its persona-<id> tag and its persona-<id> author. It is the name itself
 // where the name holds only memq's name charset and persona-<name> fits the

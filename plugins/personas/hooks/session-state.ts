@@ -220,8 +220,9 @@ export interface SessionState {
   // The UTC day, as YYYY-MM-DD, on which the meter last logged a
   // meter_write_failed decision for each cause, "" until it has: `write` for
   // a spool line or beat file that could not be written, `drain` for a drain
-  // that ran and did not exit 0. Session memory, as memqFailedDay is.
-  meterFailedDay: { write: string; drain: string };
+  // that ran and did not exit 0, `plan-costs` for a `memq plan-costs` run that
+  // exited with a code other than 0 or 2. Session memory, as memqFailedDay is.
+  meterFailedDay: { write: string; drain: string; "plan-costs": string };
   // When this session last started the spool drain. 0 until it has, except
   // that session.start sets it to its own time, so the first drain runs ten
   // minutes in.

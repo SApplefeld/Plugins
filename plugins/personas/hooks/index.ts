@@ -244,7 +244,7 @@ import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
 import { TURN_PLAN_EDITS_MAX as TURN_PLAN_EDITS_MAXFromModule, namesPlanDocument, planPathUnderCwd as planPathUnderCwdFromModule, reactivateAskedEntry, isPlanEntry, PLAN_CHECKOUT_TIMEOUT_MS, closingLeafObjective, closingLeafOf, isClosingLeaf, closingLeafLine, planHolderLine, planStatusText } from "./plan-route";
 import { MEMQ_WRITE_TIMEOUT_MS, type RecallInjection, recallGetNamesOf as recallGetNamesOfFromModule, RECOGNITION_CHECK_EVERY_MS, type NudgePrepared, nudgeToolPayload } from "./recall-text";
-import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
+import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, PLAN_COSTS_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
 import { isWorkTool, isNudgeCountWork, type StepWatch, stepWatchOf, nextStepToolsValue, stepEffortRewrite, TURN_TOOL_RING_MAX, type TurnToolFlags, freshTurnToolFlags, RECAP_TIMEOUT_MS, RECAP_RECENT_MS, RECAP_OPERATOR_MS, recapTimeOf, recapAgeText } from "./turn-state-text";
 import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, LEAD_REASON_MAX, askRecommendOf, unnamedExpiredAskQuestion, readStatusLine } from "./worker-ask";
 import { type HookBudget, type LiveAskResult as LiveAskResultFromModule, filterJevLive as filterJevLiveFromModule, JEV_LIVE_DEFAULT as JEV_LIVE_DEFAULTFromModule } from "./jev-live";
@@ -1972,7 +1972,7 @@ const sess: SessionState = {
   heartbeatPath: "",
   memqStandDownUntil: 0,
   memqFailedDay: { start: "", timeout: "", unavailable: "" },
-  meterFailedDay: { write: "", drain: "" },
+  meterFailedDay: { write: "", drain: "", "plan-costs": "" },
   meterDrainAt: 0,
   meterBeatInFlight: false,
   meterLastTurnId: "",
@@ -2321,7 +2321,7 @@ function meterTurnFileName(sessionId: string, at: number): string {
 }
 
 // One meter failure, logged once per cause per UTC day.
-function meterFailed(cause: "write" | "drain", reason: string): void {
+function meterFailed(cause: "write" | "drain" | "plan-costs", reason: string): void {
   if (!firstFailureToday(sess.meterFailedDay, cause)) return;
   sess.state.decisions.push({
     timestamp: Date.now(),
@@ -2339,11 +2339,22 @@ function meterFailed(cause: "write" | "drain", reason: string): void {
 // turn.complete, from the one instant the other liveness files take. The
 // heartbeat timer starts `memq meter-drain`, which carries the spool to the
 // memory database, at most once every METER_DRAIN_EVERY_MS and never
-// awaited, so no hook and no tick waits on the host. Every meter write is
-// bounded at METER_WRITE_TIMEOUT_MS. Nothing here fails a turn or a tick:
-// every failure is one meter_write_failed decision per cause per UTC day,
-// firstFailureToday's latch, and a drain that could not start is kitMemq's
-// memq_spawn_failed.
+// awaited, so no hook and no tick waits on the host. Each drain that comes
+// back with a result, whatever its exit code, starts `memq plan-costs`, which
+// prices every plan into ~/.claude/kit-plan-costs.json, also never awaited.
+// Every meter write is bounded at METER_WRITE_TIMEOUT_MS. Nothing here fails
+// a turn or a tick: every failure is one meter_write_failed decision per
+// cause per UTC day, firstFailureToday's latch. A drain or plan-costs run
+// that could not start or ran past its bound is kitMemq's memq_spawn_failed
+// instead, whose latch is one per cause per UTC day across the memq verbs
+// the session starts, so an earlier failure of the same cause from another
+// verb that day hides it. A plan-costs run that exits 2 measured nothing:
+// the memory database client stood down before any file was written, for a
+// reason such as no database configured, a redirected store root, or a host
+// that did not answer, refused or is below the version the verb needs. The
+// plan keeps every exit 2 silent whatever its cause, and a reader judges the
+// file by its written time. Any other non-zero exit is a failure under the cause
+// plan-costs, its own so that a failed drain the same day does not hide it.
 
 // How long one meter write may run before it counts as failed. The bound is
 // a $.clock.sleep, and a clock wait spends the calling hook's own 10,000 ms
@@ -2439,16 +2450,46 @@ async function meterTurnComplete(dp: any, facts: MeterTurnInput): Promise<void> 
   await writeMeterTurnLine(dp, dir, facts);
 }
 
+// The reason a meter run that exited non-zero is logged with: its exit code,
+// "unknown" where the run reported none, and memq's first stderr line.
+function meterRunFailure(res: KitMemqResult): string {
+  const first = (res.stderr.split(LINE_TERMINATOR).find((line: string) => line.trim() !== "") ?? "").trim();
+  return `exit ${res.exitCode === null ? "unknown" : res.exitCode}; ${first || "no stderr"}`;
+}
+
 // Starts `memq meter-drain` through kitMemq and returns at once: nothing
 // awaits the drain. A drain that ran and exited non-zero is one decision per
-// UTC day carrying memq's first stderr line. One that could not start is
-// kitMemq's own memq_spawn_failed decision.
+// UTC day carrying memq's first stderr line. One that could not start or
+// ran past METER_DRAIN_TIMEOUT_MS resolves null and is kitMemq's
+// memq_spawn_failed, under the latch the memq verbs share. A drain that
+// came back with a result, whatever its exit code, starts the plan-costs run.
 function startMeterDrain(dp: any): void {
   void kitMemq(dp, ["meter-drain"], { timeoutMs: METER_DRAIN_TIMEOUT_MS })
     .then((res) => {
-      if (res === null || res.exitCode === 0) return;
-      const first = (res.stderr.split(LINE_TERMINATOR).find((line: string) => line.trim() !== "") ?? "").trim();
-      meterFailed("drain", `exit ${res.exitCode === null ? "unknown" : res.exitCode}; ${first || "no stderr"}`);
+      if (res === null) return;
+      if (res.exitCode !== 0) meterFailed("drain", meterRunFailure(res));
+      startPlanCosts(dp);
+    })
+    .catch(() => {
+      // kitMemq never rejects, so this catches a host that broke that. It
+      // stays because nothing awaits this chain, and a rejection with
+      // nothing attached would end the process.
+    });
+}
+
+// Starts `memq plan-costs` through kitMemq and returns at once: nothing
+// awaits the run. Exit 0 wrote the file or found it fresh, and exit 2
+// measured nothing, as the meter's comment above says, so neither is a
+// failure. Any other exit is one
+// decision per UTC day under the cause plan-costs, carrying memq's first
+// stderr line. A run that could not start or ran past PLAN_COSTS_TIMEOUT_MS
+// resolves null and is kitMemq's memq_spawn_failed, under the latch the
+// memq verbs share, as the meter's comment above says.
+function startPlanCosts(dp: any): void {
+  void kitMemq(dp, ["plan-costs"], { timeoutMs: PLAN_COSTS_TIMEOUT_MS })
+    .then((res) => {
+      if (res === null || res.exitCode === 0 || res.exitCode === 2) return;
+      meterFailed("plan-costs", meterRunFailure(res));
     })
     .catch(() => {
       // kitMemq never rejects, so this catches a host that broke that. It

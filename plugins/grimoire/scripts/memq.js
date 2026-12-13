@@ -236,7 +236,7 @@
 // re-exports from kit-claude-root.js, the rule's owner. Beside this file,
 // memory-database.js, the shared index's
 // client, jev-judge.js, the fleet memory block's judge, and token-prices.js,
-// the price table plan-cost reads. Every consumer inside
+// the price table plan-cost and plan-costs read. Every consumer inside
 // this file already holds them at no extra cost once required here, and
 // requiring them rather than restating what they hold is what keeps the
 // separator test (Standing Amendment 2), the session-id grammar and the
@@ -289,8 +289,8 @@ let memoryDatabase;
 // and reaches back here for the shared-write lock through a deferred require,
 // so it is bound in this block for the reason the database client is.
 let jevJudge;
-// The vendor price table plan-cost prices a plan's tokens by, the seventh
-// sibling, bound here for the reason the database client is.
+// The vendor price table plan-cost and plan-costs price a plan's tokens by,
+// the seventh sibling, bound here for the reason the database client is.
 let tokenPrices;
 // Whether that guard fired, which is what the CLI leg reads to leave the
 // dispatch unrun rather than calling into bindings nothing filled.
@@ -5362,6 +5362,9 @@ function usage(problem) {
         + '       memq plan-cost <plan path>\n'
         + '                (the path ends in docs/plans/<name>.md or docs/archive/<name>.md; prices the plan\'s\n'
         + '                 metered tokens at API list prices, and exits 2 where it cannot)\n'
+        + '       memq plan-costs\n'
+        + '                (prices every plan into ~/.claude/kit-plan-costs.json, at most every five minutes,\n'
+        + '                 and exits 2 where it cannot)\n'
         + '       memq meter-drain\n'
         + '                (sends the persona module\'s meter folder to the memory database)\n');
     process.exitCode = 1;
@@ -15285,6 +15288,29 @@ const PLAN_COST_UNPRICED_SHOWN = 3;
 const PLAN_COST_PERSONA_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const PLAN_COST_PERSONA_HIDDEN = '(persona not shown)';
 const PLAN_COST_DETAIL_SHOWN = 20;
+
+// Whether a model id as held has the vendor's shape, PLAN_COST_MODEL_RE, and
+// is left unchanged by the channel's render, so it may be priced and shown.
+// plan-cost and plan-costs both screen an id here, on the id as held.
+function planCostModelShown(heldModel) {
+    return PLAN_COST_MODEL_RE.test(heldModel) && sanitize(heldModel, PLAN_COST_NAME_CAP) === heldModel;
+}
+
+// What four token counts cost at one price row of token-prices.js, in
+// dollars and unrounded, for plan-cost and plan-costs alike.
+function planCostDollars(price, input, output, cacheRead, cacheCreation) {
+    return (input * price.input + output * price.output + cacheCreation * price.cacheWrite
+        + cacheRead * price.cacheRead) / 1000000;
+}
+
+// A dollar figure rounded to the cent, as a number, for plan-cost and
+// plan-costs alike. Cents are rounded from the figure's decimal text at ten
+// places rather than from its binary value, which holds $1.005 just below the
+// half cent, so a half cent rounds up.
+function planCostCents(v) {
+    return Math.round(Number(v.toFixed(10) + 'e2')) / 100;
+}
+
 function cmdPlanCost(argv, options) {
     const opts = options || {};
     const m = argv.length === 1 ? PLAN_COST_ARG_RE.exec(argv[0]) : null;
@@ -15306,9 +15332,7 @@ function cmdPlanCost(argv, options) {
     if (rows.length === 0) return notMeasured('no metered turn names this plan');
 
     const count = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
-    // Cents are rounded from the figure's decimal text at ten places rather
-    // than from its binary value, which holds $1.005 just below the half cent.
-    const money = (v) => '$' + (Math.round(Number(v.toFixed(10) + 'e2')) / 100).toFixed(2);
+    const money = (v) => '$' + planCostCents(v).toFixed(2);
     const models = new Map();
     const details = [];
     let turns = 0;
@@ -15322,15 +15346,12 @@ function cmdPlanCost(argv, options) {
         // off-shape id into a priced one.
         const heldModel = typeof row.model === 'string' && row.model !== '' ? row.model : null;
         const model = heldModel === null ? null
-            : PLAN_COST_MODEL_RE.test(heldModel) && sanitize(heldModel, PLAN_COST_NAME_CAP) === heldModel
-                ? heldModel : PLAN_COST_MODEL_HIDDEN;
+            : planCostModelShown(heldModel) ? heldModel : PLAN_COST_MODEL_HIDDEN;
         const rowTurns = count(row.turns);
         const [input, output, cacheRead, cacheCreation] = [row.inputTokens, row.outputTokens,
             row.cacheReadTokens, row.cacheCreationTokens].map(count);
         const price = model === null || model === PLAN_COST_MODEL_HIDDEN ? null : tokenPrices.priceOf(model);
-        const dollars = price === null ? null
-            : (input * price.input + output * price.output + cacheCreation * price.cacheWrite
-                + cacheRead * price.cacheRead) / 1000000;
+        const dollars = price === null ? null : planCostDollars(price, input, output, cacheRead, cacheCreation);
         turns += rowTurns;
         if (model === null) noCount += rowTurns;
         else {
@@ -15397,6 +15418,156 @@ function cmdPlanCost(argv, options) {
             + ' and bring plugins/grimoire/scripts/token-prices.js level');
     }
     process.stdout.write(lines.join('\n') + '\n');
+}
+
+// memq plan-costs: what every plan's metered tokens would have cost at the
+// vendor's API list prices, read in one call from mem.usp_ListPlanUsage
+// through memoryDatabase.planUsageList, priced from token-prices.js by the
+// functions plan-cost prices by, and written whole to kit-plan-costs.json in
+// the kit's .claude folder, beside the client config, for a program on the
+// same machine to read. It takes no argument, and any argument is a usage
+// fault that starts no call. It needs no project, and it runs no meter drain:
+// the persona module's heartbeat starts it after a drain of its own.
+//
+// Where the file exists, parses and holds a `written` time less than
+// PLAN_COSTS_FRESH_MS before now and not after it, the verb prints
+// `plan-costs: fresh`, starts no call and exits 0, so sessions whose timers
+// fire close together make one call between them. A file that does not parse,
+// or whose `written` is in the future, is written again.
+//
+// The file is one JSON object with exactly five members: version (1),
+// written (the UTC time of the write, ISO 8601), pricesRead (the price table's
+// PRICES_READ), plansLeftOut (the client call's count) and plans, an array in
+// the order the procedure answered its paths. Each entry holds exactly seven
+// members: plan, the plan's file name without .md; dollars, the unrounded sum
+// of its priced models rounded once to the cent, or null where it has no
+// priced model; turns; unpricedTokens, the four counts of every model with an
+// id and no price or no vendor shape; noCountTurns, the turns of an object
+// whose model is null or empty, which add nothing to unpricedTokens; and
+// firstEnded and lastEnded, each a day in YYYY-MM-DD form, or null where no
+// value is a time.
+//
+// The plan path and model columns are free text any machine's publisher login
+// writes, and the file's values travel toward a customer's page. So the file
+// holds no model id and no persona name, a model id is priced only where
+// planCostModelShown passes it, and an entry is written only for a plan path
+// that is, whole, docs/plans/<name>.md with forward slashes, whose <name> is
+// PLAN_COSTS_NAME_RE and holds a letter or a digit. Any other plan path writes
+// no entry and is counted on the success line.
+//
+// The object is written to a temporary file in the target's folder and
+// renamed over it, so a reader never meets half a file. A failed write or
+// rename removes the temporary file, leaves the old file standing, prints one
+// line on stderr and exits 1. Where the client call stands down, the line
+// reads `plan-costs: not measured (<reason>)` with the client's stand-down
+// text, nothing is written, any file stands as it is and the exit is 2. On
+// success the line reads `plan-costs: <n> plans written`, with the skipped and
+// left-out counts where either is over 0, and the exit is 0. `options` is the
+// client's own, passed through, which is how a test supplies the boundary
+// seams.
+const PLAN_COSTS_FILE = 'kit-plan-costs.json';
+const PLAN_COSTS_FRESH_MS = 5 * 60 * 1000;
+const PLAN_COSTS_PATH_RE = /^docs\/plans\/(.+)\.md$/;
+const PLAN_COSTS_NAME_RE = /^[A-Za-z0-9._-]{1,200}$/;
+
+// The `plan` of an entry for a plan path as held, or null where the path is
+// off the form the header above states.
+function planCostsName(planPath) {
+    const m = typeof planPath === 'string' ? PLAN_COSTS_PATH_RE.exec(planPath) : null;
+    return m !== null && PLAN_COSTS_NAME_RE.test(m[1]) && /[A-Za-z0-9]/.test(m[1]) ? m[1] : null;
+}
+
+// Whether the file at `file` parses and was written less than
+// PLAN_COSTS_FRESH_MS before `nowMs` and not after it.
+function planCostsFresh(file, nowMs) {
+    let held;
+    try {
+        held = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch {
+        return false;
+    }
+    const written = held !== null && typeof held === 'object' && typeof held.written === 'string'
+        ? Date.parse(held.written) : NaN;
+    return Number.isFinite(written) && written <= nowMs && nowMs - written < PLAN_COSTS_FRESH_MS;
+}
+
+function cmdPlanCosts(argv, options) {
+    const opts = options || {};
+    if (argv.length > 0) return usage('plan-costs takes no arguments');
+    const now = (opts.deps && typeof opts.deps.now === 'function') ? opts.deps.now : Date.now;
+    const file = path.join(kitClaudeRoot(), PLAN_COSTS_FILE);
+    if (planCostsFresh(file, now())) {
+        process.stdout.write('plan-costs: fresh\n');
+        return;
+    }
+    const read = memoryDatabase.planUsageList(opts);
+    if (!read.ok) {
+        process.stdout.write('plan-costs: not measured ('
+            + shownText(memoryDatabase.standDownText(read), DB_SYNC_REASON_CAP) + ')\n');
+        process.exitCode = 2;
+        return;
+    }
+    const count = (v) => (Number.isSafeInteger(v) && v > 0 ? v : 0);
+    const plans = new Map();
+    const skipped = new Set();
+    for (const row of read.rows) {
+        if (row === null || typeof row !== 'object') continue;
+        const name = planCostsName(row.planPath);
+        if (name === null) {
+            skipped.add(String(row.planPath));
+            continue;
+        }
+        let held = plans.get(name);
+        if (held === undefined) {
+            held = { dollars: 0, priced: false, turns: 0, unpricedTokens: 0, noCountTurns: 0, firstMs: Infinity, lastMs: -Infinity };
+            plans.set(name, held);
+        }
+        const rowTurns = count(row.turns);
+        const [input, output, cacheRead, cacheCreation] = [row.inputTokens, row.outputTokens,
+            row.cacheReadTokens, row.cacheCreationTokens].map(count);
+        held.turns += rowTurns;
+        const heldModel = typeof row.model === 'string' && row.model !== '' ? row.model : null;
+        if (heldModel === null) held.noCountTurns += rowTurns;
+        else {
+            const price = planCostModelShown(heldModel) ? tokenPrices.priceOf(heldModel) : null;
+            if (price === null) held.unpricedTokens += input + output + cacheRead + cacheCreation;
+            else {
+                held.dollars += planCostDollars(price, input, output, cacheRead, cacheCreation);
+                held.priced = true;
+            }
+        }
+        const first = Date.parse(String(row.firstEnded));
+        const last = Date.parse(String(row.lastEnded));
+        if (Number.isFinite(first)) held.firstMs = Math.min(held.firstMs, first);
+        if (Number.isFinite(last)) held.lastMs = Math.max(held.lastMs, last);
+    }
+    const day = (ms) => (Number.isFinite(ms) ? new Date(ms).toISOString().slice(0, 10) : null);
+    const entries = [...plans].map(([plan, held]) => ({
+        plan,
+        dollars: held.priced ? planCostCents(held.dollars) : null,
+        turns: held.turns,
+        unpricedTokens: held.unpricedTokens,
+        noCountTurns: held.noCountTurns,
+        firstEnded: day(held.firstMs),
+        lastEnded: day(held.lastMs)
+    }));
+    const body = JSON.stringify({
+        version: 1,
+        written: new Date(now()).toISOString(),
+        pricesRead: tokenPrices.PRICES_READ,
+        plansLeftOut: read.plansLeftOut,
+        plans: entries
+    }) + '\n';
+    try {
+        memoryDatabase.writeAtomically(file, body);
+    } catch (err) {
+        process.stderr.write('memq: plan-costs: the file was not written, so the old one stands: ' + failureText(err) + '\n');
+        process.exitCode = 1;
+        return;
+    }
+    process.stdout.write('plan-costs: ' + entries.length + ' plans written'
+        + (skipped.size > 0 ? ', ' + skipped.size + ' plan paths off the docs/plans/<name>.md form skipped' : '')
+        + (read.plansLeftOut > 0 ? ', ' + read.plansLeftOut + ' plans left out by the list\'s bound' : '') + '\n');
 }
 
 // memq meter-drain: the persona module's meter folder under
@@ -15626,6 +15797,7 @@ function main() {
     else if (cmd === 'db-curate') cmdDbCurate(rest);
     else if (cmd === 'jev-calibration') cmdJevCalibration(rest);
     else if (cmd === 'plan-cost') cmdPlanCost(rest);
+    else if (cmd === 'plan-costs') cmdPlanCosts(rest);
     else if (cmd === 'meter-drain') cmdMeterDrain(rest);
     else usage(cmd === undefined ? undefined : 'unknown subcommand ' + sanitize(cmd, 40));
 }
@@ -15760,6 +15932,7 @@ module.exports = {
     cmdDbCurate,
     cmdJevCalibration,
     cmdPlanCost,
+    cmdPlanCosts,
     PLAN_COST_MODEL_HIDDEN,
     PLAN_COST_PERSONA_HIDDEN,
     PLAN_COST_DETAIL_SHOWN,
