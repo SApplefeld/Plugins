@@ -13,6 +13,16 @@
 # retired sidecar's task and state folder, the output style, a status-line
 # setting that still names the kit's launcher, and the plugin's install.
 #
+# Every check reads the kit folder, ~\.claude below: the home's own .claude
+# folder, or the folder a .kit-claude-root pointer file in the home names, as
+# scripts\kit-claude-root.js decides. Where a pointer is followed, as from the
+# private home a persona on the agy engine runs under, the run checks only
+# whatever its flags: -Fix is not applied, and the Kit folder report that
+# leads the checks says so. A pointer file in the home that is not followed,
+# because the resolver ignored it or its answer could not be used, makes the
+# run check-only the same way, short of a valid pointer naming the home's own
+# .claude folder where the resolver's run wrote no stderr text.
+#
 #   .\doctor.ps1              Check only; prints PASS/WARN/FAIL with remediations.
 #   .\doctor.ps1 -Fix         Also applies the safe durable repairs (execution
 #                             policy, the memq shim into ~\.claude\bin,
@@ -59,13 +69,20 @@ param([switch]$Fix, [switch]$Yes)
 # fails to load it ("command was found in the module ... but the module could
 # not be loaded"), taking Get-ExecutionPolicy down with it. Reset this process's
 # PSModulePath to the 5.1 default set; the change dies with the process.
-# [Environment]::GetFolderPath follows a OneDrive-redirected Documents folder.
+# [Environment]::GetFolderPath follows a OneDrive-redirected Documents folder,
+# and answers empty in a home with no Documents folder, such as the private
+# home an agy persona runs under. An entry whose base folder is empty is left
+# out, since Join-Path refuses an empty base and one refusal would fail the
+# whole reset.
 if ($PSVersionTable.PSVersion.Major -le 5) {
-    $env:PSModulePath = @(
-        (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "WindowsPowerShell\Modules"),
-        (Join-Path $env:ProgramFiles "WindowsPowerShell\Modules"),
-        (Join-Path $env:SystemRoot "System32\WindowsPowerShell\v1.0\Modules")
-    ) -join ";"
+    $moduleFolders = @()
+    foreach ($moduleBase in @(
+        @([Environment]::GetFolderPath("MyDocuments"), "WindowsPowerShell\Modules"),
+        @($env:ProgramFiles, "WindowsPowerShell\Modules"),
+        @($env:SystemRoot, "System32\WindowsPowerShell\v1.0\Modules"))) {
+        if (-not [string]::IsNullOrEmpty($moduleBase[0])) { $moduleFolders += (Join-Path $moduleBase[0] $moduleBase[1]) }
+    }
+    $env:PSModulePath = $moduleFolders -join ";"
 }
 
 $script:failCount = 0
@@ -142,7 +159,69 @@ if (-not (Test-Path (Join-Path $pluginRoot ".claude-plugin\plugin.json"))) {
     Report "FAIL" "Plugin payload root" @("Expected .claude-plugin\plugin.json one level above this script; the doctor must live at <plugin>\doctor\doctor.ps1.")
     exit 1
 }
+
+# --- Kit folder. Every check reads the kit's .claude folder from $claudeDir,
+# --- set here once. The rule has one owner, scripts\kit-claude-root.js under
+# --- this payload: the home's own .claude folder, or the folder a valid
+# --- .kit-claude-root pointer file in the home names, which is how a persona
+# --- whose engine gives it a private home reaches the machine's real one. The
+# --- doctor runs that module's kitClaudeRoot() under node and takes its answer
+# --- only where node exits 0 and the answer names an existing folder, through
+# --- GetFullPath. In every other case, a node that does not resolve or a
+# --- payload with no resolver among them, the folder is USERPROFILE joined
+# --- with .claude. The module path rides as argv, never inside the -e source,
+# --- which holds no double quote, as Get-InstalledKitRoot runs memq-shim.js.
+# --- Node writes the answer percent-encoded and the doctor decodes it, so a
+# --- folder name outside ASCII arrives intact whatever the console code page.
+# --- The pointer is followed where the answer differs from the home's own
+# --- folder, the two compared through GetFullPath without regard to case.
+# --- Where a pointer file is in the home, exit 0 with text on stderr is read as
+# --- the resolver's note that it ignored that file; with no pointer file in
+# --- the home, stderr text is node's own and changes nothing. The run is
+# --- check-only whatever its flags where the pointer is followed, and where a
+# --- pointer file is in the home and either the resolver ignored it or its
+# --- answer was not used: $Fix is cleared here, so Get-Consent answers false
+# --- and no repair step writes, and every repair is run from a session under
+# --- the real home. A home with no pointer file leaves -Fix applied, and so
+# --- does a valid pointer naming the home's own folder where the resolver's
+# --- run wrote no stderr text.
 $claudeDir = Join-Path $env:USERPROFILE ".claude"
+$kitPointerFollowed = $false
+$kitPointerIgnored = $false
+$kitAnswerUsed = $false
+$kitFixWithheld = $false
+$kitPointerFile = Test-Path -LiteralPath (Join-Path $env:USERPROFILE ".kit-claude-root")
+$kitResolver = Join-Path $pluginRoot "scripts\kit-claude-root.js"
+$kitNode = Get-Command node -ErrorAction SilentlyContinue
+if ($null -ne $kitNode -and (Test-Path -LiteralPath $kitResolver -PathType Leaf)) {
+    try {
+        $kitResolverOutput = @(& $kitNode.Source -e "process.stdout.write(encodeURIComponent(require(process.argv[1]).kitClaudeRoot()))" $kitResolver 2>&1)
+        $kitResolverExit = $LASTEXITCODE
+        $kitResolverNotes = @($kitResolverOutput |
+            Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } |
+            ForEach-Object { $_.ToString() } |
+            Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+        $kitAnswer = [System.Uri]::UnescapeDataString((@($kitResolverOutput | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] }) -join "").Trim())
+        if ($kitResolverExit -eq 0) {
+            if ($kitPointerFile -and $kitResolverNotes.Count -gt 0) { $kitPointerIgnored = $true }
+            if ($kitAnswer -ne "" -and (Test-Path -LiteralPath $kitAnswer -PathType Container)) {
+                $kitAnswer = [System.IO.Path]::GetFullPath($kitAnswer)
+                $kitAnswerUsed = $true
+                $kitOwnFolder = [System.IO.Path]::GetFullPath($claudeDir)
+                if (-not [string]::Equals($kitAnswer.TrimEnd('\', '/'), $kitOwnFolder.TrimEnd('\', '/'), [System.StringComparison]::OrdinalIgnoreCase)) {
+                    $claudeDir = $kitAnswer
+                    $kitPointerFollowed = $true
+                }
+            }
+        }
+    }
+    catch { $claudeDir = Join-Path $env:USERPROFILE ".claude"; $kitPointerFollowed = $false; $kitPointerIgnored = $false; $kitAnswerUsed = $false }
+}
+$kitPointerNotFollowed = $kitPointerFile -and -not $kitPointerFollowed -and ($kitPointerIgnored -or -not $kitAnswerUsed)
+if (($kitPointerFollowed -or $kitPointerNotFollowed) -and $Fix) {
+    $kitFixWithheld = $true
+    $Fix = $false
+}
 
 # Shim install, integrity, and PATH-membership helpers, beside this script.
 # Dot-sourced here rather than at the check, because Add-ToUserPath below
@@ -240,6 +319,45 @@ function Get-PayloadClause {
 
 Write-Host "grimoire doctor ($(Get-PayloadCopyName))" -ForegroundColor White
 Write-Host ""
+
+# The Kit folder report leads the checks wherever the folder is not simply the
+# home's own: INFO where a pointer is followed on a check-only run, WARN where
+# it is followed on a run given -Fix, and WARN where a pointer file in the
+# home is not followed, because the resolver ignored it or its answer was not
+# used. A home with no pointer file prints no such report.
+if ($kitPointerFollowed) {
+    $kitFolderLines = @(
+        ("Reading the kit folder at " + (Get-SanitizedLine $claudeDir 200) + ", which the .kit-claude-root pointer file in this home names."),
+        "Every repair, and every Fix: line in this report, is run from a session under the real home."
+    )
+    if ($kitFixWithheld) {
+        Report "WARN" "Kit folder" ($kitFolderLines + @("-Fix was not applied: this run checks only and repairs nothing."))
+    }
+    else {
+        Report "INFO" "Kit folder" $kitFolderLines
+    }
+}
+elseif ($kitPointerIgnored) {
+    $kitFolderLines = @(
+        "The .kit-claude-root pointer file in this home is read as ignored, since the resolver's run wrote warning text, as it does for a pointer that does not hold one line naming an existing folder by its absolute path.",
+        ("Every kit command in this home reads the home's own folder, " + (Get-SanitizedLine $claudeDir 200) + ".")
+    )
+    if ($kitFixWithheld) {
+        $kitFolderLines += "-Fix was not applied: this run checks only and repairs nothing. Every repair is run from a session under the real home."
+    }
+    Report "WARN" "Kit folder" $kitFolderLines
+}
+elseif ($kitFixWithheld) {
+    Report "WARN" "Kit folder" @(
+        ("The .kit-claude-root pointer file in this home is not followed, so this run reads the home's own folder, " + (Get-SanitizedLine $claudeDir 200) + "."),
+        "-Fix was not applied: this run checks only and repairs nothing. Every repair is run from a session under the real home."
+    )
+}
+elseif ($kitPointerNotFollowed) {
+    Report "WARN" "Kit folder" @(
+        ("The .kit-claude-root pointer file in this home is not followed, so this run reads the home's own folder, " + (Get-SanitizedLine $claudeDir 200) + ".")
+    )
+}
 
 # --- Execution policy. A Restricted or AllSigned effective policy blocks every
 # --- .ps1 in the kit (the doctor itself, whenever it is launched without the
