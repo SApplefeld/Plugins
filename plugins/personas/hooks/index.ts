@@ -35,6 +35,9 @@ import {
   completeLeaf,
   foldablePlans,
   applyFold,
+  rollableRootEntries,
+  applyRootRoll,
+  headItems,
   activateNext,
   isPlanningDue,
   isRootFinished,
@@ -244,7 +247,7 @@ import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
 import { TURN_PLAN_EDITS_MAX as TURN_PLAN_EDITS_MAXFromModule, namesPlanDocument, planPathUnderCwd as planPathUnderCwdFromModule, reactivateAskedEntry, isPlanEntry, PLAN_CHECKOUT_TIMEOUT_MS, closingLeafObjective, closingLeafOf, isClosingLeaf, closingLeafLine, planHolderLine, planStatusText } from "./plan-route";
 import { MEMQ_WRITE_TIMEOUT_MS, type RecallInjection, recallGetNamesOf as recallGetNamesOfFromModule, RECOGNITION_CHECK_EVERY_MS, type NudgePrepared, nudgeToolPayload } from "./recall-text";
-import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, PLAN_COSTS_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
+import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, GOAL_HISTORY_SEGMENT_PATTERN, GOAL_HISTORY_SEGMENT_MAX_BYTES, GOAL_HISTORY_SERIES_TEXT, goalHistorySegmentPath, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, PLAN_COSTS_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
 import { isWorkTool, isNudgeCountWork, type StepWatch, stepWatchOf, nextStepToolsValue, stepEffortRewrite, TURN_TOOL_RING_MAX, type TurnToolFlags, freshTurnToolFlags, RECAP_TIMEOUT_MS, RECAP_RECENT_MS, RECAP_OPERATOR_MS, recapTimeOf, recapAgeText } from "./turn-state-text";
 import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, LEAD_REASON_MAX, askRecommendOf, unnamedExpiredAskQuestion, readStatusLine } from "./worker-ask";
 import { type HookBudget, type LiveAskResult as LiveAskResultFromModule, filterJevLive as filterJevLiveFromModule, JEV_LIVE_DEFAULT as JEV_LIVE_DEFAULTFromModule } from "./jev-live";
@@ -3115,40 +3118,106 @@ const appendLines = async (dp: any, path: string, lines: string[], known?: strin
   await dp.fs.write(path, existing + sep + body);
 };
 
-// The channel log's append: the highest segment takes the batch while it fits
-// under CHANNEL_SEGMENT_MAX_BYTES, else the next segment opens with the batch
-// alone. The log is kept in the launch directory, beside the store: the
-// segments are listed in the anchor directory and written there through
-// workdirPathOf, whatever directory the session's commands have moved it to.
-// Where no anchor directory is known, both fall to the session's current
-// directory. The size read is the listing's, and one separator byte is
-// allowed for, so the file written is never larger than the bound plus the
-// batch. Returns the path the batch landed in. A listing or write that throws
-// propagates, as appendLines's write does, so a caller that deletes on
-// success still sees the failure.
-const appendToChannelLog = async (dp: any, lines: string[]): Promise<string> => {
-  if (lines.length === 0) return "";
+// A series of segment files beside the store, as the channel log and the goal
+// history each are: the file name pattern whose first group is the segment's
+// number, the size a segment may reach before the next opens, and the name of
+// segment n.
+type SegmentSeries = { pattern: RegExp; maxBytes: number; pathOf: (n: number) => string };
+
+const CHANNEL_LOG_SERIES: SegmentSeries = { pattern: CHANNEL_SEGMENT_PATTERN, maxBytes: CHANNEL_SEGMENT_MAX_BYTES, pathOf: channelSegmentPath };
+
+const GOAL_HISTORY_SERIES: SegmentSeries = { pattern: GOAL_HISTORY_SEGMENT_PATTERN, maxBytes: GOAL_HISTORY_SEGMENT_MAX_BYTES, pathOf: goalHistorySegmentPath };
+
+// One listed segment: its number, the file name the listing returned, and
+// the size the listing gives.
+type ListedSegment = { n: number; name: string; size: number };
+
+// A series' listing and the text of its highest segment, as a caller that
+// has just read them hands them to appendToSegments.
+type SegmentsRead = { segments: ListedSegment[]; highestText: string };
+
+// The series' segments in the anchor directory, highest number first, each
+// with the size the listing gives. Where no anchor directory is known the
+// session's current directory is listed. A listing that throws propagates.
+// An existing segment is read and written by the name listed here, never by
+// a name rebuilt from its number. A file that is not a selectable segment
+// (isSelectableSegment) is not a segment.
+const segmentsOf = async (dp: any, series: SegmentSeries): Promise<ListedSegment[]> => {
   const logDir = anchorDirOf();
   const entries: { name: string; kind: string; size: number }[] = logDir ? await dp.fs.list(logDir) : await dp.fs.list();
-  let highest = 0;
-  let highestSize = 0;
+  const found: ListedSegment[] = [];
   for (const entry of entries) {
     if (entry.kind !== "file") continue;
-    const m = CHANNEL_SEGMENT_PATTERN.exec(entry.name);
+    const m = series.pattern.exec(entry.name);
     if (!m) continue;
     const n = Number(m[1]);
-    if (n > highest) { highest = n; highestSize = entry.size; }
+    if (!isSelectableSegment(series, n)) continue;
+    found.push({ n, name: entry.name, size: entry.size });
   }
+  return found.sort((a, b) => b.n - a.n);
+};
+
+// Whether segment n is one segmentsOf selects: its next number is an exact
+// integer and the next segment's name matches the pattern. The append opens
+// segment n only where this holds for n, so it never opens a file the next
+// listing skips and a later append would overwrite.
+const isSelectableSegment = (series: SegmentSeries, n: number): boolean =>
+  Number.isSafeInteger(n + 1) && series.pattern.test(series.pathOf(n + 1));
+
+// The one append rule for a segmented log: the highest segment takes the
+// batch while it fits under the series' bound, else the next segment opens
+// with the batch alone, whatever the batch's size. The log is kept in the
+// launch directory, beside the store: the segments are listed in the anchor
+// directory and written there through workdirPathOf, whatever directory the
+// session's commands have moved it to. Where no anchor directory is known,
+// both fall to the session's current directory. The size read is the
+// listing's, and one separator byte is allowed for, so the file written is
+// never larger than the bound plus the batch, save the last selectable
+// segment, which grows past it (isSelectableSegment). Returns the path the batch
+// landed in. A listing or write that throws propagates, as appendLines's
+// write does, so a caller that removes on success still sees the failure.
+// A caller that has just listed the series and read its highest segment
+// passes both as `read`: the folder is not listed again, and a batch that
+// lands in that segment is appended to the text read, not a second read.
+const appendToSegments = async (dp: any, series: SegmentSeries, lines: string[], read?: SegmentsRead): Promise<string> => {
+  if (lines.length === 0) return "";
+  const segments = read !== undefined ? read.segments : await segmentsOf(dp, series);
+  const highest = segments.length > 0 ? segments[0].n : 0;
+  const highestSize = segments.length > 0 ? segments[0].size : 0;
   const body = lines.map((line) => (line.endsWith("\n") ? line : line + "\n")).join("");
   const bodyBytes = new TextEncoder().encode(body).length;
-  if (highest === 0 || highestSize + 1 + bodyBytes > CHANNEL_SEGMENT_MAX_BYTES) {
-    const next = workdirPathOf(channelSegmentPath(highest + 1));
+  // Where the next segment would not be selectable, the highest segment
+  // takes the batch past the bound: the series has no further segment.
+  const opensNext = highest === 0 || highestSize + 1 + bodyBytes > series.maxBytes;
+  if (opensNext && isSelectableSegment(series, highest + 1)) {
+    const next = workdirPathOf(series.pathOf(highest + 1));
     await dp.fs.write(next, body);
     return next;
   }
-  const current = workdirPathOf(channelSegmentPath(highest));
-  await appendLines(dp, current, lines);
+  const current = workdirPathOf(segments[0].name);
+  await appendLines(dp, current, lines, read?.highestText);
   return current;
+};
+
+// The channel log's append, under CHANNEL_SEGMENT_MAX_BYTES.
+const appendToChannelLog = async (dp: any, lines: string[]): Promise<string> => appendToSegments(dp, CHANNEL_LOG_SERIES, lines);
+
+// The goal history's append, under GOAL_HISTORY_SEGMENT_MAX_BYTES. Every
+// writer of the history writes through it: the fold, the root roll, the
+// seeded root's reseed and goal_create. The fold and the roll pass the
+// listing and the highest segment's text they have just read.
+const appendToGoalHistory = async (dp: any, lines: string[], read?: SegmentsRead): Promise<string> => appendToSegments(dp, GOAL_HISTORY_SERIES, lines, read);
+
+// The text of the goal history's two highest segments, the higher last,
+// which the fold's and the roll's skip checks read, with the listing and the
+// highest segment's own text for that pass's append. A copy older than these
+// two is not seen, and a pass then writes a second line for its node, which
+// costs bytes and loses nothing. A listing or a read that throws propagates.
+const readRecentGoalHistory = async (dp: any): Promise<{ text: string; read: SegmentsRead }> => {
+  const segments = await segmentsOf(dp, GOAL_HISTORY_SERIES);
+  const texts: string[] = [];
+  for (const segment of headItems(segments, 2).reverse()) texts.push(String(await dp.fs.read(workdirPathOf(segment.name))));
+  return { text: texts.join("\n"), read: { segments, highestText: texts.length > 0 ? texts[texts.length - 1] : "" } };
 };
 
 // L26: the yield action (log the decision, drop ownership, append a single
@@ -3378,31 +3447,38 @@ function nudgeCapAskText(persona: string, title: string, nudges: number): string
   return `The ${persona} persona answered ${nudges} nudges on "${quoteContinuationLines(title)}" with no status line. Is it still on that entry? Any answer resumes nudging.`;
 }
 
-// The plans whose fold could not copy its nodes to the history file this
+// The plans whose fold could not copy its nodes to the goal history this
 // session, so plan_fold_failed is logged once per plan rather than at every
 // write that retries it. A fold that lands takes its plan back out.
 const planFoldFailedLogged = new Set<string>();
 
 // Folds every plan foldablePlans names: each node leaving the tree is first
-// appended to the goal history file as its own JSON line, the shape
-// goal_create's replaced-tree line takes with reason "fold", the plan's id as
-// foldedInto and the one whole node as goals, and applyFold then removes the
-// nodes and counts the plan's children on it. The file is read once and
-// written once per call. A node whose fold line it already holds for the same
-// plan is not written again, so a fold that runs again after a crash between
-// the copy and the store write writes no node twice. A read that fails folds
-// nothing, and a write that fails folds nothing for the plans it carried a
-// line for: their nodes stay in the tree for the next folding write to retry,
-// and one plan_fold_failed decision names each. Two writes call this, the
-// session start's and the main turn's closing write in turn.complete, the
-// latter only where no turn is open and none has started since that turn's
-// delete. So a tick's or a tool's write, or a closing write that a newer
-// turn overlaps, never folds an entry a turn's steps still read back by id,
-// and two writes overlapping elsewhere cannot fold one plan twice.
+// appended to the goal history as its own JSON line, the shape goal_create's
+// replaced-tree line takes with reason "fold", the plan's id as foldedInto
+// and the one whole node as goals, and applyFold then removes the nodes and
+// counts the plan's children on it. Each call lists the history's folder
+// once, reads its two highest segments once, and writes at most once, the
+// write landing in one segment (appendToGoalHistory) and, where that is the
+// highest segment, appended to the text already read. A
+// node whose fold line the two highest segments or the single file from
+// before the segments already hold for the same plan is not written again,
+// so a fold that runs again after a crash between the copy and the store
+// write writes no node twice. That older file is read where it exists, and
+// one that cannot be read, for its size or any other cause, reads as holding
+// no line: the fold goes on, at the cost of at most a second copy. A segment
+// read that fails folds nothing, and a write that fails folds nothing for the
+// plans it carried a line for: their nodes stay in the tree for the next
+// folding write to retry, and one plan_fold_failed decision names each. Two
+// writes call this, the session start's and the main turn's closing write in
+// turn.complete, the latter only where no turn is open and none has started
+// since that turn's delete. So a tick's or a tool's write, or a closing write
+// that a newer turn overlaps, never folds an entry a turn's steps still read
+// back by id, and two writes overlapping elsewhere cannot fold one plan
+// twice. The root roll runs after it at the same two writes
+// (rollSettledRootEntries).
 async function foldSettledPlans(dp: any): Promise<void> {
   const folds = foldablePlans(sess.state);
   if (folds.length === 0) return;
-  const path = workdirPathOf(GOAL_HISTORY_FILENAME);
   const failed = (planIds: string[], err: unknown): void => {
     for (const planId of planIds) {
       if (planFoldFailedLogged.has(planId)) continue;
@@ -3411,17 +3487,26 @@ async function foldSettledPlans(dp: any): Promise<void> {
         timestamp: Date.now(),
         loop: "goal",
         action: "plan_fold_failed",
-        detail: headPoints(`${planId}: the history copy in ${GOAL_HISTORY_FILENAME} could not be written, so no child was folded: ${boundedText(safeErrorText(err))}`, 300),
+        detail: headPoints(`${planId}: the history copy in ${GOAL_HISTORY_SERIES_TEXT} could not be written, so no child was folded: ${boundedText(safeErrorText(err))}`, 300),
       });
     }
   };
-  let existing: string;
+  // The older file is read before the segments, so no await falls between
+  // the segment read and the append that writes onto the text it read.
+  const legacyPath = workdirPathOf(GOAL_HISTORY_FILENAME);
+  let legacy = "";
   try {
-    existing = await dp.fs.exists(path) ? await dp.fs.read(path) : "";
+    legacy = await dp.fs.exists(legacyPath) ? String(await dp.fs.read(legacyPath)) : "";
+  } catch { /* an older file that cannot be read holds no line for the skip */ }
+  let existing: string;
+  let segmentsRead: SegmentsRead;
+  try {
+    ({ text: existing, read: segmentsRead } = await readRecentGoalHistory(dp));
   } catch (err) {
     failed(folds.map((fold) => fold.plan.id), err);
     return;
   }
+  existing = `${legacy}\n${existing}`;
   const written = new Set<string>();
   for (const line of existing.split("\n")) {
     if (!line.includes('"reason":"fold"')) continue;
@@ -3441,7 +3526,7 @@ async function foldSettledPlans(dp: any): Promise<void> {
     lines.push(...own);
   }
   try {
-    await appendLines(dp, path, lines, existing);
+    await appendToGoalHistory(dp, lines, segmentsRead);
   } catch (err) {
     failed(carried, err);
     for (const fold of folds) {
@@ -3455,6 +3540,88 @@ async function foldSettledPlans(dp: any): Promise<void> {
     applyFold(sess.state, fold);
     planFoldFailedLogged.delete(fold.plan.id);
   }
+}
+
+// The personas that have logged root_roll_failed since their last roll pass
+// landed, so a history that keeps refusing its copy logs one decision per
+// persona rather than one at every write that retries the pass. Each persona
+// keeps its own state, so each logs its own first failure. A failed pass logs
+// again once the earlier decision has left the persona's decisions list, so a
+// history that never takes the copy stays on the record. A pass that lands
+// clears its persona.
+const rootRollFailedLogged = new Set<string>();
+
+// Rolls the settled root entries rollableRootEntries names out of the tree.
+// Each is first appended to the goal history as its own JSON line,
+// {timestamp, persona, reason: "roll", goals: [node]}, in one write that lands
+// in one segment (appendToGoalHistory), and applyRootRoll then removes them
+// and counts them on the root. Before it writes, the pass reads the history's
+// two highest segments, and writes no line for an entry where one of them
+// holds a roll line whose node has the entry's id and its present updatedAt.
+// The match reads updatedAt alone, so a field written with no new stamp after
+// the copy, such as an ask's lastAskQuestion or lastAskClosedAt or a plan's
+// chapter counts, is missing from the copy of an entry that stayed and leaves
+// at a later pass.
+// Such an entry still leaves and counts, since its copy exists, so a pass
+// whose copy landed and whose store write did not writes nothing twice. A
+// stored node with no updatedAt, or another one, does not match, so an entry
+// reopened and settled again after its copy gets a line of its own. A segment
+// read or a write that fails removes nothing and counts nothing, and logs one
+// root_roll_failed decision; the next folding write tries again.
+// applyRootRoll runs after the copy's await and checks the keep rules again,
+// so an entry that gained an open ask, a child or a newer settle in that wait
+// stays uncounted, its copy left in the history. A session that moved under
+// an await (movedSince) ends the pass there, writing and logging nothing more
+// for the persona it left. It runs at the fold's two writes, after the fold,
+// under the fold's condition (foldSettledPlans).
+async function rollSettledRootEntries(dp: any): Promise<void> {
+  const named = rollableRootEntries(sess.state);
+  if (named.length === 0) return;
+  const persona = sess.persona;
+  const startEpoch = sess.myEpoch;
+  const startState = sess.state;
+  const failed = (err: unknown): void => {
+    if (movedSince(persona, startEpoch, startState)) return;
+    if (rootRollFailedLogged.has(persona) && sess.state.decisions.some((d) => d.action === "root_roll_failed")) return;
+    rootRollFailedLogged.add(persona);
+    sess.state.decisions.push({
+      timestamp: Date.now(),
+      loop: "goal",
+      action: "root_roll_failed",
+      detail: headPoints(`${named.length} settled root ${named.length === 1 ? "entry" : "entries"}: the history copy in ${GOAL_HISTORY_SERIES_TEXT} could not be read or written, so none left the tree: ${boundedText(safeErrorText(err))}`, 300),
+    });
+  };
+  let recent: string;
+  let segmentsRead: SegmentsRead;
+  try {
+    ({ text: recent, read: segmentsRead } = await readRecentGoalHistory(dp));
+  } catch (err) {
+    failed(err);
+    return;
+  }
+  if (movedSince(persona, startEpoch, startState)) return;
+  const copied = new Set<string>();
+  for (const line of recent.split("\n")) {
+    if (!line.includes('"reason":"roll"')) continue;
+    try {
+      const parsed = JSON.parse(line) as { reason?: unknown; goals?: Array<{ id?: unknown; updatedAt?: unknown }> };
+      const node = Array.isArray(parsed.goals) ? parsed.goals[0] : undefined;
+      if (parsed.reason === "roll" && node && typeof node.updatedAt === "number") copied.add(`${String(node.id)}\n${node.updatedAt}`);
+    } catch { /* a line that does not parse holds no roll */ }
+  }
+  const now = Date.now();
+  const lines = named
+    .filter((g) => !copied.has(`${g.id}\n${g.updatedAt}`))
+    .map((g) => JSON.stringify({ timestamp: now, persona, reason: "roll", goals: [g] }));
+  try {
+    await appendToGoalHistory(dp, lines, segmentsRead);
+  } catch (err) {
+    failed(err);
+    return;
+  }
+  if (movedSince(persona, startEpoch, startState)) return;
+  rootRollFailedLogged.delete(persona);
+  applyRootRoll(sess.state, named);
 }
 
 // Whether the session moved under a guarded write since the write captured
@@ -3944,7 +4111,7 @@ const noteCompletionShape = (site: string, value: unknown): void => {
 // goal_seeded or goal_seed_skipped with the decision's reason. goalLifetime
 // is whether the persona's lifetime option reads goal, and seedDecision
 // takes it from here. A reseed on a finished tree copies the tree to the
-// history file first, as
+// goal history first, as
 // goal_create does, and a copy that cannot be written refuses the seed
 // and leaves the tree standing; its open asks close as superseded, the
 // way goal_create closes them. An adoption writes the file's done
@@ -4018,13 +4185,13 @@ const seedGoalFromFile = async (dp: any, goalFile: string, firstLaunch: boolean,
   if (sess.state.goals.some((g) => g.parentId !== null)) {
     const line = JSON.stringify({ timestamp: now, persona: sess.persona, reason: "goal_create", goals: sess.state.goals });
     try {
-      await appendLines(dp, workdirPathOf(GOAL_HISTORY_FILENAME), [line]);
+      await appendToGoalHistory(dp, [line]);
     } catch (err) {
       sess.state.decisions.push({
         timestamp: now,
         loop: "goal",
         action: "goal_seed_skipped",
-        detail: `${goalFile}: ${decision} refused, the history copy in ${GOAL_HISTORY_FILENAME} could not be written: ${headPoints(bracketSafeText(oneLine(safeErrorText(err))), 150)}`,
+        detail: `${goalFile}: ${decision} refused, the history copy in ${GOAL_HISTORY_SERIES_TEXT} could not be written: ${headPoints(bracketSafeText(oneLine(safeErrorText(err))), 150)}`,
       });
       return;
     }
@@ -6207,8 +6374,12 @@ export const register: Register = async (on, options) => {
     followKitEvents();
     try {
       // A store from before the fold, or one a crash left mid-fold, folds at
-      // this write; see foldSettledPlans for the two writes that fold.
-      if (sess.isOwner) await foldSettledPlans($);
+      // this write, and the settled root entries past the keep set roll; see
+      // foldSettledPlans for the two writes that fold and roll.
+      if (sess.isOwner) {
+        await foldSettledPlans($);
+        await rollSettledRootEntries($);
+      }
       await persist($);
     } catch { /* the store refused; this session's state waits for one that parses */ }
 
@@ -7696,7 +7867,7 @@ export const register: Register = async (on, options) => {
           originIsEngine: () => next.origin?.plugin === "engine",
           settleRecognitionOutcomes: (fetches) => settleRecognitionOutcomes($, fetches),
           bankCompactionBoundary: (turnKind) => bankCompactionBoundary($, turnKind),
-          appendLines: (path, lines, known) => appendLines($, path, lines, known),
+          appendToGoalHistory: (lines) => appendToGoalHistory($, lines),
           addGoalEntry: (entry) => addGoalEntry($, entry),
           readPlanDocument: (planPath) => readPlanDocument($, planPath),
           completeRootByGoalDone: async (named, note) => {
@@ -8472,6 +8643,7 @@ export const register: Register = async (on, options) => {
         readPlanPullRequestDraft: (dir, pullRequest) => readPlanPullRequestDraft($, dir, pullRequest),
         closeAsksOnCompletedNodes: (nodeIds, closedBy, now) => closeAsksOnCompletedNodes($, nodeIds, closedBy, now),
         foldSettledPlans: () => foldSettledPlans($),
+        rollSettledRootEntries: () => rollSettledRootEntries($),
         liveTopLevelAgentRunning: () => liveTopLevelAgentRunning($),
         settleExpiredDispositionStamps: () => settleExpiredDispositionStamps($),
         promotePlanTouchingRecord: (editedPaths, coordinator, architect, newerTurnStarted) => promotePlanTouchingRecord($, editedPaths, coordinator, architect, newerTurnStarted),

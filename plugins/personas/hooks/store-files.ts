@@ -299,12 +299,42 @@ export const YIELD_LOG_FILENAME = ".agentic-yields.log";
 // lists it.
 export const HANDOVER_FILENAME = ".agentic-handover.json";
 
-// goal_create appends each tree it replaces here, one JSON line per tree,
-// beside the store, and the fold appends each node a completed plan sheds, one
-// JSON line per node (foldSettledPlans). It is a recovery copy opened by hand.
-// The plugin reads it back only for the fold's own lines, so a fold that runs
-// again writes no node twice.
+// The goal history, beside the store: goal_create and the seeded root's
+// reseed append each tree they replace, one JSON line per tree, the fold
+// appends each node a completed plan sheds, one JSON line per node
+// (foldSettledPlans), and the root roll appends each settled root entry it
+// takes out of the tree, one JSON line per entry (rollSettledRootEntries).
+// It is a recovery copy opened by hand. The plugin reads it back only for the
+// fold's and the roll's own lines, so a pass that runs again writes no node
+// twice. The history is a series of segments, `.agentic-goal-history.0001.jsonl`
+// and up, written by the channel log's rule (appendToGoalHistory in
+// hooks/index.ts): an append lands in the highest-numbered segment until that
+// file plus the batch would pass GOAL_HISTORY_SEGMENT_MAX_BYTES, and then
+// opens the next number, since each append rewrites its whole segment and the
+// engine refuses a read or a write over 4,194,304 bytes. GOAL_HISTORY_FILENAME
+// is the single file from before the segments: its name carries no number, so
+// the pattern never selects it, nothing writes it again and nothing deletes
+// it. The fold's skip check still reads it, and no segment is ever deleted.
 export const GOAL_HISTORY_FILENAME = ".agentic-goal-history.jsonl";
+
+const GOAL_HISTORY_SEGMENT_PREFIX = ".agentic-goal-history.";
+
+const GOAL_HISTORY_SEGMENT_SUFFIX = ".jsonl";
+
+// A segment's number runs 4 to 15 digits, so every number the pattern
+// selects, and the next one after it, is an exact integer. A file planted
+// with a longer number is not a segment, and neither is one whose next
+// number would take 16 digits; the append never opens such a segment and
+// grows the last selectable one instead (isSelectableSegment in
+// hooks/index.ts).
+export const GOAL_HISTORY_SEGMENT_PATTERN = /^\.agentic-goal-history\.(\d{4,15})\.jsonl$/;
+
+export const GOAL_HISTORY_SEGMENT_MAX_BYTES = 1_048_576;
+
+export const goalHistorySegmentPath = (n: number): string => `${GOAL_HISTORY_SEGMENT_PREFIX}${String(n).padStart(4, "0")}${GOAL_HISTORY_SEGMENT_SUFFIX}`;
+
+// The series' name as a failure message gives it.
+export const GOAL_HISTORY_SERIES_TEXT = ".agentic-goal-history.NNNN.jsonl";
 
 // The meter drain's interval: `memq meter-drain` starts at most once this often.
 // The meter itself, its writes and their failure latch, is in hooks/index.ts.

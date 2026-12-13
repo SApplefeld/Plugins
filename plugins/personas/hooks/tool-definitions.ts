@@ -64,7 +64,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         replace: {
           type: "boolean",
-          description: "replace: true replaces an unfinished tree. A replaced tree with entries is kept in .agentic-goal-history.jsonl.",
+          description: "replace: true replaces an unfinished tree. A replaced tree with entries is kept in the goal history, .agentic-goal-history.NNNN.jsonl.",
         },
       },
       required: ["objective"],
@@ -226,7 +226,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     description:
       "Show the current goal tree as formatted text. Read-only; works for passive readers. " +
       "The default print is the open entries with their ancestors, and under each printed entry with a child left out a count of the complete and abandoned children left out. " +
-      "settled: true prints the whole tree, every settled entry included.",
+      "settled: true prints every entry still in the tree, the settled ones included.",
     inputSchema: {
       type: "object",
       properties: {

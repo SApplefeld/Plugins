@@ -59,7 +59,7 @@ import { runLineRefusalOf } from "./run-lines";
 import { asciiLower, rosterNameTaken, rosterPathWithin, rosterRepoTaken, validateRosterEntry, writeRoster } from "./roster";
 import type { addGoalEntry as addGoalEntryFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, promoteOpenRecord as promoteOpenRecordFromModule } from "./records";
 import { skillPickTool } from "./skill-pick";
-import { GOAL_HISTORY_FILENAME, HANDOVER_FILENAME, readPersonaStore, stateNotLoadedText } from "./store-files";
+import { GOAL_HISTORY_SERIES_TEXT, HANDOVER_FILENAME, readPersonaStore, stateNotLoadedText } from "./store-files";
 import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, turnBudgetResumeRefusedText } from "./goal-persona";
 import { markStretchApplied, noteStretchShown, stretchShownOfGet } from "./stretch-distillation";
 import { FREE_TEXT_MAX, boundedText, safeErrorText, stripBom } from "./text";
@@ -297,7 +297,7 @@ export interface ToolCallContext extends SharedHandlerState {
   originIsEngine: () => boolean;
   settleRecognitionOutcomes: (...args: AfterDeps<typeof settleRecognitionOutcomesFromModule>) => void;
   bankCompactionBoundary: (turnKind: string) => ReturnType<typeof boundaryBankCompactionBoundary>;
-  appendLines: (path: string, lines: string[], known?: string) => Promise<void>;
+  appendToGoalHistory: (lines: string[]) => Promise<string>;
   addGoalEntry: (...args: AfterDeps<typeof addGoalEntryFromModule>) => ReturnType<typeof addGoalEntryFromModule>;
   readPlanDocument: (planPath: string) => Promise<{ reading: PlanRecordReading; liveDir: string | null; planDir: string | null }>;
   completeRootByGoalDone: (named: GoalNode, note: string) => Promise<void>;
@@ -528,6 +528,17 @@ function nearestEntryAbove(state: Pick<AgentState, "goals">, node: GoalNode, hol
   return undefined;
 }
 
+// The sentence a "not found" answer to a named id ends with where the root
+// holds a rolled count: a settled entry directly under the root leaves the
+// tree for the goal history once it is past the roll's keep set
+// (rollSettledRootEntries in hooks/index.ts), so a session naming one learns
+// why it is gone. With no rolled count it is empty.
+function rolledEntryText(state: Pick<AgentState, "goals">): string {
+  const root = state.goals.find((g) => g.parentId === null);
+  if (!root || ((root.rolledComplete ?? 0) === 0 && (root.rolledAbandoned ?? 0) === 0)) return "";
+  return ` An entry settled long ago may have moved to the goal history, ${GOAL_HISTORY_SERIES_TEXT}, which no tool reads back.`;
+}
+
 // The clause a goal_resume or goal_edit repend decision ends with where an
 // entry awaiting the operator's yes sits at or above the node: a delivery
 // turn names the seat whose record admitted the act, read from the entry's
@@ -632,7 +643,7 @@ export function blankedRecordIds(text: string, ids: ReadonlySet<string>): string
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
 export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Promise<ToolCallResult> {
-  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendLines, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
+  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendToGoalHistory, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
   // An "off" session runs the guard and after-hook region around next(e)
   // and the compaction pass's rerun watch, and nothing else: no call
   // counting, no persona tool, no constraint. The watch counts a call
@@ -1089,18 +1100,19 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
 
     const now = Date.now();
 
-    // A tree holding any entry besides its root is copied to the history
-    // file before it is replaced. The copy comes first, so a replacement
-    // whose copy could not be written is refused and the tree stands.
+    // A tree holding any entry besides its root is copied to the goal
+    // history's segments before it is replaced. The copy comes first, so a
+    // replacement whose copy could not be written is refused and the tree
+    // stands.
     if (sess.state.goals.some((g) => g.parentId !== null)) {
       const line = JSON.stringify({ timestamp: now, persona: sess.persona, reason: "goal_create", goals: sess.state.goals });
       try {
-        await appendLines(workdirPathOf(GOAL_HISTORY_FILENAME), [line]);
+        await appendToGoalHistory([line]);
       } catch (err) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
         return {
           deny:
-            `The history copy in ${GOAL_HISTORY_FILENAME} could not be written, so the goal tree was not replaced: ` +
+            `The history copy in ${GOAL_HISTORY_SERIES_TEXT} could not be written, so the goal tree was not replaced: ` +
             boundedText(safeErrorText(err)),
         };
       }
@@ -1308,7 +1320,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const parent = sess.state.goals.find((g) => g.id === explicitParent);
       if (!parent) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-        return { deny: `parentId "${explicitParent}" not found in goal tree.` };
+        return { deny: `parentId "${explicitParent}" not found in goal tree.${rolledEntryText(sess.state)}` };
       }
       if (kind === "plan" && parent.parentId !== null) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1472,7 +1484,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: `nodeId "${nodeId}" not found in goal tree.` };
+      return { deny: `nodeId "${nodeId}" not found in goal tree.${rolledEntryText(sess.state)}` };
     }
     if (node.parentId === null) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1863,7 +1875,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const named = sess.state.goals.find((g) => g.id === byNameId);
       if (!named) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-        return { deny: `nodeId "${headPoints(byNameId, 50)}" not found in goal tree.` };
+        return { deny: `nodeId "${headPoints(byNameId, 50)}" not found in goal tree.${rolledEntryText(sess.state)}` };
       }
       if (named.parentId === null) {
         // The root completes by name on one admission: every descendant
@@ -2885,7 +2897,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return { result: [...recordLines, autonomyLine, "No goal tree exists.", ...(longTerm.length === 0 ? [] : longTermLines)].join("\n") };
     }
     const lines: string[] = [...recordLines];
-    // A folded plan's children left the tree for the history file, so its
+    // A folded plan's children left the tree for the goal history, so its
     // one line names how many. A paused or blocked node's line ends with
     // its reason, folded to one line and cut, and with the state of an ask
     // it waits on that is no longer open, its releaser and its age where the
@@ -2918,6 +2930,17 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // bracket-safe here, so a root stored raw prints as a seeded one does. A
     // root of any other source prints no such line.
     if (root.source === ROSTER_SOURCE) lines.push(`  Objective: ${bracketSafeText(oneLine(String(root.objective ?? "")))}`);
+    // The entries a root roll moved out of the tree are counted on one line
+    // of their own under the root, complete and abandoned apart, with or
+    // without settled: true, since no print shows them. The line holds the
+    // two counts and no stored text; the load keeps each count a whole
+    // number, so it needs no bracket fold.
+    const rolledComplete = root.rolledComplete ?? 0;
+    const rolledAbandoned = root.rolledAbandoned ?? 0;
+    if (rolledComplete > 0 || rolledAbandoned > 0) {
+      const rolled = [rolledComplete > 0 ? `${rolledComplete} complete` : "", rolledAbandoned > 0 ? `${rolledAbandoned} abandoned` : ""].filter((part) => part !== "");
+      lines.push(`  (${rolled.join(", ")} moved to the goal history)`);
+    }
     const children = (pid: string) =>
       sess.state.goals.filter((g) => g.parentId === pid)
         .sort((a, b) => (a.sortKey ?? a.createdAt) - (b.sortKey ?? b.createdAt));
@@ -3113,7 +3136,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         }
         return { result: `${named.id} is ${named.status}, so goal_resume changed nothing.${standing}` };
       }
-      return { result: "No paused nodes to resume." };
+      return { result: `No paused nodes to resume.${nodeId ? rolledEntryText(sess.state) : ""}` };
     }
     // A delivery turn names the seat whose record admitted the resume.
     const admittedBy = awaitingAdmittedByText(awaitingEntryAtOrAbove(sess.state, target), currentTurnEntry(), currentTurnOriginKind(), architectPersona);

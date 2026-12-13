@@ -275,10 +275,18 @@ export interface GoalNode {
                       // allowed goal_done by name on the entry or a node under
                       // it, and by completion (clearSettledAwaiting).
   foldedChildren?: number; // A complete plan node's count of direct children
-                      // whose nodes moved to the goal history file when it
+                      // whose nodes moved to the goal history when it
                       // folded (foldablePlans, applyFold). Absent on a node
                       // that never folded. Load drops a value that is not a
                       // positive integer.
+  rolledComplete?: number; // Root only: how many complete entries directly
+                      // under the root moved to the goal history in a root
+                      // roll (rollableRootEntries, applyRootRoll). Absent
+                      // reads as 0. goal_status prints it; no decision reads
+                      // it. Load keeps it only on the root and only where it
+                      // is a whole number of 0 or more.
+  rolledAbandoned?: number; // Root only: the same count for abandoned
+                      // entries, under the same rules.
   pullRequest?: number; // Plan node only: the number of the pull request the
                       // plan's branch is under. Two writers. goal_add in a
                       // [QUEUE] delivery turn writes it from the record's
@@ -2404,7 +2412,7 @@ export function parseState(json: string): AgentState {
   }
 
   // v7 to v8 migration: add foldedChildren on a plan node. Nothing here
-  // folds, since a fold writes the moved nodes to the goal history file
+  // folds, since a fold writes the moved nodes to the goal history
   // before it removes them and this function writes no file. The store write
   // folds every complete plan foldablePlans names, through persist in
   // hooks/index.ts, so a v7 store's complete plans fold at the first write
@@ -2653,6 +2661,16 @@ function enforceInvariants(state: AgentState): void {
   for (const g of state.goals) {
     const folded = (g as { foldedChildren?: unknown }).foldedChildren;
     if (folded !== undefined && !(Number.isInteger(folded) && (folded as number) > 0)) delete g.foldedChildren;
+  }
+
+  // The root roll's two counts, kept on every load only on the root and only
+  // where each is a whole number of 0 or more. A count on another node, or of
+  // another shape, reads as absent, which is 0.
+  for (const g of state.goals) {
+    const raw = g as { rolledComplete?: unknown; rolledAbandoned?: unknown };
+    const keeps = (value: unknown): boolean => g.parentId === null && Number.isInteger(value) && (value as number) >= 0;
+    if (raw.rolledComplete !== undefined && !keeps(raw.rolledComplete)) delete g.rolledComplete;
+    if (raw.rolledAbandoned !== undefined && !keeps(raw.rolledAbandoned)) delete g.rolledAbandoned;
   }
 
   // A pull request number, kept on every load only where it is a positive
@@ -2931,12 +2949,75 @@ export function foldablePlans(state: AgentState): Array<{ plan: GoalNode; nodes:
 
 // Applies one fold foldablePlans named: its nodes leave state.goals and the
 // plan's foldedChildren grows by its direct count. The caller runs this only
-// once the nodes are copied to the goal history file, so a fold whose copy
+// once the nodes are copied to the goal history, so a fold whose copy
 // failed removes nothing.
 export function applyFold(state: AgentState, fold: { plan: GoalNode; nodes: GoalNode[]; direct: number }): void {
   const leaving = new Set(fold.nodes);
   state.goals = state.goals.filter((g) => !leaving.has(g));
   fold.plan.foldedChildren = (fold.plan.foldedChildren ?? 0) + fold.direct;
+}
+
+// The most settled entries directly under the root that a roll leaves in the
+// tree, newest first, and the most entries one roll pass takes out of it.
+export const ROOT_SETTLED_KEEP = 100;
+export const ROOT_ROLL_MAX_PER_PASS = 200;
+
+// The settled entries directly under the root that a roll takes now, oldest
+// first by updatedAt and then by id, at most ROOT_ROLL_MAX_PER_PASS. An entry
+// rolls where it is complete or abandoned, no entry in goals names it as its
+// parent, and none of the five keep clauses holds it. An entry stays where it
+// is among the newest ROOT_SETTLED_KEEP settled root entries; where it is
+// planner-made (source "controller") of round planningRounds - 1 or - 2,
+// which the planner's previous-round check reads; where it is the newest
+// complete root entry, which isRootFinished needs; where it is the newest
+// settled root entry whose source is not "controller", a missing source
+// included, which isPlannersRoot reads the root as its seat's from; or where
+// an open ask names it as its node, since the kit event for that ask's close
+// finds its plan through the entry. The third and fourth clauses are why a roll
+// changes neither reading, on this build or an older one that loads the
+// rolled store. Returns none where the tree has no root. Pure, as
+// foldablePlans is: the caller copies the entries out before any is removed.
+export function rollableRootEntries(state: AgentState): GoalNode[] {
+  const goals = state.goals.filter((g) => !!g && typeof g === "object");
+  const root = goals.find((g) => g.parentId === null);
+  if (!root) return [];
+  const settled = goals
+    .filter((g) => g.parentId === root.id && isSettled(g))
+    .sort((a, b) => a.updatedAt - b.updatedAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const kept = new Set<GoalNode>(settled.slice(-ROOT_SETTLED_KEEP));
+  const rounds = root.planningRounds || 0;
+  for (const g of settled) {
+    if (g.source === "controller" && (g.planningRound === rounds - 1 || g.planningRound === rounds - 2)) kept.add(g);
+  }
+  const newestComplete = settled.findLast((g) => g.status === "complete");
+  if (newestComplete) kept.add(newestComplete);
+  const newestHandAdded = settled.findLast((g) => g.source !== "controller");
+  if (newestHandAdded) kept.add(newestHandAdded);
+  const asked = new Set(state.asks.filter((entry) => entry.status === "open").map((entry) => entry.nodeId));
+  const parents = new Set(goals.map((g) => g.parentId));
+  return headItems(settled.filter((g) => !kept.has(g) && !asked.has(g.id) && !parents.has(g.id)), ROOT_ROLL_MAX_PER_PASS);
+}
+
+// Applies one roll rollableRootEntries named: each named entry the keep set
+// still lets roll leaves state.goals and adds one to the root's
+// rolledComplete or rolledAbandoned by its status. A named entry no longer in
+// the tree, reopened, given a child, named by an open ask or otherwise kept
+// since it was named is neither removed nor counted, since a caller awaits
+// the history copy between naming and applying. Nothing else changes, the
+// root's updatedAt, the asks and the decisions included. The caller runs this
+// only once the entries are copied to the goal history, so a roll whose copy
+// failed removes nothing.
+export function applyRootRoll(state: AgentState, entries: GoalNode[]): void {
+  const root = state.goals.find((g) => g.parentId === null);
+  if (!root) return;
+  const named = new Set(entries);
+  const leaving = rollableRootEntries(state).filter((g) => named.has(g));
+  const gone = new Set(leaving);
+  state.goals = state.goals.filter((g) => !gone.has(g));
+  const complete = leaving.filter((g) => g.status === "complete").length;
+  const abandoned = leaving.filter((g) => g.status === "abandoned").length;
+  if (complete > 0) root.rolledComplete = (root.rolledComplete ?? 0) + complete;
+  if (abandoned > 0) root.rolledAbandoned = (root.rolledAbandoned ?? 0) + abandoned;
 }
 
 // The blockedReason a plan queued at the plan-and-ask autonomy level carries
