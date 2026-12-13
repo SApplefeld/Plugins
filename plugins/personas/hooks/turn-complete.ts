@@ -6,7 +6,7 @@
 // engine calls, the two model calls with their scrub, the reply backstop's
 // submit and the register-scope values behind closures, so this module
 // never receives the engine object and holds no state of its own.
-import { ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, reapTurnRecords, stampAskBriefTurnEnd, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, reapTurnRecords, stampAskBriefTurnEnd, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { meterSessionKnown } from "./beat";
 import type { ChannelSender, ExpectedTurn, SubmitOutcome } from "./channel-text";
@@ -840,7 +840,8 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       if (refusedByTurnCap > 0 || refusedByOpenCap > 0) {
         const reasons: string[] = [];
         if (refusedByTurnCap > 0) reasons.push(`${refusedByTurnCap} past the per-turn cap of ${ASK_TURN_MAX}`);
-        if (refusedByOpenCap > 0) reasons.push(`${refusedByOpenCap} past the open cap of ${ASKS_OPEN_MAX}`);
+        // Every line of one turn shares askBlocking, so one bound refused them all.
+        if (refusedByOpenCap > 0) reasons.push(`${refusedByOpenCap} past the ${askBlocking ? `blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : `open cap of ${ASKS_OPEN_MAX}`}`);
         sess.state.decisions.push({
           timestamp: Date.now(),
           loop: "monitor",
@@ -2107,7 +2108,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
               timestamp: budgetNow,
               loop: "monitor",
               action: "ask_cap_refused",
-              detail: `${root.id}: turn-budget ask refused: ${opened === "cap" ? `the open cap of ${ASKS_OPEN_MAX}` : opened}`,
+              detail: `${root.id}: turn-budget ask refused: ${opened === "cap" ? `the blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : opened}`,
             });
           } else {
             sess.state.decisions.push({

@@ -433,6 +433,8 @@ export async function withdrawLiftedAskBy(deps: AskLayerDeps, state: AgentState,
 // session can see or answer. No kit event is written here: the open runs
 // before a store write the caller may see refused and rolled back, so the
 // stream's open event rides the landed write's diff in hooks/kit-events.ts.
+// `awaitsReport` is true for a report ask alone, and the plugin's own
+// openers leave it out.
 export async function openLedgerAsk(
   deps: AskLayerDeps,
   state: AgentState,
@@ -445,6 +447,7 @@ export async function openLedgerAsk(
   opener: AskOpener,
   blocking: boolean,
   now: number,
+  awaitsReport?: boolean,
 ): Promise<AskEntry | AskOpenRefusal> {
   const node = state.goals.find((g) => g.id === nodeId);
   const id = newAskId(state, nodeId, now);
@@ -458,6 +461,7 @@ export async function openLedgerAsk(
     recommend,
     opener,
     blocking,
+    awaitsReport,
   }, now);
   if (typeof result === "string") return result;
   try {
@@ -598,6 +602,9 @@ export async function tickOpenAsk(
 // and cannot together pass a cap or open one question twice. An accepted
 // open logs ask_opened naming the route where it is the tool, and toasts
 // the question. A refusal writes no entry and no commons record.
+// `awaitsReport` is true for a report ask, which the tool alone files: its
+// question carries no recommendation, its `recommend` is empty, and it owes
+// no brief. The line route leaves it out.
 export async function openWorkerAsk(
   deps: AskLayerDeps,
   route: "line" | "tool",
@@ -609,6 +616,7 @@ export async function openWorkerAsk(
   recommend: string,
   blocking: boolean,
   suppressMs: number,
+  awaitsReport?: boolean,
 ): Promise<AskEntry | WorkerAskRefusal> {
   const storedQuestion = question.split(ASK_MARKER_LINE_BREAK).join(" ");
   const storedRecommend = recommend.split(ASK_MARKER_LINE_BREAK).join(" ");
@@ -649,27 +657,30 @@ export async function openWorkerAsk(
   turn.asksOpenedThisTurn += 1;
   let opened: AskEntry | AskOpenRefusal;
   try {
-    opened = await openLedgerAsk(deps, deps.session.state, deps.session.persona, deps.session.mySessionId, nodeId, title, storedQuestion, storedRecommend, "worker", blocking, Date.now());
+    opened = await openLedgerAsk(deps, deps.session.state, deps.session.persona, deps.session.mySessionId, nodeId, title, storedQuestion, storedRecommend, "worker", blocking, Date.now(), awaitsReport);
   } catch (err) {
     turn.asksOpenedThisTurn -= 1;
     throw err;
   }
-  // The id is fresh and a worker's question carries "Recommend:", so it is
-  // never the seed question, and the open cap is the one refusal it meets.
+  // The id is fresh, and a worker's question carries "Recommend:" or, for a
+  // report ask, ends in the question mark the tool closes it with, and the
+  // seed question does neither, so the open cap is the one refusal it meets.
   if (typeof opened === "string") {
     turn.asksOpenedThisTurn -= 1;
     return opened;
   }
   // Every open here is the worker's, so every accepted one owes the brief
-  // the controller tick drafts, by either route. A line is read after its
+  // the controller tick drafts, by either route, save a report ask: a
+  // drafted brief is a decision with options and a recommendation, and a
+  // report has neither, so its brief stays null. A line is read after its
   // turn has ended, so its item owes already stamped with the end the
   // turn.complete handler read at its delete.
-  oweAskBrief(deps.session.state, opened, Date.now(), route === "line" ? turn.endedAt : undefined);
+  if (awaitsReport !== true) oweAskBrief(deps.session.state, opened, Date.now(), route === "line" ? turn.endedAt : undefined);
   deps.session.state.decisions.push({
     timestamp: Date.now(),
     loop: "monitor",
     action: "ask_opened",
-    detail: `${nodeId}: worker-stated fork${route === "tool" ? " by ask_open" : ""}${blocking ? " (blocking)" : ""}: ${headPoints(storedQuestion, 100)} (ask ${opened.id})`,
+    detail: `${nodeId}: ${awaitsReport === true ? "wait on the operator's report" : "worker-stated fork"}${route === "tool" ? " by ask_open" : ""}${blocking ? " (blocking)" : ""}: ${headPoints(storedQuestion, 100)} (ask ${opened.id})`,
   });
   try { deps.toast(`Agentic: ${headPoints(storedQuestion, 100)}`); } catch { /* non-fatal */ }
   // A blocking entry is itself the hold on the idle branch, so the entry

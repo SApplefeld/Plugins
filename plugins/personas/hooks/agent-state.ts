@@ -330,11 +330,49 @@ export interface GoalNode {
                       // (releaseAskWaiters) and the node keeps the id.
                       // goal_resume and goal_edit's repend delete it. Load
                       // drops a value that is not a non-empty string.
+  ownerNote?: string; // The owning session's one note on an open entry, a
+                      // fact about the entry that changed after its text
+                      // was written. goal_edit's note action alone writes
+                      // it, folded with oneLine and cut to OWNER_NOTE_MAX
+                      // code points, replacing any note before it, and
+                      // deletes it for a reason empty after the fold. It is
+                      // kept apart from notes, whose last item the planner
+                      // reads as a completed plan's completion note. The
+                      // field stays on an entry that completes or is
+                      // dropped. Every print of it in the session's prompts
+                      // and in goal_status goes through ownerNoteLine, which
+                      // prints none for such an entry; the owner_note_set
+                      // decision's detail carries the text to the
+                      // self-review prompt, folded and bracket-safe there.
+                      // Load drops a value that is not a non-empty string.
   runLines?: RunLines; // Plan holder only: the run lines of the plan's run,
                       // the messages hooks/run-lines.ts decides and the
                       // turn-end handler sends to the session's own thread.
                       // Absent until the run opens, and the run is open
                       // while closedAt is absent.
+}
+
+// The longest an owner note runs, in code points.
+export const OWNER_NOTE_MAX = 300;
+
+/**
+ * The line that prints an entry's owner note: empty where the entry holds
+ * none or is complete or abandoned, and otherwise one line naming the entry
+ * and its note, ending in a line break. A settled entry keeps any note it
+ * held, since neither completion nor a drop deletes the field, so the status
+ * test here is what stops a note relabelling finished or dropped work. The
+ * note is text a session wrote, bound for the session's own prompts, so it
+ * takes the fold, the cut to OWNER_NOTE_MAX code points and the bracket rule
+ * here, at the print, in the order the ask line applies them: a note cannot
+ * then read as a record bracket or a status lead, and a long value the load
+ * kept, which any non-empty string is, never reaches a prompt whole. The
+ * [GOAL TREE] block, both idle nudges and goal_status each print a note
+ * through this one helper, so the guard has one place to live.
+ */
+export function ownerNoteLine(entry: GoalNode): string {
+  if (typeof entry.ownerNote !== "string" || entry.ownerNote === "") return "";
+  if (entry.status === "complete" || entry.status === "abandoned") return "";
+  return `Owner note on ${entry.id}: ${bracketSafeText(headPoints(oneLine(entry.ownerNote), OWNER_NOTE_MAX))}\n`;
 }
 
 // A plan holder's run-line state. The start, section and close moments are
@@ -1037,7 +1075,12 @@ export type AskClosedBy = "ask_close" | `record ${string}` | "goal_done" | "goal
 // note of at most ASK_ANSWER_MAX characters taken at close. `brief` is the
 // decision brief drafted for the operator from the session's transcript after
 // the turn that filed the ask, null from the open until one is written and
-// null for good on an ask that owes none.
+// null for good on an ask that owes none. `awaitsReport` marks a report ask,
+// one filed by ask_open with awaitsReport set: it waits on an event outside
+// the fleet that only the operator can report, so its `question` carries no
+// "Recommend:" tail, its `recommend` is the empty string, it never blocks and
+// it owes no brief. It is false on every other ask, the plugin's own among
+// them, and on an entry stored before the field existed.
 export interface AskEntry {
   id: string; // ask-<nodeId>-<ms>
   nodeId: string;
@@ -1055,10 +1098,20 @@ export interface AskEntry {
   closedBy: AskClosedBy | null;
   answer: string | null;
   brief: string | null;
+  awaitsReport: boolean;
 }
 
-// The most open entries the ledger holds at once; an open past it is refused.
+// The most open entries the ledger holds at once for an opening that is
+// neither blocking nor a report ask; such an open past it is refused.
 export const ASKS_OPEN_MAX = 16;
+// The most open entries the ledger holds at once for a blocking opening or a
+// report ask, four past ASKS_OPEN_MAX. It is written as a literal so the
+// head-cut sweep in test-personas/string-head-unit-test.mjs can price the
+// cuts that use it. The four places keep room for a session stopped on more
+// than one entry, so a decision the work cannot pass still becomes a record
+// while the ledger is full of ordinary asks. The [ASKS] block and the
+// fleet_status ask rows cut here, so every admitted ask is listed with its id.
+export const ASKS_OPEN_BLOCKING_MAX = 20;
 // The most entries the ledger holds in all, open and closed; the persist prune
 // drops the oldest closed to meet it, and never an open one.
 export const ASKS_MAX = 64;
@@ -1079,8 +1132,9 @@ export const ASK_TITLE_TURN_BUDGET = "Turn Budget Is Spent";
 // One ask whose decision brief the controller tick still owes: the ledger
 // entry's id, the node it rose from, the clock it was owed at, and the clock
 // of the first turn end after that, absent until a turn ends. A worker's
-// accepted ask owes one, by either route; the controller's own three asks
-// carry fixed questions and owe none.
+// accepted ask owes one, by either route, save a report ask, which holds no
+// decision to brief; the controller's own three asks carry fixed questions
+// and owe none.
 export interface AskBriefOwed {
   askId: string;
   nodeId: string;
@@ -1122,6 +1176,8 @@ export const ASK_SEED_QUESTION = "(question held in the commons record)";
 
 // The fields an open takes. The caller builds the id, in the form the ledger
 // stores, so the sites that open an ask keep the id form they write today.
+// `awaitsReport` is true for a report ask alone and read as false where
+// absent, so an opener that never files one leaves it out.
 export interface AskOpening {
   id: string;
   nodeId: string;
@@ -1132,6 +1188,7 @@ export interface AskOpening {
   recommend: string;
   opener: AskOpener;
   blocking: boolean;
+  awaitsReport?: boolean;
 }
 
 // The open entries, oldest first, as the ledger holds them.
@@ -1163,17 +1220,23 @@ function openAskEntry(state: AgentState, id: string): AskEntry | undefined {
 }
 
 // Why openAsk refused an opening: "cap" where ASKS_OPEN_MAX entries are
-// already open, "duplicate" where an entry of the same id already stands on
-// the ledger, open or closed, since a close finds its entry by id, and "seed"
-// where the question is ASK_SEED_QUESTION, which only the migration writes, so
-// no live ask can pass for a seeded one at the owner start.
+// already open for an opening that is neither blocking nor a report ask, or
+// ASKS_OPEN_BLOCKING_MAX for a blocking one or a report ask, "duplicate"
+// where an entry of the same id already stands on the ledger, open or closed,
+// since a close finds its entry by id, and "seed" where the question is
+// ASK_SEED_QUESTION, which only the migration writes, so no live ask can pass
+// for a seeded one at the owner start.
 export type AskOpenRefusal = "cap" | "duplicate" | "seed";
 
 // Opens one entry at `now` and returns it, or returns the refusal and writes
-// nothing. The caller logs a "cap" refusal as ask_cap_refused and writes no
-// commons record for any refusal.
+// nothing. The bound reads only the opening's `blocking`, its `awaitsReport`
+// and the count of open entries, never the opener, so the plugin's own asks
+// follow it too: a report ask is a wait the entry cannot pass, as a blocking
+// ask is, and takes the same bound. The caller logs a "cap" refusal as
+// ask_cap_refused and writes no commons record for any refusal.
 export function openAsk(state: AgentState, opening: AskOpening, now: number): AskEntry | AskOpenRefusal {
-  if (openAskEntries(state).length >= ASKS_OPEN_MAX) return "cap";
+  const awaitsReport = opening.awaitsReport === true;
+  if (openAskEntries(state).length >= (opening.blocking || awaitsReport ? ASKS_OPEN_BLOCKING_MAX : ASKS_OPEN_MAX)) return "cap";
   if (state.asks.some((entry) => entry.id === opening.id)) return "duplicate";
   if (opening.question === ASK_SEED_QUESTION) return "seed";
   const entry: AskEntry = {
@@ -1193,6 +1256,7 @@ export function openAsk(state: AgentState, opening: AskOpening, now: number): As
     closedBy: null,
     answer: null,
     brief: null,
+    awaitsReport,
   };
   state.asks.push(entry);
   return entry;
@@ -1359,17 +1423,18 @@ function isAskEntry(value: unknown): value is AskEntry {
     && stringOrNull(entry.closedBy)
     && closeFieldsAgree
     && stringOrNull(entry.answer)
-    && stringOrNull(entry.brief);
+    && stringOrNull(entry.brief)
+    && typeof entry.awaitsReport === "boolean";
 }
 
 // Whether the load keeps a stored value as a ledger entry: isAskEntry over a
-// copy of the value carrying the two keys the load fills where they are
-// absent, brief as null and title as the empty text. It writes nothing, so
-// the fleet read takes a stall's askState over the entries the owner holds
-// without touching another persona's store.
+// copy of the value carrying the three keys the load fills where they are
+// absent, brief as null, title as the empty text and awaitsReport as false.
+// It writes nothing, so the fleet read takes a stall's askState over the
+// entries the owner holds without touching another persona's store.
 export function isStoredAskEntry(value: unknown): value is Partial<Record<keyof AskEntry, unknown>> {
   if (value === null || typeof value !== "object") return false;
-  return isAskEntry({ brief: null, title: "", ...value });
+  return isAskEntry({ brief: null, title: "", awaitsReport: false, ...value });
 }
 
 // The ledger as a load fills it. A stored list keeps every value that is an
@@ -1388,7 +1453,10 @@ export function isStoredAskEntry(value: unknown): value is Partial<Record<keyof 
 // version 9 to 10 step; a brief already stored, null or a string, is kept. A
 // stored object with no title key, as every entry stored before the field
 // existed is, takes the empty title the same way, within version 11; a title
-// already stored, empty or not, is kept.
+// already stored, empty or not, is kept. A stored object with no awaitsReport
+// key, as every entry stored before the mark existed is, takes the false mark
+// the same way, within version 11; a stored mark that is not a boolean fails
+// the entry check and the entry drops.
 function fillAsks(state: AgentState, now: number): void {
   const stored = (state as { asks?: unknown }).asks;
   const slot = (state as { pendingAskId?: unknown }).pendingAskId;
@@ -1401,6 +1469,7 @@ function fillAsks(state: AgentState, now: number): void {
     for (const value of stored) {
       if (value !== null && typeof value === "object" && !("brief" in value)) (value as { brief?: unknown }).brief = null;
       if (value !== null && typeof value === "object" && !("title" in value)) (value as { title?: unknown }).title = "";
+      if (value !== null && typeof value === "object" && !("awaitsReport" in value)) (value as { awaitsReport?: unknown }).awaitsReport = false;
     }
     state.asks = stored.filter(isAskEntry);
     return;
@@ -1432,6 +1501,7 @@ function fillAsks(state: AgentState, now: number): void {
     closedBy: null,
     answer: null,
     brief: null,
+    awaitsReport: false,
   }];
 }
 
@@ -2630,7 +2700,10 @@ function enforceInvariants(state: AgentState): void {
   // store write. Every load path fills the ledger before this pass, so the
   // rule reads the asks the store holds.
   for (const g of state.goals) {
-    const raw = g as { waitsOnAsk?: unknown };
+    const raw = g as { waitsOnAsk?: unknown; ownerNote?: unknown };
+    // The owner note takes the same shape rule as the ask link, on the same
+    // pass, and nothing else reads it here.
+    if (raw.ownerNote !== undefined && !(typeof raw.ownerNote === "string" && raw.ownerNote !== "")) delete g.ownerNote;
     if (raw.waitsOnAsk !== undefined && !(typeof raw.waitsOnAsk === "string" && raw.waitsOnAsk !== "")) delete g.waitsOnAsk;
     if (g.parentId === null || g.status !== "paused" || g.pausedByOperatorLine === true || g.waitsOnAsk !== undefined || typeof g.blockedReason !== "string") continue;
     const link = askLinkOf(state, g.blockedReason);

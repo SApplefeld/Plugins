@@ -17,7 +17,7 @@ import {
   headPoints,
   oneLine,
   releaserOf,
-  ASKS_OPEN_MAX,
+  ASKS_OPEN_BLOCKING_MAX,
   FLEET_ENTRY_PROBLEMS_KEY,
   FLEET_HEALTH,
   FLEET_ROSTER_STATE_KEY,
@@ -786,7 +786,8 @@ type FleetStall = { id: string; kind: string; status: "paused" | "blocked"; titl
 // is its node's id between the word "ask" and a millisecond stamp, so the id
 // bound holds every id the plugin writes for a node id or persona name of up
 // to 42 characters. The count of asks one row lists is
-// ASKS_OPEN_MAX, the most the owner's ledger holds open, so that cut bounds
+// ASKS_OPEN_BLOCKING_MAX, the most the owner's ledger holds open, a blocking
+// ask admitted past the ordinary bound among them, so that cut bounds
 // a store the plugin did not write and no count of the rest is carried.
 const FLEET_ASK_ID_MAX = 60;
 const FLEET_ASK_QUESTION_MAX = 120;
@@ -856,7 +857,7 @@ async function readFleetStore(host: FleetStallsHost, storePath: string): Promise
 
 // The open asks of one persona's stored state: each item of its `asks` value
 // whose status is the text "open", oldest first by openedAt with an item
-// whose openedAt is no finite number last, at most ASKS_OPEN_MAX of them.
+// whose openedAt is no finite number last, at most ASKS_OPEN_BLOCKING_MAX of them.
 // The ledger in the store is the owning session's own record of its asks.
 // The items are read as stored and each field is taken only in its shape:
 // text goes through stallText and is cut at its bound, and an age comes only
@@ -885,7 +886,7 @@ function fleetAsksOf(slot: object, now: number): FleetAsk[] {
   open.sort((a, b) => (a.openedAt === null ? (b.openedAt === null ? 0 : 1) : b.openedAt === null ? -1 : a.openedAt - b.openedAt));
   // The age is floored at zero, as the stall read floors its age, so a stamp
   // ahead of the call's clock reads 0.
-  return open.slice(0, ASKS_OPEN_MAX).map(({ entry, openedAt }) => ({
+  return open.slice(0, ASKS_OPEN_BLOCKING_MAX).map(({ entry, openedAt }) => ({
     id: headPoints(stallText(entry.id), FLEET_ASK_ID_MAX),
     nodeId: headPoints(stallText(entry.nodeId), FLEET_ASK_ID_MAX),
     blocking: entry.blocking === true,

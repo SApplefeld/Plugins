@@ -151,11 +151,14 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     hold: "owner",
     description:
       "File one question to the operator on your ask ledger, where the operator sees it and answers it. " +
-      "File only a decision that is the operator's to make: a fork the plan does not settle and that is not yours to settle. " +
+      "File only a decision that is the operator's to make, a fork the plan does not settle and that is not yours to settle, or the one wait awaitsReport names below. " +
       "The ask rises from the entry this turn started on. " +
       "A call with no title, or with a title longer than 60 characters, is refused. " +
-      "One turn opens at most 4 asks, and at most 16 stand open at once. A question still carrying an angle-bracket placeholder, a question already open on the entry, or one closed on the entry recently is refused. " +
+      "One turn opens at most 4 asks, and at most 16 stand open at once. A blocking ask, or one with awaitsReport, is admitted past that open bound, up to 20 open. A question still carrying an angle-bracket placeholder, a question already open on the entry, or one closed on the entry recently is refused. " +
       "After the turn ends, a brief drafted from the transcript reaches the operator on the fleet decisions card, so write the question and the recommendation and keep your reasoning in the turn. " +
+      "Set awaitsReport true for one case alone: the entry cannot go on until an event outside the fleet has happened, only the operator can report it, and no choice is his to make, such as a step done at a customer site. " +
+      "Leave out recommend and blocking, write the question as what to report, and then pause the entry with goal_edit, naming the returned id in the reason and the operator as releasedBy; no brief is drafted. " +
+      "awaitsReport is not for an approval or any answer that is his to choose, a check only he can run while the work proceeds, an event you can read yourself such as a build, a merge or a pull request's state, or a wait on another persona or session. " +
       "The result is JSON: the new ask's id, whether it blocks, and the ids of every ask still open. Close it with ask_close by that id. Owner only.",
     inputSchema: {
       type: "object",
@@ -173,7 +176,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         recommend: {
           type: "string",
-          description: "recommend is the choice the work proceeds on while the question stands, which the [GOAL TREE] block shows beside an open ask that does not block.",
+          description: "recommend is the choice the work proceeds on while the question stands, which the [GOAL TREE] block shows beside an open ask that does not block. Required, save with awaitsReport.",
         },
         blocking: {
           type: "boolean",
@@ -182,8 +185,12 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
             "Set it true only where the next step is irreversible without the answer or a plan waits on it: a blocking ask stops the controller's nudges until the operator answers or the wait runs out. " +
             "A blocking ask is paired with a closing text that opens with a BLOCKED: line in the same turn, so the thread shows the stop.",
         },
+        awaitsReport: {
+          type: "boolean",
+          description: "awaitsReport is true for a wait on the operator's report, as the description states; it takes no recommend and no blocking.",
+        },
       },
-      required: ["title", "question", "recommend"],
+      required: ["title", "question"],
     },
   },
   {
@@ -322,7 +329,9 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     description:
       "Change one node of the goal tree. drop marks a pending, paused or blocked node abandoned, so it is " +
       "never activated, and refuses any other status; a drop is for work that will not be done, and it does not reach the node's children. pause holds an active or pending node with a reason and a releasedBy naming who releases it, and is refused without one, and goal_resume " +
-      "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. Owner only. " +
+      "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
+      "note sets the node's one note to reason, for a fact about the node that changed after it was written, such as a limit that was lifted. " +
+      "The note is shown with the node on later prompts, a new note replaces the one before it, and an empty reason removes it. A complete or abandoned node takes no note. Owner only. " +
       "A drop of an entry awaiting the operator's yes is refused outside a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started, and a drop of a plan entry is refused in a turn that could not add the plan again.",
     inputSchema: {
       type: "object",
@@ -333,11 +342,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         action: {
           type: "string",
-          description: 'action is "drop", "pause", "repend" or "reprioritize".',
+          description: 'action is "drop", "pause", "repend", "reprioritize" or "note".',
         },
         reason: {
           type: "string",
-          description: "Why (recorded as the node's blockedReason for pause/drop).",
+          description: "Why (recorded as the node's blockedReason for pause/drop). For note, the note's text; an empty reason removes the note.",
         },
         releasedBy: {
           type: "string",

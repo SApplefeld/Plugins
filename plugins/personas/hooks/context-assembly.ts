@@ -20,7 +20,7 @@
 // which contextSourcesOf in hooks/index.ts builds.
 
 import type { AgentState, AskEntry, AutonomyLevel, GoalNode, TaskItem } from "./agent-state";
-import { ASKS_OPEN_MAX, TURN_BUDGET_REASON, bracketSafeText, envNotable, hasStartableWork, headPoints, oneLine, openAskEntries, openGoals, planHolderOf, recordShownMemory, stallPartsText } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, TURN_BUDGET_REASON, bracketSafeText, envNotable, hasStartableWork, headPoints, oneLine, openAskEntries, openGoals, ownerNoteLine, planHolderOf, recordShownMemory, stallPartsText } from "./agent-state";
 import { REGISTRY_CHECK_SOURCE, TURN_END_SOURCE } from "./follow-ups";
 import { DONE_HOLD_REASON, goalContextText } from "./goal-persona";
 import { closingLeafLine, isClosingLeaf, planHolderLine } from "./plan-route";
@@ -180,8 +180,9 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
   const root = state.goals.find((g) => g.parentId === null);
   // The persona's open asks, one line each, newest first, up to
   // GOAL_TREE_ASK_LINES and then the count of the rest: the id, how long
-  // the ask has stood, whether the work is stopped on it or proceeding on
-  // its recommendation, and the question. The recommendation and the
+  // the ask has stood, whether the work is stopped on it, waiting on the
+  // operator's report for a report ask, or proceeding on its
+  // recommendation, and the question. The recommendation and the
   // question are the worker's own text, folded to one line and cut, the
   // fold every field of a goal block takes, and passed through
   // bracketSafeText so a question cannot forge a label in the block. The
@@ -190,7 +191,7 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
   const now = Date.now();
   const openAsks = openAskEntries(state).slice().sort((a, b) => b.openedAt - a.openedAt);
   const askLine = (entry: AskEntry): string =>
-    `${entry.id} · ${askAgeText(now - entry.openedAt)} · ${entry.blocking ? "blocking" : entry.recommend.trim() === "" ? "proceeding" : `proceeding on ${bracketSafeText(headPoints(oneLine(entry.recommend), 60))}`} · ${bracketSafeText(headPoints(oneLine(entry.question), 120))}\n`;
+    `${entry.id} · ${askAgeText(now - entry.openedAt)} · ${entry.blocking ? "blocking" : entry.awaitsReport ? "awaits the operator's report" : entry.recommend.trim() === "" ? "proceeding" : `proceeding on ${bracketSafeText(headPoints(oneLine(entry.recommend), 60))}`} · ${bracketSafeText(headPoints(oneLine(entry.question), 120))}\n`;
   const openAskLines = openAsks.slice(0, GOAL_TREE_ASK_LINES).map(askLine).join("");
   const openAskCountLine = openAsks.length > GOAL_TREE_ASK_LINES
     ? `and ${openAsks.length - GOAL_TREE_ASK_LINES} more\n`
@@ -232,6 +233,12 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
     // Section 3 (boundary-compaction): the active entry's plan document
     // and section, spliced right after the Path: line.
     const planLine = planDocumentLine(state, activeNode);
+    // The owner notes, spliced right after the Active: line: the active
+    // entry's note, then its parent's where the parent is a plan entry
+    // holding one, so a note on a plan shows while the plan's task or
+    // closing leaf is the active entry. ownerNoteLine folds each note and
+    // turns its brackets, and gives an empty string for an entry with none.
+    const noteLine = ownerNoteLine(activeNode) + (parent && isPlanEntry(state, parent) ? ownerNoteLine(parent) : "");
     // The release line, spliced after the plan document line: while the
     // active entry holds waitsOnAsk and that ask reads answered, the ask's id
     // and the answer its close recorded, the owner's ask_close note or the
@@ -266,6 +273,7 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
     const goalBlock =
       `[GOAL TREE]\n` +
       `Active: ${activeNode.kind} ${activeNode.id}${roundText} | ${oneLine(activeNode.objective)}\n` +
+      noteLine +
       `Path: ${path}\n` +
       `${goalPart}` +
       planLine +
@@ -400,12 +408,13 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
   // ask, and with no active entry no other block names one, so a prompt
   // carrying the operator's words takes this block whatever the tree holds.
   // Built only where an ask is open. It names every open ask, since a session
-  // closes only an id it was given, so its bound is the ledger's own open cap;
-  // the count line is a defensive tail that the cap keeps from firing.
+  // closes only an id it was given, so its bound is the ledger's own highest
+  // open bound, the one a blocking ask meets; the count line is a defensive
+  // tail that the bound keeps from firing.
   if (trigger.operatorsWord === true && openAsks.length > 0) {
-    const asksLines = openAsks.slice(0, ASKS_OPEN_MAX).map(askLine).join("");
-    const asksCountLine = openAsks.length > ASKS_OPEN_MAX
-      ? `and ${openAsks.length - ASKS_OPEN_MAX} more\n`
+    const asksLines = openAsks.slice(0, ASKS_OPEN_BLOCKING_MAX).map(askLine).join("");
+    const asksCountLine = openAsks.length > ASKS_OPEN_BLOCKING_MAX
+      ? `and ${openAsks.length - ASKS_OPEN_BLOCKING_MAX} more\n`
       : "";
     const asksBlock =
       `[ASKS]\n` +

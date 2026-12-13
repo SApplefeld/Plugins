@@ -27,7 +27,7 @@
 // evaluates it once per process while it loads a fresh hooks/index.ts per
 // case.
 
-import { ASKS_OPEN_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
@@ -2544,7 +2544,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           timestamp: streakTs,
           loop: "monitor",
           action: "ask_cap_refused",
-          detail: `${nodeId}: error-streak ask refused: ${opened === "cap" ? `the open cap of ${ASKS_OPEN_MAX}` : opened}`,
+          detail: `${nodeId}: error-streak ask refused: ${opened === "cap" ? `the blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : opened}`,
         });
       } else {
         sess.state.decisions.push({
@@ -3798,11 +3798,11 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     try {
       // Cap check before spending a classify call. A cap whose ask was
       // refused on an earlier tick, with the count still at the cap, the
-      // refusal logged for this entry and the open cap still full, logs
+      // refusal logged for this entry and the blocking open cap still full, logs
       // nothing more and sends no nudge. Once an entry closes and the
       // ledger has room, the cap tries its ask again.
       if (sess.nudgedAnswersWithoutStatus >= MAX_CONSECUTIVE_NUDGES) {
-        if (sess.nudgeCapRefusedFor === g.id && openAskEntries(sess.state).length >= ASKS_OPEN_MAX) return;
+        if (sess.nudgeCapRefusedFor === g.id && openAskEntries(sess.state).length >= ASKS_OPEN_BLOCKING_MAX) return;
         const capTs = Date.now();
         const capReason = `${sess.nudgedAnswersWithoutStatus} nudged answers carried no status line`;
         // A retry after a refusal is the same cap episode, which has
@@ -3856,7 +3856,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
               timestamp: capTs,
               loop: "monitor",
               action: "ask_cap_refused",
-              detail: `${g.id}: nudge-cap ask refused: ${opened === "cap" ? `the open cap of ${ASKS_OPEN_MAX}` : opened}`,
+              detail: `${g.id}: nudge-cap ask refused: ${opened === "cap" ? `the blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : opened}`,
             });
           } else {
             capAskStands = true;
@@ -3930,7 +3930,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
                 timestamp: tickTs,
                 loop: "monitor",
                 action: "ask_cap_refused",
-                detail: `${g.id}: cost-cap ask refused: ${opened === "cap" ? `the open cap of ${ASKS_OPEN_MAX}` : opened}`,
+                detail: `${g.id}: cost-cap ask refused: ${opened === "cap" ? `the blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : opened}`,
               });
             } else {
               sess.state.decisions.push({

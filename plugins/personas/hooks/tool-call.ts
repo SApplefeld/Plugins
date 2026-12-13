@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -64,7 +64,7 @@ import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, turnBudge
 import { markStretchApplied, noteStretchShown, stretchShownOfGet } from "./stretch-distillation";
 import { FREE_TEXT_MAX, boundedText, safeErrorText, stripBom } from "./text";
 import { isNudgeCountWork, isWorkTool } from "./turn-state-text";
-import { ASK_MARKER_LINE_BREAK, ASK_TURN_MAX, type WorkerAskRefusal } from "./worker-ask";
+import { ASK_MARKER_LINE_BREAK, ASK_TURN_MAX, carriesRecommendSegment, type WorkerAskRefusal } from "./worker-ask";
 import type { ToolCallInput, ToolCallResult } from "claude-code";
 
 // The parameters of a module function after its deps argument, so a
@@ -1418,9 +1418,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const nodeId = String((e as any).nodeId || "").trim();
     const action = String((e as any).action || "").trim();
     const reason = String((e as any).reason || "").trim();
-    if (!nodeId || !["drop", "pause", "repend", "reprioritize"].includes(action)) {
+    if (!nodeId || !["drop", "pause", "repend", "reprioritize", "note"].includes(action)) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: 'goal_edit requires a valid nodeId and action ("drop" | "pause" | "repend" | "reprioritize").' };
+      return { deny: 'goal_edit requires a valid nodeId and action ("drop" | "pause" | "repend" | "reprioritize" | "note").' };
     }
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
@@ -1435,6 +1435,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // The pause's sentence about the ask its reason names, empty for every
     // other action and for a reason that names none.
     let askNote = "";
+    // The note action's sentence saying whether a note was set or removed,
+    // empty for every other action.
+    let ownerNoteResult = "";
 
     if (action === "drop") {
       // Item 8.1's own bullet in one line: a blocked node (e.g. a stale duplicate the planner
@@ -1564,6 +1567,30 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         detail: `${nodeId}: returned to pending (paused: ${pausedReason}${leadLifted ? "; blocked lead cleared" : ""}${admittedBy})`,
       }), "goal_edit repend");
       delete node.waitsOnAsk;
+    } else if (action === "note") {
+      // note sets the entry's one owner note, a fact about the entry that
+      // changed after its text was written, or removes it where the reason
+      // is empty after the fold. A settled entry takes no note, and the
+      // refusal leaves the store as it stood. A note set while the entry was
+      // open stays on it once the entry completes or is dropped, and
+      // ownerNoteLine prints none for a settled entry, so no note relabels
+      // finished or dropped work. Nothing but the note and updatedAt
+      // changes: no status, order, title, objective or notes.
+      if (node.status === "complete" || node.status === "abandoned") {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: `Cannot note ${nodeId}: status is "${node.status}" (a complete or abandoned node takes no note).` };
+      }
+      const noteText = headPoints(oneLine(reason).trim(), OWNER_NOTE_MAX);
+      if (noteText === "") delete node.ownerNote;
+      else node.ownerNote = noteText;
+      node.updatedAt = now;
+      sess.state.decisions.push({
+        timestamp: now,
+        loop: "goal",
+        action: noteText === "" ? "owner_note_removed" : "owner_note_set",
+        detail: noteText === "" ? `${nodeId}: note removed` : `${nodeId}: ${noteText}`,
+      });
+      ownerNoteResult = noteText === "" ? ` The note on ${nodeId} is removed.` : ` The note on ${nodeId} is set.`;
     } else {
       // reprioritize: move nodeId to activate before its pending siblings.
       if (node.status !== "pending") {
@@ -1594,7 +1621,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       : "";
     const written = await persistAnswering(ctx, "goal_edit", nodeId);
     if (written !== false) {
-      return { result: `${action} applied to ${nodeId}. Now: [${node.status}] "${node.title}".${heldNote}${askNote}${written === true ? "" : goalWriteFailedText(written.failed, false)}` };
+      return { result: `${action} applied to ${nodeId}. Now: [${node.status}] "${node.title}".${heldNote}${askNote}${ownerNoteResult}${written === true ? "" : goalWriteFailedText(written.failed, false)}` };
     }
     setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
     return { deny: `persona '${sess.persona}' is held by a live session; this write was not saved.` };
@@ -2094,7 +2121,12 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // does, `<question> Recommend: <recommend>`, with a question mark
   // closing the question where the worker wrote none, since
   // askRecommendOf reads the recommendation from after "?" and
-  // "Recommend:". The entry stores the title the call gives, and a call
+  // "Recommend:". A report ask, filed with awaitsReport, waits on an event
+  // only the operator can report: its stored question is the question with
+  // its closing question mark and no "Recommend:" tail, its recommend is
+  // empty, and it owes no brief. One carrying a recommend or set blocking
+  // is refused before the open, and an ask without the mark still needs a
+  // recommend. The entry stores the title the call gives, and a call
   // with no title or one past ASK_TITLE_MAX is refused before the open,
   // logging no decision. A guard's refusal writes no entry and no commons
   // record, logs the decision the line route logs for its guard, and names
@@ -2128,32 +2160,59 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const askTitle = String((e as any).title || "").split(ASK_MARKER_LINE_BREAK).join(" ").trim();
     const askQuestion = String((e as any).question || "").trim();
     const askRecommend = String((e as any).recommend || "").trim();
-    if (askTitle === "" || askQuestion === "" || askRecommend === "") {
+    const askBlocking = (e as any).blocking === true;
+    const askAwaitsReport = (e as any).awaitsReport === true;
+    if (askTitle === "" || askQuestion === "" || (askRecommend === "" && !askAwaitsReport)) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: `ask_open: title, question and recommend must each be given and non-empty.` };
+      if (askAwaitsReport) return { deny: `ask_open: title and question must each be given and non-empty.` };
+      return { deny: `ask_open: title, question and recommend must each be given and non-empty; a wait on the operator's report of an event outside the fleet, with no choice of his to make, takes awaitsReport: true and no recommend.` };
+    }
+    // A report ask carries no recommendation and never blocks: a blocking
+    // ask's timeout proceeds on its recommendation, and a report ask has
+    // none to proceed on, so its hold is a pause tied to it.
+    if (askAwaitsReport && askRecommend !== "") {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `ask_open: refused, an ask with awaitsReport carries no recommend, since it waits on the operator's report and offers no choice; leave recommend out, or file a decision without awaitsReport.` };
+    }
+    // A typed "? Recommend:" segment in a report ask's question would read
+    // as a recommendation to every reader of the stored question, so the
+    // question carries none.
+    if (askAwaitsReport && carriesRecommendSegment(askQuestion)) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `ask_open: refused, the question of an ask with awaitsReport carries a "? Recommend:" segment, which reads as a recommendation; write the question alone, as what to report.` };
+    }
+    if (askAwaitsReport && askBlocking) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `ask_open: refused, an ask with awaitsReport is never blocking; file it without blocking, then pause the entry with goal_edit, naming the returned ask id in the reason and the operator as releasedBy, which ties the pause to the ask.` };
     }
     const askTitlePoints = [...askTitle].length;
     if (askTitlePoints > ASK_TITLE_MAX) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `ask_open: refused, the title runs ${askTitlePoints} characters, past the limit of ${ASK_TITLE_MAX}; write the decision in a few words.` };
     }
-    const askBlocking = (e as any).blocking === true;
     // Where no entry holds the turn, the id names the persona that asked.
     const nodeId = turnLeafId() || sess.state.activeGoalId || sess.persona;
     const askReaskSuppressMs = typeof cfg.askReaskSuppressMs === "number" ? (cfg.askReaskSuppressMs as number) : 10 * 60_000;
-    const storedQuestion = `${askQuestion.endsWith("?") ? askQuestion : `${askQuestion}?`} Recommend: ${askRecommend}`;
+    const askClosedQuestion = askQuestion.endsWith("?") ? askQuestion : `${askQuestion}?`;
+    const storedQuestion = askAwaitsReport ? askClosedQuestion : `${askClosedQuestion} Recommend: ${askRecommend}`;
     // The rollback below restores the owed list whole, so an owed brief the
     // push evicted from a full queue comes back with the open undone.
     const owedBeforeOpen = sess.state.askBriefOwed.slice();
-    const opened = await openWorkerAsk("tool", sess, nodeId, askTitle, storedQuestion, askQuestion, askRecommend, askBlocking, askReaskSuppressMs);
+    const opened = await openWorkerAsk("tool", sess, nodeId, askTitle, storedQuestion, askQuestion, askRecommend, askBlocking, askReaskSuppressMs, askAwaitsReport);
     if (typeof opened === "string") {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      // A "cap" refusal names the bound this opening met: the higher bound
+      // for a blocking ask or a report ask, and the open cap otherwise. A
+      // report ask is never blocking, so its refusal names the bound without
+      // calling it the blocking cap.
+      const askHigherBound = askBlocking || askAwaitsReport;
+      const openCapText = askBlocking ? `blocking open cap of ${ASKS_OPEN_BLOCKING_MAX}` : askAwaitsReport ? `open cap of ${ASKS_OPEN_BLOCKING_MAX} for report asks` : `open cap of ${ASKS_OPEN_MAX}`;
       if (opened === "turn-cap" || opened === "cap") {
         sess.state.decisions.push({
           timestamp: Date.now(),
           loop: "monitor",
           action: "ask_cap_refused",
-          detail: `${nodeId}: ask_open refused: past the ${opened === "turn-cap" ? `per-turn cap of ${ASK_TURN_MAX}` : `open cap of ${ASKS_OPEN_MAX}`}`,
+          detail: `${nodeId}: ask_open refused: past the ${opened === "turn-cap" ? `per-turn cap of ${ASK_TURN_MAX}` : openCapText}`,
         });
       }
       const refusedBy: Record<WorkerAskRefusal, string> = {
@@ -2161,7 +2220,10 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         "reask": `the same question closed on ${nodeId} recently; proceed on its answer`,
         "already-open": `the same question is already open on ${nodeId}`,
         "turn-cap": `this turn has already opened ${ASK_TURN_MAX} asks, the per-turn cap`,
-        "cap": `${ASKS_OPEN_MAX} asks already stand open, the open cap; close one with ask_close first`,
+        // Blocking asks can hold the ledger past the ordinary open cap, so the
+        // refusal states the live count and closes down to below the bound
+        // this opening met, rather than one ask.
+        "cap": `${openAskEntries(sess.state).length} asks stand open, at or past the ${openCapText}; close asks with ask_close until fewer than ${askHigherBound ? ASKS_OPEN_BLOCKING_MAX : ASKS_OPEN_MAX} stand open`,
         "duplicate": "an entry with this id already stands on the ledger",
         "seed": "the question is the ledger's seed text",
       };
@@ -2791,6 +2853,15 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const stallText = stalled ? `${n.blockedReason ? ` | ${headPoints(oneLine(n.blockedReason), 60)}` : ""}${stallPartsText(n, statusNow, sess.state.asks)}` : "";
       return `[${n.status}] ${n.id} (${n.kind}) "${n.title}"${foldedText}${stallText}`;
     };
+    // An entry below the root holding an owner note prints it on the line
+    // under its own, at its children's indent, through the helper every
+    // print of a note uses. An entry with no note, or a settled one, prints
+    // no such line. The root takes no note through any tool, so its line
+    // takes none.
+    const pushOwnerNote = (node: GoalNode, indent: string) => {
+      const noteLine = ownerNoteLine(node);
+      if (noteLine !== "") lines.push(indent + noteLine.slice(0, -1));
+    };
     lines.push(statusOf(root.id));
     // A root the roster seeded prints its stored objective whole on the next
     // line, at the entries' indent, since the title is only the objective's
@@ -2839,6 +2910,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       if (printed.length < all.length) lines.push(indent + leftOutText(all.filter((c) => !shown.has(c.id))));
       for (const c of printed) {
         lines.push(indent + statusOf(c.id));
+        pushOwnerNote(c, indent + "  ");
         render(c.id, indent + "  ");
       }
     };

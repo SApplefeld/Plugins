@@ -67,6 +67,7 @@ import {
   tailPoints,
   LINE_TERMINATOR,
   oneLine,
+  ownerNoteLine,
   recordPreviousSession,
   previousSessionsText,
   recordShownMemory,
@@ -6423,6 +6424,13 @@ export const register: Register = async (on, options) => {
         // architectLine/expiredAskLine declarations directly above
         // nudgeText.
         const planLine = planDocumentLine(sess.state, g);
+        // The nudged entry's owner note, one operand for each arm, spliced
+        // directly under the [GOAL] line, through the helper that folds it,
+        // cuts it and turns its brackets; empty where the entry holds none
+        // or is settled. Declared here, above architectLine, for the reason
+        // planLine is.
+        const idleGapNoteLine = ownerNoteLine(g);
+        const idleTimeoutNoteLine = ownerNoteLine(g);
         // Each arm's closing sentence. A plan's closing leaf reads the
         // sentence naming its wait, since goal_done on it is refused
         // while the plan document reads a Status short of Complete; a
@@ -6477,6 +6485,7 @@ export const register: Register = async (on, options) => {
           : "";
         const nudgeText = idleGapConverted
           ? `[GOAL] The active goal is: ${g.objective}\n` +
+            idleGapNoteLine +
             planLine +
             expiredAskLine +
             `The controller read this as an idle gap, not a real fork: no concrete blocking question. ` +
@@ -6488,6 +6497,7 @@ export const register: Register = async (on, options) => {
             NUDGE_STATUS_LINE_TEXT +
             leadHoldLine
           : `[GOAL] The active goal is: ${g.objective}\n` +
+            idleTimeoutNoteLine +
             planLine +
             expiredAskLine +
             `The Controller detected ${idleDisplay} of idle time. ` +
@@ -7606,7 +7616,7 @@ export const register: Register = async (on, options) => {
             await completeRoot($, named.id, note ? `Root ${named.id} marked complete by goal_done: ${headPoints(note, 200)}` : `Root ${named.id} marked complete by goal_done`);
           },
           closeAsksOnCompletedNodes: (nodeIds, closedBy, now) => closeAsksOnCompletedNodes($, nodeIds, closedBy, now),
-          openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs),
+          openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport),
           writeMemoryRecord: (text, meta) => writeMemoryRecord($, text, meta),
           kitInstallPathOf: () => kitInstallPathOf($),
           recognitionAsk: (tool, input, mode, budget) => recognitionAsk($, tool, input, mode, budget),
@@ -8362,7 +8372,7 @@ export const register: Register = async (on, options) => {
             if ((windowCarried && lineOnly) || (sess.repromptLineNotedAt !== null && sess.repromptLineNotedAt >= turnEndedAt)) sess.repromptLineOwed = true;
           }
         },
-        openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs),
+        openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport),
         persist: (rollBackOnYield) => persist($, rollBackOnYield),
         activate: (nextId, reason) => activate($, nextId, reason),
         runHealth: (forNodeId) => runHealth($, forNodeId),

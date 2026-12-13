@@ -27,10 +27,21 @@ export const ASK_MARKER_LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 // decision naming their count, and a call past it under its own.
 export const ASK_TURN_MAX = 4;
 
+// The segment that joins a question to its recommendation: a question mark,
+// then "Recommend:" in any case, with any spacing around it. Every reader of a
+// stored question takes the recommendation from after this segment.
+const ASK_RECOMMEND_SEGMENT = /\?\s*Recommend:\s*/i;
+
+// Whether `question` carries the segment, so a reader would take the text
+// after it as a recommendation.
+export function carriesRecommendSegment(question: string): boolean {
+  return ASK_RECOMMEND_SEGMENT.test(question);
+}
+
 // The text after "Recommend:" in a matched ASK: line, trimmed: the choice the
 // work proceeds on while the question stands.
 export function askRecommendOf(question: string): string {
-  const at = /\?\s*Recommend:\s*/i.exec(question);
+  const at = ASK_RECOMMEND_SEGMENT.exec(question);
   return at ? question.slice(at.index + at[0].length).trim() : "";
 }
 
