@@ -83,8 +83,9 @@
 // file fails, the plan names no item, and a later run creates a second one.
 //
 // The build writes an item's content from the plan and its brief,
-// `docs/briefs/<plan file name>` beside `docs/plans`, or
-// `docs/archive/briefs/` for an archived plan. `create` makes the item,
+// `docs/briefs/<plan file name>` for a plan in `docs/plans`, or
+// `docs/archive/briefs/<plan file name>` for a plan archived in
+// `docs/archive` or `docs/archive/plans`. `create` makes the item,
 // writes the header line, then builds; `create --print` makes the item,
 // builds, and prints the header line at exit 0 whatever the build answers,
 // naming a failed build in the stderr reason. `sync` builds, doing create's
@@ -115,9 +116,9 @@
 // holds one copy of the plan, the newest. A patch that removes a relation
 // first tests the revision the item read answered, so an item changed since
 // that read refuses the patch and the build fails. Only a regular `.md` file
-// in a folder named `plans` or `archive` directly under a folder named `docs`,
-// on the path as given and with every link resolved, is uploaded, so the
-// build of any other plan path fails. A failed upload
+// directly in `docs/plans`, `docs/archive` or `docs/archive/plans`, on the
+// path as given and with every link resolved, is uploaded, so the build of
+// any other plan path fails. A failed upload
 // fails the build and sends no patch. `link` adds its address as a
 // `Hyperlink` relation commented `Pull request` where the item holds no
 // Hyperlink relation to it, in a patch document of its own, then adds the
@@ -152,7 +153,8 @@
 // 8,000 characters, read only where it is a regular file whose own name is
 // no symbolic link and whose path, every link resolved, sits inside the
 // `.kit/scratch` folder of the checkout holding the plan, the folder above
-// the plan's `docs/plans` or `docs/archive`, where that folder, every link
+// the `docs` of a plan in `docs/plans`, `docs/archive` or
+// `docs/archive/plans`, where that folder, every link
 // resolved, sits inside the checkout. A note goes only with a plan
 // path, so `--file` and `--notes` by `--item` are each a usage fault. The
 // script writes no part of a note. It is escaped for HTML, its
@@ -1028,12 +1030,12 @@ async function readItem(route, id) {
 
 // The plan document uploaded as its own bytes by the vendor's Attachments -
 // Create call, answering { url }, the address the board gives the file, or
-// { why }. Only a regular file named `.md` in a folder named `plans` or
-// `archive` directly under a folder named `docs`, on the path as given and on
-// the path with every folder or file link resolved, is uploaded, so no other
-// file reached by its name or through such a link, such as a memory record or
-// a notes file, leaves the machine. A hard link is a second name for one file
-// and passes as the name it is given.
+// { why }. Only a regular file named `.md` in one of docsFolder's three
+// places, `docs/plans`, `docs/archive` or `docs/archive/plans`, on the path as
+// given and on the path with every folder or file link resolved, is uploaded,
+// so no other file reached by its name or through such a link, such as a
+// memory record or a notes file, leaves the machine. A hard link is a second
+// name for one file and passes as the name it is given.
 async function uploadPlan(route, file) {
     if (path.extname(file).toLowerCase() !== '.md') return { why: 'the plan path does not name a .md file, so nothing was uploaded' };
     if (docsFolder(file) === null) return { why: 'the plan path is not in a docs/plans or docs/archive folder, so nothing was uploaded' };
@@ -1151,7 +1153,7 @@ function below(folder, file) {
 }
 
 // A note file's text, { text }, or { why } where its own name is a symbolic
-// link; where the plan is in no docs/plans or docs/archive folder, or its
+// link; where the plan is in none of docsFolder's three places, or its
 // checkout, the folder above its `docs`, holds no `.kit/scratch` folder;
 // where that folder, every link resolved, is not inside the checkout, every
 // link resolved, so a `.kit` or `.kit/scratch` that is a link out of the
@@ -1166,8 +1168,9 @@ function below(folder, file) {
 // under the cap, so it is refused unread.
 function readNote(file, flag, plan) {
     if (isLink(file)) return { why: 'the ' + flag + ' file is a symbolic link' };
-    if (plan === null || docsFolder(plan.file) === null) return { why: 'the ' + flag + ' file goes only with a plan in a docs/plans or docs/archive folder' };
-    const checkout = path.dirname(path.dirname(path.dirname(path.resolve(plan.file))));
+    const docs = plan === null ? null : docsPath(plan.file);
+    if (docs === null) return { why: 'the ' + flag + ' file goes only with a plan in a docs/plans or docs/archive folder' };
+    const checkout = path.dirname(docs);
     let scratch;
     let realCheckout;
     try {
@@ -1199,7 +1202,7 @@ function readNote(file, flag, plan) {
 }
 
 // The bytes of an `attach` file, { bytes }, or { why } where the plan is in
-// no docs/plans or docs/archive folder, so its checkout is not known; where
+// none of docsFolder's three places, so its checkout is not known; where
 // the file's path, every link resolved, is not inside the folder the plan
 // writes such a file to; where, with a label and no `--check-only`, that
 // resolved path's name does not end as the label needs, or, under the QA
@@ -1224,8 +1227,9 @@ function readNote(file, flag, plan) {
 // resolved path is opened once, and the kind, the size and the bytes come
 // off that descriptor, as readNote reads a note.
 function readPackFile(file, a, plan) {
-    if (docsFolder(plan.file) === null) return { why: 'the plan is in no docs/plans or docs/archive folder, so its checkout is not known' };
-    const checkout = path.dirname(path.dirname(path.dirname(path.resolve(plan.file))));
+    const docs = docsPath(plan.file);
+    if (docs === null) return { why: 'the plan is in no docs/plans or docs/archive folder, so its checkout is not known' };
+    const checkout = path.dirname(docs);
     const document = !a['check-only'] && PACK_LABELS[a.label] === '.md';
     let bytes;
     let fd = null;
@@ -1376,21 +1380,34 @@ function runNote(a, plan) {
     return { html: noteHtml(note.text, FINAL_LABELS) };
 }
 
-// The folder a file sits in, `plans` or `archive`, where that folder sits
-// directly under a folder named `docs`, else null.
+// The plan folder a file sits in, else null: `plans` for `docs/plans/<file>`,
+// and `archive` for `docs/archive/<file>` and `docs/archive/plans/<file>`.
+// These three are the only plan places, so a file anywhere else under
+// `docs/archive`, such as a brief, answers null.
 function docsFolder(file) {
     const dir = path.dirname(path.resolve(file));
-    if (path.basename(path.dirname(dir)) !== 'docs') return null;
     const folder = path.basename(dir);
-    return folder === 'plans' || folder === 'archive' ? folder : null;
+    const above = path.basename(path.dirname(dir));
+    if (above === 'docs') return folder === 'plans' || folder === 'archive' ? folder : null;
+    return folder === 'plans' && above === 'archive' && path.basename(path.dirname(path.dirname(dir))) === 'docs' ? 'archive' : null;
 }
 
-// The brief's path for a plan under `docs/plans` or `docs/archive`, or null.
-function briefPath(file) {
-    const folder = docsFolder(file);
-    if (folder === null) return null;
+// The path of the `docs` folder holding a file docsFolder passes, else null:
+// one folder above the plan's folder, or two above it for a plan in
+// `docs/archive/plans`.
+function docsPath(file) {
+    if (docsFolder(file) === null) return null;
     const dir = path.dirname(path.resolve(file));
-    return path.join(folder === 'plans' ? path.dirname(dir) : dir, 'briefs', path.basename(file));
+    return path.basename(path.dirname(dir)) === 'docs' ? path.dirname(dir) : path.dirname(path.dirname(dir));
+}
+
+// The brief's path for a plan in one of docsFolder's three places, or null:
+// `docs/briefs/<file>` for a plan under `docs/plans`, and
+// `docs/archive/briefs/<file>` for a plan in either archive place.
+function briefPath(file) {
+    const docs = docsPath(file);
+    if (docs === null) return null;
+    return path.join(docs, docsFolder(file) === 'plans' ? '' : 'archive', 'briefs', path.basename(file));
 }
 
 // The brief's parts by label, each the text from its label to the next label
@@ -1424,7 +1441,9 @@ function readBrief(file) {
 
 // Where the work lives: { repo, branch, at }. The repository is `--repo` or
 // the checkout's origin's name. The branch is named only for a plan under
-// `docs/plans` on a checkout whose branch is not a trunk.
+// `docs/plans` on a checkout whose branch is not a trunk. `at` is the plan's
+// path from the checkout, the folder above its `docs`, with forward slashes,
+// or the file's name alone for a plan in none of docsFolder's places.
 function whereParts(plan, a, deps) {
     const dir = path.dirname(path.resolve(plan.file));
     const git = (args) => (typeof deps.git === 'function' ? deps.git(dir, args) : null);
@@ -1443,7 +1462,9 @@ function whereParts(plan, a, deps) {
         const trunks = TRUNKS.concat(remoteHead === null ? [] : [remoteHead.trim().replace(/^refs\/remotes\/origin\//, '')]);
         if (name !== '' && name !== 'HEAD' && !trunks.includes(name)) branch = name;
     }
-    return { repo, branch, at: folder !== null ? 'docs/' + folder + '/' + path.basename(plan.file) : path.basename(plan.file) };
+    const docs = docsPath(plan.file);
+    const at = docs !== null ? path.relative(path.dirname(docs), path.resolve(plan.file)).split(path.sep).join('/') : path.basename(plan.file);
+    return { repo, branch, at };
 }
 
 // The labelled files on the item, the pack's and the QA test guide, in the
