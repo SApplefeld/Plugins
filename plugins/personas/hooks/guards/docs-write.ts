@@ -13,17 +13,19 @@
 // Covers Write, Edit and MultiEdit exactly, by the file they name. A shell
 // command refuses only by these rules, at any depth the reading walks to, and
 // every other command runs. A target that is the docs directory itself counts
-// as inside docs/, so rm -rf docs refuses.
+// as inside docs/, as does a redirect or writer target whose . and ..
+// segments resolve to it, so rm -rf docs and cp .kit/r.md docs/. refuse.
 //
 // 1. An output redirect (>, >> or >|) whose target is inside docs/, or holds
 //    a substitution that names a docs/ path, as rule 2 reads a writer's.
 // 2. A writer command whose target is inside docs/, or holds a substitution
 //    that names a docs/ path. A command is a writer where its command word,
-//    read past any leading LINE_LEADERS word, NAME=value word and wrapper
-//    word (xargs, env, command, builtin, exec, nohup, time, sudo, with the
-//    options WRAPPER_OPTIONS reads), is on DOCS_WRITE_COMMANDS; or is sed,
-//    gsed, awk or gawk run in place, by inPlaceRewrite; perl or ruby with an
-//    i in a short option cluster before a value letter; or git rm, mv,
+//    read past any leading LINE_LEADERS word, function keyword and the name
+//    after it, NAME=value word and wrapper word (xargs, env, command,
+//    builtin, exec, nohup, time, sudo, with the options WRAPPER_OPTIONS
+//    reads), is on DOCS_WRITE_COMMANDS; or is sed, gsed, awk or gawk run in
+//    place, by inPlaceRewrite; perl or ruby with an i in a short option
+//    cluster before a value letter, d (debug) not one; or git rm, mv,
 //    checkout, restore, clean or apply. A copy word's target is its
 //    destination, as writerOf reads it, dd's is its of= value, and every
 //    other writer's is each word after it. So cp .kit/r.md docs/r.md and
@@ -666,9 +668,9 @@ function copyTarget(verb: string, args: readonly string[]): { at: number; from: 
 
 // The writer a simple command's words make, or null, by rules 2 to 4 of the
 // header, with a leading ( or { taken off each word read up to the command
-// word, a word so emptied read past, and a wrapper's options read by
-// WRAPPER_OPTIONS. A copy word's target is its copyTarget
-// value; else xcopy's and robocopy's second operand past their /switches,
+// word, a word so emptied and a function keyword with its name read past,
+// and a wrapper's options read by WRAPPER_OPTIONS. A copy word's target is
+// its copyTarget value; else xcopy's and robocopy's second operand past their /switches,
 // robocopy's source too under /MOV or /MOVE, and every operand where under two
 // stand, since a one-segment path (/src) reads as a switch; else its last
 // operand and the last one no option word precedes. A target cut from an
@@ -684,6 +686,7 @@ function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer |
   while (k < words.length) {
     const w = (words[k] = words[k].replace(/^[({]+/, ""));
     if (w === "" || LINE_LEADERS.has(w) || ASSIGNMENT_WORD.test(w)) k++;
+    else if (FUNCTION_WORD.test(w)) k += 2;
     else if (WRAPPERS.has(w.toLowerCase())) { wrapper = w.toLowerCase(); k++; }
     else if (wrapper === "env" && /^(?:-S|--split-string)$/.test(w)) words.splice(k, 2, ...tokens(words[k + 1] ?? ""));
     else if (wrapper && w.startsWith("-")) {
@@ -721,7 +724,7 @@ function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer |
   let writes = false;
   if (verb === "sed" || verb === "gsed") writes = inPlaceRewrite(["sed", ...args]);
   else if (verb === "awk" || verb === "gawk") writes = inPlaceRewrite([verb, ...args]);
-  else if (verb === "perl" || verb === "ruby") writes = args.some((a) => /^-[0-9ABGHJLNOPQRSTUVWXYZabcfghjklnopqstuvwyz]*i/.test(a));
+  else if (verb === "perl" || verb === "ruby") writes = args.some((a) => /^-[0-9ABGHJLNOPQRSTUVWXYZabcdfghjklnopqstuvwyz]*i/.test(a));
   else if (verb === "find") writes = args.some((a, i) => FIND_WRITE_PRIMARIES.has(a) && (!FIND_RUN_PRIMARIES.test(a) || writerOf(args.slice(i + 1), ps, true) !== null));
   else if (verb === "git") {
     let j = 0;
@@ -735,13 +738,16 @@ function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer |
 // True when any of `words` carries a docs/ path inside the project tree. A
 // path naming a docs directory itself resolves to a root-relative docs with no
 // separator after it, so it is judged by a child placed under it: rm -rf docs
-// and cd docs name the tree's docs/ as surely as rm docs/x.md does. A piece
-// split out of a word reaches here only with its separator after docs, so a
-// bare docs inside a word (git commit -m "update docs") names nothing.
-async function namesGuardedDocs(words: readonly string[], judge: DocsJudge): Promise<boolean> {
+// and cd docs name the tree's docs/ as surely as rm docs/x.md does. So is a
+// `target` path, a redirect's or a writer's, ending in a . or .. segment, so
+// one resolving to that directory (docs/., docs/plans/..) counts, and a word
+// that is no target (ls docs/.) is read as written. A piece split out of a
+// word reaches here only with its separator after docs, so a bare docs inside
+// a word (git commit -m "update docs") names nothing.
+async function namesGuardedDocs(words: readonly string[], judge: DocsJudge, target = false): Promise<boolean> {
   for (const w of words) {
     for (const p of docsPathsIn(w)) {
-      if (await judge(DOCS_DIR.test(p) ? p.replace(/[\\/]*$/, "/_") : p)) return true;
+      if (await judge(DOCS_DIR.test(p) || (target && /(^|[\\/])\.\.?[\\/]*$/.test(p)) ? p.replace(/[\\/]*$/, "/_") : p)) return true;
     }
   }
   return false;
@@ -761,8 +767,10 @@ function changesDirectory(c: SimpleCommand): boolean {
   return git >= 0 && c.words.slice(git + 1).some((w) => GIT_DIRECTORY_FLAG.test(w));
 }
 // The shell words read past at the front of a command to reach its command
-// word, compared as written.
+// word, compared as written, and the function keyword, in any letter case as
+// PowerShell reads it, read past with the name after it.
 const LINE_LEADERS: ReadonlySet<string> = new Set(["do", "then", "else", "elif", "while", "until", "if", "!"]);
+const FUNCTION_WORD = /^function$/i;
 
 // A NAME=value word, and a word that is a descriptor number, which is what
 // the cut leaves of a redirect such as 2>&1.
@@ -911,7 +919,7 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
   for (const c of commands) {
     let words = c.words.map((w) => w.replace(/^[({]+/, ""));
     let k = 0;
-    while (k < words.length && (LINE_LEADERS.has(words[k]) || words[k] === "")) k++;
+    while (k < words.length && (LINE_LEADERS.has(words[k]) || words[k] === "" || FUNCTION_WORD.test(words[k]))) k += FUNCTION_WORD.test(words[k]) ? 2 : 1;
     const binds: [string, string[], Span[]][] = [];
     words.forEach((w, i) => {
       if (c.assignments[i] && ASSIGNMENT_WORD.test(w)) binds.push([w.slice(0, w.indexOf("=")), [w.slice(w.indexOf("=") + 1)], [c.spans[i]]]);
@@ -959,7 +967,7 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
   const docsSub = (at: Span): boolean => subs.some((s, i) => subNames[i] && s.from >= at.from && s.to <= at.to);
   for (const c of commands) {
     // Rules 1 and 5 on the redirects; a descriptor duplication names no file.
-    if (await namesGuardedDocs(c.outputs, judge)) return WRITES;
+    if (await namesGuardedDocs(c.outputs, judge, true)) return WRITES;
     if (c.outputs.some((o, i) => !(c.duplicates[i] && DESCRIPTOR.test(o)) && ((o.includes("\x02") && docsSub(c.outSpans[i])) || (scope.bound && expands(o)) || keptAt(o, c.outSpans[i])
       || (scope.inDocs && relativeTarget(o))))) return WRITES;
     const bodyData = /^(?:cat|tee)$/i.test(c.words[0] ?? "") && sizes.get(c.pipeline) === 1;
@@ -971,7 +979,7 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
     // target cut from an option word holds that word's substitutions.
     const w = writerOf(c.words.filter((_, i) => !c.inputs[i]), scope.ps);
     if (w !== null) {
-      if ((await namesGuardedDocs(w.targets, judge)) || c.words.some((x, i) => x.includes("\x02") && (w.words ?? w.targets).includes(x) && (docsSub(c.spans[i]) || keptAt(x, c.spans[i])))
+      if ((await namesGuardedDocs(w.targets, judge, true)) || c.words.some((x, i) => x.includes("\x02") && (w.words ?? w.targets).includes(x) && (docsSub(c.spans[i]) || keptAt(x, c.spans[i])))
         || (scope.bound && w.targets.some(expands)) || w.targets.some((t) => keptAt(t, null)) || (scope.inDocs && (w.piped || w.targets.some((t) => !t.startsWith("-") && relativeTarget(t))))
         || (w.piped && pipeNames.get(c.pipeline))) return WRITES;
     }
