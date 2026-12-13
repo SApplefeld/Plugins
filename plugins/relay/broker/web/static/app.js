@@ -831,6 +831,18 @@
   const RANK = { asking: 0, blocked: 1, stalled: 2, working: 3, idle: 4, dormant: 5 };
   const CARD_STATES = ["asking", "blocked", "stalled"];
 
+  /**
+   * The words for a persona store file the broker refused, by the class a repo or worker row's
+   * `storeRefused` names. A class off the table, null among them, draws nothing.
+   */
+  const STORE_REFUSED_WORDS = { oversized: "state file too large", unparseable: "state file damaged" };
+
+  /** A row's refused-store words, or null where its `storeRefused` names no class the table holds. */
+  function storeRefusedWords(row) {
+    const cls = txt(row.storeRefused);
+    return Object.prototype.hasOwnProperty.call(STORE_REFUSED_WORDS, cls) ? STORE_REFUSED_WORDS[cls] : null;
+  }
+
   function rankOf(state) {
     return Object.prototype.hasOwnProperty.call(RANK, state) ? RANK[state] : RANK.idle;
   }
@@ -931,6 +943,8 @@
       meta.append(h("span", "alert", repo.unseen + " unseen"));
     }
     card.append(meta);
+    const refused = storeRefusedWords(repo);
+    if (refused !== null) card.append(h("div", "wk-reason", refused));
     return card;
   }
 
@@ -950,6 +964,9 @@
     if (num(repo.unseen) > 0) meta.append(" · ", h("span", "alert", repo.unseen + " unseen"));
     row.append(meta);
     if (step !== null && txt(step.next) !== "") row.append(h("div", "meta next", "Next: " + step.next));
+    const refused = storeRefusedWords(repo);
+    // The Next line's classes place it across the row's grid under the name; the reason class gives its tone.
+    if (refused !== null) row.append(h("div", "meta next wk-reason", refused));
     return row;
   }
 
@@ -1035,6 +1052,8 @@
         const at = parse(repo.worker ? repo.worker.lastTurnAt : null) ?? parse(repo.lastDoneAt);
         if (at !== null) chip.append(clockText("span", "muted", "· " + span(now - at)));
         if (num(repo.unseen) > 0) chip.append(h("span", "muted", "· " + repo.unseen + " unseen"));
+        const refused = storeRefusedWords(repo);
+        if (refused !== null) chip.append(h("span", "wk-reason", "· " + refused));
         chips.append(chip);
       }
       box.append(top2, chips, h("div", "note", "dormant = on the roster, idle past 24h, queue empty"));
@@ -4698,7 +4717,7 @@
    * One persona's row in the Workers list, a link that selects it in the detail pane, marked `sel`
    * where it is the one the detail shows: the name, the state's glyph and word and the last active
    * age, then the plan title or "nothing queued", then the step as "N of M" over a bar or "n/a", and
-   * for a paused row the store's reason. The fields the row draws ride in its `data-fields`
+   * for a paused row the store's reason, and the words for a store file the broker refused. The fields the row draws ride in its `data-fields`
    * attribute, so a poll that moves any of them flags the whole row `changed` through the patch.
    */
   function workerRow(row, now, selected) {
@@ -4706,7 +4725,7 @@
     const line = link(selected ? "wk-row sel" : "wk-row", workerPath(name), null, "worker:" + name);
     if (selected) line.setAttribute("aria-current", "true");
     const step = workerStep(row);
-    line.dataset.fields = JSON.stringify([txt(row.state), txt(row.title), step === null ? null : [step.section, step.sectionCount], txt(row.lastTurnAt), txt(row.pausedReason)]);
+    line.dataset.fields = JSON.stringify([txt(row.state), txt(row.title), step === null ? null : [step.section, step.sectionCount], txt(row.lastTurnAt), txt(row.pausedReason), txt(row.storeRefused)]);
     const head = h("div", "wk-head");
     head.append(h("span", "wk-name", name), workerState(row), agoText("wk-age", row.lastTurnAt, now));
     line.append(head);
@@ -4717,6 +4736,8 @@
     else progress.append(bar((step.section / step.sectionCount) * 100), h("span", "muted", step.section + " of " + step.sectionCount));
     line.append(progress);
     if (txt(row.state) === "paused" && txt(row.pausedReason) !== "") line.append(h("div", "wk-reason", txt(row.pausedReason)));
+    const refused = storeRefusedWords(row);
+    if (refused !== null) line.append(h("div", "wk-reason", refused));
     return line;
   }
 

@@ -60,6 +60,8 @@ import type { BoardEvent, EventReaderState } from "./events.ts";
 import { MARKDOWN_SUFFIX, MAX_INTAKE_STATUS_LENGTH } from "./plans.ts";
 import type { PlanFailure, PlanFailureReason, PlanReading, PlanTruncation } from "./plans.ts";
 import type { RelayState } from "./status.ts";
+import type { StoreRefusal } from "./queues.ts";
+import { refusalMark } from "../decisions/card.ts";
 
 /**
  * One plan as the card draws it: the parse to draw, and when that parse was last read off the file.
@@ -132,6 +134,11 @@ export type BoardPersonaEntry = {
  * reason: the persona store is written whole with no lock, so a read landing mid-write redraws the
  * last good reading and the marker is what keeps that from passing for a fresh one.
  *
+ * `storeRefused` is why the queue reader refused the persona's store file this tick, the queue's
+ * `storeRefused`. Set, it draws the Decisions card's mark for that class on the label, beside the
+ * held marker where a reading is held and alone where none is. Null or absent is a store not
+ * refused.
+ *
  * `relay` is whether the persona's session is reachable over the relay, by `relayState` in
  * `./status.ts`. Null or absent where that rule has nothing to say, or the card was built with no
  * relay inputs.
@@ -143,6 +150,7 @@ export type BoardPersona = {
   total: number;
   worker: string;
   heldSince: number | null;
+  storeRefused?: StoreRefusal | null;
   relay?: RelayState | null;
 };
 
@@ -807,8 +815,9 @@ function sections(
  * itself is doing, and how old the reading all of that came from is.
  *
  * The counts lead with the worker's name because that pair is what the operator reads the group by
- * from across a phone screen. A store reading the tick is holding says so last, where the plan
- * bullets put the same marker, so a group redrawn from a held reading never passes for a fresh one.
+ * from across a phone screen. A store reading the tick is holding says so near the end, where the
+ * plan bullets put the same marker, so a group redrawn from a held reading never passes for a fresh
+ * one. A store the reader refused draws its mark last, after the held marker where there is one.
  *
  * A persona not running draws `RELAY_NOT_RUNNING_MARK` where the worker's phrase goes, and one
  * running with no relay draws `RELAY_NONE_MARK` after the phrase. An attached, null or absent relay
@@ -834,6 +843,9 @@ function personaLabel(group: BoardPersona, index: number, now: number): string {
   // composed of `NaN`. The group is still drawn: what is lost is how old its reading is.
   if (group.heldSince !== null && Number.isFinite(group.heldSince)) {
     parts.push(`held ${span(Math.max(now - group.heldSince, 0))}`);
+  }
+  if (group.storeRefused !== undefined && group.storeRefused !== null) {
+    parts.push(refusalMark(group.storeRefused));
   }
   return parts.join(` ${SEPARATOR} `);
 }
@@ -913,8 +925,9 @@ function foldedLine(queued: readonly BoardPersonaEntry[]): BlockItem | null {
  * Whether a worker's group puts anything on the card.
  *
  * A group with any entry draws its label. A group with none draws its label only where its relay
- * state is no relay or not running, since the label is the only place those marks are drawn and a
- * persona the operator cannot reach is worth a line whether or not it has work queued. Any other
+ * state is no relay or not running, or its store was refused, since the label is the only place
+ * those marks are drawn: a persona the operator cannot reach is worth a line whether or not it has
+ * work queued, and a refused store with no held reading is exactly a group with no entries. Any other
  * group with no entries draws nothing. A done entry draws no line of its own, so a worker whose
  * every entry is done draws its label and nothing under it: that label is the one place the operator
  * can read whether a finished worker is idle, running, or holding a stale reading, which the count
@@ -923,7 +936,12 @@ function foldedLine(queued: readonly BoardPersonaEntry[]): BlockItem | null {
  * for a group nobody can see.
  */
 function drawsGroup(group: BoardPersona): boolean {
-  return group.entries.length > 0 || group.relay === "no relay" || group.relay === "not running";
+  return (
+    group.entries.length > 0 ||
+    group.relay === "no relay" ||
+    group.relay === "not running" ||
+    (group.storeRefused !== undefined && group.storeRefused !== null)
+  );
 }
 
 /**
@@ -939,8 +957,8 @@ function drawsGroup(group: BoardPersona): boolean {
  * A done entry draws no line. It is counted in the label, which is where a finished plan is worth a
  * figure and not a bullet. A group with entries always draws its label, so a worker whose every
  * entry is done draws a label over no items: the counts and the worker's state are what that label
- * still says. A group with no entries draws its label alone where its relay state carries a mark,
- * and nothing otherwise, by `drawsGroup`.
+ * still says. A group with no entries draws its label alone where its relay state or a refused store
+ * carries a mark, and nothing otherwise, by `drawsGroup`.
  */
 function personaSections(groups: readonly BoardPersona[], now: number): ProjectSection[] {
   return groups.flatMap((group, index) => {
@@ -981,11 +999,11 @@ function personaSections(groups: readonly BoardPersona[], now: number): ProjectS
  * marker saying so: the footer is the one line on the card that can.
  *
  * What would draw under the layout counts, budget aside. A terminal plan, a done entry and a group
- * with no entries and no relay mark each draw nothing, so a held reading of one is information no
- * reader is looking at, and letting it age the footer would put an hours-old stamp under a card every
- * visible line of which was read this tick. A group of nothing but done entries draws its label, and
- * so does a group with no entries whose relay state carries a mark, so the held store reading of
- * either counts while a done entry's held parse does not. The footer runs before composition,
+ * with no entries, no relay mark and no refused-store mark each draw nothing, so a held reading of
+ * one is information no reader is looking at, and letting it age the footer would put an hours-old
+ * stamp under a card every visible line of which was read this tick. A group of nothing but done entries draws its label, and
+ * so does a group with no entries whose relay state or refused store carries a mark, so the held
+ * store reading of either counts while a done entry's held parse does not. The footer runs before composition,
  * so an entry the overflow tail swallows still ages it: what counts is what the layout would draw,
  * not what the budget left room for. In the two persona folds, a hold instant that names no time
  * counts as nothing too, which keeps the line an age rather than a figure of `NaN`, and costs only
@@ -1031,9 +1049,9 @@ function footerLine(
  * and how many whole projects are missing. A project's label, and the blank line that closes the
  * list above it, are spent together with its first item: a label standing over an empty list is what
  * a budget spent line by line would leave behind. The labels that stand alone by design, a finished
- * worker's and an empty queue's carrying a relay mark, are spent on their own. Every blank line the
- * shape requires is charged the same way, because a line the card emits costs its newline whether
- * or not it carries text.
+ * worker's and an empty queue's carrying a relay mark or a refused-store mark, are spent on their
+ * own. Every blank line the shape requires is charged the same way, because a line the card emits
+ * costs its newline whether or not it carries text.
  *
  * `events` is read for its `latest` map alone; the offset and the malformed tally are the reader's
  * own bookkeeping and nothing on the card is drawn from them.
@@ -1091,9 +1109,9 @@ export function renderBoardCard(input: {
   for (const [index, group] of groups.entries()) {
     const shown: string[] = [];
     let stopped = false;
-    // A finished worker's group, or an empty one carrying a relay mark, is its label and nothing under
-    // it, so an empty item carries the label through the same charge every other label rides in on
-    // with its first item.
+    // A finished worker's group, or an empty one carrying a relay or refused-store mark, is its label
+    // and nothing under it, so an empty item carries the label through the same charge every other
+    // label rides in on with its first item.
     const items = group.items.length === 0 ? [{ lines: [], plans: 0 }] : group.items;
     for (const item of items) {
       const opening = shown.length === 0 ? [PROJECT_GAP, group.label] : [];

@@ -649,6 +649,7 @@ export function createBoardCard(options: BoardCardOptions): BoardCard | null {
       total: status.total,
       worker: status.worker,
       heldSince: queue.heldSince,
+      storeRefused: queue.storeRefused ?? null,
       relay: status.relay,
     };
   }

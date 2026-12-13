@@ -55,12 +55,14 @@ export const HEARTBEAT_FILE_NAME = ".agentic-heartbeat.json";
 
 /**
  * Ceiling on the store and on the heartbeat. The store carries a persona's whole working memory
- * beside its queue, so it is the largest file this module opens by a wide margin: the fleet's
- * largest today runs to tens of kilobytes, and this is headroom against one that has grown a problem
- * rather than a bound anyone should expect to approach. Past it the file is refused whole rather
- * than parsed as the prefix that fit.
+ * beside its queue, so it is the largest file this module opens by a wide margin. The ceiling is the
+ * persona plugin's own: its host refuses to read a file over 4 MiB (`MAX_READ_BYTES` in the plugin's
+ * `engine/handle.ts`), so a persona cannot load a larger store and cannot work from one. That host
+ * checks the size on its read and not on its write, so a store past the ceiling can still be on
+ * disk. Past it the file is refused whole rather than parsed as the prefix that fit, and the store's
+ * readers name the refusal on their readings (`storeRefused`, `refused`).
  */
-export const MAX_STORE_FILE_BYTES = 2 * 1024 * 1024;
+export const MAX_STORE_FILE_BYTES = 4 * 1024 * 1024;
 
 /**
  * The most queue entries one persona contributes. The card draws a handful of entries and folds the
@@ -266,7 +268,25 @@ export type PersonaQueue = {
   /** When the store reading in hand began to be held, or null when it is this tick's own. Null as
    * well for a persona whose store has never once been read, since there is nothing being held. */
   readonly heldSince: number | null;
+  /**
+   * Why this tick's read of the store refused the file's bytes: `oversized` for a file over
+   * `MAX_STORE_FILE_BYTES` and `unparseable` for one whose JSON is not an object, each from the first
+   * tick that finds it, and `unparseable` for one that is not JSON from the second consecutive tick
+   * refused for its JSON, one that fails to parse it after one that failed to parse it or found its
+   * JSON not an object, since a tick landing mid-save reads a cut file once. The first tick that
+   * fails to parse carries the tick before's refusal, so an oversized store keeps its mark through a
+   * save, and is null after a tick with none. Null as well on a tick that read the store, a store
+   * with no key for this persona included, and on a store that is absent or would not open this
+   * instant, which is every new persona before its first turn. Set whether or not a reading is held,
+   * so a reader built a moment ago reports an oversized or non-object store on its first pass and one
+   * that does not parse on its second. Optional so a queue built by hand without it reads as not
+   * refused.
+   */
+  readonly storeRefused?: StoreRefusal | null;
 };
+
+/** The two ways a persona store's own bytes can be refused, as the readers report them. */
+export type StoreRefusal = "oversized" | "unparseable";
 
 export type QueueReaderOptions = {
   /** Injected so a test can pin what this module logs. Never carries a path or a `workdir`. */
@@ -660,6 +680,18 @@ export type HeldFile<T> = {
    * hold instant the card draws the group as stale from.
    */
   failedAt: { stat: PlanStat; cls: NonNullable<FailureClass>; clears: boolean } | null;
+  /**
+   * The class the last tick's read ended in, null on a tick that handed back a reading of its own.
+   * Set on every tick, the ticks that found the file unmoved included, so it always describes the
+   * latest tick. `failedAt.cls` is not this: it outlives a later tick on which the file could not be
+   * stat'd, and is null after an open the machine refused.
+   */
+  tickFailure: FailureClass;
+  /** The class the tick before the latest one ended in, which `storeRefusal` reads on a tick that
+   * failed to parse, to tell a second consecutive failure to parse from a first and to carry the
+   * tick before's refusal through a first. Null on the slot's first tick, and on a tick after one
+   * that handed back a reading of its own. */
+  priorTickFailure: FailureClass;
   heldSince: number | null;
   loggedLine: string | null;
 };
@@ -701,7 +733,43 @@ type PersonaState = {
 };
 
 export function freshHeld<T>(): HeldFile<T> {
-  return { held: null, failedAt: null, heldSince: null, loggedLine: null };
+  return {
+    held: null,
+    failedAt: null,
+    tickFailure: null,
+    priorTickFailure: null,
+    heldSince: null,
+    loggedLine: null,
+  };
+}
+
+/** The refusal one tick's class names on its own: `oversized` for a file over the cap, `unparseable`
+ * for one that is not JSON or whose JSON is not an object, and null for a read or a file absent or
+ * unopenable, since neither of those says the bytes are refused. */
+function refusalOf(cls: FailureClass): StoreRefusal | null {
+  if (cls === "oversized") return "oversized";
+  if (cls === "unparseable" || cls === "not an object") return "unparseable";
+  return null;
+}
+
+/**
+ * What a store slot's last tick says about the file's own bytes: `oversized` for a file over the
+ * cap and `unparseable` for one whose JSON is not an object, each on the tick that finds it;
+ * `unparseable` for one that is not JSON only when the tick before failed to parse it as well or
+ * found its JSON not an object; and null for a tick that read the store or found it absent or
+ * unopenable.
+ *
+ * The persona plugin saves its store by truncating the file and writing it again, so a tick landing
+ * mid-save reads a cut file once, and a cut file always fails to parse and never parses to something
+ * other than an object. A tick that fails to parse therefore reports what the tick before it
+ * reported on its own class: null after a read, `oversized` after an oversized file, so a store
+ * already marked keeps its mark through a save, and `unparseable` after a file that would not parse
+ * or was not an object. On a tick that fails to parse, the reader hands back the reading it holds,
+ * where it holds one; a tick whose JSON is not an object drops that reading instead. A tick between
+ * that is absent or unopenable breaks the run. Both store readers report through this one mapping.
+ */
+export function storeRefusal(slot: HeldFile<unknown>): StoreRefusal | null {
+  return slot.tickFailure === "unparseable" ? refusalOf(slot.priorTickFailure) : refusalOf(slot.tickFailure);
 }
 
 function freshState(): PersonaState {
@@ -724,7 +792,8 @@ function freshState(): PersonaState {
  * read below carries.
  *
  * Only the class of a failure is logged, and only when the line changes, so a broker pointed at a
- * folder with no store does not write that line on every tick for as long as it runs.
+ * folder with no store does not write that line on every tick for as long as it runs. The class is
+ * recorded on the slot's `tickFailure` on every tick, logged or not, for the readers to report.
  *
  * The store, the heartbeat and the ask ledger reader in `broker/decisions/ledger.ts` all read through
  * this one function. `subject` carries the caller's whole log prefix, such as `fleet queue: persona
@@ -753,8 +822,16 @@ export function readHeldFile<T>(
     }
   };
 
+  // Every return below goes through exactly one of `fail`, `clear` and `succeed`, so this runs once
+  // a tick and the previous tick's class moves to `priorTickFailure` before this tick's replaces it.
+  const record = (cls: FailureClass): void => {
+    slot.priorTickFailure = slot.tickFailure;
+    slot.tickFailure = cls;
+  };
+
   const fail = (cls: FailureClass): T | null => {
     note(cls, slot.held !== null);
+    record(cls);
     if (slot.held === null) return null;
     slot.heldSince ??= now();
     return slot.held.value;
@@ -762,6 +839,7 @@ export function readHeldFile<T>(
 
   const clear = (cls: FailureClass): null => {
     note(cls, false);
+    record(cls);
     slot.held = null;
     slot.heldSince = null;
     return null;
@@ -769,6 +847,7 @@ export function readHeldFile<T>(
 
   const succeed = (stat: PlanStat, value: T): T => {
     note(null, false);
+    record(null);
     slot.held = { stat, value };
     slot.failedAt = null;
     slot.heldSince = null;
@@ -1146,6 +1225,8 @@ export function createQueueReader(options: QueueReaderOptions = {}): QueueReader
           heartbeatHeld: state.heartbeat.heldSince !== null,
           readings,
           heldSince: state.store.heldSince,
+          // Only the store's class is reported: the heartbeat's failures stay with its own hold.
+          storeRefused: storeRefusal(state.store),
         });
       }
 

@@ -3,17 +3,18 @@
 //
 // The file is read through the board's one capped, last-good-reading file read (`readHeldFile` in
 // `broker/board/queues.ts`), so a store over `MAX_STORE_FILE_BYTES`, a torn write or a file that
-// is briefly gone costs a pass nothing but the last good reading. Nothing but `asks` is read out of
-// the file. Every string in it is written by a worker and reaches a trusted channel later, so each
-// is cut here and escaped by whatever renders it.
+// is briefly gone costs a pass nothing but the last good reading. A file refused for its own bytes,
+// over that cap, not JSON, or JSON that is not an object, is also named as refused on the reading.
+// Nothing but `asks` is read out of the file. Every string in it is written by a worker and reaches
+// a trusted channel later, so each is cut here and escaped by whatever renders it.
 //
 // A reader holds each persona's last good reading between passes, so it is a factory like
 // `createQueueReader` and not a bare function: a function called afresh could not keep one.
 import path from "node:path";
 import { readCappedFile } from "../capped-read.ts";
 import { visible } from "../sanitize.ts";
-import { STORE_FILE_NAME, freshHeld, readHeldFile } from "../board/queues.ts";
-import type { HeldFile, PlanStat, QueueReaderOptions } from "../board/queues.ts";
+import { STORE_FILE_NAME, freshHeld, readHeldFile, storeRefusal } from "../board/queues.ts";
+import type { HeldFile, PlanStat, QueueReaderOptions, StoreRefusal } from "../board/queues.ts";
 import type { RosterPersona } from "../board/roster.ts";
 
 /** A string field is cut to this many code points. */
@@ -78,6 +79,21 @@ export type LedgerReading = {
   filedInWindow: number;
   /** Those of `filedInWindow` whose status is `open`. */
   openInWindow: number;
+  /**
+   * Why this pass's read of the store refused the file's bytes: `oversized` for a file over
+   * `MAX_STORE_FILE_BYTES` and `unparseable` for one whose JSON is not an object, each from the first
+   * pass that finds it, and `unparseable` for one that is not JSON from the second consecutive pass
+   * refused for its JSON, one that fails to parse it after one that failed to parse it or found its
+   * JSON not an object, since a pass landing mid-save reads a cut file once. The first pass that
+   * fails to parse carries the pass before's refusal, so an oversized store keeps its mark through a
+   * save, and is null after a pass with none. Null as well on a pass that read the store, one with no
+   * key for this persona included, and on a store that is absent or would not open this instant. Set
+   * whether or not a reading is held, so a reader built a moment ago reports an oversized or
+   * non-object store on its first pass and one that does not parse on its second, and `hasLedger`
+   * and `fileAge` keep their own meaning beside it. Optional so a reading built by hand without it
+   * reads as not refused.
+   */
+  refused?: StoreRefusal | null;
 };
 
 /** The seams the queue reader takes, narrowed to the three this reader uses, and its own stat. */
@@ -290,6 +306,7 @@ export function createLedgerReader(seams: LedgerSeams = {}): LedgerReader {
           hasLedger: asks !== null,
           filedInWindow: inWindow.length,
           openInWindow: inWindow.filter((stamp) => stamp.open).length,
+          refused: storeRefusal(slot),
         });
       }
 

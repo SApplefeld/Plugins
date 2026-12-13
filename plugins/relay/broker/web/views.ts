@@ -18,7 +18,7 @@ import type { EventReaderState, TimelineEvent, TimelineEventKind, TimelineReader
 import { isReadmeStem, parsePlan, planStem } from "../board/plans.ts";
 import type { PlanReading } from "../board/plans.ts";
 import { PLAN_NAME } from "../board/queues.ts";
-import type { PersonaQueue, QueueEntry, QueuePlanReading } from "../board/queues.ts";
+import type { PersonaQueue, QueueEntry, QueuePlanReading, StoreRefusal } from "../board/queues.ts";
 import type { RosterPersona } from "../board/roster.ts";
 import { RELAY_ATTACHED, RELAY_NONE, RELAY_NOT_RUNNING, personaStatus } from "../board/status.ts";
 import type { PersonaStatus, RelayState, StatusWord } from "../board/status.ts";
@@ -230,6 +230,8 @@ export type RepoRow = {
   oldestOpenAt: string | null;
   /** The step of the newest live plan under the repository's folder that reads In Progress; null where none does. */
   step: RepoStep | null;
+  /** Why the broker refused the persona's store file, as `fleet()` reads it; null where it read the file or holds no refusal. */
+  storeRefused: StoreRefusal | null;
   asOf: AsOf;
   held: readonly SourceName[];
 };
@@ -407,6 +409,8 @@ export type WorkerRow = {
   branch: string | null;
   /** The entry in hand's `blockedReason` where its status reads paused; null otherwise. */
   pausedReason: string | null;
+  /** The repo row's `storeRefused`. */
+  storeRefused: StoreRefusal | null;
   timeline: TimelineLine[];
 };
 
@@ -784,6 +788,11 @@ type Repo = {
   asks: readonly AskEntry[];
   record: SessionRecord | null;
   state: RepoState;
+  /**
+   * Why the persona's store file was refused: the ledger reading's class, or the queue's where the
+   * ledger source holds no reading for the persona; null where neither names one.
+   */
+  storeRefused: StoreRefusal | null;
 };
 
 function fleet(readings: Readings): Repo[] {
@@ -796,7 +805,8 @@ function fleet(readings: Readings): Repo[] {
     );
     const queue = held?.queue ?? null;
     const status = queue === null ? null : (statuses.get(queue) ?? null);
-    const open = readings.ledger.value?.find((item) => item.name === persona.name)?.open ?? [];
+    const reading = readings.ledger.value?.find((item) => item.name === persona.name);
+    const open = reading?.open ?? [];
     const handled = (readings.marks ?? EMPTY_MARKS).handled;
     const asks = open.filter((ask) => !handledHides(handled.get(handledKey(persona.name, ask.id)), ask));
     const heartbeatAt = held?.heartbeatAt ?? null;
@@ -815,6 +825,7 @@ function fleet(readings: Readings): Repo[] {
         heartbeatAt,
         now: readings.now,
       }),
+      storeRefused: reading === undefined ? (queue?.storeRefused ?? null) : (reading.refused ?? null),
     };
   });
 }
@@ -1361,6 +1372,7 @@ export function workersView(readings: Readings): WorkersView {
       pullRequestUrl: entry?.pullRequestUrl ?? null,
       branch: entry?.branch ?? null,
       pausedReason: paused ? (entry.blockedReason ?? null) : null,
+      storeRefused: repo.storeRefused,
       // The row draws the newest lines alone, so a lineage of many sessions draws no more than one does.
       // A line carries its plan's file name alone, so a path's folders, an account name among them, never reach the page.
       timeline: lines
@@ -1759,6 +1771,7 @@ export function standupView(readings: Readings): StandupView {
       lastDoneAt: lastDone(readings, repo.persona.workdir),
       oldestOpenAt: oldestOpen(items, repo.persona.name),
       step: stepOf(readings, repo.persona.workdir),
+      storeRefused: repo.storeRefused,
       asOf: asOf(readings),
       held: readings.held,
     })),

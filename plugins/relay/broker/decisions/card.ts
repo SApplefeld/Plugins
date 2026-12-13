@@ -1,5 +1,6 @@
-// The `Fleet: Decisions` card: one count line per persona that filed an ask in the last seven days,
-// then one line per open ask across every roster persona's ledger, oldest first, and the messages
+// The `Fleet: Decisions` card: one line per persona whose store file the reader refused, then one
+// count line per persona that filed an ask in the last seven days, then one line per open ask
+// across every roster persona's ledger, oldest first, and the messages
 // its thread carries for each ask, which draw the kit's decision brief where the entry carries one.
 //
 // Pure rendering: everything it draws arrives
@@ -30,6 +31,7 @@ import { visible } from "../sanitize.ts";
 import { ASK_COUNT_WINDOW_MS, questionOf } from "./ledger.ts";
 import type { AskEntry, LedgerReading } from "./ledger.ts";
 import type { Unposted } from "./binding.ts";
+import type { StoreRefusal } from "../board/queues.ts";
 
 /**
  * Where an entry's ask was posted, resolved by the caller on every render: the sightings module's
@@ -66,7 +68,21 @@ const BLOCKING_GLYPH = "⛔";
 const PROCEEDING_GLYPH = "▶️";
 
 /** What a persona on a plugin that writes no ledger draws, in place of its asks. */
-const NO_LEDGER = "no ledger";
+export const NO_LEDGER = "no ledger";
+
+/**
+ * What a persona whose store file the reader refused draws beside its name, one mark for each class
+ * of `StoreRefusal`: a file over the store cap, and one that does not parse or whose JSON is not an
+ * object. Fixed broker text, so it takes no escape. The board card draws the same marks on the
+ * persona's group label.
+ */
+export const STORE_OVERSIZED_MARK = "state file too large";
+export const STORE_UNPARSEABLE_MARK = "state file damaged";
+
+/** The mark for a refusal's class, the one mapping both cards draw it through. */
+export function refusalMark(refused: StoreRefusal): string {
+  return refused === "oversized" ? STORE_OVERSIZED_MARK : STORE_UNPARSEABLE_MARK;
+}
 
 /** What a proceeding ask's second sub-bullet opens with, ahead of the worker's recommendation. */
 const PROCEEDING_ON = "proceeding on:";
@@ -350,10 +366,11 @@ function heading(persona: string, entry: Readonly<AskEntry>): string {
   return `${glyphFor(entry)} **${named}**`;
 }
 
-/** What a card that ran out of room ends with, naming how many count lines, asks and personas
- * without a ledger it left out rather than cutting silently. */
-function overflowTail(counts: number, asks: number, personas: number): string {
+/** What a card that ran out of room ends with, naming how many refused-store lines, count lines,
+ * asks and personas without a ledger it left out rather than cutting silently. */
+function overflowTail(refused: number, counts: number, asks: number, personas: number): string {
   const parts: string[] = [];
+  if (refused > 0) parts.push(`${String(refused)} refused state file${refused === 1 ? "" : "s"}`);
   if (counts > 0) parts.push(`${String(counts)} count line${counts === 1 ? "" : "s"}`);
   if (asks > 0) parts.push(`${String(asks)} ask${asks === 1 ? "" : "s"}`);
   if (personas > 0) parts.push(`${String(personas)} persona${personas === 1 ? "" : "s"} without a ledger`);
@@ -459,15 +476,21 @@ function footerLine(ledgers: readonly LedgerReading[]): string {
 }
 
 /**
- * The whole card: a title heading, one count line per persona that filed an ask in the window, most
- * filed first, then one bullet per open ask oldest first across every persona, or the fixed empty
- * line, then one line per persona with no ledger, then the footer, bounded to one message the way
- * every card here is. Composed line by line against a running budget rather than assembled whole
- * and cut, so a stop names how many count lines and asks it left out instead of dropping the last
- * one silently; the tail's room is reserved against every item, the last included, on the board
- * card's own reasoning: one rule with no branch to get wrong, at the price of at most one tail's
- * width of unused room on a full card. The fixed empty line and the footer are reserved before
- * the first count line, so no item pushes either off the card.
+ * The whole card: a title heading, one line per persona whose store file the reader refused, in
+ * roster order, then one count line per persona that filed an ask in the window, most filed first,
+ * then one bullet per open ask oldest first across every persona, or the fixed empty line, then one
+ * line per persona with no ledger and no refusal, then the footer, bounded to one message the way
+ * every card here is. A refused persona's asks, where the reader still holds them, draw as any
+ * other's, since the refused line already says they may be behind; one with no held reading draws
+ * its refused line in place of the no-ledger line, which would read as a persona on an old plugin.
+ * The refused lines draw first so a full card cuts asks before it cuts a refusal.
+ *
+ * Composed line by line against a running budget rather than assembled whole and cut, so a stop
+ * names how many refused lines, count lines and asks it left out instead of dropping the last one
+ * silently; the tail's room is reserved against every item, the last included, on the board card's
+ * own reasoning: one rule with no branch to get wrong, at the price of at most one tail's width of
+ * unused room on a full card. The fixed empty line and the footer are reserved before the first
+ * refused line, so no item pushes either off the card.
  *
  * Nothing here reads a clock or anything else the arguments do not carry, so two renders of the
  * same readings compose the same bytes.
@@ -480,8 +503,13 @@ export function renderDecisionsCard(
 ): string {
   const lines: string[] = [PREVIEW, TITLE];
   const asks = openAsks(ledgers);
+  const refused = ledgers.flatMap((ledger) =>
+    ledger.refused === undefined || ledger.refused === null
+      ? []
+      : [`${BULLET} ${field(ledger.name, MAX_ROSTER_PERSONA_NAME_LENGTH)} ${SEPARATOR} ${refusalMark(ledger.refused)}`],
+  );
   const noLedger = ledgers
-    .filter((ledger) => !ledger.hasLedger)
+    .filter((ledger) => !ledger.hasLedger && (ledger.refused ?? null) === null)
     .map((ledger) => `${BULLET} ${field(ledger.name, MAX_ROSTER_PERSONA_NAME_LENGTH)} ${SEPARATOR} ${NO_LEDGER}`);
   const footer = footerLine(ledgers);
   const empty = asks.length === 0 ? [EMPTY] : [];
@@ -498,22 +526,35 @@ export function renderDecisionsCard(
     )
     .map(countLine);
 
-  // Every line under the heading is one item against one budget, the count lines first, then the
-  // asks and the no-ledger lines after them, each paid for together with the tail that would name
-  // it and everything after it. The footer and the empty line are reserved before the first item,
-  // so no item pushes either off the card. The empty line is drawn after the count lines.
+  // Every line under the heading is one item against one budget, the refused lines first, then the
+  // count lines, then the asks and the no-ledger lines after them, each paid for together with the
+  // tail that would name it and everything after it. The footer and the empty line are reserved
+  // before the first item, so no item pushes either off the card. The empty line is drawn after the
+  // count lines.
   let used = spent(lines) + spent(empty) + spent([footer]);
+  let shownRefused = 0;
   let shownCounts = 0;
   let shownAsks = 0;
   let shownPersonas = 0;
   const tail = (): string =>
-    overflowTail(counts.length - shownCounts, asks.length - shownAsks, noLedger.length - shownPersonas);
+    overflowTail(
+      refused.length - shownRefused,
+      counts.length - shownCounts,
+      asks.length - shownAsks,
+      noLedger.length - shownPersonas,
+    );
   const fits = (drawn: readonly string[]): boolean => used + spent(drawn) + spent([tail()]) <= MAX_CARD_LENGTH;
   const stop = (pending: readonly string[] = []): string => {
     lines.push(...pending, tail(), footer);
     return lines.join("\n");
   };
 
+  for (const line of refused) {
+    if (!fits([line])) return stop(empty);
+    lines.push(line);
+    used += spent([line]);
+    shownRefused += 1;
+  }
   for (const line of counts) {
     if (!fits([line])) return stop(empty);
     lines.push(line);
