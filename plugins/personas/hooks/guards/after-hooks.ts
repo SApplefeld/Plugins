@@ -18,6 +18,7 @@
 
 import type { AfterHook, GuardCall, GuardHost, GuardResult } from "./runner";
 import { PUSH_HOST_TIMEOUT_MS, QUERY_ENV } from "./merged-pr-push";
+import { exactMasker, heredocBodies, heredocWalk, maskQuoted, offendingDelimiter } from "./readonly-agent";
 
 // Whether a PATH entry names a directory absolutely: a drive path or a UNC
 // path on Windows, a path from the root elsewhere.
@@ -135,27 +136,340 @@ export function formatterHook(deps: FormatterDeps): AfterHook {
 // hooks/recognition.ts names them for its `cmd:` match.
 const PR_READY_TOOLS = /^(bash|powershell)$/i;
 
+// A half-open range of a text's indexes: a heredoc body or a substitution's
+// interior, as readonly-agent.ts's readings return them.
+type Span = { from: number; to: number };
+
+// The states shellQuotingOf's readings give an index: command text (COMMAND,
+// 0, the fill of a new Uint8Array, so no constant names it), quoted text, or
+// a comment.
+const QUOTED = 1;
+const COMMENT = 2;
+
+// A cat-heredoc span: the index of its `$(`, its body's first index and the
+// index just past it, and the index just past its closing `)`.
+type CatSpan = { open: number; bodyFrom: number; bodyTo: number; end: number };
+
+// The opening of a cat-heredoc span: `$(cat <<'D'` or `$(cat <<-'D'`, the
+// delimiter a shell name, then a line break, with no `$` directly before the
+// `$(`, read across any run of backslash-newline pairs between them, which
+// bash deletes before it reads the line. Inside a double-quoted string bash
+// reads `$$(cat` as `$$`, the shell's process id, then a `(` that opens
+// nothing, so the text the span would call a body is double-quoted text,
+// where a `$(` or a backtick runs. A `$$$(cat`, whose third `$` does open a
+// substitution, so makes no span either, and its `$(` cuts the line off.
+const CAT_SPAN_OPENER = /(?<!\$(?:\\\n)*)\$\(cat <<(-?)'([A-Za-z_][A-Za-z0-9_]*)'\n/g;
+
+// The cat-heredoc spans of `command`, in order. A span opens at each
+// CAT_SPAN_OPENER. Its body ends at the first line that begins with the
+// delimiter once that line's leading tabs are dropped, and the span stands
+// only where that line is the delimiter alone and the character after its
+// line break is `)`; under `<<` the line also carries no leading tab. Bash
+// ends the heredoc at the first line that is the delimiter, under `<<-` with
+// its leading tabs dropped, and every such line begins with the delimiter, so
+// where a span stands bash ends the body at the same line and the `)` after
+// it closes the substitution. A body line that only begins with the delimiter,
+// as `EOFX` or `EOF)`, and a body that runs to the text's end make no span.
+// An opener inside a span's body opens nothing. The lines that begin with
+// each opener's delimiter are found in one pass over the text, through a
+// trie of the delimiters, and each opener looks up its first such line after
+// its own, so the search stays linear in the text's length however many
+// openers find no end.
+function catSpansOf(command: string): CatSpan[] {
+  const openers = [...command.matchAll(CAT_SPAN_OPENER)];
+  if (openers.length === 0) return [];
+  type Node = { next: Map<string, Node>; ends: string | null };
+  const trie: Node = { next: new Map(), ends: null };
+  for (const m of openers) {
+    let node = trie;
+    for (const c of m[2]) {
+      let child = node.next.get(c);
+      if (child === undefined) node.next.set(c, (child = { next: new Map(), ends: null }));
+      node = child;
+    }
+    node.ends = m[2];
+  }
+  // Per delimiter, in text order, each line beginning with it once its
+  // leading tabs are dropped: the line's start, where its tabs end, and its
+  // line break's index, or -1 where it runs to the text's end.
+  const lines = new Map<string, { at: number; bare: number; nl: number }[]>();
+  for (let at = 0; ; ) {
+    const nl = command.indexOf("\n", at);
+    let k = at;
+    while (command[k] === "\t") k++;
+    const bare = k;
+    for (let node = trie.next.get(command[k]); node !== undefined; node = node.next.get(command[++k])) {
+      if (node.ends === null) continue;
+      const found = lines.get(node.ends);
+      if (found === undefined) lines.set(node.ends, [{ at, bare, nl }]);
+      else found.push({ at, bare, nl });
+    }
+    if (nl < 0) break;
+    at = nl + 1;
+  }
+  const spans: CatSpan[] = [];
+  let past = 0;
+  for (const m of openers) {
+    if (m.index < past) continue;
+    const delimiter = m[2];
+    const bodyFrom = m.index + m[0].length;
+    const found = lines.get(delimiter) ?? [];
+    let lo = 0;
+    let hi = found.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (found[mid].at < bodyFrom) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo === found.length) continue;
+    const { at, bare, nl } = found[lo];
+    if (nl >= 0 && nl - bare === delimiter.length && (m[1] === "-" || bare === at) && command[nl + 1] === ")") {
+      spans.push({ open: m.index, bodyFrom, bodyTo: at, end: nl + 2 });
+      past = nl + 2;
+    }
+  }
+  return spans;
+}
+
+// One reading of `text`, the command with each span's body blanked, its line
+// breaks kept: where its quoted text and comments stand, written into `out`,
+// which starts as all COMMAND, and its cut-off, the first index from which
+// the reading is not used. The legacy reading takes the quoted-delimiter
+// heredoc bodies `heredocBodies` finds and masks through `maskQuoted`, and
+// the exact reading takes the bodies `heredocWalk` finds and masks through
+// `exactMasker`, as git-commit-gate.ts reads them. Each runs once over the
+// whole text, and no substitution's interior is read on its own.
+//
+// A span is trusted in the reading where the reading opens a substitution at
+// the span's `$(`, ends it at the span's `)` and masks every index between
+// as that substitution, and the `$(` lies in none of the reading's heredoc
+// bodies, quoted or not. The cut-off is the first of these indexes:
+//  - one that opens a span the reading does not trust, wherever it stands,
+//    since the body blanked under it is then text the reading never saw;
+//  - one the reading masks as any other substitution (`$(`, a backtick, `<(`
+//    and an arithmetic `$((` among them), wherever it stands; neither reader
+//    opens a substitution inside a quoted heredoc body;
+//  - one outside the reading's quoted heredoc bodies that is a raw `${`, `$[`
+//    or `>(`, quoted or not;
+//  - the `$` of a `$'` that the reading places in command text, outside every
+//    quoted string, heredoc body and comment, where it opens an ANSI-C string
+//    whose escaped quote neither reader takes;
+//  - under the exact reading, a `#` it leaves as command text, outside every
+//    quoted string, comment and heredoc body. Such a `#` opens no comment,
+//    and a comment's line-ending backslash is one way to make it so, while
+//    the legacy reading may take an apostrophe after it as an open quote.
+// Each pair above is read as adjacent across any run of backslash-newline
+// pairs between its two characters, since bash deletes each such pair
+// before it reads the line. Each reader can end a substitution, an
+// expansion or an ANSI-C string at a character bash does not end it at, a
+// `)` in a `case` pattern, one inside `${...}`, one after an escaped quote or
+// on a heredoc line among them, and then reads the rest of the line's quotes
+// inverted, so nothing the reading says from there on is used. Before the
+// cut-off an index inside a single- or double-quoted string, or inside a
+// quoted heredoc body, is QUOTED, and under the exact reading an index inside
+// a word-start `#` comment is COMMENT; a trusted span's characters stay
+// COMMAND. A reading whose heredoc walk faults, or that throws, cuts off at 0.
+function readingOf(text: string, exact: boolean, spans: readonly CatSpan[], out: Uint8Array): number {
+  const subs: Span[] = [];
+  let masked: string;
+  let data: readonly Span[];
+  let live: readonly Span[] = [];
+  let commentAt: ((i: number) => boolean) | null = null;
+  try {
+    if (exact) {
+      const walk = heredocWalk(text, "", true);
+      if (walk.fault !== null) return 0;
+      const masker = exactMasker(text, walk.data, walk.live, subs);
+      masked = masker.full();
+      data = walk.data;
+      live = walk.live;
+      commentAt = masker.commentAt;
+    } else {
+      const bare = maskQuoted(text);
+      if (offendingDelimiter(text, bare) !== null) return 0;
+      data = heredocBodies(text, bare);
+      masked = maskQuoted(text, data, subs);
+    }
+  } catch {
+    return 0;
+  }
+  const interiors = new Set(subs.map((s) => `${s.from}:${s.to}`));
+  const inData = new Uint8Array(text.length);
+  const inBody = new Uint8Array(text.length);
+  for (const b of data) {
+    inData.fill(1, b.from, b.to);
+    inBody.fill(1, b.from, b.to);
+  }
+  for (const b of live) inBody.fill(1, b.from, b.to);
+  const trusted = (span: CatSpan): boolean => {
+    if (inBody[span.open] === 1 || !interiors.has(`${span.open + 2}:${span.end - 1}`)) return false;
+    for (let k = span.open; k < span.end; k++) if (masked[k] !== "\x02") return false;
+    return true;
+  };
+  // For each index, the first index at or after it that opens no
+  // backslash-newline pair, filled once from the text's end, so a long run of
+  // such pairs costs the reading linear time rather than a rescan per index.
+  const past = new Int32Array(text.length + 1);
+  past[text.length] = text.length;
+  for (let j = text.length - 1; j >= 0; j--) past[j] = text[j] === "\\" && text[j + 1] === "\n" ? past[j + 2] : j;
+  // The character after index `k`, past any run of backslash-newline pairs.
+  const after = (k: number): string | undefined => text[past[k + 1]];
+  let cut = text.length;
+  let s = 0;
+  for (let k = 0; k < text.length; k++) {
+    if (s < spans.length && spans[s].open === k) {
+      if (!trusted(spans[s])) {
+        cut = k;
+        break;
+      }
+      k = spans[s++].end - 1;
+      continue;
+    }
+    if (masked[k] === "\x02") {
+      cut = k;
+      break;
+    }
+    if (inData[k] === 0) {
+      const c = text[k];
+      const n = after(k);
+      if ((c === "$" && (n === "{" || n === "[")) || (c === ">" && n === "(")) {
+        cut = k;
+        break;
+      }
+    }
+    const comment = commentAt !== null && commentAt(k);
+    if (text[k] === "$" && after(k) === "'" && masked[k] === "$" && inBody[k] === 0 && !comment) {
+      cut = k;
+      break;
+    }
+    if (exact && text[k] === "#" && masked[k] === "#" && inBody[k] === 0 && !comment) {
+      cut = k;
+      break;
+    }
+    if (masked[k] === "\x00") out[k] = QUOTED;
+    else if (comment) out[k] = COMMENT;
+  }
+  for (const b of data) if (b.from < cut) out.fill(QUOTED, b.from, Math.min(b.to, cut));
+  return cut;
+}
+
+/**
+ * Where a shell line's characters stand under the kit's two readings of its
+ * quotes, for the two pull request guards. On a Bash call, the tool named in
+ * any case, each cat-heredoc span catSpansOf finds has its body blanked, and
+ * each reading, the legacy one `maskQuoted` gives and the exact one
+ * `exactMasker` gives, runs once over that text, as readingOf states. The
+ * line's cut-off is the lower of the two readings' cut-offs, and `cutoff()`
+ * answers it, the line's length where neither reading cuts off.
+ *
+ * `mention(i)` is true only before the cut-off, where index `i` lies in the
+ * body of a span both readings trust, or both readings place it in quoted
+ * text: a single- or double-quoted string or a quoted-delimiter heredoc body.
+ * A command substitution is no such construct, and a quoted string inside
+ * one, or after one, stands at or past the cut-off, so a match there is read
+ * as a command. From the cut-off on every index is command text, as the
+ * line is read with no quote reading. So an index is command text where
+ * either reading leaves it so, and a `#` comment holding an apostrophe, which
+ * the legacy reading takes as an open quote to the text's end, hides nothing
+ * the exact reading reads as a command on the next line. `comment(i)` is true
+ * before the cut-off where the exact reading places index `i` in a
+ * word-start `#` comment. `catSpan(open, end)` is true where a span both
+ * readings trust opens its `$(` at `open` and ends just before `end`.
+ *
+ * Quoted text is a mention whatever command it is handed to, so a quoted
+ * string or a quoted heredoc body that `bash -c`, `eval`, a pipe into a
+ * shell or any other command runs as a command is still a mention, and a
+ * match inside it is not read. A trusted span standing where a command is
+ * expected, as in `x;$(cat <<'EOF'` with a body line `gh pr create` and then
+ * `EOF` and `)`, has its output run as a command by bash, and its body is
+ * still a mention. An ANSI-C string, `$'`, whose escaped quote neither reading
+ * takes, cuts the line off at its `$` where that `$` is command text, so a
+ * quoted search pattern ending in `$` is still a mention. A `#` the exact
+ * reading leaves as command text cuts the line off too, so a comment's
+ * line-ending backslash cannot turn the next line's apostrophe into a quote
+ * that hides a command. A call on any other
+ * tool, PowerShell among them, cuts off at 0: there no index is a mention, a
+ * comment or in a span, and the line is read as it stands. The readings run
+ * once, on the first question asked.
+ */
+export type ShellQuoting = { mention(i: number): boolean; comment(i: number): boolean; cutoff(): number; catSpan(open: number, end: number): boolean };
+export function shellQuotingOf(command: string, tool: string): ShellQuoting {
+  if (!/^bash$/i.test(tool)) return { mention: () => false, comment: () => false, cutoff: () => 0, catSpan: () => false };
+  let read: { legacy: Uint8Array; exact: Uint8Array; cut: number; ends: Map<number, number>; body: Uint8Array } | null = null;
+  const readings = () => {
+    if (read !== null) return read;
+    const spans = catSpansOf(command);
+    const chars = command.split("");
+    for (const span of spans) for (let k = span.bodyFrom; k < span.bodyTo; k++) if (chars[k] !== "\n") chars[k] = " ";
+    const text = chars.join("");
+    const legacy = new Uint8Array(command.length);
+    const exact = new Uint8Array(command.length);
+    const cut = Math.min(readingOf(text, false, spans, legacy), readingOf(text, true, spans, exact));
+    const ends = new Map<number, number>();
+    const body = new Uint8Array(command.length);
+    for (const span of spans) {
+      if (span.end > cut) break;
+      ends.set(span.open, span.end);
+      body.fill(1, span.bodyFrom, span.bodyTo);
+    }
+    read = { legacy, exact, cut, ends, body };
+    return read;
+  };
+  return {
+    mention: (i: number) => {
+      const r = readings();
+      return i < r.cut && (r.body[i] === 1 || (r.legacy[i] === QUOTED && r.exact[i] === QUOTED));
+    },
+    comment: (i: number) => {
+      const r = readings();
+      return i < r.cut && r.exact[i] === COMMENT;
+    },
+    cutoff: () => readings().cut,
+    catSpan: (open: number, end: number) => readings().ends.get(open) === end,
+  };
+}
+
+// The separators a shell line is cut at: `&&`, `||`, `|`, `;` and a line
+// break.
+const SHELL_SEPARATOR = /&&|\|\|?|;|\r?\n/g;
+
 /**
  * The `gh pr ready` command in a shell line, read at a simple-command
  * position alone: the text's start, or after `&&`, `||`, `;`, `|` or a line
- * break. The split reads no quotes, so a quoted string holding a separator
- * and then `gh pr ready`, as in `echo "done; gh pr ready 12"`, reads as a
- * ready too, and an echoed or quoted `gh pr ready` with no separator before
- * it inside the quotes does not. The first such
- * command whose words hold no `--undo` is the one read. Returns its words
- * after `ready` and the index of its `gh` in the shell line, or null where
- * no such command stands. The ready mark and the draft-body guard both read
- * a shell line through this, so the two see the same commands.
+ * break. `tool` is the call's tool name. The line is cut at every one of
+ * those separators on its raw text, one inside a substitution or inside
+ * quoted text included, and a segment's words are its raw text to the next
+ * separator split at blanks. On a Bash call the one thing the quote reading
+ * decides is that a segment whose `gh` shellQuotingOf reads as a mention is
+ * passed over. So a quoted string holding a separator and then
+ * `gh pr ready`, as in `echo "done; gh pr ready 12"`, or a search pattern
+ * such as `'gh pr edit|gh pr ready'`, reads as no ready, and a ready on the
+ * line after a comment holding an apostrophe still reads as one. A ready
+ * whose own words run into quoted text holding a separator, as in
+ * `gh pr ready 12 2>'x | --undo y'`, keeps only the words before that
+ * separator, so nothing quoted after it reaches the `--undo` test or the
+ * pull request the guard names. From the line's cut-off on, at or after its
+ * first substitution or expansion other than a cat-heredoc body, every `gh`
+ * counts, so a quoted ready inside or after such a substitution is read as
+ * a ready. A PowerShell call is read with no quote reading. The first
+ * command that reads as a ready and whose words hold no `--undo` is the one
+ * read. Returns its words after `ready` and the index of its `gh` in the
+ * shell line, both the original text's, or null where no such command
+ * stands. The ready mark and the draft-body guard both read a shell line
+ * through this, so the two see the same commands.
  */
-export function prReadySegmentOf(command: string): { words: string[]; index: number } | null {
-  const separator = /&&|\|\|?|;|\r?\n/g;
+export function prReadySegmentOf(command: string, tool: string): { words: string[]; index: number } | null {
+  if (!command.includes("ready")) return null;
+  const quoting = shellQuotingOf(command, tool);
+  const separator = new RegExp(SHELL_SEPARATOR.source, "g");
   let start = 0;
   for (;;) {
     const cut = separator.exec(command);
     const segment = command.slice(start, cut === null ? command.length : cut.index);
     const words = segment.trim().split(/\s+/);
     if (words[0] === "gh" && words[1] === "pr" && words[2] === "ready" && !words.includes("--undo")) {
-      return { words: words.slice(3), index: start + segment.length - segment.trimStart().length };
+      const index = start + segment.length - segment.trimStart().length;
+      if (!quoting.mention(index)) return { words: words.slice(3), index };
     }
     if (cut === null) return null;
     start = cut.index + cut[0].length;
@@ -325,7 +639,7 @@ export function prReadyHook(deps: PrReadyDeps): AfterHook {
   return {
     name: "pr-ready",
     readsContext: false,
-    matches: (e: GuardCall, r: GuardResult) => r.isError !== true && PR_READY_TOOLS.test(e.tool) && prReadySegmentOf(deps.command(e)) !== null && ghReadyLineOf(r) !== null,
+    matches: (e: GuardCall, r: GuardResult) => r.isError !== true && PR_READY_TOOLS.test(e.tool) && prReadySegmentOf(deps.command(e), e.tool) !== null && ghReadyLineOf(r) !== null,
     apply: async (_e: GuardCall, r: GuardResult) => {
       try {
         const ready = ghReadyLineOf(r);

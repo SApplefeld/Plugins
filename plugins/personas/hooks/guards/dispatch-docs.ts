@@ -50,12 +50,15 @@
 // "- Verify docs/x.md exists" among them.
 //
 // Each token of the block, split at whitespace and commas, is read with
-// backticks, quotes and asterisks stripped, and with leading and trailing
-// ( ) [ ] < > @ stripped. A markdown link's text and target are read as
-// separate tokens. A token is a hit where it names something under a docs/
-// directory: the shape test docs-write.ts holds, with at least one character
-// after the docs/ separator. So the template's own words "none under docs/"
-// are no hit, and neither is a bare docs/ token. One hit refuses the call.
+// backticks, quotes and asterisks stripped, with leading ( ) [ ] < > @
+// stripped, and with any trailing run of ( ) [ ] < > @ : ; . ! ? stripped,
+// so sentence punctuation after a path is not read as part of it: docs/):
+// reads as docs/, and docs/x.md. as docs/x.md. A markdown link's text and
+// target are read as separate tokens. A token is a hit where it names
+// something under a docs/ directory: the shape test docs-write.ts holds, with
+// at least one character after the docs/ separator. So the template's own
+// words "none under docs/" are no hit, and neither is a bare docs/ token. One
+// hit refuses the call.
 // The brief's other fields are not read: the spec path under docs/plans, a
 // verification row quoted under Verify, and the Orchestrator-held files
 // field, which is where a docs/ file beside code is listed, all pass.
@@ -155,14 +158,26 @@ function namesUnderDocs(token: string): boolean {
   return targetsDocs(token) && NAMES_UNDER_DOCS.test(token);
 }
 
+// The characters a token's trailing run strips. The strip walks back from the
+// token's end rather than running an end-anchored regex, since a regex of the
+// shape [set]+$ is quadratic on a long run of set characters followed by any
+// other character, and a brief's author sets the token's length.
+const TRAILING_STRIP = new Set("()[]<>@:;.!?");
+function stripTrailing(s: string): string {
+  let end = s.length;
+  while (end > 0 && TRAILING_STRIP.has(s[end - 1])) end--;
+  return s.slice(0, end);
+}
+
 // The tokens of a run of text, in order: split at whitespace and commas, a
 // markdown link's text and target split apart, backticks, quotes and
-// asterisks stripped, then leading and trailing ( ) [ ] < > @ stripped.
+// asterisks stripped, then leading ( ) [ ] < > @ and any trailing run of
+// ( ) [ ] < > @ : ; . ! ? stripped.
 function tokensOf(text: string): string[] {
   const out: string[] = [];
   for (const raw of text.split(/[\s,]+/)) {
     for (const piece of raw.split("](")) {
-      const token = piece.replace(/[`"'*]/g, "").replace(/^[()[\]<>@]+|[()[\]<>@]+$/g, "");
+      const token = stripTrailing(piece.replace(/[`"'*]/g, "").replace(/^[()[\]<>@]+/, ""));
       if (token) out.push(token);
     }
   }

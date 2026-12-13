@@ -646,12 +646,15 @@ type Changed = { holder: Place["holder"]; text: string; out: string };
 // reads as incomplete exactly where the whole walk would read it so. The
 // key itself is never scanned. Each string is charged to `budget` before
 // its scan and scrubbed through it, so the clock bounds the refusal's scan
-// as it bounds every other.
-function scanArguments(e: object, budget: Budget): { changed: Changed[]; incomplete: boolean } {
+// as it bounds every other. The top-level argument `unscanned` names, where
+// it names one, is left out of the walk whole, and every other argument is
+// scanned as above; toolCallRefusal says which argument a caller may name.
+function scanArguments(e: object, budget: Budget, unscanned: string | null): { changed: Changed[]; incomplete: boolean } {
   const args: Record<string, unknown> = { ...(e as Record<string, unknown>) };
   delete args.tool;
   delete args.tool_use_id;
   delete args.agentId;
+  if (unscanned !== null) delete args[unscanned];
   const changed: Changed[] = [];
   const st: WalkState = { incomplete: false, tick: budget.tick };
   for (const [key, value] of Object.entries(args)) {
@@ -714,7 +717,11 @@ function countHidden(tags: Set<string>): number {
 // The refusal where this call is a store surface, a shell store line or a
 // tool in REFUSED_TOOLS, that may not go on; null where it may, a use line
 // whatever it carries included. index.ts runs it first, before any guard
-// answers, and a non-null answer is the call's deny. The sentence is the
+// answers, and a non-null answer is the call's deny, save on an owner's
+// agentic_say, which index.ts scans a second time with the ids of the records
+// addressed to the session's persona blanked where they stand alone in its
+// text: a null second answer lets the call go on as written, a match sentence
+// is the deny, and any other answer keeps the first. The sentence is the
 // one for the call's cause. An input too large to scan inside `remainingMs`
 // takes the not-scanned sentence, even where an earlier string of it had
 // changed: unscanned, it may carry a secret. An input the scan changed a
@@ -723,8 +730,15 @@ function countHidden(tags: Set<string>): number {
 // such a part takes the unread-part sentence. Before any of the three, a
 // file writer whose input holds a placeholder the vault cannot restore is
 // refused with the sentence cannotRestoreRefusal builds, so the tag never
-// lands in a file.
-export function toolCallRefusal(e: ToolCallInput, remainingMs: number): string | null {
+// lands in a file. `unscanned` names one top-level argument the scan leaves
+// out, and null, the default, leaves none out. index.ts names one at its
+// first call alone: the `id` of an owner's agentic_resolve, where
+// addressedRecordOf in tool-call.ts finds a record addressed to the
+// session's persona under that id as given or as the vault reads it. Such
+// an id is a key the store already holds, and the handler only compares it
+// with the ids of those records. Every other argument, the note among them,
+// is scanned as in any other call.
+export function toolCallRefusal(e: ToolCallInput, remainingMs: number, unscanned: string | null = null): string | null {
   if (FILE_WRITERS.has(e.tool)) {
     const unknown = unknownPlaceholders(e);
     if (unknown.size > 0) return cannotRestoreRefusal(e.tool, unknown.size);
@@ -735,7 +749,7 @@ export function toolCallRefusal(e: ToolCallInput, remainingMs: number): string |
   const budget = scanBudget(remainingMs);
   let scan: { changed: Changed[]; incomplete: boolean };
   try {
-    scan = scanArguments(e, budget);
+    scan = scanArguments(e, budget, unscanned);
   } catch (err) {
     if (err instanceof ScanBudgetError) return notScannedRefusal(surface);
     throw err;
@@ -1351,10 +1365,11 @@ export function setRedactorOn(on: boolean): void {
 // by what it stands for, in the detector's one pass, so a LITERAL one gives
 // the placeholder text it stands for. The same text where the vault holds
 // none of its placeholders or the switch is off. A reading can hold a real
-// secret. Its two callers are lookups in tool-call.ts: that of
-// agentic_resolve, which compares a reading with the ids of the records
-// addressed to the persona, and that of ask_close, which compares one with
-// the ids on the persona's own ask ledger. Each hands a reading to nothing
+// secret. Its two callers are lookups in tool-call.ts: addressedRecordOf,
+// which compares a reading with the ids of the records addressed to the
+// persona and which the agentic_resolve handler and the call guard in
+// index.ts both call, and that of ask_close, which compares one with the
+// ids on the persona's own ask ledger. Each hands a reading to nothing
 // else, so a refused tool still receives no real value. Each reads twice at
 // most, so a LITERAL placeholder's second reading is the secret itself; two
 // reads are safe only where the reading reaches an equality test alone.

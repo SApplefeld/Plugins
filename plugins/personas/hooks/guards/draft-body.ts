@@ -10,9 +10,24 @@
 //
 // It reads a Bash or PowerShell call's command through prReadySegmentOf, the
 // reading the pr-ready after hook also takes: `gh pr ready` at a
-// simple-command position, in a segment holding no `--undo`. A command that
-// reading does not see matches nothing. The guard names the two tools exactly,
-// where the after hook compares tool names without regard to case.
+// simple-command position, in a segment holding no `--undo`, and on a Bash
+// call outside any quoted string, so a search pattern that only mentions the
+// ready matches nothing. Quoted text is skipped only before the line's first
+// substitution or expansion other than a cat-heredoc body, and from there the
+// line is read with no quote reading, so a quoted ready inside or after any
+// other substitution is still read. An ANSI-C string, a `$'` whose `$` stands
+// in command text, is such a cut-off too, and so is a `#` the exact quote
+// reading leaves as command text. The two characters of `$'`, as of each
+// other two-character cut-off, are read as adjacent across any run of
+// backslash-newline pairs between them, which bash deletes before it reads
+// the line. A PowerShell call is read as it stands;
+// shellQuotingOf says which lines. Quoted text is a mention whatever
+// command it is handed to, so a ready inside a quoted string handed to
+// `bash -c`, eval or any other command that runs the text it is handed is not
+// read, and nor is a ready inside a cat-heredoc body that stands in command
+// position, whose printed text bash then runs. A command
+// that reading does not see matches nothing. The guard names the two tools
+// exactly, where the after hook compares tool names without regard to case.
 //
 // It makes one read, `gh pr view [<selector>] [-R <repository>] --json body
 // -q .body`, as an argument vector with no shell, in the directory
@@ -138,11 +153,11 @@ export type DraftBodyDeps = { lexHost(): Promise<LexHost> };
 export function draftBodyGuard(deps: DraftBodyDeps): BeforeGuard {
   return {
     name: "draft-body",
-    matches: (e: GuardCall) => (e.tool === "Bash" || e.tool === "PowerShell") && typeof e.command === "string" && prReadySegmentOf(e.command) !== null,
+    matches: (e: GuardCall) => (e.tool === "Bash" || e.tool === "PowerShell") && typeof e.command === "string" && prReadySegmentOf(e.command, e.tool) !== null,
     decide: async (e: GuardCall, ctx: GuardContext) => {
       const cmd = e.command;
       if (typeof cmd !== "string") return {};
-      const ready = prReadySegmentOf(cmd);
+      const ready = prReadySegmentOf(cmd, e.tool);
       if (ready === null) return {};
       const target = viewTarget(ready.words);
       if (target === null) return {};

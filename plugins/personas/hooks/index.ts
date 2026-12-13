@@ -238,7 +238,7 @@ import { testHangGateGuard } from "./guards/test-hang-gate";
 import { inplaceRewriteGuard } from "./guards/inplace-rewrite";
 // The memq grant, answered on tool.check.
 import { MEMQ_GRANT_REASON, memqGrantMatches, memqGrantable, type MemqGrantDeps } from "./guards/memq-grant";
-import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRedactorOn, setRestoreTools, toolCallBack, toolCallDown, toolCallRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
+import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRedactorOn, setRestoreTools, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
 import { ROUTINE_LEAD_TEXT } from "./routines";
 import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
@@ -254,7 +254,7 @@ import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as clo
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps } from "./drains";
 import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type RecallDeps } from "./recall";
 import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type TickContext } from "./controller-tick";
-import { TOOL_STEP, noteRoutineWithheld, persistAnswering, rootBashRefusal, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
+import { TOOL_STEP, addressedRecordOf, blankedRecordIds, noteRoutineWithheld, persistAnswering, rootBashRefusal, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
 import { serveTurnComplete, type TurnCompleteContext } from "./turn-complete";
 import { channelBodyOf, readMidTurnMessages, repromptText, noteRepromptQueued, noteRepromptRefused, noteRepromptNoLine, coverRepromptThroughTurnEnd, liftHeldAsksForReprompt, repromptIsOwed, closeRepromptWindow, type MidTurnMessage } from "./mid-turn-reprompt";
 import { OPERATOR_LINE_PAUSED_TEXT, OPERATOR_LINE_RESUMED_TEXT } from "./effort-texts";
@@ -7563,7 +7563,53 @@ export const register: Register = async (on, options) => {
       // ends the call before any guard or branch below reads it.
       if (redactorOn) {
         let refusal: string | null;
-        try { refusal = toolCallRefusal(e, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }
+        // An owner's agentic_resolve whose `id`, trimmed as its handler trims
+        // it, names a record addressed to the session's persona, as given or
+        // as the vault reads it, has that `id` left out of the scan, and only
+        // that argument; toolCallRefusal says why. The records are read as a
+        // step the dispatch's signal ends: none is read once the signal has
+        // aborted, and a read the signal outruns leaves `id` scanned. Where
+        // the store read throws or no record is found, nothing is left out.
+        // The readings stay inside addressedRecordOf, so none is kept here.
+        // Where the read step began, the scan after it begins the step
+        // redactor.refusal again, so the scan's time is logged apart from it.
+        let unscanned: string | null = null;
+        const resolveId = (e as { id?: unknown }).id;
+        if ((e as { tool?: unknown }).tool === "mcp__personas__agentic_resolve" && sess.isOwner && typeof resolveId === "string" && resolveId.trim() !== "" && watch.steps.decide("redactor.resolve")) {
+          try {
+            const listed = await watch.steps.orSignal(listInboxRecords(commonsStoreOf($), sess.persona));
+            if (listed !== null && addressedRecordOf(resolveId.trim(), listed.done) !== undefined) unscanned = "id";
+          } catch { /* the store read threw, so nothing is left out and the whole input is scanned */ }
+          watch.steps.mark("redactor.refusal");
+        }
+        try { refusal = toolCallRefusal(e, next.budget?.remainingMs ?? Infinity, unscanned); } catch { return withheldToolResult(); }
+        // An owner's refused agentic_say is scanned once more with the ids of
+        // the records addressed to the session's persona blanked where they
+        // stand alone in `text`, with the time left now and the argument the
+        // first scan left out left out again. The records are read as a step
+        // the dispatch's signal ends: none is read once the signal has
+        // aborted, and a read the signal outruns keeps the first refusal. A
+        // null answer lets the call go on as the session wrote it, and a match
+        // sentence that places its spans becomes the deny, naming only the
+        // spans still hidden. For agentic_say, toolCallRefusal's other answers
+        // are the places-unknown, not-scanned and unread-part sentences, so
+        // any refusal but those three is such a match sentence. Those three,
+        // a throw, a store read that throws or a text the blanking leaves
+        // equal keep the first refusal.
+        // A first refusal for a call too large to scan is kept without the
+        // second scan, which would meet the same cause. The blanked text is
+        // kept nowhere past this block.
+        const sayText = (e as { text?: unknown }).text;
+        if (refusal !== null && refusal !== notScannedRefusal(e.tool) && (e as { tool?: unknown }).tool === "mcp__personas__agentic_say" && sess.isOwner && typeof sayText === "string" && watch.steps.decide("redactor.say")) {
+          try {
+            const listed = await watch.steps.orSignal(listInboxRecords(commonsStoreOf($), sess.persona));
+            const blanked = listed === null ? sayText : blankedRecordIds(sayText, new Set(listed.done.map((rec) => rec.id)));
+            if (blanked !== sayText) {
+              const second = toolCallRefusal({ ...e, text: blanked } as ToolCallInput, next.budget?.remainingMs ?? Infinity, unscanned);
+              if (second === null || (second !== unplacedMatchRefusal(e.tool) && second !== notScannedRefusal(e.tool) && second !== unreadPartRefusal(e.tool))) refusal = second;
+            }
+          } catch { /* the store read or the second scan threw, so the first refusal stands */ }
+        }
         // A memq command's --body-file is read and scanned; a file it cannot read, or a command ending inside an open quote or block comment, is refused with its cause named.
         if (refusal === null) {
           try { refusal = await bodyFileRefusal(e, { read: (p) => $.fs.read(p), cwd: () => guardCwdOf($), lexHost: () => guardLexHostOf($) }, next.budget?.remainingMs ?? Infinity); } catch { return withheldToolResult(); }

@@ -581,6 +581,53 @@ export function noteRoutineWithheld(sess: Pick<ToolCallContext["sess"], "persona
   return true;
 }
 
+// The record among `addressed`, the records addressed to the caller's
+// persona, that `given` names, or undefined where none is. The id as given
+// is tried first. A caller whose redactor hid the id holds a placeholder for
+// it, so where the id as given names no record, the vault's reading of it is
+// tried, and then the reading of that reading, since a placeholder read back
+// from a tool's output stands for the placeholder's own text. Two reads at
+// most. A reading can hold a real secret: it is compared here with the ids
+// of the records addressed to the persona and goes nowhere else, into no
+// store, log, notice, answer or record, and this function returns the
+// record alone. The agentic_resolve handler below and the redactor's call
+// guard in hooks/index.ts, which leaves a resolve's `id` out of its scan
+// only where this finds a record, are its two callers.
+export function addressedRecordOf(given: string, addressed: readonly InboxRecord[]): InboxRecord | undefined {
+  let target = addressed.find((rec) => rec.id === given);
+  for (let reading = given, reads = 0; !target && reads < 2; reads++) {
+    const deeper = vaultReading(reading);
+    if (deeper === reading) break;
+    reading = deeper;
+    target = addressed.find((rec) => rec.id === reading);
+  }
+  return target;
+}
+
+// `text` with each token that is a member of `ids` and stands alone as a word
+// replaced by as many spaces as it has characters, so the text keeps its
+// length, lines and columns. A token is a longest run of the detector's
+// candidate characters, ASCII letters, digits, `+`, `_` and `-`, and a member
+// is one whole token equal to an id. A token stands alone where each side of
+// it is the text's edge, a whitespace character, or one mark with the edge or
+// a whitespace character past it: before it one of ( [ ' " and a backtick,
+// after it one of . , ; : ! ? ) ] ' " and a backtick. A member with any other
+// character against it stays, since the detector hides a held value together
+// with the text that touches it, and that text must not be judged without it.
+// The redactor's call guard in hooks/index.ts scans an agentic_say text a
+// second time with the ids of the records addressed to the caller's persona
+// blanked, which shows the store no value it does not already hold as a key.
+export function blankedRecordIds(text: string, ids: ReadonlySet<string>): string {
+  const edgeOrSpace = (i: number) => i < 0 || i >= text.length || /\s/.test(text.charAt(i));
+  return text.replace(/[A-Za-z0-9+_-]+/g, (token: string, at: number) => {
+    if (!ids.has(token)) return token;
+    const end = at + token.length;
+    const before = edgeOrSpace(at - 1) || ("([\"'`".includes(text.charAt(at - 1)) && edgeOrSpace(at - 2));
+    const after = edgeOrSpace(end) || (".,;:!?)]\"'`".includes(text.charAt(end)) && edgeOrSpace(end + 1));
+    return before && after ? " ".repeat(token.length) : token;
+  });
+}
+
 // The served body: what the handler's try block in hooks/index.ts answered
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
@@ -4098,22 +4145,10 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return { deny: "agentic_resolve requires 'outcome' of done or declined." };
     }
     const store = commonsStore();
-    const addressed = await listInboxRecords(store, persona);
-    let target = addressed.find((rec) => rec.id === given);
-    // A caller whose redactor hid the id holds a placeholder for it, so where
-    // the id as given names no record, the vault's reading of it is tried,
-    // and then the reading of that reading, since a placeholder read back
-    // from a tool's output stands for the placeholder's own text. Two reads
-    // at most. A reading can hold a real secret: it is compared here with the
-    // ids of the records addressed to this persona and goes nowhere else,
-    // into no store, log, notice, answer or record. Everything below names
-    // the record by its own id, and the refusal names the id as given.
-    for (let reading = given, reads = 0; !target && reads < 2; reads++) {
-      const deeper = vaultReading(reading);
-      if (deeper === reading) break;
-      reading = deeper;
-      target = addressed.find((rec) => rec.id === reading);
-    }
+    // addressedRecordOf reads the id as given and through the vault.
+    // Everything below names the record by its own id, and the refusal names
+    // the id as given.
+    const target = addressedRecordOf(given, await listInboxRecords(store, persona));
     if (!target) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `no record '${given}' addressed to persona ${persona}.` };
