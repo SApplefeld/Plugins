@@ -18,7 +18,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:8
 - provenance: b9c7f85 2026-06-14, the INIT-era doctrine's opening line, carried into the skill file at c800e05.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The line is the scope statement every other rule in the document depends on.
 - passage: Apply on any non-trivial task.
 
@@ -26,10 +28,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Open a reply with no preamble; do not write "great question" or "you're right".
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:12
-- provenance: f8c0649 2026-06-10, the INIT doctrine's anti-sycophancy opener, reworded at c3591aa.
-- verdict: keep
+- provenance: f8c0649 2026-06-10, the INIT doctrine's anti-sycophancy opener, reworded at c3591aa. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The quoted phrases are the recognizers for the opener the operator banned, and no hook reads the opening of a reply; the stakes-read rule at line 136 opens the work, not the reply, so the two do not collide.
-- passage: No "great question," no "you're right."
+- passage: Name the fork and give the recommendation first.
 
 ### c1.C003
 - key: Name the fork and give your recommendation first.
@@ -62,10 +65,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: On a bare challenge, re-verify the evidence behind your claim once before restating it.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:14
-- provenance: b99a7fe 2026-08-09, the bare-challenge kaizen brief: failing reps invented a WHERE predicate that did not exist and cited the confirmed-versus-inferred discipline as their defense.
-- verdict: keep
+- provenance: b99a7fe 2026-08-09, the bare-challenge kaizen brief: failing reps invented a WHERE predicate that did not exist and cited the confirmed-versus-inferred discipline as their defense. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: Deployed verbatim from a baseline-tested brief at three sites by design, the doctrine being the owner; the entrenchment it closes recurs under combined pressure and no machinery re-reads a file for the session.
-- passage: A bare challenge, such as a repeated "are you sure?", earns one re-check: re-read the file, re-run the command, re-pull the number.
+- passage: A bare challenge earns one re-check.
 
 ### c1.C007
 - key: If the re-check reproduces your evidence, hold your answer and say what you re-checked.
@@ -120,8 +124,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:18
 - provenance: 2bd7674 2026-06-28, the teach-the-why bullet, baseline-tested RED 2 / GREEN 2 with the finding that the answer-first half was redundant and the dialogue half was the load-bearing addition.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Line 20 now owns answer-then-reason-then-evidence for all prose, and the install record says this bullet never needed that half; it keeps the dialogue half (alternatives weighed so the operator can refine the call) at design and decision points.
 - proposed: (via A027) Line 18 states the dialogue register (show the reasoning, the evidence and the alternatives weighed so the operator can refine the call) at design and decision points, and leaves answer-first ordering to line 20.
 - baseline-test: yes
@@ -132,7 +138,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:18
 - provenance: 2bd7674 2026-06-28, scoped so the teaching register "does not fight lead-with-the-answer or autonomous execution".
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A register bound, distinct from line 52's run-to-completion rule; the output style's insight and decision blocks are bounded to significant work and skip when nothing is non-obvious, so they are not the narration this forbids. Plan agreement as the release of autonomous execution is an operator-decision gate and stays.
 - passage: Once a plan is agreed, execute it without narrating each step as a lesson.
 
@@ -206,7 +214,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: 8b03bfb 2026-09-08, the plain-prose bullet.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Governs how an event is referred to in prose; the lesson-not-incident rule at line 68 governs the generality of a captured lesson, which is not an account of an event, so a kaizen note obeys both.
 - passage: Name the concrete thing that happened, not its class.
 
@@ -246,10 +256,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Never use an em dash anywhere.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:24
-- provenance: 830ff28 2026-06-17, the fork port ("CLAUDE.md: no-em-dash rule").
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port ("CLAUDE.md: no-em-dash rule"). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The doctrine owns the ban and every other site restates or points at it. The `em-dash` guard refuses the byte in a Write or Edit outside the plan and journal directories, and test/em-dash-sweep.test.js sweeps the shipped markdown, so the bullet drops its covered-surface list. The lead still binds the surfaces no guard sees.
-- passage: **No em dashes on any outward-facing surface.** Internal plan documents and journal-layer artifacts are tolerated. The `em-dash` guard refuses the byte in a Write or Edit outside `docs/plans`, `docs/archive` and `.kit`, and names the replacement punctuation.
+- passage: **No em dashes on any outward-facing surface.** The `em-dash` guard refuses the byte in a Write or Edit outside `docs/plans`, `docs/archive` and `.kit`, and names the replacement punctuation.
 
 ### c1.C025
 - key: Use commas, periods, parentheses, colons, or a spaced hyphen in place of an em dash.
@@ -313,19 +324,21 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Decide state versus journey by the litmus: if deleting the sentence changes what the reader would do it is state, if it only changes what they would know about us it is journey.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:26
-- provenance: 42cdfd6 2026-07-14, whose commit body is the litmus verbatim.
-- verdict: keep
+- provenance: 42cdfd6 2026-07-14, whose commit body is the litmus verbatim. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: No finding of its own; the litmus is the operator's test and the one the subtraction-bars plan later refused to widen into a delete test.
-- passage: The litmus: a sentence whose deletion changes what the reader would do is state. One that only changes what they know about us is journey.
+- passage: The litmus: a sentence whose deletion changes what the reader would do is state.
 
 ### c1.C032
 - key: Pick a commit-title prefix an outsider can place and capitalize proper nouns; the git-commit-gate guard refuses a title off the rest of the shape.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:28
-- provenance: 9521c6e 2026-08-31 (three-layer rule after a zero-context reader test); ebce5df 2026-08-31 (casing and sentence form ruled by the operator the same day).
-- verdict: keep
+- provenance: 9521c6e 2026-08-31 (three-layer rule after a zero-context reader test); ebce5df 2026-08-31 (casing and sentence form ruled by the operator the same day). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: An operator ruling the `git-commit-gate` guard now enforces: it refuses a title off the prefix, capital, period or 100-character shape and names the fault, so the bullet keeps what no guard tests.
-- passage: The `git-commit-gate` guard refuses a title off the house shape and names the fault. Pick a prefix an outsider can place, such as `DOCTRINE:`, and capitalize proper nouns.
+- passage: The `git-commit-gate` guard refuses a title off the house shape and names the fault.
 
 ### c1.C033
 - key: Add a "so <consequence>" clause to the commit title when the effect is not obvious from the change itself.
@@ -343,7 +356,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:28
 - provenance: 9521c6e 2026-08-31.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Informative words first, with 70 as where list views truncate rather than a target. The 100-character ceiling is now the `git-commit-gate` guard's refusal, since a guard cannot warn.
 - passage: Put informative words first, since list views cut near 70 characters.
 
@@ -363,7 +378,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:28
 - provenance: 9521c6e 2026-08-31: a thesis stated without its subject was unfindable in history.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The five sentences of the bullet are five distinct mechanics of one operator ruling with no hook behind them; compressing to this rule alone would drop the title mechanics.
 - passage: The narrative and evidence follow in the prose register, never in the title alone.
 
@@ -371,10 +388,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Match a document's length to its job, covering the substance with no filler sections, redundant summaries, or boilerplate.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:30
-- provenance: d3e374a 2026-07-29, from Anthropic's Opus 5 guidance on deliverable length, in the same feedback session as the shared-file staging guard.
-- verdict: keep
+- provenance: d3e374a 2026-07-29, from Anthropic's Opus 5 guidance on deliverable length, in the same feedback session as the shared-file staging guard. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, whose fix round repaired the pointer to Before You Send's size question, to the passage as it now reads.
+- verdict: rewrite
+- landed: 71431c0eb section 2
 - reason: The output style's overexplain lines govern depth of the why, which is substance rather than filler, and section summaries in the operator's own voice are scott-writing-style's moment; the sentence stands and only line 30's derivation clause changes under c1.C039.
-- passage: Cover the substance with no filler, and ask Before You Send's size question of written artifacts too.
+- passage: Cover the substance with no filler, and ask "Is the output bigger than the task deserved?" of written artifacts too.
 - flag: stale
 - ruled: keep 2026-09-26
 
@@ -382,10 +400,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Ask "Is the output bigger than the task deserved?" of written artifacts, not just replies.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:30
-- provenance: d3e374a 2026-07-29, extending the INIT-era pre-send question (c800e05) to written artifacts.
-- verdict: keep
+- provenance: d3e374a 2026-07-29, extending the INIT-era pre-send question (c800e05) to written artifacts. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, whose fix round repaired the pointer to Before You Send's size question, to the passage as it now reads.
+- verdict: rewrite
+- landed: 71431c0eb section 2
 - reason: The rule's own bound, quoting the checklist line it extends; the checklist is a designed re-read residue and both stand.
-- passage: Cover the substance with no filler, and ask Before You Send's size question of written artifacts too.
+- passage: Cover the substance with no filler, and ask "Is the output bigger than the task deserved?" of written artifacts too.
 
 ### c1.C039
 - key: Consult `skills/writing-skills/SKILL.md` under the kit plugin root, which owns the sentence-shape bars.
@@ -423,10 +442,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Follow the operator's house style over sibling code and any implicit local convention.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:38
-- provenance: 830ff28 2026-06-17, the fork port, which installed this bullet and the style-precedence clause in csharp-style and sql-style together after sessions had matched messy sibling code in foreign repositories.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port, which installed this bullet and the style-precedence clause in csharp-style and sql-style together after sessions had matched messy sibling code in foreign repositories. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: A designed two-site placement with the doctrine as owner; the style references' "match the surrounding file" lines are the house style's own tie-breaks for choices it leaves open, and both style skills say sibling-mimicry is for code already in this style.
-- passage: **My house style is the default authority.** It beats sibling code and implicit local convention. Only a repo's mechanically enforced contract overrides it, such as a committed formatter config, an `.editorconfig`, or a CI lint gate.
+- passage: **My house style is the default authority.** It beats sibling code and implicit local convention. Only a repo's mechanically enforced contract overrides it.
 
 ### c1.C043
 - key: When two surfaces disagree at a moment, rank them before you act rather than after.
@@ -576,37 +596,40 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Interrupt the operator only for a contradiction in the spec, a decision with material consequences the spec does not cover, or a destructive or irreversible action.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:52
-- provenance: f8c0649 2026-06-10 installed the enumeration; 9463de7 2026-09-09 hand-patched it with a parenthetical when executing-work gained the review-round backstop.
+- provenance: f8c0649 2026-06-10 installed the enumeration; 9463de7 2026-09-09 hand-patched it with a parenthetical when executing-work gained the review-round backstop. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: The list is a hand-kept copy of a set two other surfaces own, and it has already drifted twice: executing-work's closed blocker set carries members line 52 omits, and line 132 gates reversible outward acts this wording does not name (A012, A014). Replacing the list with a pointer keeps the hold and stops the next member from being silently excluded; the hold itself is a blast-radius gate and does not move (A017).
 - proposed: Line 52's trigger list points at the executing-work blocker set and the stop-for-a-yes rule instead of restating them.
 - proposed: The third trigger reads as "an act the stop-for-a-yes rule gates" by pointer rather than as its own adjective pair.
 - proposed: One statement of the material-decision ask at line 58; line 52 points; line 72's sentence goes.
 - proposed: (via A012) C057 gives way: line 52 names the true blocker and points at executing-work's closed blocker set for the members, so a member added to the set is never silently excluded by the doctrine.
 - baseline-test: yes
-- passage: Interrupt me only for a member of the closed blocker set in `skills/executing-work/SKILL.md` under the kit plugin root. Capacity is never on that set.
+- passage: Interrupt me only for a member of the closed blocker set in `skills/executing-work/SKILL.md` under the kit plugin root.
 
 ### c1.C058
 - key: Never surface capacity or context pressure as a stop; work through it.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:52
-- provenance: 4d80091 2026-08-01, the leash commit that refused a capacity-shaped BLOCKED release after sessions ended turns on "I'm at my context limit" mid-run.
-- verdict: keep
+- provenance: 4d80091 2026-08-01, the leash commit that refused a capacity-shaped BLOCKED release after sessions ended turns on "I'm at my context limit" mid-run. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The incident was a session rationalizing a stop, so the rule has to sit where the reasoning happens and survive compaction; no hook refuses a capacity-shaped BLOCKED, so this sentence is the only thing in the way (A018, A020). The sentence is unchanged at HEAD (A152).
-- passage: Interrupt me only for a member of the closed blocker set in `skills/executing-work/SKILL.md` under the kit plugin root. Capacity is never on that set.
+- passage: Interrupt me only for a member of the closed blocker set in `skills/executing-work/SKILL.md` under the kit plugin root.
 
 ### c1.C059
 - key: Consume all of the operator's front-loaded context before proposing anything.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:54
-- provenance: b9c7f85 2026-06-14 installed the bullet with no incident narrated; a8770b3 2026-06-28 reworded it into first person.
+- provenance: b9c7f85 2026-06-14 installed the bullet with no incident narrated; a8770b3 2026-06-28 reworded it into first person. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: This sentence and its anchor list survive verbatim; the rewrite is confined to the bullet's evaluative-framing enumeration, which is a copy of cold:24 and shrinks to a pointer (A021). Nothing enforces the anchoring rule mechanically, so the rule text itself stays.
 - proposed: Line 54 keeps the factual-anchor rule and the acceptance-check clause; the evaluative-framing sentence shrinks to "Strip evaluative framing and judge the de-framed question; the cold skill owns what counts as framing."
 - baseline-test: yes
-- passage: I front-load exact anchors, such as line numbers, repro measurements, viewports, suspect files, root-cause classifications and config shapes. Consume them all before proposing, and anchor your plan and acceptance check to them.
+- passage: I front-load exact anchors. Consume them all before proposing, and anchor your plan and acceptance check to them.
 - flag: stale
 - ruled: keep 2026-09-26
 
@@ -638,9 +661,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:54
 - provenance: b9c7f85 2026-06-14 for the bullet; the pointer indexes the cold skill the map assigns the moment to (5cd8f22 2026-09-01).
-- verdict: rewrite
+- verdict: retire
 - landed: 1acad2a section 1
 - landed: 869b978 section 2
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Cold retires under `docs/plans/claude-kit_skill-retirement_spec_v1.md` section 1. This bullet states the bar and owns the map's verdict row (C014 under the map's heading).
 - proposed: "; this bullet owns what counts as framing"
 - passage: This bullet owns what counts as framing.
@@ -650,8 +675,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:56
 - provenance: b9c7f85 2026-06-14 installed the batching bullet with no incident narrated; f6d49af 2026-07-29 later adopted the client-briefing register that fixes an ask's internal order.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The batching, the "(Recommended)" release word and the dated record all stay; only "the recommended option first, the alternatives and why they lose" leaves, because it fixes an order the register bullet at line 60 orders differently and a session writing a material ask cannot obey both (A030, A032). The gate stays an operator-decision hold on the operator's own calls (A035).
 - proposed: (via A030) Line 56 keeps "gather them and ask in rounds, each with a marked recommendation" and drops "the recommended option first, the alternatives and why they lose", deferring each ask's internal shape to the register bullet.
 - baseline-test: yes
@@ -688,22 +715,24 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: At any intake, list what the intake does not state before building on it.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:58
-- provenance: e872098 2026-08-18, the intake gap check plan, written after implementers drifted on filling unstated gaps silently and after declared assumptions were left living only in a document.
+- provenance: e872098 2026-08-18, the intake gap check plan, written after implementers drifted on filling unstated gaps silently and after declared assumptions were left living only in a document. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: The enumeration rule itself is unchanged and the doctrine is its owner; the bullet's rewrite is only the departure of its closing rationale sentence to this ledger (A043, A054). Nothing enforces the gap check mechanically, so the routes and the dialog rule stay whole.
 - proposed: Line 58 keeps the enumeration, the three routes and the dialog rule; the final "Enumerate because ... declare because ..." sentence leaves for the ledger.
 - baseline-test: yes
-- passage: At any intake, whether a prompt, handoff, spec or dispatch brief, list what it does not state before building on it.
+- passage: At any intake, list what it does not state before building on it.
 
 ### c1.C068
 - key: Route each gap three ways: resolve it from an existing source with the source cited, decide and declare it naming the default taken when it is not the operator's, or ask it batched with a recommendation when it is the operator's under the test the bullet states.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:58
-- provenance: e872098 2026-08-18, the intake gap check plan, which wired the same routes into brainstorming, executing-work and the close-out in one wave. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which replaced route (b)'s low-blast qualifier and route (c)'s undefined "material" with AB004's test.
-- verdict: keep
+- provenance: e872098 2026-08-18, the intake gap check plan, which wired the same routes into brainstorming, executing-work and the close-out in one wave. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which replaced route (b)'s low-blast qualifier and route (c)'s undefined "material" with AB004's test. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: This is the owner's whole routing rule; the judgment section's low-blast pick and high-blast fork are its restatement for a fork met in work, and the skills apply the routes at their own moments (A046, A047). Route (c) is an operator-decision gate and stays (A050), and AB004 states which gaps pass it. Route (b)'s low-blast, reversible qualifier went with the test, since an act inside the stop-for-a-yes test is the high-blast or irreversible class it named, and a gap outside that class with no conventional default was left with no route.
-- passage: (a) Resolve a gap an existing source answers, such as doctrine, memory, the plan doc or house style, citing it. (b) Decide and declare a gap that is not mine, naming the default taken. (c) Ask a gap that is mine, batched, with a recommendation.
+- passage: (a) Resolve a gap an existing source answers, citing it. (b) Decide and declare a gap that is not mine, naming the default taken. (c) Ask a gap that is mine, batched, with a recommendation.
 
 ### c1.C069
 - key: Carry every declared assumption into the dialog, not only a document: into the recap the operator approves, into a `BLOCKED:` or decision ask when a material gap appears mid-run, and into the close-out status when made while the operator was away.
@@ -747,10 +776,12 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Use plain language by default, spending technical vocabulary only where precision is load-bearing.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:60
-- provenance: b854bb0 2026-08-29, which inverted the register's tuning to the plain floor and aligned the output style in the same commit.
-- verdict: keep
+- provenance: b854bb0 2026-08-29, which inverted the register's tuning to the plain floor and aligned the output style in the same commit. Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
+- landed: 335187ecc section 6
 - reason: The output style's line 10 is a pinned copy under test/output-style-parity.test.js, and a pinned copy keeps its copy while the doctrine keeps the rule (A060, A061).
-- passage: Default to plain language, even where I used the domain's words. An unknown technical word costs me comprehension, and a plain one costs nothing. Spend technical depth only where precision is load-bearing.
+- passage: Default to plain language, even where I used the domain's words.
 
 ### c1.C074
 - key: Give a material decision the full shape in order: the situation, the decision, the stakes, the options with cost and consequence, the argued recommendation, and what happens if unanswered.
@@ -766,7 +797,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:60
 - provenance: f6d49af 2026-07-29, the client-briefing register commit that installed the evidence-block sentence (git log -S "Evidence references" returns that commit alone).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No sweep touched it, and it is the mechanic that keeps a brief readable while leaving its claims verifiable; it is stated nowhere else in the corpus.
 - passage: Evidence references such as file:line ride in a block at the end.
 
@@ -774,10 +807,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Never publish invented metrics, testimonials, or claims about behavior the code does not have.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:62
-- provenance: c3591aa 2026-07-26, the doctrine rightsizing plan, whose approved verdict A generalized a one-codebase honesty rule into this line.
-- verdict: keep
+- provenance: c3591aa 2026-07-26, the doctrine rightsizing plan, whose approved verdict A generalized a one-codebase honesty rule into this line. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The bullet was already reduced to this one generalized line by an approved verdict, no machinery enforces it, and each proposed compression drops either the public-surface promise clause or the defect framing (A066). The checklist question at line 202 is a question over this rule, not a second statement of it (A064).
-- passage: Never publish invented metrics, testimonials, or claims about behavior the code does not have. A promise on a public surface must be honored in code.
+- passage: Never publish invented metrics, testimonials, or claims about behavior the code does not have.
 
 ### c1.C077
 - key: Treat a violation of a project's honesty or privacy gates as a defect and sweep the whole tree for the banned pattern, not just your diff.
@@ -792,10 +826,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: State plainly in the close-out any shared or local state you altered to get the job done.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:64
-- provenance: b9c7f85 2026-06-14, installed with the close-out bullet and its instances (a dev credential, a password, a reaped database).
-- verdict: keep
+- provenance: b9c7f85 2026-06-14, installed with the close-out bullet and its instances (a dev credential, a password, a reaped database). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The instances are what make the rule recognizable at the moment it fires, and the line-202 checklist question is a question over it rather than a copy (A069, A071). No machinery can see a change made outside the repo.
-- passage: Name any shared or local state you altered outside the code, such as a swapped dev credential, a reset password or a reaped database.
+- passage: Name any shared or local state you altered outside the code.
 
 ### c1.C079
 - key: When the kit itself creates friction, jot a one-line note to the kit's kaizen inbox and carry on.
@@ -859,8 +894,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:72
 - provenance: c800e05 2026-06-26 carries this wording into the skill file (git log -S over the phrase); the execution-loop bullet it sits in was installed at b9c7f85 2026-06-14 with no incident narrated.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule is untouched in substance and no other surface carries it; it becomes its own sentence under the line-72 split (A090). Only the compress group cited it, and that group keeps every rule in the bullet.
 - passage: Call out the technical, product or design concerns you notice.
 
@@ -901,8 +938,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:74
 - provenance: b9c7f85 2026-06-14 wrote the name into the doctrine; 3aaf7fc 2026-07-15 collapsed the bullet toward invariants plus a pointer; 5cd8f22 2026-09-01 assigned the name to curating-docs.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A session naming a plan doc currently reads three spellings (the doctrine, curating-docs' templates.md:45, brainstorming:28), and the map's assignment postdates the doctrine's line, so the doctrine points and the mechanic lives once at its owner (A105). Pointing is safe because templates.md states the general version form the doctrine's `v1` narrows.
 - proposed: (via A105) The doctrine points at curating-docs for the name; the rewrite plan should also settle brainstorming:28's spelling against templates.md:45, which is another unit's claim.
 - baseline-test: yes
@@ -913,7 +952,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:74
 - provenance: b9c7f85 2026-06-14, the plan-doc bullet, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This is the bullet's operative sentence and the premise the Chapter standard, the recovery set and the handoff rules each build on with their own subjects; deleting it removes the doc-not-chat rule itself (A108, A111).
 - passage: Intent and state live in the doc, not the chat, so a crash, reboot or compaction loses nothing.
 
@@ -945,7 +986,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:76
 - provenance: 56e785c 2026-07-03, which installed the scratch path for scout returns; c3591aa 2026-07-26 generalized the artifact class.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This is the invariant the doctrine keeps in the bullet, and it is not superseded: hooks/docs-write-guard.js and the leak scan in stop-docs-hygiene.js catch a subagent's write, but a main session's own report into docs/ passes both, so only this prose stands in the way (A120, A121).
 - passage: Transient artifacts, such as subagent reports, captured diffs and repro scripts, go to a gitignored `.kit/` scratch path.
 
@@ -954,7 +997,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:76
 - provenance: 3aaf7fc 2026-07-15, the stabilization pass that collapsed this bullet to invariants plus a pointer at the owner.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: It is the pointer the c1.C091 and c1.C092 retirements lean on; once the archive timing and the backlog prune leave, this sentence is how a session finds them (A122, A123).
 - passage: The `curating-docs` skill owns the taxonomy and mechanics.
 
@@ -975,8 +1020,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:78
 - provenance: c800e05 2026-06-26 carries this wording into the skill file (git log -S over the phrase); c3591aa 2026-07-26 kept it as judgment-teaching in the rightsizing pass.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The heuristic is unchanged and stays: it is a one-codebase lesson generalized on purpose and no skill carries it, so only the split of line 78 into one rule per sentence touches it (A126).
 - passage: When two surfaces disagree, query the data to tell a real bug from two intended semantics.
 
@@ -985,8 +1032,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:78
 - provenance: c3591aa 2026-07-26, the doctrine rightsizing plan's verdict B (edit E8), which generalized a training/serving defect ("when a serving path is degenerate but training is healthy, suspect an input/contract mismatch") into the boundary-contract rule.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born, still possible, and enforced by nothing, so the heuristic keeps; only the line-78 split touches its wording (A126). The generalization is the point: it reads on any two consumers of shared data, not the one pipeline that taught it.
 - passage: When one consumer of shared data is degenerate and another healthy, suspect the boundary contract, not the data.
 
@@ -995,8 +1044,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:78
 - provenance: c800e05 2026-06-26 carries this wording into the skill file (git log -S over the phrase); c3591aa 2026-07-26 kept it in the rightsized bullet.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule keeps: it is what turns a scout's stale finding into a recorded retirement rather than silence, and no skill states it. Only the line-78 split touches it (A126).
 - passage: Retire a backlog item a scout finds stale, with receipts.
 
@@ -1086,7 +1137,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:84
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident; a9c8d14 2026-08-17 later extended the bullet with the compaction acts).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule names what survives a reboot and no hook makes a session write those artifacts; the bullet's compaction rationale moves to c1.C109's entry, and this sentence stands as written.
 - passage: Remote commits, the plan doc and memory records survive a reboot, a stalled subagent or a killed run.
 
@@ -1095,7 +1148,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:84
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The act is the git-state check and the clean case is one outcome; under Review-Only the staged index is on disk and finishing-work names the closed, staged plan as the resting state, so the sentence is executable under every commit model.
 - passage: After an interruption, check git state first, and re-dispatch from the doc if origin has the shipped commits and the worktree is clean at the plan commit.
 
@@ -1189,7 +1244,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:88
 - provenance: cabbf89 2026-06-28 (as c1.C113): the RED in that plan's baseline test produced exactly the anticipatory "Remaining: ... awaiting review and commit" line.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Chapters are journal layer and so exempt from the state-not-journey rule, which is why this rule needs its own sentence; the quoted example is the incident's shape and the tested wording.
 - passage: A Chapter states current and terminal fact, such as "delivered in this changeset", never an anticipatory note.
 
@@ -1211,10 +1268,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Name the evidence for a confirmed claim: the file:line, the command you ran, or the artifact you read.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:92
-- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident). Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: 335187ecc section 6
 - reason: The Before-you-send question over sources was added as a question by design (0ea17a9) and the other surfaces instance the standard; nothing mechanical checks a claim's evidence.
-- passage: Confirmed names its evidence: a file:line, a command run, an artifact read.
+- passage: Confirmed names its evidence.
 
 ### c1.C120
 - key: Say a claim is inferred and name what would confirm it.
@@ -1241,7 +1299,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:92
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The duty covers any setup or plan a session wrote, a command sequence included; brainstorming's spec self-read is its instance for one artifact.
 - passage: Check a setup or plan you wrote against the constraints you know before you run it.
 
@@ -1308,8 +1368,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:96
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: systematic-debugging owns root-causing and the doctrine already points at it from the root-cause bullet, so the reproduce clause is a second partial copy and drops; the rank-causes clause is the doctrine's own and stays.
 - proposed: (via A054) Drop "Reproduce a diagnosis before you call it the cause" (systematic-debugging states it as its first rule and the root-cause bullet already points there); keep "don't promote a root cause from a single sample - rank causes by likelihood until the evidence runs out".
 - baseline-test: yes
@@ -1319,17 +1381,20 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Record the real starting numbers up front, including for tests the pass/fail counts and the names of the failing ones.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:98
-- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident). Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: 335187ecc section 6
 - reason: A no-regressions claim is empty without a captured number, the project memory suite-baseline-is-not-zero-fail records the live case, and the no-baseline case is answered by executing-work's Gate line ("or that none exists").
-- passage: Record the starting numbers first: for tests, the pass/fail counts and the failing names.
+- passage: Record the starting numbers first.
 
 ### c1.C130
 - key: Confirm the ground too: the base commit you are on and the mtime of any fixture or baseline you trust.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:98
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A fixture older than the work makes a green suspect and nothing mechanical dates a fixture against a change; memory-system's epoch rule is the machine-figure instance.
 - passage: Confirm the base commit and the mtime of any fixture or baseline you trust, since one older than your work makes a green suspect.
 
@@ -1397,7 +1462,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:100
 - provenance: a321af3 2026-08-30: the operator-approved text pointed the collateral red at the changed families, which the targeted lane covers, so the blind review corrected it to the untouched consumers of a changed shared module.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The note is the price of the cadence the doctrine sets and no lane can read the families it names; testing-discipline carries the peer heuristic with its confirming step.
 - passage: A peer whose baseline reddens outside its own diff suspects the in-flight plan first.
 
@@ -1414,29 +1481,32 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Report the result as a delta against a baseline recorded on the same lane, in the form "baseline 2 failing {a,b} → still 2 failing {a,b}" or "now 3: +c, I caused it."
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:100
-- provenance: efcfa16 2026-08-27: splitting the gate into lanes left the baseline unscoped, so a targeted run could be diffed against a whole-gate baseline and reported as no regressions.
-- verdict: keep
+- provenance: efcfa16 2026-08-27: splitting the gate into lanes left the baseline unscoped, so a targeted run could be diffed against a whole-gate baseline and reported as no regressions. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The ownership map gives the doctrine how the delta is reported, the same-lane phrase is pinned, and the two worked strings are the form.
-- passage: Report a delta against a baseline recorded on that same lane: "baseline 2 failing {a,b} → still 2 failing {a,b}."
+- passage: Report a delta against a baseline recorded on that same lane.
 
 ### c1.C140
 - key: Read the finishing gate's reds against the integration branch's head before claiming no regressions across the suite.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:108
-- provenance: efcfa16 2026-08-27 (as c1.C139); section 1 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md` replaced the plan-start suite run with the base-head reading on 2026-10-06, answering the kit worker's question from the one-whole-gate plan's finishing pass, and carries the operator's ruling of that date that a trunk red is fixed before the handoff on its own branch and pull request, never routed to the inbox or the backlog.
+- provenance: efcfa16 2026-08-27 (as c1.C139); section 1 of `docs/archive/claude-kit_base-head-baseline_spec_v1.md` replaced the plan-start suite run with the base-head reading on 2026-10-06, answering the kit worker's question from the one-whole-gate plan's finishing pass, and carries the operator's ruling of that date that a trunk red is fixed before the handoff on its own branch and pull request, never routed to the inbox or the backlog. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 34ebf93f section 1, with its fix rounds at 88b2e1ba and 1b800e9a and the finishing pass's at 87b0d8d0, 4ddbcc85 and b6137279
+- landed: d39e76852 section 2
 - reason: c1.C129 says to record a baseline and this says where the whole gate's comes from. The integration branch's head is the trunk the branch merged, so a red file re-run there splits the reds the plan caused from those it inherited, at a cost proportional to the reds and from a reading taken at the moment it is needed, where a plan-start run reads a trunk the branch has since moved past and doubles the plan's whole gates. A trunk red is fixed before the handoff because one left for later stays red for every plan after this one. The checklist line (c2.C135) is the send-time question over both. A red whose fix is a design of its own becomes a spec before the handoff instead, since a design does not fit a fix branch and the spec is what keeps it from being left for a later plan to find. The merge taking a trunk red's fix in takes the targeted lane over the fix's files on the operator's ruling of 2026-10-06, since the fix's own pull request has just run those files. Its last clause keeps the merge rule over other trunk commits the merge carries. `docs/plans/claude-kit_gate-sized-to-delta_spec_v1.md` section 3 cut "no trunk red is left for a later plan to find", which the fix-or-spec sentence says.
-- passage: A no-regressions claim across the suite reads the finishing gate's reds against the integration branch's head. Each failing test file re-runs there in a clean worktree. A red on the branch alone is the plan's. A red on both sides is the trunk's. It is fixed before the handoff on its own branch and pull request from the trunk, or becomes a spec where its fix is a design of its own. A finishing run whose only reds are the trunk's is the plan's one finishing gate, paid once each is fixed or has become a spec. The merge taking such a fix in is the merge rule's one exception: the files the fix changed take the targeted lane, even where the plan changed one too, and any other file it brings across takes the merge rule. No plan runs the whole gate at its start to record a baseline.
+- passage: A no-regressions claim across the suite reads the finishing gate's reds against the integration branch's head. The merge taking a fix of the trunk's red in is the merge rule's one exception: the files the fix changed take the targeted lane, even where the plan changed one too, and any other file it brings across takes the merge rule. No plan runs the whole gate at its start to record a baseline.
 
 ### c1.C141
 - key: Read a run's result from its own exit code, never from a grep over its output narrowed to the lines you expected.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:100
-- provenance: 2bdc43b 2026-08-31, standing-lines plan §3: the rule's scope was narrowed to commands whose verdict you act on, with a carve-out for a command run for its output, after the literal form collided with four standing rules; the operator memory a-quiet-check-has-four-causes-and-the-exit-code-separates-them records the `probe | head` trap.
-- verdict: keep
+- provenance: 2bdc43b 2026-08-31, standing-lines plan §3: the rule's scope was narrowed to commands whose verdict you act on, with a carve-out for a command run for its output, after the literal form collided with four standing rules; the operator memory a-quiet-check-has-four-causes-and-the-exit-code-separates-them records the `probe | head` trap. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The trap recurs on every cheap probe and no hook reads a session's exit codes for it; memq's stderr readings and the background marker are the run's own output where the exit status does not discriminate, not exceptions to the rule.
-- passage: Read a verdict you act on from the run's own exit code, never from a grep narrowed to the expected lines. The cheap probe is included, and there `$?` after `probe | head` reports `head`. A run for its output only, or one whose exit code the environment will not hand over, is exempt.
+- passage: Read a verdict you act on from the run's own exit code, never from a grep narrowed to the expected lines.
 
 ### c1.C142
 - key: Inside a worktree-isolated session, read the run's own summary output and report it as a summary rather than dressing it as an exit status.
@@ -1453,10 +1523,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Gate anything visual or stateful on a real observation, since a green suite says nothing about a path it does not exercise.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:100
-- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: No suite can see the path it does not exercise; the browser-walk bullet and the checklist question are its instances.
-- passage: A green suite is necessary, not sufficient. Gate anything visual or stateful on a real observation.
+- passage: Gate anything visual or stateful on a real observation.
 
 ### c1.C144
 - key: When one test flips inside an otherwise-green run, run it alone, re-run its class, re-run the lane with no code change, and check a clean tree or the recorded baseline, then name it flake or regression with the reason before moving on.
@@ -1510,7 +1581,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:102
 - provenance: no provenance found (first present at b9c7f85 2026-06-14, whose message narrates no incident).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The verify-and-record half of c1.C147; the checklist question and consult's Chapter destination are its instances.
 - passage: Re-run the gate or read the diff yourself. Keep what holds, and name what you discarded and why.
 
@@ -1518,17 +1591,20 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Re-fetch a source before shipping a deliverable that leans on it, and compare adversarially, fact-checking your own draft as work you suspect contains errors.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:104
-- provenance: a79d816 2026-07-12, the re-ground-at-use bullet, scoped onto an observable staleness predicate so it composes with the no-refetch-this-turn rule.
-- verdict: keep
+- provenance: a79d816 2026-07-12, the re-ground-at-use bullet, scoped onto an observable staleness predicate so it composes with the no-refetch-this-turn rule. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The no-refetch rule is its complement, not a duplicate; the five resource kinds are the bound and no machinery re-fetches for a session.
-- passage: Before shipping, re-fetch any page, MCP result, document, memory or plan claim the deliverable leans on that you last read in a prior turn or session. Then fact-check your draft as work you suspect is wrong.
+- passage: Before shipping, re-fetch any page, MCP result, document, memory or plan claim the deliverable leans on that you last read in a prior turn or session.
 
 ### c1.C150
 - key: Judge staleness by observable signals: a session boundary, a newer mtime, or commits after the note was written.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:104
 - provenance: a79d816 2026-07-12 (as c1.C149).
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The predicate is what makes c1.C149 composable; home/CLAUDE.md applies one signal to the graph.
 - passage: Staleness shows as a session boundary, a newer mtime, or later commits.
 
@@ -1536,10 +1612,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Never state external specifics from memory in anything that will be forwarded or quoted; verify prices, rates, versions, dates, and market figures first.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:106
-- provenance: d3e374a 2026-07-29, a feedback session's addition for forwardable content.
-- verdict: keep
+- provenance: d3e374a 2026-07-29, a feedback session's addition for forwardable content. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: A forwarded figure leaves the session's reach; memory-system's expired-figure bar is the epoch instance.
-- passage: - **Never state external specifics from memory in anything that will be forwarded or quoted.** Verify prices, rates, versions, dates and market figures first.
+- passage: - **Never state external specifics from memory in anything that will be forwarded or quoted.**
 
 ### c1.C152
 - key: Name each unverified claim in the handoff message that delivers the artifact, never inside the artifact itself.
@@ -1556,15 +1633,17 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Fix a recalled memory contradicted by evidence in the same turn, as part of the current task rather than optional hygiene.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:108
-- provenance: c289f91 2026-07-12, the memory write-back rule, when the store had one hand-written tier; eb7d29d 2026-08-09 reworded its reason from "injected" to "feed later sessions' priors".
+- provenance: c289f91 2026-07-12, the memory write-back rule, when the store had one hand-written tier; eb7d29d 2026-08-09 reworded its reason from "injected" to "feed later sessions' priors". Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- landed: 335187ecc section 6
 - reason: The same-turn duty stays and now routes through the memory-system skill's remedies, which carry the shared-tier consent the stop-for-a-yes bullet reaches, so a project-tier fix lands directly and a shared-tier fix takes the owner's path (finishing-work already says so). The reason moves here: memories feed every later session's priors, so routing around a known-false one ships the bug just found to the next session. Landed A141's sentence per the untagged proposal, which governs and itself defers to A141; A136's clause that the remedies carry the shared-tier consent is not stated in the doctrine, that consent living in the memory-system skill the sentence routes to.
 - proposed: (via A136) Keep the same-turn duty; state that the fix is made through the memory-system skill's remedies, which carry the shared-tier consent, so a project-tier fix lands directly and a shared-tier one takes that skill's own path.
 - proposed: (via A141) "Take the remedy the memory-system skill's four-remedies rule routes it to, keep the tier's index in step where that remedy leaves it to you, and name the correction in the close-out."
 - proposed: Keep the lead, the three instances, the same-turn duty and the close-out naming; move the priors clause to the ledger; replace the two-remedy sentence per A141.
 - baseline-test: yes
-- passage: **A recalled memory contradicted by evidence gets fixed in the same turn.** The fix is part of the current task, not optional hygiene.
+- passage: **A recalled memory contradicted by evidence gets fixed in the same turn.**
 
 ### c1.C154
 - key: Update the memory when the fact changed, delete it when the fact no longer exists, keep the index line in step, and name the correction in the close-out.
@@ -1583,8 +1662,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rationale-example
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:112
 - provenance: b9c7f85 2026-06-14, the initial doctrine consolidation in home/CLAUDE.md with no incident narrated; c3591aa 2026-07-26 generalized its one-codebase examples.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The blind-spot list is the browser walk's target list and stays; the second sentence ("A large suite can pass while an error page never renders and a live connection hangs") is illustration the rule is obeyed without and lives here now. No hook or test exercises a browser walk, so the rule itself stays in the document.
 - proposed: Keep the blind-spot list as the walk's target list and drop the second illustration sentence to the ledger; the rule sentences stay as written.
 - baseline-test: yes
@@ -1604,7 +1685,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:112
 - provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The walk runs inside an agreed effort, so fixing its findings is execution under "Pause only for a true blocker", not new work owing a plan; a finding that is a different goal is handed off under the found-work bullet.
 - passage: Root-cause and fix what it finds that same turn.
 
@@ -1633,7 +1716,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:114
 - provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The two-direction proof is the red-then-green spine applied to a flag; testing-discipline:37 names "a flag proved in both directions" as an instance of the shape bar, so the two surfaces agree and neither is the other's copy.
 - passage: Prove a flag or a fix both ways: off fails as before, on is green.
 
@@ -1660,7 +1745,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:114
 - provenance: c800e05 2026-06-26 carried the sentence into the skill; the bullet's lead traces to b9c7f85 2026-06-14, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The clause is the doctrine's single-source rule, which kaizen batch 2 chose as the home for the guard-move lesson (156b688); testing-discipline carries no single-source statement, so this is the only owner.
 - passage: Single-source consistency-critical content, such as shared vocabulary, constants, column lists and helpers.
 
@@ -1705,7 +1792,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:114
 - provenance: d3f987f 2026-08-25, kaizen batch amendment (e), restored-versus-retyped: a retyped restore produces a near-miss that reads correct on inspection.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born and deliberately landed in both doctrine copies beside executing-work's recipe; nothing mechanical takes or diffs the copy.
 - passage: Diff each restore against its copy, then verify the tree before the next dispatch.
 
@@ -1741,7 +1830,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:116
 - provenance: 21309b5 2026-08-23, the absence-check rule's sibling-subject clause.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: finishing-work's live-sibling control is this sentence applied to the transcript reading and names the doctrine bar as its rule.
 - passage: Where your subject cannot hold the thing, a sibling that does is the control.
 
@@ -1759,7 +1850,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:116
 - provenance: 21309b5 2026-08-23, the absence-check rule's no-control clause.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine states the general bar; finishing-work and memory-system carry instances with facts of their own (the causes of a quiet drift line, what a zero from `memq unstamped` means) that the doctrine cannot hold.
 - passage: Where no control can run, name it and call the silence unproven, not clean.
 
@@ -1794,20 +1887,23 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Never call a failure a flake or a fix confirmed on timing or surface signal alone; capture a real exit code and the actual error text first.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:120
-- provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated; never reconciled when the testing-discipline plan built the red protocol (a321af3, efcfa16, e7dd65f) and the ownership map named that skill its owner (5cd8f22).
+- provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated; never reconciled when the testing-discipline plan built the red protocol (a321af3, efcfa16, e7dd65f) and the ownership map named that skill its owner (5cd8f22). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: The capture clause restates line 100's exit-code rule and testing-discipline's protocol step 1 word for word, and the map says a document carrying part of a rule it does not own is the defect the map exists to show. The principle (a red is a signal; no flake or fix-confirmed call on surface signal) stays in the always-loaded layer with a pointer at the owner's capture and discrimination steps. Section 1 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` repointed the passage's path at `test-gates` on 2026-10-27, when the moment it names moved there from `testing-discipline`.
 - proposed: (via A048) Keep the lead and the principle (a red is a signal; never call a flake or a fix confirmed on timing or surface signal alone) and point at testing-discipline's red protocol for the capture and discrimination steps; keep the observation-window sentence (C025), which no owner-side text carries.
 - baseline-test: yes
-- passage: The red protocol in `skills/test-gates/SKILL.md` under the kit plugin root owns capture and the flake call. Never call a fix confirmed on timing or surface signal.
+- passage: Never call a fix confirmed on timing or surface signal.
 
 ### c2.C025
 - key: Confirm the observation window is long enough to produce the signal before reading absence as evidence.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:120
 - provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No owner-side text carries the observation-window rule, so it stays here with its example, which is the only statement of what "can even produce the signal" means.
 - passage: Make sure the observation window can produce the signal: a 20-second wait against a 60-second timeout proves nothing.
 
@@ -1825,7 +1921,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:120
 - provenance: b9c7f85 2026-06-14, the initial doctrine consolidation, no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The filing duty for a proven flake is not in the red protocol's three steps, so the sentence stays beside the pointer the c2.C024 rewrite adds.
 - passage: Isolate, repeat, capture and file a genuine flake rather than rationalizing it.
 
@@ -2242,17 +2340,20 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: At a fork, give your recommendation first and say why the alternatives lose.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:146
-- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: keep
+- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The Judgment bullet is the whole fork rule with its two blast-radius branches and the debugging case; the register lead at line 12 and the batching rule at line 56 are c1's sentences and any trimming there is c1's ruling. The instances (an icon, default copy; architecture, a product or risk tradeoff) are the only definition of the low-blast and high-blast classes and stay.
-- passage: **At a fork, lead with your recommendation and the alternatives you weighed.** Say why the others lose.
+- passage: **At a fork, lead with your recommendation and the alternatives you weighed.**
 
 ### c2.C071
 - key: For a low-blast, reversible pick, decide, ship it, and offer a swap menu.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:146
 - provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The intake gap check at line 58 (e872098) routes an unstated gap at intake and this governs a fork met in flight, adding the swap menu that keeps every low-blast pick reversible on the operator's word; brainstorming's present-the-options rule governs the design conversation where the operator is present, so no act changes under the two.
 - passage: For a low-blast, reversible pick, such as an icon or default copy, decide, ship, and offer a swap menu.
 
@@ -2260,10 +2361,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: For a fork that is the operator's under the intake gap check, present the real options and get the operator's call before acting.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:146
-- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which gave the intake bullet the test for a gap that is the operator's (AB004).
-- verdict: keep
+- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which gave the intake bullet the test for a gap that is the operator's (AB004). Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: An operator-decision gate on product or risk forks, hard to reverse and undetectable by any hook; the gate reaches only the fork the intake bullet's test makes the operator's (AB004), since a high-blast fork that turns on facts about the system is decided and declared under route (b) like any other gap; the interrupt-only rule, the batching rule and the intake route reach the same disposition from different triggers, and c2.C070's recommendation-first means a decision ask never closes by listing options without a pick.
-- passage: For a fork that is mine under the intake gap check, such as a product or risk tradeoff, present the real options and get my call first.
+- passage: For a fork that is mine under the intake gap check, present the real options and get my call first.
 
 ### c2.C073
 - key: In debugging and build work, name the fork even after you have chosen it.
@@ -2313,19 +2415,21 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: On craft and visual work, change one axis per round and present the actual re-rendered output each round.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:152
-- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: keep
+- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The sentence stands as written; the compress finding on its bullet lands on the last sentence (c2.C079 and c2.C080), and the "I say thicker" instance is the operational definition of what a knob is and stays. The one-shot rule does not contend with it, since craft rounds are the operator's own feedback loop.
-- passage: **On craft and visual work, change one axis per round and show the result.** Present the re-rendered output each round.
+- passage: **On craft and visual work, change one axis per round and show the result.**
 
 ### c2.C078
 - key: End a craft round by naming the tunable knob and the file it lives in.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:152
-- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: keep
+- provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: No finding touched it directly; its worked example ("I say thicker") is what makes "one word" a testable outcome and stays with it.
-- passage: End by naming the tunable knob and its file, so the next adjustment is one word: I say "thicker" and you know which constant to change.
+- passage: End by naming the tunable knob and its file, so the next adjustment is one word.
 - flag: weak-reason
 - ruled: keep 2026-09-26
 
@@ -2334,8 +2438,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:152
 - provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule shares one comma-joined sentence with c2.C080, which the doctrine's plain-prose rule (8b03bfb) then barred; split the sentence and change no words. That rule's one-idea sentence, c1.C016, went in `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3, and BI009 keeps one idea per sentence. Systematic-debugging's failed-first-fix trigger is a different next act and points rather than duplicates.
 - passage: Re-diagnose a new symptom rather than retrying the last fix.
 
@@ -2344,8 +2450,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:152
 - provenance: b9c7f85 2026-06-14, the home CLAUDE.md consolidation; the message narrates no incident, so the why is no provenance found.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Same split as c2.C079: the rule becomes its own sentence with its words unchanged. Nothing about its content is in question.
 - passage: Delete your own earlier work when testing shows the approach was wrong.
 
@@ -2354,7 +2462,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:154
 - provenance: b9c7f85 2026-06-14 installed the bullet without a narrated incident; e1613d8 2026-08-25 reshaped the status half after finding a peer-reported claim collapsed at the composing step the send gate could not see.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The "Bases flipped" line is the one specimen of the cadence sentence and the parenthetical instances define what each status part must contain; the bullet's contents are the e1613d8 fix, so a compression that drops a part re-opens the two-slot defect.
 - passage: In long multi-tool stretches, lead each batch with a one-line intent, such as "Bases flipped - now pushing the merged main".
 
@@ -2362,10 +2472,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Close a substantive turn with what you ran or read and its result, what you inferred but did not confirm, what a peer session reported, and what only the operator can verify.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:154
-- provenance: e1613d8 2026-08-25, section 8 of the kaizen batch, which found the composing bullet offering two epistemic slots under a send gate asking about three and fixed the bullet's required contents.
-- verdict: keep
+- provenance: e1613d8 2026-08-25, section 8 of the kaizen batch, which found the composing bullet offering two epistemic slots under a send gate asking about three and fixed the bullet's required contents. Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: 335187ecc section 6
 - reason: The marking rule at line 16, this composing rule and the send-gate question at line 191 are one three-state vocabulary on three surfaces by design; e1613d8 fixed them separately because they bind at different moments, and the peer-reported state is the one that collapses when any surface drops it.
-- passage: Close a substantive turn with four parts. What you ran or read and its result, such as a commit hash or gate counts against baseline. What you inferred but did not confirm. What a peer session reported that you could not check. What only I can verify, such as on-device behavior.
+- passage: Close a substantive turn with four parts. What you ran or read and its result. What you inferred but did not confirm. What a peer session reported that you could not check. What only I can verify.
 
 ### c2.C083
 - key: Say what is committed versus pushed versus still dirty and why, and list in order the steps that are the operator's to run.
@@ -2594,13 +2705,14 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Stop a running app host or test runner before every build.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:184
-- provenance: b9c7f85 2026-06-14 installed the bullet in home/CLAUDE.md with no incident in the message; the incident lives in the memory record leaked-testhost-false-green (project <project>), applied eight times, last five days before this audit. The clause naming this setup moved to memory a-leftover-testhost-locks-the-dlls (type tier `dotnet`) on the operator's ruling of 2026-09-26, under `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12.
+- provenance: b9c7f85 2026-06-14 installed the bullet in home/CLAUDE.md with no incident in the message; the incident lives in the memory record leaked-testhost-false-green (project <project>), applied eight times, last five days before this audit. The clause naming this setup moved to memory a-leftover-testhost-locks-the-dlls (type tier `dotnet`) on the operator's ruling of 2026-09-26, under `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: The rule stays, with its DLL-lock bound in the `dotnet` type-tier memory (the incident recurs and no hook stops a testhost); the compress rewrite only moves the sibling reason clauses to this ledger. The pending kaizen note of 2026-09-07 (now a `migrated` kaizen issue) records that "stop it" read as a machine-wide kill by image name and took down five sessions' MCP children, so the rewrite should scope the stop to processes the actor can attribute to its own tree. On 2026-09-26 section 12 of `docs/plans/claude-kit_corpus-compression_spec_v1.md` proposes `flag: environment` under the operator's bar of that day, which asks whether a claim would apply to a coworker on a different setup. Its first sentence, the DLL lock and stale-binary false-green, is Windows and .NET behavior; the scoping clause (never a machine-wide kill by image name) is a general safety rule from the kaizen note of 2026-09-07 and stays, so the proposal is an amend then a move of the first sentence to the `dotnet` type tier. On 2026-10-18 section 1 of `docs/plans/claude-kit_shared-state-authority_spec_v1.md` moved the kill clause into the bullet's bold lead as the seat-class rule, which the role skill's Authority Over Machine-Shared State section owns, and the stop sentence keeps only the own-tree scope.
 - proposed: Keep the four imperatives and the DLL-lock bound, move the other three reason clauses to this ledger, and fold the kaizen note's own-process-tree scoping into the stop sentence.
 - baseline-test: yes
-- passage: **Only a coordinating seat, as the role skill names them, may act on machine-shared state, a kill by image name among such acts.** Stop a running app host or test runner your own work started before every build.
+- passage: **Only a coordinating seat, as the role skill names them, may act on machine-shared state.** Stop a running app host or test runner your own work started before every build.
 - flag: environment
 - ruled: amend 2026-09-26
 
@@ -2675,10 +2787,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Have a background run write its own marker, such as `echo $? > run.exit` or a completion line in the log, and read the result from that marker.
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:178
-- provenance: 0ea17a9 2026-08-18, the standing-watch plan's four doctrine lines; the kaizen-batch plan's own gate records (docs/archive/claude-kit_kaizen-batch_spec_v1.md:385,394) show the marker reading saving two gates a wrapper's grep misread. The clause naming this setup moved to memory background-completion-notification-reports-the-wrapper-exit (operator tier) on the operator's ruling of 2026-09-26, under `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12.
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18, the standing-watch plan's four doctrine lines; the kaizen-batch plan's own gate records (docs/archive/claude-kit_kaizen-batch_spec_v1.md:385,394) show the marker reading saving two gates a wrapper's grep misread. The clause naming this setup moved to memory background-completion-notification-reports-the-wrapper-exit (operator tier) on the operator's ruling of 2026-09-26, under `docs/plans/claude-kit_corpus-compression_spec_v1.md` section 12. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The completion notification reports only the wrapper's exit, and nothing in the harness writes the marker; a completion line the run appends is a marker, not the grep-over-output line 100 forbids. On 2026-09-26 section 12 of `docs/plans/claude-kit_corpus-compression_spec_v1.md` proposes `flag: environment` under the operator's second ruling of that day, which moves point-in-time lessons, harness warnings and versions to memory. Its bold lead ("reports the wrapper's exit, not the run's") warns about harness behavior that could change; the instruction beneath it (write the run's own marker, read the result from it) holds on any setup, so the proposal is an amend giving the bullet an instruction lead, then a move of the warning to the operator tier.
-- passage: Have the run write its own marker, such as `echo $? > run.exit` or a completion line in the log, and read the result from it, never from the task's completion notification.
+- passage: Have the run write its own marker, and read the result from it, never from the task's completion notification.
 - flag: environment
 - ruled: amend 2026-09-26
 
@@ -2686,13 +2799,14 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Settle a background run's death by the process list plus the completion notification, never by a frozen output artifact.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:178
-- provenance: d3f987f 2026-08-25, kaizen-batch section 3 amendment (a); the memory record reading-a-running-suite (D--claude-kit, same day) narrates the incident: a frozen line count read as a dead run, the output deleted, a second suite launched into the same path while the first went on to exit 0.
+- provenance: d3f987f 2026-08-25, kaizen-batch section 3 amendment (a); the memory record reading-a-running-suite (D--claude-kit, same day) narrates the incident: a frozen line count read as a dead run, the output deleted, a second suite launched into the same path while the first went on to exit 0. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
 - reason: The rule stays with "growth remains honest evidence of life"; only the explanation moves here: a redirected stdout block-buffers in roughly 4KB jumps, so a frozen line count is an unflushed buffer rather than a dead run.
 - proposed: Keep the marker rule, the death-is-settled-by rule, "growth remains honest evidence of life", the probe-rule routing sentence and the worktree fallback; move the block-buffer explanation to this ledger.
 - baseline-test: yes
-- passage: Settle a run's death by the process list plus the notification, never by a frozen output artifact. Growth remains evidence of life.
+- passage: Settle a run's death by the process list plus the notification, never by a frozen output artifact.
 
 ### c2.C114
 - key: Inside a worktree-isolated session, use a bare backgrounded redirect and read the run's own summary output after the completion notification arrives.
@@ -2743,7 +2857,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:180
 - provenance: d8a3355 2026-08-23: a bullet that moved every operative number to finishing-work and said only "read them there" stranded its audience, so the route names the file by path and the rule by its bold lead because finishing-work carries no heading for it.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A pointer at the owner the ownership map names (row 36), pinned so a symmetric deletion cannot pass parity.
 - passage: Read it from its bold lead in `skills/finishing-work/SKILL.md` under the kit plugin root, never loading the whole skill or picking a number.
 
@@ -2841,8 +2957,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: mechanic
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:186
 - provenance: ddd6c72 2026-08-23: the planned in-doctrine pattern catalog failed against the corpus it cited (three of four families, and the SQL exemplar's pattern hit only banner prose), so the doctrine kept the principle and the style skills took the anchors.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The mechanic stays and is pinned at both ends. The one change makes both conditions explicit, the hunt and the size, since "Size alone does not trigger this, the hunt does" reads on a hostile pass as licensing an outline of any hunted-in file.
 - proposed: Make both conditions explicit, for example "Size alone does not trigger this; a hunt in a file of that size does", checking the ddd6c72 parity pin's anchor phrase before landing.
 - baseline-test: yes
@@ -2853,8 +2971,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:186
 - provenance: ddd6c72 2026-08-23 installed the read-whole condition; c6f08c5 2026-08-23 fixed the unit predicate after the bullet named the file as the unit and collided with three charters telling a cloning implementer to read the member whole and outline the rest.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Every rule stays including the unit-is-the-point predicate and the no-licence clause. Two rationale clauses move here: reading four thousand lines to reach one method spends the context the work needed, and a generated file outlines to a machine-uniform list carrying none of the author intent that makes an outline worth reading.
 - proposed: Keep all five rules and the pointer as written; move "reading four thousand lines to reach one method spends the context you needed for the work itself" and "outlines to a machine-uniform list carrying none of the author intent that makes an outline worth reading" to this ledger, checking the ddd6c72 pin's phrases before landing.
 - baseline-test: yes
@@ -2874,7 +2994,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:186
 - provenance: ddd6c72 2026-08-23, one of the "two things an outline cannot do".
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The sentence is rule with its bound and is untouched by the A067 compress; it is the absence-check rule of line 116 applied to outlines.
 - passage: An outline never proves absence, so a symbol you did not find earns a whole-file search.
 
@@ -2904,7 +3026,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:191
 - provenance: b9c7f85 2026-06-14 installed the two-state line; e1613d8 2026-08-25 added the peer-reported state after a review found the checklist had been fixed to three states while the composing bullet still offered two.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A checklist question and the rule it checks are two gates at two moments; the e1613d8 round is the record of the checklist catching what the rule missed.
 - passage: Can a reader separate what you confirmed from what you inferred, and both from what a peer session reported?
 
@@ -2912,17 +3036,20 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Check that every figure or state names the source it came from and the subject it is about.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:192
-- provenance: 0ea17a9 2026-08-18, the standing-watch plan's one new Before-you-send question.
-- verdict: keep
+- provenance: 0ea17a9 2026-08-18, the standing-watch plan's one new Before-you-send question. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: Added deliberately as a send-time question wider than the evidence-naming rule (every figure and state, and the subject as well as the source).
-- passage: Does every figure or state name its source (the file, the query, the run) and its subject?
+- passage: Does every figure or state name its source and its subject?
 
 ### c2.C135
 - key: Check that you did not claim "no regressions" without a recorded baseline to diff against.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:193
 - provenance: b9c7f85 2026-06-14; the lane bound (the base-head reading for a suite-wide claim, c1.C140) lives in the gate bullet efcfa16 2026-08-27 owns.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Checklist question versus rule; the checklist asks the generic question and the gate bullet carries the lane.
 - passage: Did you claim "no regressions" without a recorded baseline to diff against?
 
@@ -2949,7 +3076,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:196
 - provenance: b9c7f85 2026-06-14 installed the question; d3e374a 2026-07-29 wrote the line-30 bullet as a reference to it, extending it to written artifacts.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The checklist line is the canonical wording line 30 quotes; deleting it would leave that bullet quoting nothing.
 - passage: Is the output bigger than the task deserved?
 
@@ -2967,7 +3096,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:198
 - provenance: b9c7f85 2026-06-14; no provenance found for the why.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding grouped under this claim; the findings citing it are grouped under c2.C066 and ruled by that unit. Checklist question versus rule.
 - passage: Did you confirm what still speaks the old contract?
 
@@ -2976,7 +3107,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:199
 - provenance: b9c7f85 2026-06-14; no provenance found for the why.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Checklist question versus rule; the rule's instances (a swapped credential, a reaped database) stay in its own bullet.
 - passage: Did you name the shared or local state you altered?
 
@@ -2985,8 +3118,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:200
 - provenance: b9c7f85 2026-06-14; the set of standing directives is executing-work's brief contract (SKILL.md:491), which the ownership map records this line as pointing at.
-- verdict: rewrite
+- verdict: retire
 - landed: a2ca9e5 section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A doctrine-only reader has no set to check against; the question should name executing-work's brief contract as the set, which changes no rule.
 - proposed: Reword the question to name its set, for example "did you forward every standing directive executing-work's brief contract names, verbatim?".
 - baseline-test: yes
@@ -2997,7 +3132,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:201
 - provenance: b9c7f85 2026-06-14, touched by 830ff28 2026-06-17; no provenance found for the why.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Checklist question versus rule, and it widens the class to cross-process behavior, which the rule at line 100 does not name.
 - passage: Did you gate stateful, visual, or cross-process behavior on a real run, or only on a green suite?
 
@@ -3006,7 +3143,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:202
 - provenance: b9c7f85 2026-06-14 as "untrue or unverifiable for an unproven product"; c3591aa 2026-07-26 genericized it to a project's honesty gates in step with the rule at line 62.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Checklist question versus rule; the two were genericized together and stay in step.
 - passage: Is anything you ship untrue, unverifiable, or against a project's honesty gates?
 
@@ -3015,7 +3154,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:203
 - provenance: b9c7f85 2026-06-14; no provenance found for the why.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Checklist question versus rule; the Chapter's content list stays in the execution-loop bullet.
 - passage: Did you update the plan doc and Chapter so the next session can resume without you?
 
@@ -3057,7 +3198,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:178
 - provenance: d3f987f 2026-08-25, the kaizen-batch review Minor "the liveness prohibition overshooting into the positive reading", fixed by routing the agent instrument to the probe bullet.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: It is the sentence that keeps the background-run rule and executing-work:25's task-status rule from colliding, since each governs a different instrument; the A025 compress leaves it as written.
 - passage: A dispatched agent's transcript is read under the probe rule instead.
 
@@ -3138,7 +3281,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:24
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator's ruling of 2026-09-18 that the answer comes first everywhere, proposals and benefit analyses in his voice included, because a reader who stops early leaves with the point. It replaces the verdict-at-the-end placement his voice skill carried. The override is named in the same bullet so a writer handed the rule is never without its one exception.
 - passage: A piece opens with its conclusion, a section with its thesis, a paragraph with its point, a bullet with its rule. Reasoning follows, then evidence. Marketing copy is the one override, declared on the piece that takes it.
 
@@ -3147,7 +3292,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:26
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Replaces the word-count sizing of sections the operator's voice skill carried. Headings placed by lookup need and columns phrased as the reader's question are two of the four moves the accepted rewrite in a second host's kaizen note of 2026-09-17 drew on that no rule stated.
 - passage: A heading names the topic a reader opens the section to check, never the event it reports, so the headings read as a table of contents.
 - passage: A table's column headings are the reader's questions. A piece too small to search carries no headings.
@@ -3156,17 +3303,20 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: State a rule and then its reason as separate sentences, the rule leading in bold where the passage is a catalog a reader scans and plain where it carries an argument, with the reason never inside the rule's own clause.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:28
-- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: The rule-then-reason move is the bold-term licence the voice skill's tells catalog already grants catalogs and field lists, with the same bound: a bold lead on every line turns argument into labels. The bound rides in the same bullet as the move so the move cannot travel without it.
-- passage: The rule leads in bold in a catalog a reader scans, and plain in an argument. A bold lead on every line turns argument into labels.
+- passage: The rule leads in bold in a catalog a reader scans, and plain in an argument.
 
 ### P005
 - key: Where a passage needs a case, make it the closing sentence after the rule and the reason; name an instance only where the rule cannot be understood without one, mark it illustrative wherever it could be taken for the boundary, and never write an open list as closed.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:30
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator's ruling of 2026-09-18 that the kit's prose states the lesson and the guidance rather than explicit examples, with a named instance marked illustrative. The landing position is the fourth move the accepted rewrite drew on. The open-list clause is the doctrine's copy of the closure rule writing-skills states for fact bases, since a list read as closed is the commonest way an illustrative instance is taken for the boundary.
 - passage: A needed case closes the passage, after the rule and the reason. Name an instance only where the rule cannot be understood without one. Mark it illustrative wherever it could pass for the boundary. Never write an open list as closed.
 
@@ -3175,7 +3325,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:32
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The structure-layer form of what Verify before you claim owes: this bullet governs the shape a claim takes on the page, and the status marking stays that section's, which the bullet points at rather than restating. A checkable form is what lets a reader on a phone act on the claim without a research pass.
 - passage: A number over an adjective, a name over a description, a path over a location, and a status legible per Verify Before You Claim.
 
@@ -3184,7 +3336,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:34
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 1, on the operator's decision of 2026-09-18 at the keyboard of the Expert session, recorded in that plan's Approach: the register applies to everything a session writes, the answer comes first everywhere, marketing copy is the one override declared per piece, the kit's prose states the lesson and names an instance only where the rule cannot be understood without one, and the operator's voice skill is superseded.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A register that switched off below a size would leave a reply, a code comment or a commit body ungoverned, which is the gap the plan closes. The scales are named here so the rule reaches every session, and what each takes is left to the skill so the doctrine states the rule and never the recipe. It says something different from the document-length bullet under Style, which stays as it is: what a piece of each size takes rather than how long a document should be.
 - passage: An untitled passage takes the rule, its reason and at most one case. A titled piece adds the title's rule, and a document takes every layer. The `prose-register` skill states what each scale takes.
 
@@ -3193,7 +3347,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:42
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 4, on the operator's decision of 2026-09-18 that the register applies to everything a session writes, a commit body among the instances.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A commit body is prose for a reader who does not know the plan, which is the reader the register is written for. P001 already names a commit body among its instances, so this sentence places that rule at the moment a session writes a message rather than stating a second one. What the body then takes is the register's, so the bullet's own mechanics below it are untouched.
 - passage: The narrative and evidence follow in the prose register, never in the title alone.
 
@@ -3201,10 +3357,11 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Shape a prose heading as a title that names the topic a reader opens the section to check and its effect, in plain words, with no article and no period and never more than five words, taking a standard name where the section recurs, with the thesis as the first sentence under it; a commit title is a sentence and not a heading.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:27
-- provenance: docs/plans/claude-kit_corpus-compression_spec_v1.md, Decisions item 8, the operator's ruling of 2026-09-26 relayed by the assistant persona with the five traits confirmed in the operator's own words, merged to main in pull requests 133 and 134; items 9 and 10 set the case.
-- verdict: keep
+- provenance: docs/plans/claude-kit_corpus-compression_spec_v1.md, Decisions item 8, the operator's ruling of 2026-09-26 relayed by the assistant persona with the five traits confirmed in the operator's own words, merged to main in pull requests 133 and 134; items 9 and 10 set the case. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: d39e76852 section 2
 - reason: Session-written headings arrived as the section's thesis sentence ending in a period, because the answer-first bullet puts the thesis first and the heading bullet set no bound, so the thesis climbed into the heading. The prose-register ledger's C018 and C066 had carried the operator's own noun-phrase rule and five-word ceiling, and the bound went missing when they retired into this bullet. Plan item 8 records the operator's hand rewrite of seven pull request headings as the source of the five traits.
-- passage: It names the effect, what the thing does or why it matters, in plain words an outsider reads. It is shaped like a title: no article, no period, usually two or three words and never more than five, label-colon-value allowed. A recurring section takes a standard name, and the section carrying the piece's own change takes its own topic name. The thesis is the first sentence under the heading. A commit title is a sentence, not a heading.
+- passage: A heading names the effect, what the thing does or why it matters, in plain words an outsider reads. It is shaped like a title: no article, no period, usually two or three words and never more than five, label-colon-value allowed. A commit title is a sentence, not a heading.
 
 ### A001
 - key: On the relay thread, open a reply that waits on the operator with an `ASK:` line naming the answer or act in one sentence, under any `BLOCKED:` or `WAITING:` lead.
@@ -3239,7 +3396,7 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Run every plan one way: the author writes it on a branch cut from the trunk under a draft pull request, it is queued for a worker when reported with the operator's word the only veto, the worker finishes on that branch, where the host's answer to the landing push picks the ending: where the host refuses the landing push or step 7 so directs, the worker marks the pull request ready with auto-merge armed where its base is the trunk and the operator approves last, the other ending being BU001's; the draft is the plan's registration on either ending; open every plan's draft on the trunk, on a branch cut from it, and sit no draft on another plan's unfinished work, the two cases that move a draft onto a ready pull request's branch earlier being CH001's, take the base in at a trunk plan's start by merge, wait on no merge, on the ready ending mark a finished plan's pull request ready whatever its parent reads, before the ready restack the pull request, reading the ready chain and its tip as step 7 of `finishing-work` defines them, and never write a worker's next step into a pull request body; where a channel is attached and its reply tool offers a file argument, attach a plan document reported to the operator over it, named by its absolute path under the session's working directory, at the draft's report or, for a plan with no draft yet reported, at the message handing over the written spec; write the report to be read from its words alone, and where a file is refused and nothing posts, send the report again without it, saying the file did not post.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:86
-- provenance: the operator's ask of 2026-10-07 on the architect's channel to lock the plan lifecycle into doctrine, quoted in the `## Intent` of `docs/plans/claude-kit_plan-lifecycle_spec_v1.md` ("I would really like to just consistently lock that into doctrine immediately."), landed by that plan's section 1; the stacking cut is the architect's option one, which the operator took on the same day; the plan-posting sentences are the operator's ask of 2026-10-12 on the architect's channel, quoted in the `## Intent` of `docs/plans/claude-kit_plan-documents-reach-the-thread_spec_v1.md` ("It would be amazing if you could simply post your finished Plan Documents to Discord."), with the operator's ruling of that day that the rule is a general doctrine rule rather than the architect's alone, landed by that plan's section 1. The stacking sentences are the operator's words of 2026-10-05 and 2026-10-18 and the standing rule they set on 2026-10-19, quoted in the `## Intent` of `docs/plans/claude-kit_queue-stacking_spec_v1.md`, landed by that plan's section 1. The trunk sentence of `docs/plans/claude-kit_start-walk-takes-the-trunk_spec_v1.md` section 1, 2026-11-08, which weighed STEWARD's finding of that day that a stacked plan's branch can start lacking a trunk premise it was written against, was dropped by the ready-chain plan below, the trunk merge being the whole start walk once the base is the trunk. The trunk cut and the ready chain are the operator's words of 2026-11-08 on the architect channel, quoted in the `## Intent` of `docs/archive/claude-kit_ready-chain_spec_v1.md`, landed by that plan's section 1. The restack's own sentences left this entry for BO001 and BO002 on 2026-11-13, under section 1 of `docs/archive/claude-kit_merge-replaces-restack-rebuild_spec_v1.md`. The lead that names the two endings, the ready ending's sentences and the registration sentence are the operator's words of 2026-11-11 and 2026-11-12, quoted in the `## Intent` of `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md`, with his agreement of 2026-11-12 that a read that cannot be made takes the ready ending, landed by that plan's section 3 on 2026-11-15, the open ending's sentences leaving this entry for BU001. Amended by `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2, 2026-11-20, on the operator's rulings of 2026-11-19 quoted in that plan's `## Intent`: the lead and the ready ending name the host's answer to the landing push where they named a read of the host's protection. Amended by `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1, 2026-11-21, on the operator's answer of 2026-11-21 on the architect's channel, quoted under the Rulings of that plan's `## Intent` ("Yes, that's fine."): the base sentence says where every plan's draft opens, and the two cases in which a draft moves ahead of the restack are CH001's. Amended by `docs/archive/grimoire_restack-reads-approval-queue_spec_v1.md` section 1, 2026-12-11, from kit issues 1593, 1619, 1640, 1641 and 1684: the ready chain admits only the restacked pull request's maker, and a trunk-based pull request only where the host reads a review decision on it, and on the architect seat's ruling of the same day the doctrine points at step 7 of `finishing-work` for the chain and its tip rather than copying them, which keeps the always-on doctrine inside the `agy` renderer's byte budget.
+- provenance: the operator's ask of 2026-10-07 on the architect's channel to lock the plan lifecycle into doctrine, quoted in the `## Intent` of `docs/plans/claude-kit_plan-lifecycle_spec_v1.md` ("I would really like to just consistently lock that into doctrine immediately."), landed by that plan's section 1; the stacking cut is the architect's option one, which the operator took on the same day; the plan-posting sentences are the operator's ask of 2026-10-12 on the architect's channel, quoted in the `## Intent` of `docs/plans/claude-kit_plan-documents-reach-the-thread_spec_v1.md` ("It would be amazing if you could simply post your finished Plan Documents to Discord."), with the operator's ruling of that day that the rule is a general doctrine rule rather than the architect's alone, landed by that plan's section 1. The stacking sentences are the operator's words of 2026-10-05 and 2026-10-18 and the standing rule they set on 2026-10-19, quoted in the `## Intent` of `docs/plans/claude-kit_queue-stacking_spec_v1.md`, landed by that plan's section 1. The trunk sentence of `docs/plans/claude-kit_start-walk-takes-the-trunk_spec_v1.md` section 1, 2026-11-08, which weighed STEWARD's finding of that day that a stacked plan's branch can start lacking a trunk premise it was written against, was dropped by the ready-chain plan below, the trunk merge being the whole start walk once the base is the trunk. The trunk cut and the ready chain are the operator's words of 2026-11-08 on the architect channel, quoted in the `## Intent` of `docs/archive/claude-kit_ready-chain_spec_v1.md`, landed by that plan's section 1. The restack's own sentences left this entry for BO001 and BO002 on 2026-11-13, under section 1 of `docs/archive/claude-kit_merge-replaces-restack-rebuild_spec_v1.md`. The lead that names the two endings, the ready ending's sentences and the registration sentence are the operator's words of 2026-11-11 and 2026-11-12, quoted in the `## Intent` of `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md`, with his agreement of 2026-11-12 that a read that cannot be made takes the ready ending, landed by that plan's section 3 on 2026-11-15, the open ending's sentences leaving this entry for BU001. Amended by `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2, 2026-11-20, on the operator's rulings of 2026-11-19 quoted in that plan's `## Intent`: the lead and the ready ending name the host's answer to the landing push where they named a read of the host's protection. Amended by `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1, 2026-11-21, on the operator's answer of 2026-11-21 on the architect's channel, quoted under the Rulings of that plan's `## Intent` ("Yes, that's fine."): the base sentence says where every plan's draft opens, and the two cases in which a draft moves ahead of the restack are CH001's. Amended by `docs/archive/grimoire_restack-reads-approval-queue_spec_v1.md` section 1, 2026-12-11, from kit issues 1593, 1619, 1640, 1641 and 1684: the ready chain admits only the restacked pull request's maker, and a trunk-based pull request only where the host reads a review decision on it, and on the architect seat's ruling of the same day the doctrine points at step 7 of `finishing-work` for the chain and its tip rather than copying them, which keeps the always-on doctrine inside the `agy` renderer's byte budget. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads. Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a4430deb section 1, with its fix rounds at beb9a5ed, e4067170, f55f96ba and d2a0232d; the stacking sentences at 11717904, section 1 of `docs/plans/claude-kit_queue-stacking_spec_v1.md`, with its fix round after it
 - landed: 1da2d1e06 section 1, the restack sentences leaving for BO001 and BO002
@@ -3247,31 +3404,34 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - landed: `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2
 - landed: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1
 - landed: `docs/archive/grimoire_restack-reads-approval-queue_spec_v1.md` section 1
+- landed: d39e76852 section 2
+- landed: 335187ecc section 6
 - reason: On 2026-10-07 the operator asked for the pattern they run plans by to be locked into doctrine, because plans had travelled a mix of routes: some were queued from their drafts, others were sent to the operator to approve or merge first, and a merged draft sent its worker to cut a fresh branch, so the operator's board stopped showing what was outstanding. The steward then proposed writing a worker's next step into the pull request, which this bullet refuses because the plan doc and its Chapters already carry it. The pattern lived in pieces across the default commit model, the finishing pass and the architect's README, and no one surface every seat reads stated it whole, so it lands here beside the plan-doc bullet. The finishing pass holds the mechanics, so this bullet states the route alone. A plan document reported over a channel is attached to the report where the reply tool takes a file. The report is written to be read from its words alone, because over the relay the operator reads the message and its attachment and nothing a filename or a pull request number points at. Where a refused file leaves nothing posted, the report goes again without it, saying the file did not post. On 2026-10-18 the operator said they had reminded the fleet to stack pull requests several times ("having to make reminders about stacking PRs is something I've done multiple times now"), and on 2026-10-19 they ruled that all pull requests stack, no worker waits on a merge, and ready marks a finished plan whatever its parent reads (`docs/archive/claude-kit_ready-is-the-review-signal_spec_v1.md`). The bullet had stacked only a plan that builds on an unmerged plan, so the queue-stacking plan made every plan stack on the open pull request at the stack's tip and put the rule here, where every session reads it. Of the five merges of 2026-10-29 and 2026-10-30, pull requests 791, 811, 812, 813 and 830, the host's records show four landing in draft parents' branches, since a pull request merges into its base. Section 1 of `docs/archive/claude-kit_restack-at-ready_spec_v1.md` added the restack on 2026-10-30, on the operator's channel ask quoted in its `## Intent`, so approving ready pull requests in order lands each on the trunk. How the restack moves the branch is BO001's, and what it does on a conflict or a stop is BO002's. On 2026-11-08, told that plans approved out of order were landing in drafts, the operator asked for a middle ground: "when you start a PR, merge in from main for the latest. But when you finish and submit for approval, set it to merge against the current prior 'Ready' PR for the same repo. So the PRs are rebuilt and stacked on the latest Ready PR, not on whatever they started from." So the cut moved from the stack's tip to the trunk, where no draft sits on another plan's unfinished work, and the restack targets the ready chain's tip, the ready pull request no other ready pull request is based on, or the trunk where the chain is empty. The pull request being restacked, and every one whose base chain reaches its branch, are never in the chain, since one already marked ready, as on the coordinator's red-check route, would otherwise read as its own tip, and a ready grandchild on a child of its branch would too. The chain holds only ready pull requests whose base is the trunk or another in the chain, since a ready pull request left on a draft has no ready child and would otherwise read as the tip, landing the plan in a draft-rooted chain. The doctrine points at step 7 of `finishing-work` for the chain and its tip rather than copying them, since that step owns the reading, as finishing-work's AH001 records, and copies drift. The pull requests the operator approves oldest first then land each on the trunk without a conflict (`docs/archive/claude-kit_ready-chain_spec_v1.md` section 1). On 2026-11-12 the operator said that a finished plan need not end in a ready pull request ("If it's not a protected branch, it's fine too. Abandon the pull request or close the pull request, and then simply fast-forward the associated branch if it's not protected."), since on a branch the host does not protect nobody has to approve the pull request, so it gates nothing and only adds a merge commit. The lead therefore names two endings, and the ready ending's sentences, the ready chain and the restack among them, read as that ending's. The draft stays on every plan because it is the plan's registration: without it, in his words, "branches would get hidden in the background, or a plan would get written and never queued to a worker." On 2026-11-19 the operator ruled that the host's answer to the landing push picks the ending, not a read of its branch protection. That read lists more than the host enforces: project-wide policies make every client branch of one Azure DevOps repository read protected, while only two of its branches require a pull request. No read tells the two apart, and a refused fast-forward push changes nothing, so the lead promises a landing the host's answer to the landing push decides. The ready ending is taken where the host refuses that push or step 7 so directs, and step 7 sends a failed read there (`docs/archive/claude-kit_direct-landing_spec_v1.md` section 2). The open ending is BU001's (`docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 3). An accepted push through an account that can bypass a branch rule lands with no review and cannot be taken back, the risk that plan's Approach records under "The risk this design carries". On 2026-11-21 the operator agreed that a plan's unfinished pull request may sit on a ready pull request's branch in two cases. The sentence that read every plan's base as the trunk was then false for those two, so it now says where a draft opens and keeps the refusal of another plan's unfinished work, and CH001 states the cases (`docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1).
-- passage: **A plan travels one way, from a draft on its own branch to a landing the host's answer to the landing push decides.** One route keeps every outstanding plan on my board and puts only finished work in front of me. It is the Branch-and-PR route, and a plan recording another commit model closes under that model. The author writes the plan on a branch cut from the fetched trunk and opens a draft pull request on the trunk. That draft on my board is the plan's registration on either ending, so the plan is queued for a worker when it is reported. My word on a channel is the only veto, and the queue never waits on my approval. Where a channel is attached and its reply tool offers a file argument, a plan document reported to me over that channel is attached to the report. The file is named by its absolute path under the session's working directory. It goes with the report of the plan's draft, or, for a plan with no draft yet reported, with the message handing me the written spec. The report is written to be read from its words alone. Over the channel I read the message and what it attaches, never what a filename or a pull request number points at. Where a file is refused and nothing posts, the report goes again without it, saying the file did not post. A draft is a worker's, and I merge none. The worker starts on the plan's branch and pushes its Chapters there. Its finishing pass makes the landing push, save where step 7 directs otherwise, and the host's answer picks one of two endings. On the ready ending, taken where the host refuses the landing push or step 7 so directs, the pull request is marked ready, the one signal I review on, and auto-merge is armed where its base is the trunk. I approve it last.
-- passage: Every plan's draft opens on the trunk, and no draft sits on another plan's unfinished work.
-- passage: The plan's header reads `Disjoint: no`, and no header exempts the plan from its base. The host retargets the plan's pull request to the trunk when the ready pull request it sits on merges and that branch is deleted. Where the branch is kept, step 7 of `finishing-work` retargets it. A plan already on the trunk when its worker starts takes its own branch from the trunk under its own pull request, and takes the base in at its start by merge, as `executing-work` states. No worker's start waits on a pull request reading MERGED. On the ready ending, a pull request is marked ready whatever its parent reads, even where the host refuses the arm. Before the ready, step 7 of `finishing-work` restacks the pull request.
-- passage: Step 7 of `finishing-work` defines the ready chain and its tip. Each ready pull request sits on a ready pull request or the trunk, never on a draft. Approving them oldest first lands each on the trunk without a conflict.
-- passage: The worker's next step is never written into a pull request body. The plan doc is the source of truth, and the Chapter's `Next:` line is the parsed next step.
+- passage: **A plan travels one way, from a draft on its own branch to a landing the host's answer to the landing push decides.** The author writes the plan on a branch cut from the fetched trunk and opens a draft pull request on the trunk. My word on a channel is the only veto, and a plan queued for a worker never waits on my approval. Where a channel is attached and its reply tool offers a file argument, a plan document reported to me over that channel is attached to the report. The file is named by its absolute path under the session's working directory. It goes with the report of the plan's draft, or, for a plan with no draft yet reported, with the message handing me the written spec. The report is written to be read from its words alone. Where a file is refused and nothing posts, the report goes again without it, saying the file did not post. A draft is a worker's, and I merge none. On the ready ending, taken where the host refuses the landing push or step 7 of `finishing-work` so directs, the pull request is marked ready, the one signal I review on, and auto-merge is armed where its base is the trunk.
+- passage: On the ready ending, a pull request is marked ready whatever its parent reads, even where the host refuses the arm. Before the ready, step 7 of `finishing-work` restacks the pull request.
+- passage: Step 7 of `finishing-work` defines the ready chain and its tip.
 
 ### D001
 - key: Where `ask_open` is available, also file each decision that is the operator's with it, carrying the choice the work proceeds on; close each with `ask_close` in the turn the operator's answer arrives on any surface, and a reply closes only the ask it answers; never file an offer of further work, a "let me know if", a status question or an unrequested check the work does not wait on; set `blocking` only where the next step is irreversible without the answer or a plan waits on it, and open that turn's closing text with `BLOCKED:`.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:68
-- provenance: the operator's decision of 2026-10-11 on the DEV-CHANNELS thread, recorded on the coordinator record ARCHITECT-6e4e4854-ffc7-4df4-9dc3-88481a2da322-7, landed by section 3 of `docs/plans/claude-kit_ask-open-tool_spec_v1.md`; the size-cap raise for the doctrine, its mirror, the ownership map and this ledger is the operator's ruling of 2026-10-12. The close sentence is the operator's decision of 2026-10-28, relayed by the coordinator persona and quoted in the `## Intent` of `docs/plans/claude-kit_ask-close-on-answer_spec_v1.md`, landed by that plan's section 2. The unrequested-check qualifier is `docs/plans/claude-kit_one-record-for-a-wait_spec_v1.md` section 1 fix round 1, 2026-11-09.
+- provenance: the operator's decision of 2026-10-11 on the DEV-CHANNELS thread, recorded on the coordinator record ARCHITECT-6e4e4854-ffc7-4df4-9dc3-88481a2da322-7, landed by section 3 of `docs/plans/claude-kit_ask-open-tool_spec_v1.md`; the size-cap raise for the doctrine, its mirror, the ownership map and this ledger is the operator's ruling of 2026-10-12. The close sentence is the operator's decision of 2026-10-28, relayed by the coordinator persona and quoted in the `## Intent` of `docs/plans/claude-kit_ask-close-on-answer_spec_v1.md`, landed by that plan's section 2. The unrequested-check qualifier is `docs/plans/claude-kit_one-record-for-a-wait_spec_v1.md` section 1 fix round 1, 2026-11-09. Rewritten on 2026-12-13 by section 6 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the architect's restores after the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/plans/claude-kit_one-record-for-a-wait_spec_v1.md` section 1 fix round 1
+- landed: 335187ecc section 6
 - proposed: Never file an offer of further work, a "let me know if", a status question or an unrequested check the work does not wait on, since each buries the real asks.
 - reason: A check the work waits on is a wait on the operator, which the one-record rule (AZ001) files as an ask, so the ban names the unrequested check the work does not wait on. The `ask_open` tool files a question onto the operator's board without ending the turn, so the doctrine says which questions belong there. A decision that is the operator's goes on the board with the choice the work continues on, so the work does not stall for the answer. The plugin closes an ask itself only on its own events: a reader's answer record, a finished goal entry or a replaced tree, an expired ask at the owner's start, and a successor ask. An answer in the thread or on the page closes nothing until the owning session calls `ask_close`, so the close sits beside the filing and binds every surface an answer arrives on. A reply closes only the ask it answers, since the plugin cannot tell which, and the tool's withdrawn and stood outcomes still close an ask no reply answers. An offer of further work, a "let me know if", a status question or an unrequested check is not a decision, and filing one buries the real asks. Only an irreversible next step or a plan that waits on the answer blocks, because every other step can be redone once the operator rules. A blocking ask also opens the closing text with `BLOCKED:`, so the thread shows the stop the ledger holds. "Also" keeps the brief going to the operator's channel, since the tool sends nothing there. The passage extends the batching rule it joins (c1.C063) and changes none of that rule's sentences.
 - passage: Where `ask_open` is available, also file each decision of mine with it, carrying the choice the work proceeds on. Close each with `ask_close` in the turn my answer arrives on any surface, and a reply closes only the ask it answers.
-- passage: Never file an offer of further work, a "let me know if", a status question or an unrequested check the work does not wait on, since each buries the real asks. Set `blocking` only where the next step is irreversible without my answer or a plan waits on it, and open that turn's closing text with `BLOCKED:`.
+- passage: Never file an offer of further work, a status question or an unrequested check the work does not wait on, since each buries the real asks. Set `blocking` only where the next step is irreversible without my answer or a plan waits on it, and open that turn's closing text with `BLOCKED:`.
 
 ### AB001
 - key: Interview the ask, asking why until a constraint our tools cannot change, and build for the point inside it.
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:82
 - provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 2 2026-10-19, on the operator's ruling of 2026-10-18 under that plan's Intent that the altitude question is an interview, why repeated until a constraint our tools cannot change, applied to the fleet's plans and to his.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bullet is the always-loaded principle every design step instantiates, and brainstorming's step 1 (its AB001) owns the interview's mechanics, the chain's shape and its three sources, so this sentence points at it in one line rather than restating it. It sits after the read-first sentences because the interview is the first question of the analysis and before the concerns and the plan, which it shapes.
 - passage: Interview the ask, asking why until a constraint our tools cannot change, and build for the point inside it.
 
@@ -3289,7 +3449,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:164
 - provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 3 2026-10-19, on the operator's approval of 2026-10-18 under that plan's Intent ("Let's do all of the above"), whose Goal asks that every decision ask carry measured facts or say which fact it could not measure.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An estimate in a decision ask reads as a measurement, so the operator would decide on a number nobody took. The word unmeasured is the plain label that keeps the gap visible. The sentence points at c1.C123 for what to do when the source is down, rather than restating its substitutes and its unreachable-source naming.
 - passage: One that cannot be measured is named unmeasured rather than estimated, per the "cannot measure" bullet.
 
@@ -3316,7 +3478,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:168
 - provenance: `docs/archive/claude-kit_rendered-visuals_spec_v1.md` section 2 2026-10-21, on the operator's word of 2026-10-20 its Dispatch Authorization quotes; written at its finishing pass under the architect's record 153.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: On a phone a page file is a detour, and the image shows a static page whole, so the file goes only where the operator must act on the page.
 - passage: The page file rides beside the image only where it is interactive, since opening one on a phone costs me a detour.
 
@@ -3403,8 +3567,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator read twelve close-outs blind, three wordings of this bullet on two plans and two models, and picked the block arm's report in 2 of 4 sets, the current rule's in 1 and the added arm's in 1, with no passage marked as read twice. That fell short of the plan's bar of 3, and he ruled the block wording in on 2026-11-11: "the difference on the two I liked was DRAMATICALLY better. I think that block wording achieves what we want more than the existing unchanged doctrine." The guide reports that this text made final reports less dense, with fewer semicolons, and warns that a hard limit such as one instruction per sentence in 20 words or fewer can make Fable 5.2's prose choppy, so the bullet's four shape sentences went with it.
 - passage: Write for an intelligent but low-context reader.
 
@@ -3413,8 +3579,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: The person reading has not seen your tool calls, your reasoning or the files you opened, and may be switching in from other work.
 
@@ -3423,8 +3591,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Messages should generally be self-contained: the reader should understand what you mean without having to dig for other context.
 
@@ -3433,8 +3603,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Put the key points in the first few sentences.
 
@@ -3443,8 +3615,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Practice progressive disclosure in your sentence order, and do not use undefined references and ideas in line 1 that won't make sense until the reader reaches line 12.
 
@@ -3453,8 +3627,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Use plain words, and write in clear, understandable full sentences.
 
@@ -3473,8 +3649,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Say what the thing is in a way any reader would understand.
 
@@ -3493,8 +3671,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Use a paragraph of flowing prose where ideas connect, and keep bullets for lists of separate items.
 
@@ -3503,8 +3683,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records. The output style's Reader section asks to err toward overexplaining, and this sentence asks for concision; that plan leaves the pair for the FABLE-5-2 persona to weigh.
 - passage: Leave out unnecessary details unless the reader asks and practice concision, but do ensure that your messages have the key context.
 
@@ -3513,8 +3695,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:20
 - provenance: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3 2026-11-11, the block arm of that plan's blind read, landed on the operator's ruling of 2026-11-11 on the DEV-GRIMOIRE-2 persona's thread; the text is word for word from Anthropic's guide Prompting Claude Fable 5.2, fetched 2026-11-10; the operator approves the landed text at the plan's pull request.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One sentence of the guide text that landed whole as one block, whose reading and ruling BI001 records.
 - passage: Aim to make your user-facing text as human-readable and clear as possible.
 
@@ -3533,8 +3717,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rationale-example
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:90
 - provenance: `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 4 2026-11-11, on the operator's words on the architect's channel of that day quoted in that plan's `## Intent`: "we need to be creating a Changelog for work we do".
-- verdict: keep
+- verdict: retire
 - landed: 764a7a7c3 section 4
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine's register states a rule and then its reason as separate sentences, and this is the reason for BK001. It is the constraint that plan's why chain ends on: a tester checked a product while work kept landing on it and noticed only because the layout moved, and the brief that carried the ask reports 183 landings on one repository's trunk in 14 days. The account of each change sat in plan documents, written for sessions and for the operator, in a repository a tester does not open. The pace is what the fleet is for, so the sentence names the pace and the reader as fixed and leaves the account as the thing that moves.
 - passage: Work lands faster than a person can follow by watching, and the people who use or check the product read no plan document.
 
@@ -3543,8 +3729,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:90
 - provenance: `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 4 2026-11-11, on the operator's words on the architect's channel of that day quoted in that plan's `## Intent`: "we need to be creating a Changelog for work we do".
-- verdict: keep
+- verdict: retire
 - landed: 764a7a7c3 section 4
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A change made with no plan has no finishing pass, so no step drafts its entry and no check holds its pull request, and a user sees the change all the same. No skill loads at that moment, so the doctrine is the only text a session with no plan is sure to hold, and the ownership map's row (BK001 under the map heading) names this sentence as the owner for work with no plan. The entry rides in the commit that carries the change so that it reaches a branch when the change does and reverts when the change reverts, the property that plan's Approach gives a plan's entry through its pull request. The sentence says the session's judgment alone holds it so that no reader looks for a check that does not exist. The shorter form such an entry takes is prose-register's (BK007 under its ledger), and the slug its file name takes is curating-docs' (BK001 under its SKILL.md heading).
 - passage: A visible change made with no plan takes a short entry in the commit that carries it, held by the session's judgment alone.
 
@@ -3553,8 +3741,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:90
 - provenance: `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 4 2026-11-11, on the operator's words on the architect's channel of that day quoted in that plan's `## Intent`: "we need to be creating a Changelog for work we do".
-- verdict: keep
+- verdict: retire
 - landed: 764a7a7c3 section 4
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bullet states the rule and restates none of the form, the path or the steps, under the doctrine's one-owner bullet: prose-register's Changelog Entry section owns the form (BK001 to BK008 under its ledger), the curating-docs taxonomy owns the folder and its append-only discipline (BK001 and BK002 under its SKILL.md heading), and finishing-work owns the draft before step 1, the finalize at step 6 and the check in step 7's predicate (BK004, BK007 and S206 under its ledger). A session that meets the rule here with none of the three loaded learns from this sentence which to load, and the map's row (BK001 under the map heading) names the same owners.
 - passage: `prose-register` owns the entry's form, `curating-docs` its folder, and `finishing-work` the draft, the finalize and the check.
 
@@ -3573,11 +3763,12 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Resolve a conflict in the restack's merge by the start walk's rule in `executing-work`, rewrite no branch, and leave a restack that stops with its pull request ready on its current base and named to the operator.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:86
-- provenance: `docs/archive/claude-kit_merge-replaces-restack-rebuild_spec_v1.md` section 1 2026-11-13, on the operator's answer of that day to the architect seat's merge ask, quoted under the Rulings of that plan's `## Intent`: "Agree: proceed on your recommendation". The sentences replace the branch-content and abandon sentences section 1 of `docs/archive/claude-kit_restack-carries-merge-resolutions_spec_v1.md` landed on 2026-11-09, which L001 held until this entry.
-- verdict: keep
+- provenance: `docs/archive/claude-kit_merge-replaces-restack-rebuild_spec_v1.md` section 1 2026-11-13, on the operator's answer of that day to the architect seat's merge ask, quoted under the Rulings of that plan's `## Intent`: "Agree: proceed on your recommendation". The sentences replace the branch-content and abandon sentences section 1 of `docs/archive/claude-kit_restack-carries-merge-resolutions_spec_v1.md` landed on 2026-11-09, which L001 held until this entry. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: 1da2d1e06 section 1
+- landed: d39e76852 section 2
 - reason: A merge lands its resolution as one commit on the branch, in the pull request the operator approves, so the rule a plan's start already uses for a conflict with its base can settle a conflict with the restack's target, and the restack gives up on none. A replay had to give up on a conflict its rule did not list, because a force push lands whatever the resolution writes: on 2026-11-08 pull request 1015's restack gave up on four files its own merge of the trunk had already resolved. The sentence says no branch is rewritten so that a worker who meets a hard conflict does not reach for a rebase, whose push is the force push c2.C057 gates. A restack can still stop, on the events finishing-work names, and a stop leaves the pull request ready on its current base because ready is the operator's review signal whatever the parent reads (L001), and a finished pull request held as a draft is one no session owns. It is named to the operator because it may then conflict at the approval.
-- passage: A conflict in the restack's merge is resolved by the start walk's rule in `executing-work`, and no branch is rewritten. A restack that stops leaves its pull request ready on its current base and named to me.
+- passage: A restack that stops leaves its pull request ready on its current base and named to me.
 
 ### BP001
 - key: Record work the session itself finds in its own run, serving a different goal, that passes no ground of the `brainstorming` worth test where it was seen, and build nothing past the flagged bonus: it earns neither a handoff nor a backlog note.
@@ -3593,12 +3784,13 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Treat the landing push the host accepts as the open ending: the plan has landed by a fast-forward push, never a force push; record the landed commit on the pull request and close it, with no approval asked; step 7 of `finishing-work` owns the push and both endings.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:86
-- provenance: `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 3 2026-11-15, on the operator's words of 2026-11-11 and 2026-11-12 quoted in that plan's `## Intent`: "If it's not a protected branch, it's fine too. Abandon the pull request or close the pull request, and then simply fast-forward the associated branch if it's not protected." The sentences split from L001, which keeps the ready ending. Amended by `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2, 2026-11-20, on the operator's rulings of 2026-11-19 quoted in that plan's `## Intent`: the open ending is the landing push accepted, where it was a branch the host does not protect.
+- provenance: `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 3 2026-11-15, on the operator's words of 2026-11-11 and 2026-11-12 quoted in that plan's `## Intent`: "If it's not a protected branch, it's fine too. Abandon the pull request or close the pull request, and then simply fast-forward the associated branch if it's not protected." The sentences split from L001, which keeps the ready ending. Amended by `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2, 2026-11-20, on the operator's rulings of 2026-11-19 quoted in that plan's `## Intent`: the open ending is the landing push accepted, where it was a branch the host does not protect. Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 80041cb09 section 3, with its review fix round after it
 - landed: `docs/archive/claude-kit_direct-landing_spec_v1.md` section 2
+- landed: d39e76852 section 2
 - reason: On a branch whose host accepts the fleet's push nobody has to approve the pull request, so a ready pull request gates nothing and only adds a merge commit where the operator asked for a fast-forward. The push itself is the test, since no read of the host says whether a branch requires a pull request, and a refused fast-forward push changes nothing (`docs/archive/claude-kit_direct-landing_spec_v1.md` section 2). The open ending is never a force push, which c2.C057 gates. Step 7 sends some plans to the ready ending with no landing push, so the ready ending's sentence defers to it rather than listing them. The bullet names the ending and points at step 7, which owns the push and the steps (BU001 and BU002 of the finishing-work ledger), so no step is stated twice. The landing push stays off the stop-for-a-yes bullet's list of free acts, since step 7 states it as an act of Branch-and-PR and that bullet's commit-model sentence already covers such an act.
-- passage: The open ending is the push accepted: the plan has landed by a fast-forward push, never a force push. The worker records the landed commit on the pull request and closes it, and no approval is asked. Step 7 of `finishing-work` owns the push and both endings.
+- passage: The open ending is the push accepted: the plan has landed by a fast-forward push, never a force push.
 
 ### BU002
 - key: Treat a plan branch whose tip landed by a push as frozen, as a merged one is.
@@ -3615,8 +3807,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:134
 - provenance: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 1 2026-11-14, answering kit issue 397.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Kit issue 397 records five review rounds spent proving silences that nothing acted on, because the bullet named no point at which a silence matters. The control exists to stop a wrong clear verdict from being acted on, so where a stronger reader re-reads every output whole, that reader catches what the silence would miss and stands in for the control. The Chapter, or the close-out of a run with no plan, names the reader so a reviewer can check the stand-in rather than re-open the question.
 - passage: A silence is load-bearing where something acts on it without re-reading the subject. A scratch instrument whose every output a stronger reader re-reads whole owes no control, and the Chapter or close-out names the reader that stands in for it.
 
@@ -3625,8 +3819,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:135
 - provenance: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 1 2026-11-14, answering kit issue 418.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Kit issue 418 records a sweep that built its patterns from a command that returned nothing and reported zero hits as a clean tree would. The withheld control proves the matcher speaks on a known instance, which says nothing about whether the set it ran held any pattern, so an empty derived set needs its own control. The second sentence states why, since the two outcomes print the same.
 - passage: A pattern set derived from a command's output owes a second control, that the set is non-empty, beside the control that the matcher speaks. An empty set sweeps clean exactly as a clean tree does.
 
@@ -3655,7 +3851,9 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: pointer
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:170
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal has a plain request for an explainer video, or a diagram, made under one set of rules on any machine with the kit.
-- verdict: keep
+- verdict: retire
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bullet owns a visual sent over the channel, and AD001's sentence before this one covers every visual, so a session about to make a video or a diagram learns here that the rules for making one live in the skill, which the ownership map's row names (BO001 under the map heading).
 - passage: The `explainers` skill owns an explainer video and a diagram made for me.
 
@@ -3674,8 +3872,10 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:86
 - provenance: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1 2026-11-21, on the operator's answer of 2026-11-21 on the architect's channel, quoted under the Rulings of that plan's `## Intent` ("Yes, that's fine."). The question put to him named the two cases, and the recommendation, "Yes in those two cases, and never on a draft.", was the architect seat's wording. Kit issues 1478 and 1475 are the two failures behind the cases.
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1
+- landed: d39e76852 section 2
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A pull request merges into its base, and only a run on the merged tree proves that tree. A follow-up plan needs the code of a ready pull request the operator has not approved yet, and L001 bars a wait on that merge. Merging that branch into a draft left on the trunk would put unapproved commits and the other plan's files into the draft's changeset, and on a trunk the host lets the fleet push to, its landing push would carry them there. So the draft sits on the ready pull request's branch from its worker's start, and its tree, its changeset and its test run are the ones the operator approves. A finishing pass whose plan already settles the ready ending takes the same move before its finishing gate, so one run reads the tree he approves, where the restack after the gate cost pull request 1472 a second whole gate. The list is closed at two because every other draft still waits for step 7's restack, and the target is a ready pull request only, since a draft sent back strands what sits on it (L001's "never on a draft"). The start walk's read of the named pull request is the executing-work ledger's CH001 to CH004 under the starting.md heading, and the early retarget is the finishing-work skill's.
 - passage: Ahead of step 7's restack, a draft moves onto a ready pull request's branch in two cases alone: at its worker's start, where the plan names that pull request as one it needs, and before its finishing gate, where the plan already settles the ready ending.
 
@@ -3716,11 +3916,12 @@ Extracted at `6bc07fb`: lines 1-109 (`skills.operating-instructions.c1.md`); lin
 - key: Write a rule you keep enforcing past the task that set it as three parts, the limit, the fact it rests on and the event that ends it, one with an end kept in the state file; check the fact before you enforce the limit again and drop it where the fact is gone, save a limit the operator set, which only he ends.
 - class: rule
 - source: plugins/grimoire/skills/operating-instructions/SKILL.md:126
-- provenance: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 1 2026-12-06, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`: "I think that the why is very important with any sort of standing rule, and it allows us to revisit whether the conditions around it have changed."
-- verdict: keep
+- provenance: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 1 2026-12-06, on the operator's message of 2026-12-06 on the coordinator persona's Discord thread, relayed in record `ARCHITECT-0f4f4a3a-6f5f-4d64-8c5b-c679a5dec141-93` and quoted under The frame of that plan's `## Intent`: "I think that the why is very important with any sort of standing rule, and it allows us to revisit whether the conditions around it have changed." Rewritten on 2026-12-13 by section 2 of `docs/archive/grimoire_cold-read-cut-large-files_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_standing-rules-carry-reason-and-end_spec_v1.md` section 1
+- landed: d39e76852 section 2
 - reason: That plan's `## Intent` records the failure: the coordinator seat enforced a rule for days after the fix that removed its reason merged, because the notes it carried across context resets held the rule without the fact it rested on or the event that would end it, and no step re-read a kept rule. A context reset copies a rule forward and the copy reads as true, so the written form carries what a later reader needs to retire it, and the check before enforcing is the moment that reader meets it. The bullet stands apart from the re-ground bullet (c1.C149) because that bullet's moment is a deliverable about to ship, and this one's is a rule enforced on others with no deliverable in hand. A limit with no reason binds while its setter is asked, since it can guard what the session cannot see. A limit the operator set keeps binding until he answers, because only he can say his reason is gone. The `no end` part keeps a limit with no foreseen end in the same form. The memory-system skill sends a seat's own limit to the seat's state file whatever its end, and keeps as a record only a rule that binds every session on the project (CT001 and CT002 under the memory-system ledger). The bullet names the state file itself because a session carrying the doctrine alone, as an `agy` session does, still needs to know a limit with an end goes there and not into a plan document, which gains nothing, as the plan's author ruled on 2026-12-06. The list of two exclusions is closed so a rule with a document of its own keeps that owner and a one-task instruction stays outside the bullet. The bullet carries no example and no restated reason because the doctrine renders into the `agy` engine's always_on rule set, which must stay at or under 48,700 bytes, the size `agy` 1.5.22 is measured to hold whole (`docs/engine-portability.md`, fact 7).
-- passage: - **A limit you keep carries its reason and its end.** A standing limit, a rule you enforce past its task or hand on, is written and handed on as the limit, the fact it rests on and what ends it, or `no end`; one with an end is kept in your state file. Before reusing it, drop it where its fact or end is gone, and tell each session given it. Keep a limit with no reason while you ask its setter, or me once where only your notes hold it. Only I end a limit I set: tell me its fact is gone. Only kit or repository rules for all sessions and one-task instructions are not standing limits, but one in a plan is.
+- passage: - **A limit you keep carries its reason and its end.** A standing limit, a rule you enforce past its task or hand on, is written and handed on as the limit, the fact it rests on and what ends it, or `no end`; one with an end is kept in your state file. Before reusing it, drop it where its fact or end is gone, and tell each session given it. Only I end a limit I set: tell me its fact is gone.
 
 ## home/grimoire-doctrine.md
 
