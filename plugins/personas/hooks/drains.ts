@@ -767,8 +767,12 @@ export async function drainSupervisorMailbox(
     // keeps the record from being submitted again, and gains a failed line
     // beside it, so the ack file does not claim a delivery that never reached
     // the session. The supervisor's probe reading counts only ack lines.
+    // relay: 1 states that this plugin reads an sdk-origin prompt opening
+    // [SUPERVISOR id= as the supervisor's turn and never the operator's
+    // (supervisorStopTurn in hooks/index.ts), and the supervisor relays the
+    // ask to the session's input only on a failed line that carries it.
     if (!shutdownOutcome.ok) {
-      newAcks.push(JSON.stringify({ id: rec.id, at: Date.now(), action: "failed", reason: headPoints(`${shutdownOutcome.how}: ${shutdownOutcome.reason}`, 200) }));
+      newAcks.push(JSON.stringify({ id: rec.id, at: Date.now(), action: "failed", relay: 1, reason: headPoints(`${shutdownOutcome.how}: ${shutdownOutcome.reason}`, 200) }));
       await writeAcks();
     }
     deps.session.state.decisions.push(shutdownOutcome.ok

@@ -3471,11 +3471,33 @@ final_ask_json() {
   " "$1" "$SUPERVISOR_ASK_TEXT"
 }
 
+# --- Helper: the shutdown ask as the one stream-json line the child reads ---
+# Usage: shutdown_ask_json <id> <text> > "$ASK_REQUEST_FILE"
+# The user-turn line relay_shutdown_ask writes to the child-N ask-request file
+# where the plugin recorded the shutdown ask's submit as failed. Its text is
+# the turn the plugin submits, [SUPERVISOR id=<id>] followed by the ask's
+# text, so the session answers it as it answers the plugin's turn, and the
+# plugin reads that opener on the sdk origin, the holder's write, as the
+# supervisor's and never the operator's. The holder relays it as it relays
+# the final ask.
+shutdown_ask_json() {
+  node -e "
+    const id = process.argv[1] || '';
+    const text = process.argv[2] || '';
+    const json = JSON.stringify({type:'user',role:'user',message:{role:'user',content:[{type:'text',text:
+      '[SUPERVISOR id=' + id + '] ' + text
+    }]}});
+    process.stdout.write(json + '\n');
+  " "$1" "$2"
+}
+
 # --- The shutdown ask's text ---
 # The text of the shutdown record the poll writes to the mailbox once a
 # shutdown request is present. The child's plugin submits it as a turn opening
-# [SUPERVISOR id=<id>], and the priming turn says what such a prompt carries.
-# Held here and handed to the poll, so the injection ledger sizes it.
+# [SUPERVISOR id=<id>], and where the plugin records that submit as failed,
+# the supervisor relays the same turn through the holder. The priming turn
+# says what such a prompt carries. Held here and handed to the poll, so the
+# injection ledger sizes it.
 SUPERVISOR_SHUTDOWN_TEXT="The launcher is ending this session. Bank your state now, with the plan doc, the goal tree and any owed message on disk, then call supervisor_shutdown. A plain call is the answer, a call with park answers this request the same way, and the launcher decides whether the persona comes back."
 
 # --- Helper: read a fact from .agentic-personas.json ---
@@ -4042,6 +4064,39 @@ note_shutdown_ask() {
   fi
   SHUTDOWN_ASK_ID="$POLL_SHUTDOWN_ASK_ID"
   SHUTDOWN_ASK_AT="$POLL_SHUTDOWN_ASK_AT"
+}
+
+# --- Helper: relay a shutdown ask the plugin could not deliver ---
+# The poll reads a failed line for the open shutdown ask in the plugin's ack
+# file, which the plugin writes where the engine dropped its submit, and
+# answers due where that line carries the plugin's relay mark and this ask is
+# not the one SHUTDOWN_ASK_RELAYED_ID names. The plugin writes the mark only
+# where it reads the relayed turn as the supervisor's, so a plugin from before
+# the relay mark is never relayed to. On that poll the ask is written to the
+# child-N ask-request file as one user turn, the turn the plugin would have
+# submitted, for the holder to relay to the child's input, so the session
+# still gets the turn in which it banks its state. Only a child this
+# supervisor launched is relayed to: an adopting supervisor carries no relayed
+# id, and an adopted child's holder may be older than this script and refuse
+# the line, so the window's forced stop covers an adopted one. The file is
+# written only where none is present, so an unread final ask is never
+# replaced, and to a temporary name moved into place, as
+# write_final_ask writes it. The relayed id is carried only once the move
+# succeeds, so a poll that wrote nothing answers due again on the next poll.
+# The ask's time is not moved, so the window runs as it did. The caller runs
+# this only for a poll that ran, after note_shutdown_ask.
+relay_shutdown_ask() {
+  [ "${POLL_SHUTDOWN_RELAY:-}" = "due" ] || return 0
+  [ "${CHILD_ADOPTED:-}" != "1" ] || return 0
+  [ -n "$SHUTDOWN_ASK_ID" ] || return 0
+  [ ! -e "$ASK_REQUEST_FILE" ] || return 0
+  if shutdown_ask_json "$SHUTDOWN_ASK_ID" "$SUPERVISOR_SHUTDOWN_TEXT" > "$ASK_REQUEST_FILE.tmp" 2>>"$RUNDIR/supervisor.err" \
+     && mv -f "$ASK_REQUEST_FILE.tmp" "$ASK_REQUEST_FILE" 2>>"$RUNDIR/supervisor.err"; then
+    SHUTDOWN_ASK_RELAYED_ID="$SHUTDOWN_ASK_ID"
+    log "ASK[shutdown] id=$SHUTDOWN_ASK_ID child-$CHILD_INDEX: the plugin recorded its submit of this ask as failed, so the ask is written to $ASK_REQUEST_FILE for the holder to relay"
+  else
+    log "ASK[shutdown] id=$SHUTDOWN_ASK_ID child-$CHILD_INDEX: the plugin recorded its submit of this ask as failed, and the ask could not be written to $ASK_REQUEST_FILE, so the next poll tries again"
+  fi
 }
 
 # --- Helper: remove the shutdown request once the stop it asked for is done ---
@@ -4686,7 +4741,9 @@ run_child_poll() {
     # launch at epoch 0: either way the startup grace is over for it.
     # The relay attach check's lineage, the poll's 35th argument: the channel
     # name for a child this supervisor launched with a channel, and empty, which
-    # means no check, for an adopted child and under --no-channel.
+    # means no check, for an adopted child and under --no-channel. The 36th is
+    # the shutdown ask relay_shutdown_ask last relayed to this child, which
+    # keeps the poll from answering due for that ask again.
     local poll_lineage="$CHANNEL_NAME"
     if [ "$NO_CHANNEL" -eq 1 ] || [ "${CHILD_ADOPTED:-}" = "1" ]; then poll_lineage=""; fi
     POLL_RESULT=$(node "$PLUGIN_DIR/bin/supervise-poll.mjs" \
@@ -4699,12 +4756,12 @@ run_child_poll() {
       "$SUPERVISOR_FINAL_ASK_MS" "$FINAL_ASK_AT" "$SUPERVISOR_START_MS" \
       "$MAILBOX_FILE" "$MAILBOX_ACK_FILE" \
       "$SUPERVISOR_ASK_GRACE_MS" "$SHUTDOWN_ASK_ID" "$SHUTDOWN_ASK_AT" "$SUPERVISOR_SHUTDOWN_TEXT" \
-      "${ENGINE:-claude-code}" "${DEBUG:-}" "$CHILD_INDEX" "$poll_lineage" \
+      "${ENGINE:-claude-code}" "${DEBUG:-}" "$CHILD_INDEX" "$poll_lineage" "${SHUTDOWN_ASK_RELAYED_ID:-}" \
       2>> "$RUNDIR/supervisor.err")
     DECIDE_ERR=$?
     DECIDE_ACTION=""; DECIDE_REASON=""; POLL_RATE_LIMIT=""; POLL_SESSION_ID=""
     POLL_LIVENESS=""; POLL_STREAM_SIZE=""; POLL_STREAM_CHANGED_AT=""; POLL_FINAL_ASK_AT=""; POLL_HEARTBEAT_NOTE=""
-    POLL_SHUTDOWN_ASK_ID=""; POLL_SHUTDOWN_ASK_AT=""; POLL_UNLOAD_NOTES=""
+    POLL_SHUTDOWN_ASK_ID=""; POLL_SHUTDOWN_ASK_AT=""; POLL_UNLOAD_NOTES=""; POLL_SHUTDOWN_RELAY=""
     {
       IFS= read -r DECIDE_ACTION
       IFS= read -r DECIDE_REASON
@@ -4718,6 +4775,7 @@ run_child_poll() {
       IFS= read -r POLL_SHUTDOWN_ASK_ID
       IFS= read -r POLL_SHUTDOWN_ASK_AT
       IFS= read -r POLL_UNLOAD_NOTES
+      IFS= read -r POLL_SHUTDOWN_RELAY
     } <<< "$POLL_RESULT"
     DECIDE_ACTION="${DECIDE_ACTION%$'\r'}"
     DECIDE_REASON="${DECIDE_REASON%$'\r'}"
@@ -4731,6 +4789,7 @@ run_child_poll() {
     POLL_SHUTDOWN_ASK_ID="${POLL_SHUTDOWN_ASK_ID%$'\r'}"
     POLL_SHUTDOWN_ASK_AT="${POLL_SHUTDOWN_ASK_AT%$'\r'}"
     POLL_UNLOAD_NOTES="${POLL_UNLOAD_NOTES%$'\r'}"
+    POLL_SHUTDOWN_RELAY="${POLL_SHUTDOWN_RELAY%$'\r'}"
     # The plugin-unload lines (bin/supervise-plugin-unload.mjs), one log line
     # each: "LIVENESS: child-<n> plugin unloaded at <time>" where Claude Code's
     # own unload line is in the child's debug log, the bound's refusal where
@@ -4870,7 +4929,7 @@ gate_stage_child() {
   CHILD_TREE_READ_FAILED=""; CHILD_TREE_DESCENDANT_SEEN=""; CHILD_TREE_CONFIRMED_AT=""
   CHILD_TREE_FAILED_CONFIRMS=0
   STREAM_SEEN_SIZE=""; STREAM_CHANGED_AT=""; FINAL_ASK_AT=""
-  SHUTDOWN_ASK_ID=""; SHUTDOWN_ASK_AT=""
+  SHUTDOWN_ASK_ID=""; SHUTDOWN_ASK_AT=""; SHUTDOWN_ASK_RELAYED_ID=""
 }
 
 # --- Helper: drop the per-child globals a gate pass staged ---
@@ -5848,10 +5907,12 @@ fs.writeFileSync(to, JSON.stringify(options));
   # missing heartbeat file has been named, start empty the same way. All of
   # them are reset above, for a launched child only.
   # The shutdown ask to this child, its id and when it was written, carried
-  # poll to poll. Both start empty for each child, since the mailbox was
-  # truncated at its launch.
+  # poll to poll, and the id of the ask relay_shutdown_ask relayed to it. All
+  # three start empty for each child, since the mailbox was truncated at its
+  # launch.
   SHUTDOWN_ASK_ID=""
   SHUTDOWN_ASK_AT=""
+  SHUTDOWN_ASK_RELAYED_ID=""
 
   if [ -z "$CHILD_LAUNCH_PID" ]; then
     log "ERROR: CHILD_LAUNCH_PID not set after launch"
@@ -5897,10 +5958,12 @@ fs.writeFileSync(to, JSON.stringify(options));
 
     # The liveness state and the shutdown ask carried to the next poll, taken
     # only from a poll that ran: a failed one says nothing about the stream or
-    # either ask, so the last reading of each stands.
+    # either ask, so the last reading of each stands. The shutdown ask's relay
+    # reads the same poll, so a failed poll relays nothing.
     if [ -n "$DECIDE_ACTION" ] && [ $DECIDE_ERR -eq 0 ]; then
       note_liveness_poll
       note_shutdown_ask
+      relay_shutdown_ask
     fi
 
     # The child's session id, off the init line of its stream, recorded in the

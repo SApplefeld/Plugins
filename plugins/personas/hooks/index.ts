@@ -4910,6 +4910,9 @@ export const register: Register = async (on, options) => {
     settledText?: string;
     kind: string;
     priming: boolean;
+    // Whether the prompt is the supervisor's shutdown ask on the sdk origin,
+    // read into currentTurnIsSupervisorStop by the turn that takes it.
+    supervisorStop: boolean;
     senderClass: ChannelSender["senderClass"];
     author: string;
     // Set where this prompt closed the open ask, so the turn it opens reads
@@ -4925,15 +4928,26 @@ export const register: Register = async (on, options) => {
   // carries (the operator's with no author where it took none), and the
   // expected-turn entry the turn's text matched, if any. currentGateTurnId is
   // the id that turn.start carried.
-  // Every main-loop turn.start overwrites all six, and a subagent's start,
-  // which carries an agentId and is passed through, writes none of them. A
-  // turn.complete resets them only when it carries that same id, the
-  // closing-by-id rule openTurns uses, since a background subagent's
-  // completion reaches turn.complete while the persona's own turn is still
-  // open. A record delivered into the running turn as tool context changes
-  // none of them.
+  // Every main-loop turn.start overwrites all six and the supervisor-stop
+  // flag declared among them, and a subagent's start, which carries an
+  // agentId and is passed through, writes none of the seven. A turn.complete
+  // resets the six only when it carries that same id, the closing-by-id rule
+  // openTurns uses, since a background subagent's completion reaches
+  // turn.complete while the persona's own turn is still open. A record
+  // delivered into the running turn as tool context changes none of the
+  // seven.
   let currentTurnOriginKind = "unclassified";
   let currentTurnIsPriming = false;
+  // Whether the reading the turn now running took is the supervisor's own
+  // shutdown ask: a prompt opening [SUPERVISOR id= on the sdk origin, which
+  // only the holder writes, and which the supervisor relays there where the
+  // plugin's submit of that ask failed. It is apart from the priming flag, so
+  // the turn opens a turn record and ends as any turn does, and only the two
+  // standing readings below read it. Every main-loop turn.start sets it,
+  // alongside the six readings the comment above names. A turn.complete
+  // leaves it, since the origin kind that turn.complete resets to
+  // unclassified already reads as no standing.
+  let currentTurnIsSupervisorStop = false;
   let currentTurnSenderClass: ChannelSender["senderClass"] = "operator";
   let currentTurnAuthor = "";
   let currentTurnEntry: ExpectedTurn | null = null;
@@ -5049,9 +5063,12 @@ export const register: Register = async (on, options) => {
   // prompt's reading still waits for its own turn is not the operator's,
   // since that turn matched its expected-turn entry. A channel turn whose
   // envelope names the participant class is not the operator's either: it is
-  // a person in the thread, whose words carry no authority.
+  // a person in the thread, whose words carry no authority. The supervisor's
+  // shutdown ask on the sdk origin is not the operator's either: it is the
+  // launcher's request to stop, which widens nothing. Neither of the two
+  // reads it as a coordinator delivery, since it matched no entry.
   const turnIsOperators = (): boolean => {
-    if (currentTurnIsPriming) return false;
+    if (currentTurnIsPriming || currentTurnIsSupervisorStop) return false;
     // The one matched entry that is the operator's: the [MID-TURN MESSAGE]
     // re-prompt, which carries only messages the harness recorded as
     // delivered from the operator's thread under the operator class.
@@ -7538,6 +7555,7 @@ export const register: Register = async (on, options) => {
     }
     currentTurnOriginKind = "unclassified";
     currentTurnIsPriming = false;
+    currentTurnIsSupervisorStop = false;
     currentTurnSenderClass = "operator";
     currentTurnAuthor = "";
     // Whether the origin reading this turn took is a prompt that closed the
@@ -7558,6 +7576,7 @@ export const register: Register = async (on, options) => {
         turnAnswersAsk = reading.answersAsk === true;
         currentTurnOriginKind = reading.kind;
         currentTurnIsPriming = reading.priming;
+        currentTurnIsSupervisorStop = reading.supervisorStop;
         takenReadingIsStatusCheck = reading.priming && !reading.text.startsWith("[SUPERVISOR-PRIMING]");
         currentTurnSenderClass = reading.senderClass;
         currentTurnAuthor = reading.author;
@@ -8201,6 +8220,15 @@ export const register: Register = async (on, options) => {
       const fromSupervisor = originKind === "sdk";
       const supervisorAskTurn = e.text.startsWith("[SUPERVISOR-ASK") && fromSupervisor;
       isPrimingTurn = e.text.startsWith("[SUPERVISOR-PRIMING]") || supervisorAskTurn;
+      // A [SUPERVISOR id= prompt on the sdk origin is the shutdown ask the
+      // supervisor relays through the holder where the plugin's own submit of
+      // it failed. It takes no priming flag, since the session banks its state
+      // and calls supervisor_shutdown in that turn, which opens a turn record
+      // as any turn does. It is not the operator either: its reading carries a
+      // mark of its own, which the standing readings and the lift below read.
+      // The same text typed at the keyboard or relayed from a channel is the
+      // turn of whoever sent it.
+      const supervisorStopTurn = e.text.startsWith("[SUPERVISOR id=") && fromSupervisor;
       // The supervisor's priming prompt is the persona's launch instructions,
       // kept whole in $.state so session.compact can repeat them after a
       // compaction. Only the sdk origin is the supervisor's own write, so the
@@ -8239,6 +8267,7 @@ export const register: Register = async (on, options) => {
         text: e.text,
         kind: typeof originKind === "string" ? originKind : "unclassified",
         priming: e.text.startsWith("[SUPERVISOR-PRIMING]") || supervisorAskTurn,
+        supervisorStop: supervisorStopTurn,
         senderClass: sender.senderClass,
         author: sender.author,
       };
@@ -8261,8 +8290,9 @@ export const register: Register = async (on, options) => {
       // before the reply clears on the next tick. The turn does not exist yet,
       // so the reading just built stands in for turnIsOperators. A
       // participant's message lifts nothing, since a question put to the
-      // operator is theirs to answer. A [SUPERVISOR-ASK prompt is not the
-      // operator either, so it lifts nothing.
+      // operator is theirs to answer. A [SUPERVISOR-ASK prompt and the
+      // supervisor's relayed [SUPERVISOR id= prompt are not the operator
+      // either, so neither lifts anything.
       // Section 4 (goal-every-turn): the node of the oldest entry, by openedAt,
       // that this reply lifted, or null where no entry was blocking. The record
       // step below reads it as its one fixed rule that needs a fact from this
@@ -8270,7 +8300,7 @@ export const register: Register = async (on, options) => {
       // opens a record attached to that entry and puts nothing to Jev.
       let answeredAskNodeId: string | null = null;
       const operatorsPrompt = OPERATOR_ORIGIN_KINDS.has(originReading.kind) && originReading.senderClass !== "participant";
-      const operatorsWord = sess.isOwner && !supervisorAskTurn && operatorsPrompt;
+      const operatorsWord = sess.isOwner && !supervisorAskTurn && !supervisorStopTurn && operatorsPrompt;
       if (operatorsWord) {
         const held = openBlockingAsks(sess.state).slice().sort((a, b) => a.openedAt - b.openedAt);
         if (held.length > 0) {

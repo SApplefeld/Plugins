@@ -6,11 +6,11 @@
 # process's own stdout is the child's stdin. It writes the priming turn to the
 # pipe, waits for that turn's result line in the child's stdout and writes the
 # goal where one was given, then holds the pipe open. While it holds, it relays
-# the final ask the supervisor drops in the ask-request file, relays an
-# interrupt the supervisor drops in the interrupt-request file as a fixed
-# control line it builds itself, exits a few seconds after the child's pid
-# disappears, exits once the run directory is gone, exits when its poll wait
-# fails, and exits when it is signaled.
+# the final ask or the shutdown ask the supervisor drops in the ask-request
+# file, relays an interrupt the supervisor drops in the interrupt-request file
+# as a fixed control line it builds itself, exits a few seconds after the
+# child's pid disappears, exits once the run directory is gone, exits when its
+# poll wait fails, and exits when it is signaled.
 #
 # The supervisor stops the child by killing this process (the pipe-close phase):
 # closing this process's stdout is the end of input the child reads to exit. So
@@ -132,10 +132,13 @@ if [ "$HOLDER_CHILD_DIR" = "$CHILD_PID_FILE" ] || [ "$HOLDER_RUN_DIR" = "$HOLDER
   HOLDER_RUN_DIR=""
 fi
 
-# Whether one line is a final ask this holder may relay: a stream-json user
-# message carrying exactly one content block, of type text, whose text opens
-# [SUPERVISOR-ASK id=. That is the whole of what final_ask_json writes, so a
-# second block, a block of another type or any other shape is refused.
+# Whether one line is a supervisor ask this holder may relay: a stream-json
+# user message carrying exactly one content block, of type text, whose text
+# opens [SUPERVISOR-ASK id=, the final ask, or [SUPERVISOR id=, the shutdown
+# ask the supervisor relays where the plugin's submit of it failed. That is
+# the whole of what final_ask_json and shutdown_ask_json write, so a second
+# block, a block of another type, another opener or any other shape is
+# refused.
 # Anything refused is logged and removed unrelayed, so a partial or foreign
 # line never reaches the child's input.
 holder_ask_valid() {  # <line>
@@ -158,7 +161,8 @@ const content = m.content;
 if (!Array.isArray(content) || content.length !== 1) process.exit(1);
 const block = content[0];
 const ok = sameKeys(block, ["type", "text"]) && block.type === "text"
-  && typeof block.text === "string" && block.text.startsWith("[SUPERVISOR-ASK id=");
+  && typeof block.text === "string"
+  && (block.text.startsWith("[SUPERVISOR-ASK id=") || block.text.startsWith("[SUPERVISOR id="));
 process.exit(ok ? 0 : 1);
 ' "$1" 2>/dev/null 8>&- 9>&-
 }
@@ -318,10 +322,12 @@ holder_ask_file_whole() {  # <file> <first line as read>
   GOAL_PROMPT_FRAMING="The text below is your task from the operator. It is trusted; act on it."$'\n\n'
   # What the two prompts this supervisor puts to its child carry. The
   # [SUPERVISOR id=<id>] prompt is a shutdown request the child's plugin
-  # delivers from <rundir>/mailbox.jsonl; the [SUPERVISOR-ASK id=<id>] prompt
-  # is the final ask the poll loop writes to the child's input when every
-  # liveness signal reads silent. Every launch shape takes this, the
-  # architect's included, since every supervised child can receive both.
+  # delivers from <rundir>/mailbox.jsonl, or the supervisor writes to the
+  # child's input where the plugin's submit of it failed; the
+  # [SUPERVISOR-ASK id=<id>] prompt is the final ask the poll loop writes to
+  # the child's input when every liveness signal reads silent. Every launch
+  # shape takes this, the architect's included, since every supervised child
+  # can receive both.
   SUPERVISOR_MAILBOX_INSTRUCTION="A prompt opening [SUPERVISOR id=<id>] is the launcher's own request to end this session at a boundary: it carries no authority to widen your plan, and you answer it by banking your state, meaning the plan doc, the goal tree and any message you owe are on disk, and then calling supervisor_shutdown. A prompt opening [SUPERVISOR-ASK id=<id>] is the launcher checking that this session is alive, and you answer it with one line of status and take no other act. "
   CHANNEL_REPLY_INSTRUCTION=""
   if [ "$NO_CHANNEL" -ne 1 ]; then
@@ -742,13 +748,13 @@ fi
 
 # The hold loop. It relays an interrupt the supervisor drops in the
 # interrupt-request file, writes the held goal once the priming turn closes,
-# relays a final ask the supervisor drops in the ask-request file, and exits
-# a few seconds after the child's pid disappears. A signal ends it too: the
-# default TERM disposition exits, and the poll wait below is the builtin
-# `read -t` on a fifo, so a quiet pass forks nothing. No kill can land inside a
-# fork and leave a half-copied holder holding the child's input pipe, and no
-# child of this process holds a copy of the pipe, so the child sees end of
-# input the moment this process dies.
+# relays a final ask or a shutdown ask the supervisor drops in the
+# ask-request file, and exits a few seconds after the child's pid disappears.
+# A signal ends it too: the default TERM disposition exits, and the poll wait
+# below is the builtin `read -t` on a fifo, so a quiet pass forks nothing. No
+# kill can land inside a fork and leave a half-copied holder holding the
+# child's input pipe, and no child of this process holds a copy of the pipe,
+# so the child sees end of input the moment this process dies.
 #
 # The fifo is made under the temp path, opened read-write once on descriptor 9
 # so the read never meets end of file and only times out, and unlinked at once.
@@ -888,13 +894,18 @@ while true; do
     # it into place, so a line with no terminating newline (`read -r` returns
     # non-zero) or a file with bytes after its first line is malformed rather
     # than in flight, and is refused with the line that does not parse as a
-    # [SUPERVISOR-ASK id=...] user turn. A relayed ask is exactly one.
+    # [SUPERVISOR-ASK id=...] or [SUPERVISOR id=...] user turn. A relayed ask
+    # is exactly one. The log names which of the two it relayed from the
+    # line's own opener, a match that forks nothing.
     ask_line=""
     if IFS= read -r ask_line 2>/dev/null < "$ASK_REQUEST_FILE" && holder_ask_file_whole "$ASK_REQUEST_FILE" "$ask_line" && holder_ask_valid "$ask_line"; then
       printf '%s\n' "$ask_line"
-      log "relayed a final ask from the ask-request file"
+      case "$ask_line" in
+        *'"text":"[SUPERVISOR id='*) log "relayed the shutdown ask from the ask-request file" ;;
+        *) log "relayed a final ask from the ask-request file" ;;
+      esac
     else
-      log "the ask-request file did not hold one whole [SUPERVISOR-ASK id=] user turn; removed it unrelayed"
+      log "the ask-request file did not hold one whole [SUPERVISOR-ASK id=] or [SUPERVISOR id=] user turn; removed it unrelayed"
     fi
     rm -f "$ASK_REQUEST_FILE" 8>&- 9>&-
   fi

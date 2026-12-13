@@ -56,6 +56,8 @@
 //  35 the lineage the relay attach check looks for, the supervisor's channel
 //     name ('' or absent for an adopted child, under --no-channel, or where
 //     there is no check)
+//  36 the id of the shutdown ask the supervisor last relayed to this child
+//     through its ask-request file ('' or absent where it relayed none)
 // A caller passing only the first fifteen gets a walk read as incomplete,
 // which reads alive: no liveness restart without the readings that earn it.
 // A caller passing no mailbox writes no record of either kind.
@@ -85,7 +87,15 @@
 // the reason "relay not attached" where its bound allows. It runs before
 // poll(), so this same poll reads that request too.
 //
-// Prints twelve lines:
+// The poll also reads the ack file for the shutdown ask the plugin could not
+// deliver: a failed line for the open ask's id carrying the plugin's relay
+// mark, which the plugin writes where the engine dropped its submit. Where
+// one is there and the ask is not the one argument 36 names, the poll answers
+// that a relay is due, and bin/supervise.sh writes the ask to the child's
+// ask-request file for the holder to relay. It writes nothing for this
+// reading.
+//
+// Prints thirteen lines:
 //   action
 //   reason
 //   <rate-limit reset epoch ms> <ISO 8601>, or "- -" where the child is not parked
@@ -100,6 +110,8 @@
 //   that ask's time, or an empty line
 //   the plugin-unload lines, the plugin-silent line, then the relay attach
 //     lines, for the supervisor's log, separated by tabs, or an empty line
+//   "due" where the open shutdown ask is due for the supervisor's relay, or
+//     "-"
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -373,6 +385,22 @@ export function writeShutdownAskIfDue(runDir, mailbox, openAskId, text, now, sup
   return appendMailboxRecord(mailbox, 'shutdown', text, now, supervisorStartMs);
 }
 
+// Whether the supervisor is due to relay the open shutdown ask to the child's
+// input itself: the plugin's ack file holds a failed line for that ask's id
+// carrying relay: 1, which the plugin writes where the engine dropped its
+// submit, and that ask is not the one the supervisor already relayed, so one
+// ask is relayed at most once. The relay mark is the plugin's own statement
+// that it reads a relayed [SUPERVISOR id= turn as the supervisor's and never
+// the operator's, so a plugin from before the relay mark, whose failed line
+// carries no mark, is never relayed to. No for an empty open id, a missing or
+// unreadable ack file, a failed line that carries another id or no mark, and
+// a relayed id equal to the open id.
+export function shutdownRelayDue(ack, openAskId, relayedAskId) {
+  if (!ack || !openAskId) return false;
+  if (relayedAskId && relayedAskId === openAskId) return false;
+  return readJsonLines(ack).some((r) => r.action === 'failed' && r.id === openAskId && r.relay === 1);
+}
+
 export function poll(argv) {
   const [heartbeatPath, storePath, persona, streamPath, profileRoot, knownSessionId,
     childStartTs, launchedAt, staleAfterMs, minRunMs, maxRestartsPerHour,
@@ -380,7 +408,8 @@ export function poll(argv) {
     workdirWindows, walk, streamSeenSize, streamSeenChangedAt,
     silenceBoundMs, probeMs, probeWindowMs, finalAskMs, finalAskAt, supervisorStartMs,
     mailboxPath, ackPath, askGraceMs, shutdownAskId, shutdownAskAt, shutdownText, engine,
-    debugLogPath, childIndex] = argv;
+    // Argument 35, the lineage, is read by the entry at the foot of the file.
+    debugLogPath, childIndex, , relayedAskId] = argv;
 
   // Each reading fails on its own. One the reader cannot make reads as absent
   // and the rest still reach the decide unit, so a malformed store entry
@@ -431,6 +460,9 @@ export function poll(argv) {
   // the ask can still time out rather than stay open forever.
   const carriedAskAt = intOrNull(shutdownAskAt);
   const askAtMs = asked ? asked.at : (carriedAskId ? (carriedAskAt === null ? now : carriedAskAt) : null);
+  // Whether the open ask's submit failed in the plugin and the supervisor has
+  // not yet relayed that ask itself. Read only: the ask's time is unmoved.
+  const relayDue = safe(() => shutdownRelayDue(ackPath, askId, relayedAskId ? String(relayedAskId) : ''), false);
   const { transcriptPath, subagentsDir } = safe(() => transcriptPathsFor(profileRoot, workdirWindows, childSessionId),
     { transcriptPath: '', subagentsDir: '' });
   const reading = safe(() => liveness({
@@ -510,6 +542,7 @@ export function poll(argv) {
     oneLine(askId),
     oneLine(askAtMs),
     [...unload.notes, ...silentPlugin.notes].map((note) => oneLine(note).replace(/\t/g, ' ')).join('\t'),
+    relayDue ? 'due' : '-',
   ];
 }
 
@@ -524,7 +557,7 @@ export function poll(argv) {
 // poll with no lineage loads no network code. The module is loaded inside the
 // same try that awaits the step, so a module that fails to load costs only
 // the attach lines. Its lines join the plugin-unload and plugin-silent notes
-// on the twelfth line, separated by tabs. The twelve lines print whether the
+// on the twelfth line, separated by tabs. The thirteen lines print whether the
 // step's module fails to load or the step throws, rejects or runs to its
 // fetch limit, and the process exits once they are written, so nothing the
 // step left open holds it.
