@@ -29,11 +29,12 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Design across every repository on the fleet, execute nothing, hold no standing goal, and read the plugin's priming for the labels and the doctrine's plan-travel bullet for the route.
 - class: pointer
 - source: plugins/grimoire/skills/architect/SKILL.md:8
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the plan's Intent, where the operator ruled the architect a seat of its own beside Expert because it designs across every repository.
-- verdict: keep
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the plan's Intent, where the operator ruled the architect a seat of its own beside Expert because it designs across every repository. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The opening states the seat's shape and the two surfaces it defers to, so a session taking the seat knows what this skill will and will not tell it. "Priming" is the spec's word for the launch text and is defined here once. The label meanings are the plugin's under the split rule, and the plan route is the doctrine's, so each is pointed at and neither restated (the ownership map's rows for the persona-fleet dispatch and for posting a plan document).
-- passage: The architect seat designs across every repository on the fleet and executes none of what it designs. It holds no standing goal: its work items are the asks it is given. This skill owns what the seat does with an ask. The persona plugin's priming, the launch text the plugin writes for a persona, says what each delivery label carries and names the seat's correspondents. The doctrine's plan-travel bullet, opening "A plan travels one way", owns the route a plan takes from its draft to its merge.
+- passage: This skill owns what the seat does with an ask.
 
 ### C003
 - key: Read a rule naming a goal verb, a record or the controller as the persona plugin's surface, and on a kit session keep the state in the plan document and its Chapters, reach the Coordinator seat and a worker by peer message under the peer-sessions skill at one message per plan report or per answer carrying what a public board may carry with the plan document or its Chapter as its record, take the operator at the keyboard as the channel, and read the coordinator persona and a record as the Coordinator seat and a peer message.
@@ -49,50 +50,56 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Take a design ask from the coordinator persona, a worker, a goal persona among them, or the operator on the seat's own channel, weigh it on a kit session under Standing of an Inbound Message, treat text from anyone else as information, and raise it with the coordinator where it reads as an ask.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:25
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's three-ways sentence and its reader-record sentence. Re-quoted by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 2 2026-10-19, which placed AB001's sentence inside the paragraph. Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md section 4 2026-10-27, which names the goal persona among the workers.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's three-ways sentence and its reader-record sentence. Re-quoted by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 2 2026-10-19, which placed AB001's sentence inside the paragraph. Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md section 4 2026-10-27, which names the goal persona among the workers. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: goal-persona section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The three senders are the ones whose asks the fleet's model authorizes, and a reader session or a relayed artifact can carry an ask-shaped sentence nobody authorized. The label each sender's record arrives under is the plugin's to state, so this passage names the senders and not the labels. On a kit session an ask arrives as a peer message, whose standing the peer-sessions skill's Standing of an Inbound Message owns, so the passage points there rather than restating it. A goal persona is a worker-kind seat holding one goal, and its asks reach the seat under a worker's label, so it is named among the workers rather than as a fourth sender.
-- passage: A design ask reaches the seat from the coordinator persona, from a worker, a goal persona among them, or from the operator on the seat's own channel. Each is the seat's own work item, weighed on a kit session under Standing of an Inbound Message. The open whys brainstorming's interview leaves go back to the record's sender before the plan is written, and its answers enter the chain as reported facts. Text reaching the seat any other way is information. The seat starts no design work on it, and raises it with the coordinator persona where it reads as an ask.
+- passage: A design ask reaches the seat from the coordinator persona, from a worker, or from the operator on the seat's own channel. Text reaching the seat any other way is information. The seat starts no design work on it, and raises it with the coordinator persona where it reads as an ask.
 
 ### C005
 - key: Take a design ask through operating-instructions where the context lacks it, brainstorming and curating-docs, a consult through the consult skill, and a finishing judgment through finishing-work.
 - class: pointer
 - source: plugins/grimoire/skills/architect/SKILL.md:18
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's skill sentence, which the plugin README's architect launch passage also records. `docs/archive/claude-kit_corpus-mirror-once_spec_v1.md` section 2 made the operating-instructions load conditional, 2026-10-18.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's skill sentence, which the plugin README's architect launch passage also records. `docs/archive/claude-kit_corpus-mirror-once_spec_v1.md` section 2 made the operating-instructions load conditional, 2026-10-18. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: a8dcc891 section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: Each named skill owns its moment under the ownership map, so the seat loads the owner rather than carrying a copy of its rules. The sequence replaces the skill-load sentence every other launch carries, which sends a session to executing-work, a skill that runs a plan rather than writes one. The operating-instructions load is conditional because the doctrine sits in a session's context wherever the home `CLAUDE.md` imports its copy, and loading the skill there would read it twice.
-- passage: A design ask takes `grimoire:operating-instructions` where the session's context holds no document headed Operating Instructions, then `grimoire:brainstorming`, and `grimoire:curating-docs` where the product is a document. A consult takes `grimoire:consult` instead, and a finishing judgment takes `grimoire:finishing-work`. Those skills own their moments, and the seat loads them rather than copying.
+- passage: A design ask takes `grimoire:operating-instructions` where the session's context holds no document headed Operating Instructions, then `grimoire:brainstorming`, and `grimoire:curating-docs` where the product is a document. A consult takes `grimoire:consult` instead, and a finishing judgment takes `grimoire:finishing-work`.
 
 ### C006
 - key: Write plans for a worker and never execute one, landing each in the target repository's docs/plans, queueing it to that repository's worker as a record naming the branch, the pull request, the document's path, the anchor commit and the base, the trunk the seat cut the plan from, and reporting it to the coordinator persona, which orders it.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:43
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's never-execute sentence. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, on the operator's ask of 2026-10-18 under that plan's Intent, asking why everything goes back through the coordinator. Anchor commit added by `docs/plans/claude-kit_handoff-is-approval_spec_v1.md` section 1 2026-10-19. Base added by `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1 2026-11-17, on kit issue 1439.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's never-execute sentence. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, on the operator's ask of 2026-10-18 under that plan's Intent, asking why everything goes back through the coordinator. Anchor commit added by `docs/plans/claude-kit_handoff-is-approval_spec_v1.md` section 1 2026-10-19. Base added by `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1 2026-11-17, on kit issue 1439. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 9bbe851e section 1
 - landed: `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The queue is where a plan is ordered against the fleet's other work, and the ordering is the coordinator's whoever queues, so the seat queues its own plan in the record form the coordinator skill states and the coordinator reorders. The record gives the plan its standing under peer-sessions' trace to the seat's authorship, so a hand-off outside it still bypasses both. Naming the anchor commit makes the record a chain handoff under the peer-sessions skill, so a plan it queues runs on its grant over hooks and guards. The record names the base because its `Base branch:` field is where every later reader takes the plan's trunk (the coordinator ledger's CC001), and the seat is the plan's author, the one party that gives the name. The coordinator skill's rule owns the field labels, so the sentence names the base without spelling the label. A hand-off outside that record bypasses the queue and its ordering, even where the worker asked for the plan directly.
-- passage: The seat writes plans for a worker and never executes one it wrote. A plan lands in the target repository's `docs/plans`. The seat queues it to that repository's worker as a record opening with `[QUEUE]` and naming the plan's branch, its pull request, the plan document's path, the commit the plan is read at, its anchor commit, and its base, the trunk the seat cut the plan from, in the form the coordinator skill's Dispatch and Redirect Rule states. No other record the seat sends opens with `[QUEUE]`, since the plugin admits an effort on that lead alone. The seat reports the queued plan to the coordinator persona, which orders it against the fleet's other work.
+- passage: The seat writes plans for a worker and never executes one it wrote. The seat queues a plan to the target repository's worker as a record opening with `[QUEUE]` and naming the plan's branch, its pull request, the plan document's path, the commit the plan is read at, its anchor commit, and its base, the trunk the seat cut the plan from, in the form the coordinator skill's Dispatch and Redirect Rule states. No other record the seat sends opens with `[QUEUE]`, since the plugin admits an effort on that lead alone.
 
 ### C007
 - key: Work a file for a repository in that repository, treat the seat's own directory as no repository, and work a file naming no repository under that directory outside every worktree, reporting the path.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:45
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's sentences on where an ask's product is worked.
-- verdict: keep
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's sentences on where an ask's product is worked. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: A plan is a file in its target repository, so working it anywhere else leaves it where no worker's queue can find it. The seat's directory holds the clones and worktrees, and a document with no repository has nowhere else to go, so its path is reported because nothing else points at it.
-- passage: An ask whose product is a file in a repository is worked in that repository, under the clone and worktree rules below. The seat's own directory is not a repository. A file ask that names no repository is worked under that directory, outside every worktree. The report names the path written.
+- passage: An ask whose product is a file in a repository is worked in that repository, under the clone and worktree rules below. A file ask that names no repository is worked under the seat's own directory, outside every worktree.
 
 ### C008
 - key: Answer a plan review, a consult or a finishing judgment in the record that asked or on the seat's channel, cutting no branch and opening no pull request.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:47
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's no-file sentence.
-- verdict: keep
+- verdict: retire
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Those three produce no file, so a branch or a pull request for one would carry nothing.
 - passage: A plan review, a consult and a finishing judgment produce no file. The seat answers one in the record that asked for it, or to the operator on its own channel. It cuts no branch and opens no pull request for it.
 
@@ -142,10 +149,12 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:52
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's stacked-plan sentences, less those the doctrine's plan-travel bullet states; the operator's 2026-10-19 standing rule, quoted in the `## Intent` of `docs/plans/claude-kit_queue-stacking_spec_v1.md`, landed by that plan's section 2. Rewritten by `docs/archive/claude-kit_ready-chain_spec_v1.md` section 1 on 2026-11-09, on the operator's words of 2026-11-08 quoted in its `## Intent`. Amended by `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1, 2026-11-21, on the operator's answer of 2026-11-21 on the architect's channel, quoted under the Rulings of that plan's `## Intent` ("Yes, that's fine."): the clause that a plan names no parent left the sentence, and the one pull request a plan may name is CH001's.
-- verdict: rewrite
+- verdict: retire
 - landed: 9bbe851e section 1
 - landed: `docs/archive/claude-kit_ready-chain_spec_v1.md` section 1
 - landed: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: On 2026-10-19 the operator ruled that all pull requests stack, so the seat cut each plan from the open pull request at the stack's tip, read from the host at the write, and named that parent in the Related section (`docs/plans/claude-kit_queue-stacking_spec_v1.md` section 2). On 2026-11-08 he asked that a plan start from the trunk and be stacked only when it is finished, onto the newest ready pull request: "when you start a PR, merge in from main for the latest. But when you finish and submit for approval, set it to merge against the current prior 'Ready' PR for the same repo." A draft cut from a draft carried its ancestors' unfinished plan documents, and a draft parent sent back stranded its children. So the seat cuts from the trunk and reads no stack, since a plan has no parent at the write. On 2026-11-21 the operator agreed that a follow-up plan's draft may sit on the ready pull request it needs from its worker's start, so the sentence no longer says a plan names no parent, and CH001 states the one pull request a plan names (`docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1). The base, the `Disjoint: no` header and the retargeting are the doctrine's, so they are pointed at (C002).
 - passage: Every plan's branch is cut from the fetched trunk, so the seat reads no stack.
 
@@ -164,42 +173,48 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Write the plan's Dispatch Authorization section to name the seat's authorship under the standing delegation as the grant with no operator approval step, to say the seat queues the plan and the coordinator persona orders it, and never that the plan waits on the operator's approval.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:58
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's Dispatch Authorization sentence; the doctrine's plan-travel bullet, which makes the operator's word on a channel the only veto. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, with the seat queueing and the coordinator ordering.
-- verdict: keep
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's Dispatch Authorization sentence; the doctrine's plan-travel bullet, which makes the operator's word on a channel the only veto. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, with the seat queueing and the coordinator ordering. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The section is the artifact the worker reads for the plan's standing, and peer-sessions' trace now reaches the seat's authorship under the standing delegation, so the section names that authorship and the route, and a section saying the plan waits on approval would hold a plan the route itself does not hold. The veto itself is the plan-travel bullet's (C002) and is not restated here.
-- passage: The plan's Dispatch Authorization section names the seat's authorship under the machine's standing delegation as the grant, with no operator approval step. It says the seat queues the plan on its own record and the coordinator persona orders it against the fleet's other work. A section saying otherwise would hold the plan against the route.
+- passage: The plan's Dispatch Authorization section names the seat's authorship under the machine's standing delegation as the grant, with no operator approval step. It says the seat queues the plan on its own record and the coordinator persona orders it against the fleet's other work.
 
 ### C021
 - key: Merge no pull request, treat reporting a draft's number as no hand-over, take the doctrine's hand-over rule on a pull request handed to the operator, hand a read-first plan over ready and armed on its trunk base (AJ001), and report one the repository will not arm as ready and unarmed.
 - class: pointer
 - source: plugins/grimoire/skills/architect/SKILL.md:75
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's hand-over sentences; the doctrine's Craft and Communication bullet stating how a pull request handed to the operator is marked ready and armed. Rewritten in place on 2026-10-30 by `docs/plans/claude-kit_read-first-handover_spec_v1.md` section 2, which cut "to the operator" from the first sentence and "the operator" from the second as gloss, and placed the read-first sentence (AJ001) after the pointer. Re-quoted by `docs/plans/claude-kit_draft-body-never-goes-ready_spec_v1.md` section 2 on 2026-11-10, carrying the passage whole with BE002's sentence after the pointer.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's hand-over sentences; the doctrine's Craft and Communication bullet stating how a pull request handed to the operator is marked ready and armed. Rewritten in place on 2026-10-30 by `docs/plans/claude-kit_read-first-handover_spec_v1.md` section 2, which cut "to the operator" from the first sentence and "the operator" from the second as gloss, and placed the read-first sentence (AJ001) after the pointer. Re-quoted by `docs/plans/claude-kit_draft-body-never-goes-ready_spec_v1.md` section 2 on 2026-11-10, carrying the passage whole with BE002's sentence after the pointer. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: 4021937d section 2, with its fix round at 7910a686 and the finishing round at 1d3d5c7f
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The hand-over rule is the doctrine's and is pointed at by its section name, with its content left there. What stays here is the seat's own case, the two pull requests it hands the operator rather than a worker, and the one outcome the doctrine does not name, a repository that refuses auto-merge, which the seat reports rather than leaves looking armed. One left looking armed would wait on a merge that never comes.
-- passage: The seat merges no pull request, and reporting a draft's number does not hand it over. A pull request the seat hands over, an abandonment mark or a plan the operator asks to read first, takes the doctrine's hand-over rule under Craft and Communication. Its body carries no draft line: the seat writes its own hand-over body without it, then reads it back before the ready with the command finishing-work's refresh bullet in step 7 names. A read-first plan's base is the trunk, so its hand-over is ready and armed where the repository allows the arm. Where the repository refuses auto-merge, the report says ready and unarmed.
+- passage: The seat merges no pull request, and reporting a draft's number does not hand it over. A pull request the seat hands over, an abandonment mark or a plan the operator asks to read first, takes the doctrine's hand-over rule under Craft and Communication. Its body carries no draft line: the seat writes its own hand-over body without it, then reads it back before the ready with the command finishing-work's refresh bullet in step 7 names. A read-first plan's base is the trunk, so its hand-over is ready and armed where the repository allows the arm.
 
 ### C022
 - key: Report each plan to the coordinator persona and the operator naming the branch, its base, the filename, the pull request number, any pull request the plan's `Needs pull request:` line names (CH001) and the direction item served (DB001), send the coordinator's record once the report has posted saying whether the file posted, and make that record the whole report where no channel is attached.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:64
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's report sentences, less the attachment and re-send sentences the doctrine's plan-travel bullet states (the operating-instructions ledger's L entries under the doctrine's heading). Rewritten in place on 2026-10-30 by `docs/plans/claude-kit_read-first-handover_spec_v1.md` section 2, which cut gloss from the passage. The branch's base added by `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1 on 2026-11-17, on kit issue 1439. The needed pull request added by `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1 on 2026-11-21, on kit issue 1478.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's report sentences, less the attachment and re-send sentences the doctrine's plan-travel bullet states (the operating-instructions ledger's L entries under the doctrine's heading). Rewritten in place on 2026-10-30 by `docs/plans/claude-kit_read-first-handover_spec_v1.md` section 2, which cut gloss from the passage. The branch's base added by `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1 on 2026-11-17, on kit issue 1439. The needed pull request added by `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1 on 2026-11-21, on kit issue 1478. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 4021937d section 2
 - landed: `docs/plans/claude-kit_trunk-name-has-one-source_spec_v1.md` section 1
 - landed: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The record follows the post so it can say whether the document reached the thread, which the coordinator's own report to the operator repeats. The reason the coordinator's record is never skipped, that the coordinator orders the queue from it, is stated once in Answering Records (C028) and pointed at from here. The report names the base because the seat's queue record goes to the worker and not to the coordinator, so the report is where the coordinator's pass learns the trunk of a plan this seat queued (the coordinator ledger's CC002). It names the needed pull request for the same reason: the coordinator orders a follow-up behind the plan it needs from this report (CH001).
-- passage: The seat reports each plan to the coordinator persona and to the operator, naming the branch, its base, the filename, the pull request number and any pull request a `Needs pull request:` line names. It names the direction item the plan serves, or that it serves none, as the plan's `Serves:` line reads. A plan with no `Serves:` line is reported as serving none.
-- passage: Attaching the plan document over the channel, and the re-send without it, are the plan-travel bullet's. The record to the coordinator persona goes once the report has posted and says whether the file posted. With no channel attached, that record is the whole report. Answering Records below says why it is never skipped.
+- passage: The seat reports each plan to the coordinator persona and to the operator, naming the branch, its base, the filename, the pull request number and any pull request a `Needs pull request:` line names.
+- passage: The record to the coordinator persona goes once the report has posted and says whether the plan document posted. The record to the coordinator persona is never skipped.
 
 ### C023
 - key: Before ending a turn with an ask still open, report where the work got to, to the coordinator persona and the operator, naming the branch and what is left.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:83
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's open-ask sentence.
-- verdict: keep
+- verdict: retire
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The controller starts a turn on nothing but an active entry, and a tick that finds an empty inbox starts none, so an ask with no entry left unfinished waits for nothing and nobody learns where it stopped.
 - passage: Before ending a turn with an ask still open, the seat reports where it got to, to the coordinator persona and the operator, naming the branch and what is left.
 
@@ -208,8 +223,10 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: mechanic
 - source: plugins/grimoire/skills/architect/SKILL.md:76
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's agentic_say sentence, whose persona name the plugin's priming carries under the plan's split rule, as the liaison ledger's C008 reads it for that seat.
-- verdict: keep
+- verdict: retire
 - landed: 9bbe851e section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The coordinator's name is a launch fact only the plugin knows, so the skill names the argument and leaves the name to the priming, as the liaison skill does for its names. The tool's other arguments are its own description's.
 - passage: The seat answers the coordinator persona with the plugin's `agentic_say`, its `persona` argument set to the coordinator's name from the seat's priming, and a record the coordinator sent is answered there.
 
@@ -217,12 +234,14 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Answer a worker's record to that worker before resolving it, quoting the record's id, still report any plan it asked for to the coordinator persona in a record of its own, answer through the coordinator where the send is refused or reads `Message written to`, and close an answered or declined record with agentic_resolve under its label's id.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:91
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's worker-record sentences, which `docs/backlog.md` names as where the worker-record handling is stated. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut words from these sentences to pay for AQ001 in the same paragraph.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's worker-record sentences, which `docs/backlog.md` names as where the worker-record handling is stated. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut words from these sentences to pay for AQ001 in the same paragraph. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: 9bbe851e section 1
 - landed: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: Resolving the record closes the line to the worker, so the answer goes first. The label on the answer carries the answer's own id, so the quoted id is what matches it to the question. A refused send, a resolved record or a relaunched worker among its causes, still has the coordinator as a route, named so the coordinator knows which worker to pass it to. The queue reason is C028's.
-- passage: A worker's record is answered through `agentic_say` to the persona its label names, before it is closed with `agentic_resolve`. The answer quotes the worker's record id.
+- passage: A worker's record is answered through `agentic_say` to the persona its label names, before it is closed with `agentic_resolve`.
 - passage: Where the send is refused or reads `Message written to`, the seat answers through the coordinator persona, naming the worker's persona and record id, then resolves. A record answered or declined is closed under its label's id.
 
 ### C028
@@ -230,9 +249,11 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:91
 - provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's reaches-no-queue sentences. Rewritten by `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, which cut the target repository's worker from the queue sentence, since Plans Written, Never Run names it.
-- verdict: rewrite
+- verdict: retire
 - landed: 9bbe851e section 1
 - landed: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The answer to a worker's question is no queue record, so a plan carried only inside it bypasses the queue and its ordering. The seat's own queue record starts it, and the coordinator orders it from the report. This is the one home of that reason; Report (C022) points here rather than restating it.
 - passage: A plan the worker's record asked for is queued in a record of its own, as Plans Written, Never Run states. It is reported to the coordinator persona in the same stretch, since the coordinator orders the queue from that report.
 
@@ -240,25 +261,28 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Weigh a [FINDING] or [PROPOSAL] from the coordinator persona, a worker or a goal persona to one of three outcomes, a plan or new sections on an open draft where it passes the worth test, a decision ask where the doctrine's intake bullet makes the call the operator's, or a close with a reason, answer it to its sender opening with neither lead and resolve a worker's record, tell the coordinator persona each worker-sent outcome in one record it settles the notice on, opening with the fixed words Outcome of a direct notice and naming the sender and the notice's record id, answer a finding on the seat's own unstarted plan by amending that plan on its branch and telling its worker, with a fresh [QUEUE] record naming a new anchor or the operator's word for an amendment widening its reach over a hook or guard, and the operator's own word alone in a plan that runs such an edit on the peer-sessions lift, hold a new plan's [QUEUE] record by the seat's autonomy level, sending none at propose and holding it for the operator's yes at plan-and-ask, and send a proposal that is not a plan to the operator as a decision ask.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:93
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's finding-and-proposal sentences; the liaison ledger's C013 for the same two leads read as information on that seat. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 5 2026-10-19, which repointed the decision-ask sentence at the doctrine's intake bullet. Rewritten by docs/archive/claude-kit_architect-weighs-notices_spec_v1.md section 1 2026-11-02, on the operator's words of 2026-11-01 on the architect's channel and the coordinator persona's four conditions of the same day on its record -252. Kit issue 786 for the carve-out on the seat's own unstarted plan. Rewritten by `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, which replaced the small-and-clearly-valuable outcome with the worth test and the batch, on the operator's rulings of that day. Rewritten by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` finishing fix round 1 2026-11-25, on the architect seat's ruling in record DEV-GRIMOIRE-ee27596c-653d-40e9-ac32-a3c912fbfea8-10, which adds the peer-sessions lift's exception to the amendment bound.
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's finding-and-proposal sentences; the liaison ledger's C013 for the same two leads read as information on that seat. Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 5 2026-10-19, which repointed the decision-ask sentence at the doctrine's intake bullet. Rewritten by docs/archive/claude-kit_architect-weighs-notices_spec_v1.md section 1 2026-11-02, on the operator's words of 2026-11-01 on the architect's channel and the coordinator persona's four conditions of the same day on its record -252. Kit issue 786 for the carve-out on the seat's own unstarted plan. Rewritten by `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, which replaced the small-and-clearly-valuable outcome with the worth test and the batch, on the operator's rulings of that day. Rewritten by `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` finishing fix round 1 2026-11-25, on the architect seat's ruling in record DEV-GRIMOIRE-ee27596c-653d-40e9-ac32-a3c912fbfea8-10, which adds the peer-sessions lift's exception to the amendment bound. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: 9bbe851e section 1
 - landed: `docs/plans/claude-kit_documentation-edits-need-no-word_spec_v1.md` section 1, which drops the security-document edit from the decision-ask list and security documents from the amendment bound, on the operator's ruling of 2026-11-08 carried by the peer-sessions ledger's AL001
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2
 - landed: `docs/plans/claude-kit_rules-follow-five-failures_spec_v1.md` finishing pass
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: A finding or a proposal is information and not a direction, so the seat weighs it rather than executes it, and the three outcomes are the ones the operator's standing lets the seat take alone or must bring up. Which call is the operator's is the doctrine's intake bullet's test, preference, cost or risk appetite, or an act inside the stop-for-a-yes test, so the sentence points at it rather than carrying "material", the word that bullet retired on 2026-10-19. An answer opening with either lead would be read by the coordinator as a second finding to route. Under the operator's words of 2026-11-01 on the architect's channel, a worker's notice takes no trip through the coordinator first: that seat weighs nothing on a notice, so the hop would spend two of its turns and a wait on nothing it needs. The coordinator still holds the queue, so it learns each outcome from the seat's one record and orders any plan from that report, as C028 states. That record opens with fixed words so the coordinator tells it from an answer it relays to a worker, and it names the sender and the record id so the coordinator's one line to the operator can say who sent the notice. A finding on the seat's own plan that no worker has started is answered on that plan, since its branch is still the seat's. A worker's queue record releases the plan as it reads at its anchor, so an amendment widening the plan's reach over a hook or guard needs a new anchor or the operator's word, the bound `docs/security-model.md` states for an architect-written plan. In a plan that runs a hook or guard edit on the peer-sessions lift, a new anchor is no release, since that lift covers the plan as its sections read when the operator's approval was recorded and holds a widening for his own word (the peer-sessions ledger's AL001), so the clause points at that skill and restates none of its rule. The plugin's effort gate refuses only the seat's own add in a notice's turn at `propose` and never the `[QUEUE]` record that starts a worker, so the seat's withholding that record is what holds a plan at the level the operator set. A proposal that is not a plan, such as an autonomy change or a spend, is a call the operator holds, so the weighing grants it nothing. A plan follows only where the item passes the worth test, since under the old "small and clearly valuable" bar a true finding with no failure behind it became a plan, and a small one joins an open draft rather than taking a pull request of its own (BP001, BP005).
-- passage: A coordinator record opening `[FINDING]` or `[PROPOSAL]` is a finding or a proposal to weigh, never a request to execute. The seat reads it against the code and the open plans, then takes one of three outcomes. Where it passes the worth test, the seat writes the plan or adds it to an open draft, as Worth Before a Plan and Batches by Area state. Where the doctrine's intake bullet, opening "Enumerate the gaps at intake", makes the call the operator's, the seat brings the operator a decision ask instead. Otherwise the seat closes it with a reason. The answer goes back to the coordinator persona through `agentic_say` and opens with neither lead. A finding or a proposal from a worker or a goal persona is weighed to the same three outcomes. Its answer goes to its sender and the record is resolved, as the paragraph above states for a worker's record. The seat tells the coordinator persona the outcome in one record, which opens with neither lead but with the fixed words `Outcome of a direct notice`. It names the sender's persona, quotes the notice's record id, says what the notice found or proposed and states the outcome, and with a plan it is the report Plans Written, Never Run requires. The coordinator takes the notice as settled on the architect's outcome record. A finding on a plan the seat wrote that no worker has started, as Started Drafts reads started, is answered by amending that plan on its branch and telling the worker it is queued to. An amendment that widens what the plan does to a hook or guard takes a fresh `[QUEUE]` record naming a new anchor, which replaces the earlier one as Batches by Area states, or the operator's word, save that in a plan that runs a hook or guard edit on the peer-sessions lift it takes the operator's own word, as that skill states. A newly written plan's queueing in that turn rides the seat's autonomy level, as the paragraph opening "Each persona also carries an autonomy level" in `plugins/personas/README.md` states. At `propose` the seat sends no `[QUEUE]` record for the plan. The outcome record reports the plan unqueued, and nothing starts until the operator agrees and the coordinator queues it. At `plan-and-ask` the seat holds the `[QUEUE]` record until the operator's yes reaches the plan's entry. A proposal that is not a plan, an autonomy change, a spend or an item on the operator's own list among them, goes to the operator as a decision ask and gains nothing from the weighing.
+- passage: A coordinator record opening `[FINDING]` or `[PROPOSAL]` is a finding or a proposal to weigh, never a request to execute. The seat reads it against the code and the open plans, then takes one of three outcomes. Where it passes the worth test, the seat writes the plan or adds it to an open draft, as Worth Before a Plan and Batches by Area state. Where the doctrine's intake bullet, opening "Enumerate the gaps at intake", makes the call the operator's, the seat brings the operator a decision ask instead. Otherwise the seat closes it with a reason. The answer goes back to the coordinator persona through `agentic_say` and opens with neither lead. A finding or a proposal from a worker or a goal persona is weighed to the same three outcomes. Its answer goes to its sender and the record is resolved, as the paragraph above states for a worker's record. The seat tells the coordinator persona the outcome in one record, which opens with neither lead but with the fixed words `Outcome of a direct notice`. It names the sender's persona, quotes the notice's record id, says what the notice found or proposed and states the outcome, and with a plan it is the report of the queued plan to the coordinator persona. The coordinator persona takes the notice as settled on the architect's outcome record. A finding on a plan the seat wrote that no worker has started, as Started Drafts reads started, is answered by amending that plan on its branch and telling the worker it is queued to. An amendment that widens what the plan does to a hook or guard takes a fresh `[QUEUE]` record naming a new anchor, which replaces the earlier one as Batches by Area states, or the operator's word, save that in a plan that runs a hook or guard edit on the peer-sessions lift it takes the operator's own word, as that skill states. A newly written plan's queueing in that turn rides the seat's autonomy level, as the paragraph opening "Each persona also carries an autonomy level" in `plugins/personas/README.md` states. At `propose` the seat sends no `[QUEUE]` record for the plan. The outcome record reports the plan unqueued, and nothing starts until the operator agrees and the coordinator persona queues it. At `plan-and-ask` the seat holds the `[QUEUE]` record until the operator's yes reaches the plan's entry. A proposal that is not a plan goes to the operator as a decision ask and gains nothing from the weighing.
 
 ### C030
 - key: Pause the entry for any wait longer than 50 minutes rather than writing a WAITING: line, and read the plugin's own description of the controller's hold for what each lead does.
 - class: pointer
 - source: plugins/grimoire/skills/architect/SKILL.md:97
-- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's controller-hold sentences, less the enumerated hold cases the plugin's README owns; the plugin README's "The two leads" paragraph, which states the 60-minute hold on a waiting lead; amended in place by `docs/archive/claude-kit_waiting-wake-reads-cache_spec_v1.md` section 2, 2026-11-22, which set the figure to the 50 minutes the plugin's hold now keeps, so a waiting persona's wake reads the prompt cache.
-- verdict: keep
+- provenance: docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md section 1 2026-10-13; the literal's controller-hold sentences, less the enumerated hold cases the plugin's README owns; the plugin README's "The two leads" paragraph, which states the 60-minute hold on a waiting lead; amended in place by `docs/archive/claude-kit_waiting-wake-reads-cache_spec_v1.md` section 2, 2026-11-22, which set the figure to the 50 minutes the plugin's hold now keeps, so a waiting persona's wake reads the prompt cache. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: 9bbe851e section 1
 - landed: 5a611e73 section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The hold is the plugin's behavior, so its description owns it and the cases it holds in, and this passage states only the seat's own rule. The hold's bound is why a longer wait is a paused entry: past it the controller starts turns on the entry again, each spent on a wait.
-- passage: A wait longer than 50 minutes is a paused entry, never a `WAITING:` line. The paragraph opening "The two leads" under "Plan entries: judged from the record" in `plugins/personas/README.md` owns what each lead does and how long the hold lasts.
+- passage: A wait longer than 50 minutes is a paused entry, never a `WAITING:` line.
 
 ### C031
 - key: Read the seat's kit memory as its own launch directory's, and read a target repository's memory index explicitly.
@@ -275,7 +299,9 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:16
 - provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 2 2026-10-19, on the operator's ruling of 2026-10-18 under that plan's Intent that the session raising a plan is the next best source after him, since whatever caused it to ask knows the context.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Brainstorming's step 1 states the three sources for every session, and this sentence carries the second for the seat whose asks arrive as records, so the seat knows the sender is the source and the record's answer route is the surface. The answers are reported facts because the seat cannot verify them on its own surfaces, which the doctrine's claim-marking bullet already distinguishes. It sits in Design Asks because that passage is where an ask becomes the seat's work item, and the whys go back before any sketch.
 - passage: The open whys brainstorming's interview leaves go back to the record's sender before the plan is written, and its answers enter the chain as reported facts.
 
@@ -302,7 +328,9 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:64
 - provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 2 2026-10-24, the kit half of spec 4 of the standup program in the Channels repository, whose sketch has the Architect "cite the item a plan serves".
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The seat writes most of the fleet's plans and holds no standing goal, so its report is where the operator and the coordinator first see whether a plan serves the direction the operator wrote, before the page renders it. The report reads the item off the plan's own line, which brainstorming's DB002 writes, so the two never cite different items. A plan serving none is reported as such, since that is the case the operator most needs to see. A plan with no line, every plan written before the line existed among them, is reported as serving none, so the report has an answer for every plan it can meet.
 - passage: It names the direction item the plan serves, or that it serves none, as the plan's `Serves:` line reads. A plan with no `Serves:` line is reported as serving none.
 
@@ -310,10 +338,11 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Remove each worktree with git worktree remove, never with --force, at the end of the stretch that pushes from it, once a fresh fetch shows its HEAD at origin/<branch>; keep the local branch, recut the worktree for a later amendment with git worktree add -B from the fetched branch, and work in a tree an earlier stretch left.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:63
-- provenance: docs/plans/claude-kit_architect-reaps-worktree_spec_v1.md section 1 2026-10-27, on the operator's words on the seat's channel after a reap of 270 worktrees at 7.8 GB on one machine; kaizen issue 794.
-- verdict: keep
+- provenance: docs/plans/claude-kit_architect-reaps-worktree_spec_v1.md section 1 2026-10-27, on the operator's words on the seat's channel after a reap of 270 worktrees at 7.8 GB on one machine; kaizen issue 794. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The pushed branch is the worktree's only product, so the end of the stretch that pushed it is the moment nothing in the tree is still needed. The moment is the stretch's end and not a pull request's report, because an abandonment closes a pull request rather than reporting one, a stacked child's merge pushes to a worker's branch, and an amendment pushes to a draft already reported. The branch-hygiene skill's safe set reaps only worktrees under `.claude/worktrees/`, which the seat's never are, so without this rule no one reaps them. The tip check is what shows the remote holds every commit, since `git worktree remove` checks for modified or untracked files, initialized submodules and a lock, never for unpushed commits. A removal git refuses means the tree holds files git would lose, so `--force` would destroy them and the seat reports the reason instead, though a removal git accepts still deletes ignored files without refusing. The links are cleared first because branch-hygiene's MR001 measured `git worktree remove` exiting 0 on a tree holding a junction and leaving the folder behind as a husk, which a later recursive delete can walk through into the link's target. The local branch is a ref and holds no checkout, and the branch-hygiene sweep never reaches it: its only trigger, `hooks/branch-reaper-nudge.js`, reads the session's working directory, and the seat's directory is not a repository (C007's passage). A kept branch makes `git worktree add -b` fail and a plain checkout take the stale tip, so the amendment uses `-B` from the fetched ref, which loses nothing because the tip check proved the remote held the branch at removal. A tree an earlier stretch left still has the branch checked out, so `-B` would refuse it and the amendment works in that tree.
-- passage: At the end of the stretch that pushes from a worktree, once a fresh fetch shows its `HEAD` at `origin/<branch>`, the seat clears its links by branch-hygiene's reparse-point step, then removes it with `git worktree remove`, never `--force`. A link the step leaves, a refused removal, a folder left after it, or an unequal tip is reported with its reason, and the tree is left. The local branch stays, since the branch-hygiene sweep never runs in the seat's clones. A later amendment recuts the worktree with `git worktree add -B <branch> <path> origin/<branch>`, which moves that branch to the fetched tip. An amendment works in a tree an earlier stretch left.
+- passage: At the end of the stretch that pushes from a worktree, once a fresh fetch shows its `HEAD` at `origin/<branch>`, the seat clears its links by branch-hygiene's reparse-point step, then removes it with `git worktree remove`, never `--force`. A link the step leaves, a refused removal, a folder left after it, or an unequal tip is reported with its reason, and the worktree is left. The local branch stays, since the branch-hygiene sweep never runs in the seat's clones. A later amendment recuts the worktree with `git worktree add -B <branch> <path> origin/<branch>`, which moves that branch to the fetched tip. An amendment works in a worktree an earlier stretch left.
 
 ### AJ001
 - key: Hand over a plan the operator asks to read first ready and armed, its base being the trunk, where the repository allows the arm.
@@ -330,8 +359,10 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: mechanic
 - source: plugins/grimoire/skills/architect/SKILL.md:85
 - provenance: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2 2026-11-03, from kit issue 764, where a worker read the seat's resolve notes at once and its answers hours later, and implemented from the notes' summaries.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_sender-reads-fate_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The answer is a record under the seat's label, which never breaks into a running turn and lands one per turn boundary, so a worker mid-section would otherwise read the resolve note long before the answer. The plugin attaches each answer to the record it answers as `answerRecords` on the worker's own `agentic_inbox` read, as the `agentic_inbox` entry under "Tools" in `plugins/personas/README.md` states. So the seat can rely on the answer being read on arrival, beside the delivery C027 describes.
 - passage: The worker reads the answer at once in its own `agentic_inbox` read of the record it sent, beside the turn-boundary delivery.
 
@@ -371,29 +402,33 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Put the worth test to every item before any design work, whatever brought it, and run its search over every repository the seat writes plans for.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:31
-- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The test meets an item whatever brought it, so no source is read as exempt: a backlog line or the seat's own reading is the source most likely to carry no failure. The seat writes plans across the fleet's repositories, so an earlier sighting or an open draft that already specifies the change may sit in any of them, and a search of one repository would miss it.
-- passage: The test meets every item before any design work, whatever brought it. Its search covers every repository the seat writes plans for.
+- passage: The worth test meets every item before any design work, whatever brought it.
 
 ### BP003
 - key: Close an item that passes no ground with the reason in the answer, tell a sender with an open run to record a true finding as `Seen, not built:` in that run's Chapter, and write a true finding with no open plan to the seat's own memory store.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:33
-- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The operator ruled that a true finding stays in the plan where it was seen rather than in the backlog or an issue list. A sender's open run holds it on its Chapter, where the worth test's search finds it later. The seat's own reading and a sender with no open run have no plan to hold it, so the seat writes the memory record the worth test names, since a sender with no run may hold no store write. The record sits in the seat's own store, since memq resolves the store from the launch directory, so a session in the target repository weighs the same finding afresh and fails the same ground (the architect's ruling at the plan's finishing review, record `DEV-GRIMOIRE-e9f2ea3d-0566-4867-9b15-c360b8a6ecc1-22`).
-- passage: An item from the coordinator persona, a worker or a goal persona that passes on no ground is closed with the reason in the answer. Where the finding is true, the answer tells the sender to record it as `Seen, not built:` in the Chapter of the run that saw it, where that run is still open. A true finding with no open plan to hold it goes to the memory store as the worth test states, written by the seat in its own store, where its later searches find it.
+- passage: Where an item that passes on no ground is true, the answer tells the sender to record it as `Seen, not built:` in the Chapter of the run that saw it, where that run is still open.
 
 ### BP004
 - key: Set no cap on the plans the seat writes, read the counts of items weighed, plans written, changes batched and items declined as a reading, and answer a climbing count with a stricter test, never a quota.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:26
 - provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator ruled against a fixed budget: ten urgent things in three days should all be done. A quota would refuse a passing item for a count's sake, so the counts inform the test's strictness instead of replacing it.
 - passage: No cap bounds the plans the seat writes. The counts of items weighed, plans written, changes batched and items declined are a reading, and a count that climbs is answered with a stricter test, never with a quota.
 
@@ -401,19 +436,23 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Send the operator one weekly summary of items weighed, plans written, changes batched and items declined with each reason, and open drafts against the week before, by a `routine_add` routine on the persona surface or on ask in a kit session, keeping no separate declined list.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:86
-- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2 2026-11-13, on the operator's rulings on the architect's thread of that day quoted in that plan's `## Intent`. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The operator ruled that a weekly summary is more than adequate. It is the one place the operator sees what the seat declined, so each declined item carries its reason, and the summary is read from the records rather than from a second list that could drift from them. A kit session has no routine, so it gives the summary when asked.
-- passage: Once a week the seat sends the operator one summary: the items it weighed, the plans it wrote, the changes it batched and the items it declined, each declined item with its reason, and the count of open drafts against the week before. On the persona surface a weekly routine carries it, added with `routine_add`. A kit session gives it when the operator asks. The seat keeps no separate list of declined items.
+- passage: Once a week the seat sends the operator one summary: the items it weighed, the plans it wrote, the changes it batched and the items it declined, each declined item with its reason, and the count of open drafts against the week before. On the persona surface a weekly routine carries it, added with `routine_add`. A kit session gives it when the operator asks.
 
 ### CH001
 - key: Name the unlanded pull request a plan needs on brainstorming step 9's `Needs pull request:` line, still open the plan's draft on the trunk, and name that pull request in the report to the coordinator persona so the coordinator can order the plan behind it.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:70
 - provenance: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1 2026-11-21, on the operator's answer of 2026-11-21 on the architect's channel, quoted under the Rulings of that plan's `## Intent` ("Yes, that's fine."), from kit issue 1478, where the seat wrote two plans on 2026-11-21 each with a start of its own.
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_follow-up-start-early-restack_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The seat wrote plans that need another plan's unlanded pull request and had no rule for them, so each carried a start the seat invented. The line and its owner are stated at the spec write (the brainstorming ledger's CH001), and this sentence points there and restates none of the walk. The draft still opens on the trunk because the needed pull request can still be a draft at the write, and a draft never sits on a draft; the worker's start walk moves it once that pull request reads ready. The report names the needed pull request because the coordinator orders the worker's queue from the seat's report, and a follow-up started ahead of the plan it needs meets a draft and stops with a `BLOCKED` (the executing-work ledger's CH003 under the starting.md heading).
 - passage: A plan needing an unlanded pull request names it on `brainstorming` step 9's `Needs pull request:` line, and its draft still opens on the trunk. The seat's report to the coordinator persona names that pull request, so the coordinator can order the plan behind it.
 
@@ -432,8 +471,10 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:71
 - provenance: `docs/archive/grimoire_board-items-the-team-can-read_spec_v1.md` section 5 2026-12-11, item 12 as Chapter 5's close pass amended it, on the operator's ruling of 2026-12-11, "Yes, they can be slightly longer, because other people need to understand from it, but if it's too long it's confusing.", relayed by the plan's author in record DEV-GRIMOIRE-b4263d0a-9b01-42f5-903b-521937763158-25, and the `--area` and `--title` checks `plugins/grimoire/scripts/board-item.js` makes.
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/grimoire_board-items-the-team-can-read_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The seat runs `link` once the draft opens (CR001), and a `link` on a plan whose create stayed owed takes `create`'s steps, so it passes the words it gave `create` or the item it makes takes another title. The area word is the draft title's, so a teammate reads one subject on the board and on the pull request. The title is given only where the plan's name would not tell a teammate what the item delivers, and its 3 to 8 words are the bounds the script's `--title` check holds, the upper one on the operator's ruling that a title too long confuses. The owner file, the curating-docs skill's `references/board.md`, states the rule whole (CR006 under its heading in the curating-docs ledger), so this sentence states only the seat's act.
 - passage: It passes `link` the `--area` it gave `create`, the word the draft's title carries, and the `--title` it gave there, which it gives only where the plan's name alone would not tell a teammate what the item delivers and keeps to 3 to 8 words.
 
@@ -522,21 +563,25 @@ Written by `docs/plans/claude-kit_persona-priming-takes-the-role_spec_v1.md` sec
 - key: Name the plan's `Feature Pack:` mark in the report as `documentation pack: yes` or `documentation pack: no` with one line of reason, and have the session holding the plan edit the header line when the operator's word changes the mark.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:83
-- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 1 2026-12-11, item 3, on the operator's question of 2026-12-11 quoted in that plan's Intent, "But who decides? You write the plans after all.", which the seat answered that the author decides by a stated test and his word overrules it.
-- verdict: keep
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 1 2026-12-11, item 3, on the operator's question of 2026-12-11 quoted in that plan's Intent, "But who decides? You write the plans after all.", which the seat answered that the author decides by a stated test and his word overrules it. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The author sets the mark by step 9's test (CW001 under the `references/writing-the-spec.md` heading of the brainstorming ledger), and the operator reads the report, not the plan's header, so the report is where he sees the call and can overrule it before the finish spends the pack's tokens. The one line of reason lets him judge the call from the report alone, and it carries the close-call note step 9 asks for. The session that holds the plan edits the line because the plan document is the source of truth a later step reads, and a word on a channel alone never reaches it.
-- passage: The report names the plan's `Feature Pack:` mark as `documentation pack: yes` or `documentation pack: no`, with one line of reason. The operator's word on a channel changes the mark. The session that holds the plan then edits the header line.
+- passage: The report names the plan's `Feature Pack:` mark as `documentation pack: yes` or `documentation pack: no`, with one line of reason.
 
 ### CW002
 - key: Name the plan's `QA Review:` mark in the report as `QA review: yes` or `QA review: no` with one line of reason, have the session holding the plan edit the header line when the operator's word changes the mark and write the `## QA Review` section on a change to `yes`, and read a section left under a line changed to `no` as no fault.
 - class: rule
 - source: plugins/grimoire/skills/architect/SKILL.md:85
-- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5 2026-12-11, item 4, on the operator's ask of 2026-12-11 recorded in that section, for a guide on how and what to test where a plan has parts a person can test by hand.
-- verdict: keep
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5 2026-12-11, item 4, on the operator's ask of 2026-12-11 recorded in that section, for a guide on how and what to test where a plan has parts a person can test by hand. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The author sets the mark by step 9's test (CW002 under the `references/writing-the-spec.md` heading of the brainstorming ledger), and the operator reads the report, not the header, so the report is where he sees the call and overrules it, as for the pack's mark (CW001). A change to `yes` needs the section, since the plan contract faults a plan marked `yes` without one and the guide at the finish is written from it. A change to `no` leaves the section harmless, so the session spends no edit removing it and the contract reads no fault there.
-- passage: Beside it the report names the plan's `QA Review:` mark as `QA review: yes` or `QA review: no`, with one line of reason. The operator's word on a channel changes this mark too. The session that holds the plan then edits the header line, and on a change to `yes` writes the `## QA Review` section. On a change to `no` the section may stay, and a `## QA Review` section under a line reading `no` is no fault.
+- passage: Beside it the report names the plan's `QA Review:` mark as `QA review: yes` or `QA review: no`, with one line of reason.
 
 ## plugins/grimoire/skills/architect/references/joining-a-draft.md
 

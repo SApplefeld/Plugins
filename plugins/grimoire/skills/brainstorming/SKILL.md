@@ -33,45 +33,39 @@ A session does not run `board-item.js create` on a spec, or send a spec for the 
 
 1. **Understand before proposing**: read [references/understanding-the-ask.md](references/understanding-the-ask.md) before acting.
 
-2. **Scope check.** Before questions, split a request spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs. Name how they relate and the build order. Brainstorm the first through this process, and give each its own spec and execute-and-finish cycle.
+2. **Scope check.** Before questions, split an ask spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs.
 
-3. **One question at a time.** Ask the question whose answer most changes the design, and wait for it before the next. The first question is why, asked as step 1's interview states until the chain ends, and the design questions follow it. This is how route (c) of `operating-instructions/SKILL.md`'s "Enumerate the gaps at intake, ask selectively, declare the rest" bullet is asked here, not batched as at mid-run and close-out. The enumeration still runs. The session answers and declares routes (a) and (b), never asking them.
+3. **One question at a time.** The first question is why, asked as step 1's interview states until the chain ends, and the design questions follow it. This is how route (c) of `operating-instructions/SKILL.md`'s "Enumerate the gaps at intake, ask selectively, declare the rest" bullet is asked here, not batched as at mid-run and close-out.
 
-4. **Feel out the corners.** Ask what happens on re-run (idempotency matters in this codebase).
+6. **Offer the design council at a hard fork.** When options with tradeoffs surface a hard or material decision with more than one defensible approach, offer the `design-council` skill before settling it 1:1.
 
-5. **Present options with tradeoffs** when a real decision exists, per the doctrine's "At a fork, lead with your recommendation and the alternatives you weighed" bullet. Where an option's cost is a figure, it is measured as the doctrine's "Ground recommendations in the project's own data, source-of-truth, and history" bullet states.
+7. **Derive the files in scope from the tree.** Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract.
 
-6. **Offer the design council at a hard fork.** When step 5 surfaces a hard or material decision with more than one defensible approach, offer the `design-council` skill before settling it 1:1. Such a fork is an architecture or schema choice, build-vs-buy, a migration direction, or a tradeoff expensive or awkward to undo. Lower the bar to offer, never the bar to run. Make the offer in the turn you recognize the fork, never a later one. Do not auto-run it, and name the cost so I can authorize the spend. If I decline, stay in the 1:1 conversation. I can invoke it directly at any time.
-
-7. **Derive the files in scope from the tree.** Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract. Unsure counts as yes. The sweep is its own second pass, reading for coverage, and runs even where Explore mapped the area. Band it and state its return contract per `executing-work/references/implementing.md`'s "Band the scout by question shape, and state its return contract", on the Explore subagent carrying that band's explicit model override. Write the sections' "Files in scope" lists from its return, and cite its searches and the surfaces they found in the Approach. Surfaces spanning independent subsystems go back through step 2's split check before the sketch.
-
-8. **Plan sketch before full spec.** Present a short sketch first: goal, approach, the sections of work. Iterate on it until agreed. The sketch and every later recap I approve carry an `Assumptions` block naming the route (a) and (b) items in plain words. My approval covers them. The sketch also carries beside it a one-line summary of the `## Intent` record the spec will hold. A recap that omits the block has not shown the plan.
+8. **Plan sketch before full spec.** The sketch and every later recap I approve carry an `Assumptions` block naming the route (a) and (b) items in plain words.
 
 9. **Write the spec**: read [references/writing-the-spec.md](references/writing-the-spec.md) before acting.
 
 10. **Spec self-review**: read [references/writing-the-spec.md](references/writing-the-spec.md) before acting.
 
-11. **Record the commit model in the spec header:** Commit-and-Push unless I name another, and the sketch approval covers it. Commit-and-Push is "land it on main and leave no mess." `curating-docs/SKILL.md`'s machine contract section states the values the header takes, and executing-work's step 7, Apply the commit model, states what each does.
+11. **Record the commit model in the spec header:** Commit-and-Push unless I name another, and the sketch approval covers it.
 
-12. **Write `Model: opus` on each Section of Work, and pick its locus.** Briefability picks the locus (dispatch versus main thread).
+12. **Write `Model: opus` on each Section of Work, and pick its locus.**
 
-   Opus writes every dispatched section and every fix round. Fable, sonnet and haiku are never a section's tier. Fable designs, reviews and directs.
+   Opus writes every dispatched section and every fix round. Fable, sonnet and haiku are never a section's model.
 
-   **Locus rides on its own line, never on the `Model:` line.** A section that cannot be briefed, because the spec will evolve in contact with the code or the brief would cost more than the work, carries `Locus: inline` beneath its `Model:` line, and is otherwise dispatched. Inline is the deliberate exception, never the default. `Model:` is a bare token naming the model that runs, with the reasoning in the section body, so an inline section on the execution session is `Model: opus`. A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread. A section naming a `docs/` file beside other files stays dispatched, and the orchestrator writes that file.
+   A section that cannot be briefed, because the spec will evolve in contact with the code or the brief would cost more than the work, carries `Locus: inline` beneath its `Model:` line, and is otherwise dispatched. `Model:` is a bare token naming the model that runs, with the reasoning in the section body. A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread.
 
-   A dispatched section is written so that an implementer without the conversation could build it from the section text alone. A section that cannot be written to that standard carries `Locus: inline`. Executing-work owns what follows a failed attempt or an environment fault. Its `references/findings.md` gives every dispatched fix round to opus.
+   A dispatched section is written so that an implementer without the conversation could build it from the section text alone.
 
-   Where a section carries real behavioral risk, give it a `Tests:` line naming the behaviors that earn one per the testing-discipline skill's Triage (`skills/testing-discipline/SKILL.md` under the kit plugin root), and the risk driving each, in both directions where a guard or flag is involved. It states **intent, never design**: what to lock, never fixtures, seams or structure. Like an acceptance bullet, it names the direction, token or agreement a pin holds, never the sentence that carries it. It is a floor over the named contracts and a ceiling at the section's allocation, stated on the line as a count of tests or of test lines by layer. A candidate past the allocation goes to the orchestrator for the plan's reserve, which the spec header names as `Test Reserve: <n> tests` or `<n> lines`, in the unit the plan's allocations use. A plan mixing tests and lines across sections states its reserve in tests. The orchestrator grants a request from the reserve or declines it with a reason, and a spent reserve declines. The Chapter's `Gate:` line records each draw and the reserve left. A plan whose header names no `Test Reserve:`, every plan written before the header, reads each `Tests:` line as a floor alone. It may be amended on contact with the code, flagging the delta in the Chapter. A section whose method is a choice, where more than one would do, carries it on a `Method:` line with why this one, as intent and never design, and no consumer parses the line. That line is my trial, kept until a later plan shows it adds nothing.
+   Where a section carries real behavioral risk, give it a `Tests:` line naming the behaviors that earn one per the testing-discipline skill's Triage (`skills/testing-discipline/SKILL.md` under the kit plugin root), and the risk driving each, in both directions where a guard or flag is involved. It is a floor over the named contracts and a ceiling at the section's allocation, stated on the line as a count of tests or of test lines by layer. A candidate past the allocation goes to the orchestrator for the plan's reserve, which the spec header names as `Test Reserve: <n> tests` or `<n> lines`, in the unit the plan's allocations use. A plan whose header names no `Test Reserve:`, every plan written before the header, reads each `Tests:` line as a floor alone.
 
-   Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line (`scott` | `company` | other), and the fact-base paths its claims are checked against. The `Voice:` value names a voice reference in the `prose-register` skill, or names none. When any persona is outside the operator and the operator's sessions, the body also carries a `Disclosure:` list of what the documents must not reveal. A docs-only section that names no audience carries none of them.
+   Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line, and the fact-base paths its claims are checked against. The `Voice:` value names a voice reference in the `prose-register` skill, or names none. When any persona is outside the operator and the operator's sessions, the body also carries a `Disclosure:` list of what the documents must not reveal.
 
-   A tier answers which model should do the work, never whether to spend. Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill. Executing-work's capacity reading and finishing-work's unavailability rule state how a session detects exhaustion and what it does to a dispatch. Executing-work's reviewer rule, finishing-work's finishing reviews and the consult skill's model rule state which dispatches draw Fable.
+   Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill. Executing-work's capacity reading and finishing-work's unavailability rule state how a session detects exhaustion and what it does to a dispatch.
 
-   A Fable-led session is for design: brainstorming, specs, adjudication, and the finishing pass of a high-stakes effort. Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh execution-model session, with the plan doc carrying the context. Such a session writes in its own thread only a section whose Files in scope all sit under `docs/`, that section's fixes, and the `docs/` files a dispatched section leaves the orchestrator. Leave the review tiers as rostered.
+   Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context.
 
 ## Spec Format
-
-Prefer rich references over prose: acceptance criteria as rubrics, and for UI or visual work a mockup or reference implementation over a description. They ride on the `References:` line.
 
 ```markdown
 # <Title>
@@ -141,7 +135,3 @@ Pick the `Status:` line at authoring: `In Progress` for a run that starts now, a
 `scripts/board-item.js` under the kit plugin root writes the `Board Item:` line shown above, which names the plan's DevOps board item, so an author leaves that line out of a new plan and never types it.
 
 The header and structure above are a machine contract: `curating-docs/SKILL.md`'s machine contract section states its frozen shape and accepted values, including `Model:`.
-
-## When Not to Use
-
-A trivial fix or a small obvious change needs no spec, so fix it under the global rules. A small change brought as its own ask still passes a ground of Worth Before Design before it is built. If I ask to brainstorm something trivial, say so and offer to just do it.

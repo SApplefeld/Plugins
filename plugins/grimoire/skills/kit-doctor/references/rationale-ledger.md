@@ -83,21 +83,24 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - key: Treat path 1's report as the verdict on the machine, and run `claude plugin update` when the installed cache lags the clone.
 - class: rule
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:18
-- provenance: f102d37 2026-08-23, the blind-reviewer Major above; the passage replaced a deleted "prefer the clone" bullet whose subject was a removal switch.
+- provenance: f102d37 2026-08-23, the blind-reviewer Major above; the passage replaced a deleted "prefer the clone" bullet whose subject was a removal switch. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 3d2b3cd section 41
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The instruction stays as written; only the divergence story around it compresses (A006), with its mechanism carried at C007 here. Lands at line 18 (section 41's close) as "Path 1's report is the verdict on the machine. `claude plugin update` is the remedy when the installed cache lags the clone. Run path 2 to check the clone, never to get a better answer about the install.", the proposal's three parts as three sentences on the writing-skills one-idea bar, C009's sentence closing it.
 - proposed: Replace line 18 with: path 1's report is the verdict on the machine, `claude plugin update` is the remedy when the installed cache lags the clone, and path 2 checks the clone, never the install; the C007 mechanism sentence moves to the ledger.
 - baseline-test: yes
-- passage: Path 1's report is the verdict on the machine. `claude plugin update` is the remedy when the installed cache lags the clone.
+- passage: `claude plugin update` is the remedy when the installed cache lags the clone.
 
 ### C009
 - key: Run path 2 to check the clone, never to get a better answer about the install.
 - class: rule
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:18
 - provenance: f102d37 2026-08-23, the same blind-reviewer Major.
-- verdict: rewrite
+- verdict: retire
 - landed: 3d2b3cd section 41
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The instruction survives verbatim inside the compressed line 18 (A006). It is the guard against the exact advice the reviewer struck, so a rewrite keeps the word "never". Lands at section 41's close as the closing sentence of line 18 recorded under C008, "Run path 2 to check the clone, never to get a better answer about the install.", its "never" kept.
 - passage: Run path 2 to check the clone, never to get a better answer about the install.
 
@@ -166,7 +169,9 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: rule
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:26
 - provenance: 318d6bf 2026-07-10, the kit-doctor plan's Chapter 2.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The doctor prints a remediation with every non-PASS line; the reading is what turns it into the operator's decision about `-Fix`.
 - passage: Read each WARN and FAIL in one line: what it breaks and its printed remedy.
 
@@ -193,14 +198,15 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - key: Use `-Fix -Yes` only when the operator says the run is unattended.
 - class: rule
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:28
-- provenance: 318d6bf 2026-07-10, the kit-doctor plan's Chapter 2 ("`-Yes` named before use and required for tool shells").
+- provenance: 318d6bf 2026-07-10, the kit-doctor plan's Chapter 2 ("`-Yes` named before use and required for tool shells"). Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 3d2b3cd section 41
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The heading is narrower than the plan that installed it and than the tool-shell clause beside it: `-Yes` is required through a tool shell because the doctor declines every prompt on a redirected stdin, so the in-chat yes is the operator's word there. The rewrite states the bar as the operator's word in either form and loosens nothing. Lands at line 28 (section 41's close) with the lead "`-Fix -Yes` only on my word, for an unattended run or an attended install through a tool shell after the in-chat ask:", the two forms named together as the first proposal spells them; the whole bullet is recorded under C021.
 - proposed: Reword the bullet heading so `-Fix -Yes` is passed only on the operator's word, with the two forms that word takes named together: an unattended run, or an attended install through a tool shell after the in-chat ask.
 - proposed: One rewrite of line 28 carrying A012's heading, the "authorizes nothing by itself" statement, and the tool-shell chat-ask route with its one-clause reason; the prompt inventory moves per A015.
 - baseline-test: yes
-- passage: **`-Fix -Yes` only on my word:** for an unattended run, or through a tool shell after my yes in chat.
+- passage: **`-Fix -Yes` only on my word:** for an unattended run, or through a tool shell after my word in chat.
 - flag: stale
 
 ### C020
@@ -241,7 +247,9 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: mechanic
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:32
 - provenance: 4ad4f83 2026-08-23, the dormant-feature-removal finishing pass, which restated the exit-code contract after 97d306f fixed the forwarder.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The doctor exits 0 with WARN lines by design; a session must not read a WARN as a stop.
 - passage: Exit 0 with warnings is a working install with named gaps.
 
@@ -250,7 +258,9 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: mechanic
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:32
 - provenance: 4ad4f83 2026-08-23, a declared deviation: after 97d306f made the forwarder exit 1 on a rejected flag, exit 1 means two things, and an operator reading a bare exit 1 as a broken install was the failure that fix existed to prevent.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The discriminator is the instruction, and the incident recurs whenever a flag is added or removed while an older or newer doctor sits on a machine. No machinery reads the exit code on the session's behalf.
 - passage: Exit 1 is a report that found something broken, or no report at all when the doctor rejected an unknown flag. The report body tells them apart.
 
@@ -259,7 +269,9 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: rule
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:32
 - provenance: 4ad4f83 2026-08-23, the same deviation.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Kept whole with C023 and C024 (A017): the compression offered dropped the report-body discriminator, which is what tells the two exit-1 cases apart.
 - passage: With no report no checks ran, so fix the command line, not the install.
 
@@ -268,8 +280,10 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: mechanic
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:33
 - provenance: 318d6bf 2026-07-10, the kit-doctor plan's Chapter 2; the hook is plugins/grimoire/hooks/doctrine-refresh.js, wired in hooks.json. The UTF-16 reading: kaizen issue 428, landed by section 1 of `docs/plans/claude-kit_hooks-read-the-install_spec_v1.md`.
-- verdict: rewrite
+- verdict: retire
 - landed: 3d2b3cd section 41
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Flipped from keep to rewrite at the corpus rewrite's finishing fix round: the doctor prints the label `Doctrine import`, not "doctrine-freshness", and of its WARN branches only the differs branch is the lag reading; the sentence names the label and bounds the reading to that branch. The hook does the resync; the reading tells the session which remedy (a plugin update) precedes it. The passage carries a second reading, for the UTF-16 branch, which the doctor takes on a CLAUDE.md whose bytes carry a UTF-16 byte order mark, or a null byte in their first 64 with no mark. Claude Code reads the file as UTF-8, so nothing in it loads, and the branch decides from the bytes alone, never from whether the import line is there. The reading therefore names the re-save as the remedy and claims nothing about the line: once the file is UTF-8, the next session or doctor run reads the import as for any UTF-8 file and offers the line where it is missing.
 - proposed: A `Doctrine import` WARN reading that the installed copy differs from the payload's skill body usually means the installed plugin lags the clone (or the reverse); the doctrine-refresh hook resyncs on the next session once the plugin is current. No manual file copying. Its other branches carry no such reading: a CLAUDE.md saved as UTF-16, a missing import line and a doctrine file not yet written each print their remedy on the line, and the branch that finds no operating-instructions skill at the payload path prints only that freshness cannot be verified.
 - passage: A `Doctrine import` WARN that the installed copy differs usually means the plugin lags the clone, or the reverse, and the doctrine-refresh hook resyncs next session once the plugin is current. One saying `CLAUDE.md` is saved as UTF-16 means nothing in it loads, since Claude Code reads the file as UTF-8. The fix is re-saving it as UTF-8, after which the next session or doctor run reads its import as for any UTF-8 file.
@@ -306,7 +320,9 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: mechanic
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:18
 - provenance: the doctor honesty plan's section 1 (docs/archive/claude-kit_doctor-honesty_spec_v1.md), 2026-09-23.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. States the doctor's three-way verdict at the point a session picks which path's report to trust, ahead of the shim's INFO reading C046 carries.
 - passage: On a clone run, an INFO reading `trails the checkout in hand` means the machine matches the installed copy, and `-Fix` from the clone changes nothing there.
 
@@ -325,6 +341,8 @@ Extracted at `6bc07fb`: whole document (`skills.kit-doctor.SKILL.md`). Redrafted
 - class: mechanic
 - source: plugins/grimoire/skills/kit-doctor/SKILL.md:36
 - provenance: the doctrine-on-agy plan's section 6 (docs/archive/claude-kit_doctrine-on-agy_spec_v1.md), 2026-12-03.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Most machines hold no `agy`, so the INFO is named no fault. A WARN with no version, where `agy --version` printed none, ran past its bound or could not start, points at the `agy` install rather than at a measurement. A renderer that is missing, exits other than 0 or runs past its bound stops a launch from this payload, because the `agy` adapter runs the same renderer at each launch and starts no `agy` when it fails. A FAIL of the doctor's own run, such as no node on PATH or a renderer that exits 0 with no readable stamp, says nothing about a launch, since the adapter runs the renderer under its own node and reads its exit code alone.
 - passage: An `agy engine` INFO, no `agy` here, is no fault. A WARN names an unmeasured or unread `agy` version, or a leftover temp folder. A FAIL quotes its fault, saying if launches stop.

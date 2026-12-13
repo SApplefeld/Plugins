@@ -89,20 +89,22 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Gauge the size of the request before drilling into design questions.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:14
-- provenance: 830ff28 2026-06-18, the scope check ported from a sibling fork plus session mining.
-- verdict: keep
+- provenance: 830ff28 2026-06-18, the scope check ported from a sibling fork plus session mining. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: Nothing mechanical sizes a request, and a spec that should have been three is caught only here.
-- passage: Before questions, split a request spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs.
+- passage: Before questions, split an ask spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs.
 - flag: weak-reason
 
 ### C018
 - key: Where the request spans multiple independent subsystems, name the pieces, their relations, and the build order, then split it into sub-project specs.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:14
-- provenance: 830ff28 2026-06-18, the scope check.
-- verdict: keep
+- provenance: 830ff28 2026-06-18, the scope check. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The split's trigger and act; obeyable as written and enforced by no machinery.
-- passage: Before questions, split a request spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs. Name how they relate and the build order.
+- passage: Before questions, split an ask spanning independent subsystems, each with its own data and lifecycle and useful alone, into sub-project specs.
 - flag: weak-reason
 
 ### C019
@@ -110,7 +112,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:14
 - provenance: 830ff28 2026-06-18, the scope check.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The clause the readers' compressions dropped; it is what stops a split from producing one umbrella spec with sub-headings.
 - passage: Brainstorm the first through this process, and give each its own spec and execute-and-finish cycle.
 
@@ -130,7 +134,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:16
 - provenance: f8c0649 2026-06-10, founding text; scoped to route (c) at e872098 2026-08-18.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The design dialog's pacing rule, owned here; the operator-decision gate it carries is genuine.
 - passage: Ask the question whose answer most changes the design,
 
@@ -139,7 +145,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:16
 - provenance: f8c0649 2026-06-10, founding text; the intake-gap-check plan (e872098, archived plan line 110) resolved the contest with the doctrine's batched ask by scoping this rule to the design conversation.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Intentionally different from the doctrine's mid-run batched ask; a session in the design conversation asks one at a time by design, and the recorded review Major settled which moment each rule owns.
 - passage: and wait for it before the next.
 - flag: weak-reason
@@ -169,7 +177,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:16
 - provenance: e872098 2026-08-18, the intake-gap-check plan.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The pointer's own carve-out at the owner (doctrine) of the enumeration: a model fills gaps silently, and the one-question pace must not become the excuse for never listing them.
 - passage: The enumeration still runs.
 
@@ -178,8 +188,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:16
 - provenance: e872098 2026-08-18, the intake-gap-check plan.
-- verdict: rewrite
+- verdict: retire
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine owns the three routes; drop the route glosses so the clause points ("routes (a) and (b) are answered by the session and declared, not asked") rather than carrying a partial copy that can drift from the owner's definitions. Lands at line 16 as 'and routes (a) and (b) are answered by the session and declared, not asked.', the route glosses gone; the doctrine's intake bullet defines the routes.
 - proposed: (via A034) Reduce to "routes (a) and (b) are answered by the session and declared, not asked", dropping the route glosses; the doctrine's intake bullet defines them.
 - baseline-test: yes
@@ -190,7 +202,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:18
 - provenance: f8c0649 2026-06-10, founding text.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding.
 - passage: **Feel out the corners.** Ask what happens on re-run (idempotency matters in this codebase).
 - flag: environment
@@ -200,7 +214,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:20
 - provenance: f8c0649 2026-06-10, founding text.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: "A real decision" is the route (c) gap; the same step's C026 already sends a low-blast default to decide-and-declare, so the doctrine's low-blast pick draws the same act under both surfaces.
 - passage: **Present options with tradeoffs** when a real decision exists, per the doctrine's "At a fork, lead with your recommendation and the alternatives you weighed" bullet.
 
@@ -237,10 +253,11 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Offer the `design-council` skill before settling a hard fork 1:1.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:22
-- provenance: f62fc16 2026-06-15 installed the council as an offer from brainstorming; dc87c38 2026-06-28 rebuilt the offer step after comparing against a sibling kit.
-- verdict: keep
+- provenance: f62fc16 2026-06-15 installed the council as an offer from brainstorming; dc87c38 2026-06-28 rebuilt the offer step after comparing against a sibling kit. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The ownership map has brainstorming own the offer and design-council own the run; the trigger with its four fork instances lives here.
-- passage: offer the `design-council` skill before settling it 1:1. Such a fork is an architecture or schema choice, build-vs-buy, a migration direction, or a tradeoff expensive or awkward to undo.
+- passage: When options with tradeoffs surface a hard or material decision with more than one defensible approach, offer the `design-council` skill before settling it 1:1.
 
 ### C033
 - key: Offering costs one line the operator declines in a word, while running the council is token-intensive and slow.
@@ -258,8 +275,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:22
 - provenance: dc87c38 2026-06-28, a deliberate lowering of the offer bar; amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17.
-- verdict: rewrite
+- verdict: retire
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Real but minor contest with the council's "Offered only at genuine forks"; this later, deliberate rule at the offer's owner wins, and the council's envelope line is the side to bring current. Flipped from keep to rewrite at section 28's close: C033's retire took the sentence this one's opening 'So' referred back to, so the conjunction leaves and the sentence opens with a capital, and the sentence was respelled to stand as landed. Landed as the proposal below. The lead "Err toward offering" restated the lowered offer bar the rest of the sentence states, and was cut to pay for that section's pointers.
 - proposed: Err toward offering, and lower the bar to offer, never the bar to run.
 - passage: Lower the bar to offer, never the bar to run.
@@ -269,8 +288,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:22
 - provenance: dc87c38 2026-06-28, the anti-deferral guard.
-- verdict: rewrite
+- verdict: retire
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Installed against a named failure (the deferred offer that never lands); nothing mechanical times the offer. Flipped from keep to rewrite at section 28's close: C036's retire took the quoted excuse after this sentence's colon, so the colon becomes a period, and the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: Make the offer in the turn you recognize the fork, not a later one you control.
 - passage: Make the offer in the turn you recognize the fork, never a later one.
@@ -291,7 +312,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:22
 - provenance: 830ff28 2026-06-18 added "Do not auto-run"; dc87c38 2026-06-28 made the cost generic so the session sizes the run at offer time.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The instruction has to sit where the session is at offer time, before the council skill is loaded; the gate it carries is the operator's decision on how much deliberation their fork is worth, and the doctrine's interrupt-only rule governs an agreed run, not the design dialog.
 - passage: Do not auto-run it, and name the cost so I can authorize the spend.
 
@@ -300,7 +323,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:22
 - provenance: dc87c38 2026-06-28, the rebuilt offer step.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The offer-time decline is brainstorming's moment; the council's decline-at-any-point covers the run it owns.
 - passage: If I decline, stay in the 1:1 conversation.
 
@@ -340,7 +365,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19, the spec-scope section.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The derivation duty at the step where the sweep returns; the template's annotated field is the slot 83b81ac's review required, not a second owner.
 - passage: Write the sections' "Files in scope" lists from its return, and cite its searches and the surfaces they found in the Approach.
 
@@ -348,17 +375,20 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Evaluate the sweep trigger without running the sweep: it fires when a name, rule, or shape the change touches appears in more than one file, and unsure counts as yes.
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
-- provenance: 83b81ac 2026-08-19; its review had found a trigger "undecidable at the moment it had to fire" in the sibling section, and this trigger is written to evaluate before the sweep.
-- verdict: keep
+- provenance: 83b81ac 2026-08-19; its review had found a trigger "undecidable at the moment it had to fire" in the sibling section, and this trigger is written to evaluate before the sweep. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The trigger's decidability is the reason it reads as it does; dropping the doubt rule re-opens the undecidable trigger.
-- passage: Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract. Unsure counts as yes.
+- passage: Where a name, rule, or shape the change touches appears in more than one file, one scout sweep runs before the sketch and returns every surface that speaks that contract.
 
 ### C044
 - key: Run the coverage sweep as its own second pass even where Explore already mapped the area; never substitute step 1's reconnaissance for it.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19, the spec-scope section.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Step 1 reads to understand and this reads for coverage; the incident's shape was a scope authored from what the author remembered from reconnaissance.
 - passage: The sweep is its own second pass, reading for coverage, and runs even where Explore mapped the area.
 
@@ -367,7 +397,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: pointer
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19; the plan directed a pointer at executing-work's banding rather than a restatement; amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17.
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Already the pointer at the owner the ownership map names for scouts. The pointer names `executing-work/references/implementing.md`, which holds the bullet since the skill-compaction-fit plan moved it out of `SKILL.md`, so a reader no longer takes a second hop through the skill's contents table.
 - passage: Band it and state its return contract per `executing-work/references/implementing.md`'s "Band the scout by question shape, and state its return contract", on the Explore subagent carrying that band's explicit model override.
 
@@ -376,7 +408,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19; amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which re-pointed the shared sentence's file (C045).
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Names the vehicle and that the band's override rides, without naming a model, so it cannot drift from executing-work's banding. The passage changed only in C045's file pointer, and this claim's words stand.
 - passage: Band it and state its return contract per `executing-work/references/implementing.md`'s "Band the scout by question shape, and state its return contract", on the Explore subagent carrying that band's explicit model override.
 
@@ -385,7 +419,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19; the citation is what lets the self-review check coverage.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The step's duty to fill the Approach slot the template carries; the template line is the field's shape, not a second rule.
 - passage: Write the sections' "Files in scope" lists from its return, and cite its searches and the surfaces they found in the Approach.
 
@@ -394,7 +430,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:24
 - provenance: 83b81ac 2026-08-19.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The route by which a sweep that reveals an oversized effort reaches the split rule instead of a bloated spec.
 - passage: Surfaces spanning independent subsystems go back through step 2's split check before the sketch.
 
@@ -414,7 +452,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:26
 - provenance: f8c0649 2026-06-10, founding text.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Brainstorming states the sketch's contents and its agreed bound; the doctrine's concise-plan bullet points here.
 - passage: Present a short sketch first: goal, approach, the sections of work.
 
@@ -434,7 +474,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:26
 - provenance: f8c0649 2026-06-10, founding text.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator-decision gate on the expensive write; the design is the operator's call.
 - passage: Iterate on it until agreed.
 - flag: weak-reason
@@ -453,7 +495,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rationale-example
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:26
 - provenance: e872098 2026-08-18, the intake-gap-check plan.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Not motivation but the consequence acted on: an approval given on a block-less recap is not approval of the plan, which the block's duty alone does not say.
 - passage: My approval covers them.
 - passage: A recap that omits the block has not shown the plan.
@@ -728,8 +772,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:35
 - provenance: ebd12d2 2026-09-02, the flip of the default to Commit-and-Push; the worktree clause is the finishing-work integration rule from 830ff28.
-- verdict: rewrite
+- verdict: retire
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The worktree-merge clause is finishing-work's integration act, restated whole by executing-work at its step; a chooser does not need it (A023). The motto "land it on main and leave no mess" is referenced at test/doctrine-parity.test.js:5444 and stays. Lands as '"land it on main and leave no mess." Commit and push to origin as sections complete.', the worktree-merge clause gone; the motto stays on the one line that performs the integration, which is what the `INTEGRATION_EXEMPT` anchor `land it on main and leave no mess` in `test/doctrine-parity.test.js` requires (the test named `every kit procedure performing a git integration names that action's lane or states its exemption`), and the test/doctrine-parity.test.js:5444 cite in this reason and its proposal sits at that anchor at the landing; prefer the anchor over the line.
 - proposed: (via A023) Drop "if concurrency forced a worktree branch, finishing-work merges to main and tears it down" from the Commit-and-Push definition; keep the quoted motto and the commit-and-push-as-sections-complete clause, since test/doctrine-parity.test.js:5444 references the motto.
 - baseline-test: yes
@@ -786,7 +832,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:64
 - provenance: b510edc 2026-07-01; amended in place by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 that Opus writes every section and every fix and that the Sonnet and Haiku writers go.
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The headline names the one axis an author still chooses, since opus is every section's tier (CJ001); C121 carries the mechanic (A035).
 - proposed: Briefability picks the locus (dispatch versus main thread).
 - passage: Briefability picks the locus (dispatch versus main thread).
@@ -860,7 +908,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:42
 - provenance: c2114e9 2026-08-01, after the decorated value "fable (inline)" was found to silently downgrade sections to sonnet under the external engine's parser (662e5e3).
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The authoring rule at the moment the line is written; curating-docs' row records the parser fact and C140's back-reference is the copy that trims (A041, A042).
 - passage: **Locus rides on its own line, never on the `Model:` line.**
 
@@ -892,8 +942,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:68
 - provenance: dc128d8 2026-07-01, which tuned the kit for Fable as the session model and installed the dispatch default in the doctrine with the same reason; the escalation-ceiling fact is b510edc's; amended in place by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 that Opus writes every section and every fix and that the Sonnet and Haiku writers go.
-- verdict: rewrite
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The exception rule is brainstorming's, and the doctrine owns the main-thread cost (A049). No escalation ends in the main thread, since a stuck section takes the consultant's direction and an Opus fix (CJ001 under the executing-work ledger's implementing.md heading).
 - proposed: Inline is the deliberate exception, never the default.
 - baseline-test: yes
@@ -903,12 +955,13 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Write `Model:` as the model that will actually run, so an inline section on the Opus-led execution session is `Model: opus`.
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:44
-- provenance: c2114e9 2026-08-01, after "fable (inline)" was found never to deliver Fable because the main thread runs at the session model; reason re-pointed off the retired tier bands by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22.
+- provenance: c2114e9 2026-08-01, after "fable (inline)" was found never to deliver Fable because the main thread runs at the session model; reason re-pointed off the retired tier bands by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The specific rule for the inline case; step 12's one-tier paragraph describes dispatched work (CJ001, A040). Flipped from keep to rewrite at section 28's close: C125's rewrite recast line 44 as three rules and states this one's first as its proposal words it, so the 'Opus-led' naming and the main-thread-is-the-session clause leave this sentence (the first surviving at line 54, the second leaving the document with C147), and the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: `Model:` names the model that will actually run, so an inline section on the execution session is `Model: opus`.
-- passage: `Model:` is a bare token naming the model that runs, with the reasoning in the section body, so an inline section on the execution session is `Model: opus`.
+- passage: `Model:` is a bare token naming the model that runs, with the reasoning in the section body.
 
 ### C125
 - key: Question rather than write the combination of `fable` plus `inline`.
@@ -936,12 +989,13 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Keep the `Model:` value a bare token and put the reasoning in the section body.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:44
-- provenance: c2114e9 2026-08-01.
+- provenance: c2114e9 2026-08-01. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The instruction stays in the skill loaded at writing time (662e5e3's reasoning); curating-docs owns the values, and C126's rationale leaves (A054). Flipped from keep to rewrite at section 28's close: C125's recast of line 44 dropped the tail ', where a reader wants it anyway' after this sentence's last clause, so the sentence ends at 'section body'; the round's blind lens found the keep standing on a changed sentence, so the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: Keep the value a bare token and put the reasoning in the section body.
-- passage: `Model:` is a bare token naming the model that runs, with the reasoning in the section body, so an inline section on the execution session is `Model: opus`.
+- passage: `Model:` is a bare token naming the model that runs, with the reasoning in the section body.
 
 ### C128
 - key: Write a dispatched section so that an implementer without the conversation could build it from the section text alone.
@@ -1009,7 +1063,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:48
 - provenance: da1a895 2026-07-14, the first of the three constraints keeping implementer judgment intact.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Ruled with C132 (A059); the constraint is the rule's boundary, not its argument.
 - passage: It states **intent, never design**: what to lock, never fixtures, seams or structure.
 
@@ -1028,7 +1084,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:48
 - provenance: da1a895 2026-07-14, the third constraint.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Ruled with C132 (A059); amendability with a flagged delta is the drift rule applied to this line.
 - passage: It may be amended on contact with the code, flagging the delta in the Chapter.
 
@@ -1047,10 +1105,11 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Where a section's deliverable is a document for a reader, carry the review inputs in its body: an `Audience:` line with each persona and knowledge level, the must-answer questions per persona, a `Voice:` line (`scott` | `company` | other), the fact-base paths, and a `Disclosure:` list.
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:50
-- provenance: a5fce80 2026-08-18, the document review battery, whose lenses need these inputs to be adjudicable.
-- verdict: keep
+- provenance: a5fce80 2026-08-18, the document review battery, whose lenses need these inputs to be adjudicable. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: no finding. The Audience: line is what summons executing-work's document pair; without it a docs section gets the code pair.
-- passage: Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line (`scott` | `company` | other), and the fact-base paths its claims are checked against.
+- passage: Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line, and the fact-base paths its claims are checked against.
 - passage: When any persona is outside the operator and the operator's sessions, the body also carries a `Disclosure:` list of what the documents must not reveal.
 
 ### C139
@@ -1081,7 +1140,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:66
 - provenance: a5fce80 2026-08-18, the boundary that keeps a plan-doc edit from drawing the document pair.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding. The boundary is what distinguishes a deliverable document from housekeeping prose.
 - passage: A docs-only section that names no audience carries none of them.
 - flag: weak-reason
@@ -1090,10 +1151,11 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Treat a tier choice as which model should do the work, never as whether to spend.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:52
-- provenance: 53d9040 2026-08-15, which retired the cost hold and the Fable Spend header after a session conflated Fable unavailable with Fable held (kaizen/archive/2026-08-07-fable-unavailable-vs-cost-hold.md).
-- verdict: keep
+- provenance: 53d9040 2026-08-15, which retired the cost hold and the Fable Spend header after a session conflated Fable unavailable with Fable held (kaizen/archive/2026-08-07-fable-unavailable-vs-cost-hold.md). Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: Incident-born and the incident recurs whenever a session hesitates at a fable tier as a bill; no machinery decides tiers (A063).
-- passage: A tier answers which model should do the work, never whether to spend. Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill.
+- passage: Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill.
 
 ### C143
 - key: Consult finishing-work's unavailability rule for what an exhausted allotment does to a dispatch and how a session detects it.
@@ -1109,8 +1171,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:52
 - provenance: d156f46 2026-07-31 installed the enumeration so the Fable Spend header could forecast spend; 53d9040 retired that header, and e181897, e00d1e3 and 0faeb51 each had to move this copy with the reviewer rule; key re-stated to the pointer by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, since its enumeration named fable-tier sections and no section carries that tier.
-- verdict: rewrite
+- verdict: retire
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The header it served is gone and every reviewer-rule change since has had to carry this copy, which is the drift the one-owner decision exists to stop; it becomes a pointer at executing-work's reviewer rule, finishing-work's reviews and consult's model rule (A064). Lands as 'A normal effort's Fable surface is standing and expected, and which dispatches draw it is stated by executing-work's reviewer rule, finishing-work's finishing reviews and the consult skill's model rule.', the enumeration gone.
 - proposed: (via A064) Replace the enumeration with a pointer: a normal effort's Fable surface is standing and expected, and which dispatches draw it is stated by executing-work's reviewer rule, finishing-work's finishing reviews and the consult skill's model rule.
 - baseline-test: yes
@@ -1121,7 +1185,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:54
 - provenance: dc128d8 2026-07-01 tuned the kit for Fable as the session model; 5854b9b 2026-07-26 moved the session-mode rule from the doctrine into brainstorming.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding. The session-mode rule's positive half; the operator's 2026-08-18 ruling (design-work-waits-for-its-specced-top-tier) names design strength as where the tiers diverge.
 - passage: A Fable-led session is for design: brainstorming, specs, adjudication, and the finishing pass of a high-stakes effort.
 
@@ -1151,24 +1217,26 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: When a Fable-led session is asked to execute, hand off the spec to a fresh execution-model session rather than doing the work.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:54
-- provenance: 5854b9b 2026-07-26, the handoff as the remedy for the session-mode rule.
+- provenance: 5854b9b 2026-07-26, the handoff as the remedy for the session-mode rule. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: States the act at a trigger the general rule does not name; C149's handoff mechanism folds into this sentence (A066, A070). Flipped from keep to rewrite at section 28's close: C149's rewrite folded its handoff mechanism into this sentence, so the parenthetical opens after 'not a favor' as a colon clause carrying the plan doc, and the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: When a Fable-led session is asked to execute, the move is a handoff, not a favor: the spec plus a fresh execution-model session, with the plan doc carrying the context.
-- passage: A Fable-led session asked to execute hands off instead: the spec plus a fresh execution-model session, with the plan doc carrying the context.
+- passage: A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context.
 
 ### C149
 - key: Keep resting context lean and hand off via the plan doc rather than carrying context, so a long stretch recovers from the doc alone.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:54
-- provenance: 5854b9b 2026-07-26, carried over from the doctrine's session-mode guidance (dc128d8).
+- provenance: 5854b9b 2026-07-26, carried over from the doctrine's session-mode guidance (dc128d8). Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 16c5e61 section 28
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The doc-carries-state rule is the doctrine's and recover-from-the-doc-alone is executing-work's Chapter rule; the handoff mechanism folds into C148 and the recovery restatement leaves (A070). Lands folded into C148's sentence as 'the move is a handoff, not a favor: the spec plus a fresh execution-model session, with the plan doc carrying the context.', the clause order carrying the fold after C148's 'not a favor'; the resting-context clause leaves, line 54 ending 'Keep execution mains on the execution model, and leave the review tiers as rostered.' Its landing respelled C148's keep sentence; C148 records the flip.
 - proposed: (via A070) Fold into C148: "the move is a handoff, the spec plus a fresh execution-model session, with the plan doc carrying the context", and drop "keep resting context lean (hand off via the plan doc rather than carrying context; a long stretch recovers from the doc alone)".
 - baseline-test: yes
-- passage: the spec plus a fresh execution-model session, with the plan doc carrying the context.
+- passage: the spec plus a fresh Opus-led session, with the plan doc carrying the context.
 - flag: stale
 
 ### C150
@@ -1176,7 +1244,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:54
 - provenance: 5854b9b 2026-07-26, closing the session-mode paragraph so a Fable-led design session does not re-tier the roster it hands off.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Does not meet the plan review's dispatch, whose tier brainstorming rosters itself at step 10 (A072).
 - passage: Leave the review tiers as rostered.
 
@@ -1185,7 +1255,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:68
 - provenance: 5854b9b 2026-07-26, rich-references guidance absorbed from the doctrine; docs/plans/claude-kit_verification-instrument_spec_v1.md section 1 2026-10-17 moved the runnable check to the `Verify:` line.
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A rubric or a mockup is what an implementer reads the acceptance against without the conversation, where prose has to be interpreted. The runnable check is named on the `Verify:` line by its catalog row (F001), so this sentence leaves it out rather than give the check two carriers.
 - proposed: Prefer rich references over prose: acceptance criteria as rubrics, and for UI or visual work a mockup or reference implementation over a description.
 - passage: Prefer rich references over prose: acceptance criteria as rubrics, and for UI or visual work a mockup or reference implementation over a description.
@@ -1195,7 +1267,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:58
 - provenance: 5854b9b 2026-07-26, the template line the guidance rides on; docs/plans/claude-kit_verification-instrument_spec_v1.md section 1 2026-10-17 moved the runnable check to the `Verify:` line.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding. The line is where a dispatched implementer finds the reference without the conversation.
 - passage: They ride on the `References:` line.
 
@@ -1386,8 +1460,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:147
 - provenance: no provenance found (INIT-era text, 656310e 2026-06-10; a8770b3 reworded it to first person). Its last sentence: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 1, on two of the architect's rulings of 2026-11-13, the first stating the worth test and the second scoping it to a small change brought as its own ask, both listed among the Rulings in that plan's `## Intent`.
-- verdict: rewrite
+- verdict: retire
 - landed: `docs/plans/claude-kit_design-seat-starts-from-no_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill's own stand-down boundary, which the doctrine's non-trivial bound does not state for a skill already loaded (A096). A small change brought as its own ask skips the spec and not the worth test, since the small and clearly valuable class is the one the test exists to meet (BP001).
 - passage: A trivial fix or a small obvious change needs no spec, so fix it under the global rules. A small change brought as its own ask still passes a ground of Worth Before Design before it is built.
 
@@ -1396,7 +1472,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:122
 - provenance: no provenance found (INIT-era text, 656310e 2026-06-10).
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An operator-decision gate on the shape of a requested effort; overriding a request the operator made is covered by no standing grant, so it stays (A098).
 - passage: If I ask to brainstorm something trivial, say so and offer to just do it.
 
@@ -1405,7 +1483,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: mechanic
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:34
 - provenance: docs/plans/claude-kit_goal-fit_spec_v1.md section 1 2026-09-19.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The record is written in the operator's words and the operator approves the sketch, so the sketch is where the record's content is shown before it is written. A record first seen in the spec would reverse the order C160 fixes for an assumption.
 - passage: The sketch also carries beside it a one-line summary of the `## Intent` record the spec will hold.
 
@@ -1453,7 +1533,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:92
 - provenance: docs/plans/claude-kit_test-requirement-axis_spec_v1.md section 2 2026-09-20; one of the four single-lens additions the operator accepted on 2026-09-17.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Extends C134's intent-never-design constraint to wording. A spec that quotes a sentence as the thing to lock hands the implementer a wording pin by plan, which the testing-discipline skill retires as a pin on a choice, and the implementer would then be amending the line on contact at every such section. Naming the direction, token or agreement keeps the plan's `Tests:` line on the requirement. C135 and C136 stand unchanged: the floor over the named contracts and the line's amendability already agree with the dispatch brief's field as executing-work now states it.
 - passage: Like an acceptance bullet, it names the direction, token or agreement a pin holds, never the sentence that carries it.
 
@@ -1489,7 +1571,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:64
 - provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 2 2026-10-19, on the operator's ruling of 2026-10-18 under that plan's Intent: "let's include them for now, we can amend them out later if they aren't adding value", given on a prompt asking what methods and tools a top professional would use.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The line carries the one piece of method the plan does hold, the choice among methods where more than one would do, without reaching the fixtures and seams C134 keeps out of the `Tests:` line. No consumer parses it because the plan-doc machine contract (curating-docs) names the parsed lines and this is not one, so a plan may omit it with no tooling effect. The trial sentence names the exit so a later plan can retire the line on evidence rather than re-argue it.
 - passage: A section whose method is a choice, where more than one would do, carries it on a `Method:` line with why this one, as intent and never design, and no consumer parses the line. That line is my trial, kept until a later plan shows it adds nothing.
 
@@ -1507,7 +1591,9 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: pointer
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:20
 - provenance: docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 3 2026-10-19, on the operator's approval of 2026-10-18 under that plan's Intent ("Let's do all of the above"), whose Goal asks that every decision ask carry measured facts or say which fact it could not measure.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An option's cost is often the figure the operator weighs the options by, and a cost such as lock-in has no number, so the rule binds only where there is one. So step 5 is where the doctrine's measured-figure rule meets the design dialog. The step names the doctrine bullet by its lead, as C028 names the fork bullet, and the doctrine owns the measured and unmeasured cases, so the step restates neither.
 - passage: Where an option's cost is a figure, it is measured as the doctrine's "Ground recommendations in the project's own data, source-of-truth, and history" bullet states.
 
@@ -1556,8 +1642,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:58
 - provenance: section 2 of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-27, the plan's Approach bullet "The `Tests:` line becomes floor and ceiling".
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The reserve is drawn by every section, and a count in one unit cannot be spent against an allocation in the other. Tests are the unit that converts without a guess about line length.
 - passage: A plan mixing tests and lines across sections states its reserve in tests.
 
@@ -1565,12 +1653,12 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Grant a request from the reserve or decline it with a reason, decline once the reserve is spent, record each draw and the reserve left on the Chapter's `Gate:` line, and read a plan with no reserve header as a floor alone.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:58
-- provenance: finishing pass of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-28, whose adversarial review found these rules only in executing-work's `implementing.md:145` while the plan's Approach names brainstorming step 12 as the reserve's one owner; moved here from that line.
-- verdict: keep
+- provenance: finishing pass of `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` 2026-10-28, whose adversarial review found these rules only in executing-work's `implementing.md:145` while the plan's Approach names brainstorming step 12 as the reserve's one owner; moved here from that line. Rewritten on 2026-12-12 by sections 3 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_test-budget-and-gates_spec_v1.md` finishing pass
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The reserve is a cap only where a draw past it is refused and every draw is visible, and the plan names one owner so the rule cannot drift between copies. A plan written before the header has no reserve to draw on, so its line stays a floor.
-- passage: The orchestrator grants a request from the reserve or declines it with a reason, and a spent reserve declines.
-- passage: The Chapter's `Gate:` line records each draw and the reserve left.
 - passage: A plan whose header names no `Test Reserve:`, every plan written before the header, reads each `Tests:` line as a floor alone.
 
 ### AI001
@@ -1630,13 +1718,13 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Give a section whose Files in scope lie wholly under `docs/` a `Locus: inline` line when the plan is written, and keep a section naming a `docs/` file beside other files dispatched.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:68
-- provenance: `docs/plans/claude-kit_docs-held-by-orchestrator_spec_v1.md` section 1, from kit issues 753, 798, 841, 840, 718 and 438; the first sentence's "whatever its tier" removed by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 that leave opus every section's one tier.
+- provenance: `docs/plans/claude-kit_docs-held-by-orchestrator_spec_v1.md` section 1, from kit issues 753, 798, 841, 840, 718 and 438; the first sentence's "whatever its tier" removed by `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 that leave opus every section's one tier. Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/plans/claude-kit_docs-held-by-orchestrator_spec_v1.md` section 1; `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: Executing-work runs a docs-only section in the main thread (c2.C015 under that ledger), so a plan written without the line leaves the routing to be found at the section open. A mixed section sent inline would run on the session's model rather than opus for one `docs/` row, so it stays dispatched and its `docs/` file rides the brief's held-files field (AP001 under that ledger).
 - proposed: A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread.
 - passage: A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread.
-- passage: A section naming a `docs/` file beside other files stays dispatched, and the orchestrator writes that file.
 
 ### AZ001
 - key: File an Open Questions item the operator owns with `ask_open`, and name the ask's id on the item's line.
@@ -1714,19 +1802,22 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - key: Write opus as every section's tier, since opus writes every dispatched section and every fix round, never write fable, sonnet or haiku, and leave Fable to design, review and direct.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:66
-- provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 on the ARCHITECT persona's thread: "Fable never writes. Opus writes every section and every fix.", and "we should probably get rid of the sonnet and haiku implementers too, because we learned that those write much worse code than Opus and end up costing a lot more."
-- verdict: keep
+- provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 on the ARCHITECT persona's thread: "Fable never writes. Opus writes every section and every fix.", and "we should probably get rid of the sonnet and haiku implementers too, because we learned that those write much worse code than Opus and end up costing a lot more." Rewritten on 2026-12-12 by section 3 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
 - reason: The operator judged that Fable designs, understands and evaluates code better than Opus and writes it no better, and that Sonnet and Haiku write much worse code than Opus and cost more in the end, so the rubric has one writer tier. The doctrine's writer-tier bullet states the rule above the rubric (AI001 under the operating-instructions ledger), and executing-work reads any other `Model:` value as opus (AI001 under its implementing.md heading). The machine contract keeps all four values because an outside engine parses the line.
-- passage: Opus writes every dispatched section and every fix round. Fable, sonnet and haiku are never a section's tier. Fable designs, reviews and directs.
+- passage: Opus writes every dispatched section and every fix round. Fable, sonnet and haiku are never a section's model.
 
 ### CJ002
 - key: Give a section that cannot be written to the briefable standard `Locus: inline`.
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:70
 - provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's rulings of 2026-11-22 that Opus writes every section and every fix and that the Sonnet and Haiku writers go.
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: With opus the only tier, no higher tier is left to absorb a section an implementer could not build from its text, so such a section runs in the main thread (C121).
 - passage: A section that cannot be written to that standard carries `Locus: inline`.
 
@@ -1735,8 +1826,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: pointer
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:70
 - provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's ruling of 2026-11-22: "Fable never writes. Opus writes every section and every fix."
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Executing-work owns the ladder and the fix writer (CJ001 under the executing-work ledger's findings.md heading), so the rubric points there. No tier moves, so no upgrade or downgrade is left to bound.
 - passage: Executing-work owns what follows a failed attempt or an environment fault. Its `references/findings.md` gives every dispatched fix round to opus.
 
@@ -1745,8 +1838,10 @@ Extracted at `6bc07fb`: whole document (`skills.brainstorming.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/brainstorming/SKILL.md:78
 - provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2 2026-11-22, on the operator's ruling of 2026-11-22, whose ask named that a Fable-led session hands every code section to an Opus writer and writes none in its own thread; amended in place by that plan's section 2 fix round 1 2026-11-22, on the finding verifier's confirmation that the sentence left a dispatched section's held `docs/` files with no writer, to match the doctrine's writer-tier bullet.
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 3
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator ruled that Fable writes no code, and the `dispatch-docs` guard refuses an implementer brief listing a `docs/` file under Files in scope, so a docs-only section stays in the Fable-led thread and every other section goes to an Opus writer (CJ002 under the operating-instructions ledger). The same guard leaves a dispatched section's `docs/` files to the orchestrator (AP001 under the executing-work ledger's implementing.md heading), so the Fable-led thread writes those too, as the doctrine's bullet says.
 - passage: Such a session writes in its own thread only a section whose Files in scope all sit under `docs/`, that section's fixes, and the `docs/` files a dispatched section leaves the orchestrator.
 

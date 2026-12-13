@@ -27,17 +27,20 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - key: Hold one goal, seeded as the goal tree's root from the roster entry, and see it done through plans other seats write and run.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:8
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Intent, where the operator asks for a persona dedicated to one goal whose plans the architect writes.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Intent, where the operator asks for a persona dedicated to one goal whose plans the architect writes. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The plan's why chain keeps one goal per persona so each goal's context, budget and hold stay separate, and section 2 seeds the root at the first-launch branch, so the seat starts holding the goal rather than waiting for one.
-- passage: A goal persona holds one goal and sees it done through plans other seats write and run. The persona plugin seeds the goal from the persona's roster entry as the root of its goal tree.
+- passage: A goal persona holds one goal and sees it done through plans other seats write and run.
 
 ### C003
 - key: Reach the operator on the seat's own channel, or through the coordinator persona where no channel is attached.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:8
 - provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Several passages below send the operator a question or the evidence, and a persona launched with no channel has no thread to post in, so the coordinator persona, whom every persona already reaches by `agentic_say`, is the route.
 - passage: The seat reaches the operator on its own channel, or through the coordinator persona where no channel is attached.
 
@@ -45,19 +48,22 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - key: Read the tree with `goal_status` before any other act, at launch and after every restart.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:12
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach opens the conduct with reading the root and its done statements first.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach opens the conduct with reading the root and its done statements first. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The goal's objective and done statements live on the root and in the goal context block, not in the priming, since the holder never reads `goal.json`, so every later act rests on this read.
-- passage: Read the tree with `goal_status` before any other act, at launch and after every restart. The root's objective is the goal, and the done statements in the goal context block say what must hold before it is finished.
+- passage: Read the tree with `goal_status` before any other act, at launch and after every restart.
 
 ### C005
 - key: Read each done statement as a check needing evidence, never rewrite it, and ask the operator about one that reads two ways before a design ask leans on it.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:14
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Intent, where the done statements stay the persona's own judgement with evidence and no machine judge is added.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Intent, where the done statements stay the persona's own judgement with evidence and no machine judge is added. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: With no judge, the completion passage (C015) rests on evidence the seat gathers, so it notes what would show each statement from the start. The statements are the operator's roster text, so a rewrite would move the goal's finish line without the operator, and an ambiguous one is settled before work is planned against a reading.
-- passage: Read each statement as a check that will need evidence, and note what evidence would show it. A statement is the roster's text, and the seat never rewrites it. A statement that reads two ways goes to the operator as a question before any design ask leans on it.
+- passage: Read each done statement as a check that will need evidence, and note what evidence would show it. A statement is the roster's text, and the seat never rewrites it.
 
 ### C006
 - key: Turn the goal into design asks for the architect persona, one per plan's worth of work, sent with `agentic_say` to the architect's name from the priming.
@@ -72,75 +78,86 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - key: Name in each ask the goal, the repository, what done looks like for that piece and the done statement it moves, and leave the rest of the ask's path to the architect skill.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:20
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The architect reads the record and nothing of the goal persona's context, so the record carries what the plan needs. What the architect does with an ask is the architect skill's, so the pointer keeps one owner for it.
-- passage: An ask names the goal it serves, the repository it concerns, what done looks like for that piece and the done statement it moves. The architect plans from the record alone, so the record carries everything the plan needs. The architect skill owns what happens to the ask.
+- passage: The architect skill owns what happens to the ask.
 
 ### C008
 - key: Report each plan the architect returns to the coordinator persona by `agentic_say`, naming its filename, pull request and goal, for the coordinator to order.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:24
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat report each returned plan to the coordinator for queueing.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat report each returned plan to the coordinator for queueing. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The coordinator orders plans against the fleet's other work, which the coordinator skill's Dispatch and Redirect Rule owns, so the seat hands the plan to that owner rather than ordering it.
-- passage: Report each plan the architect returns to the coordinator persona by `agentic_say`, naming the plan's filename, its pull request and the goal it serves. The coordinator orders it against the fleet's other work, as the coordinator skill's Dispatch and Redirect Rule states.
+- passage: Report each plan the architect returns to the coordinator persona by `agentic_say`, naming the plan's filename, its pull request and the goal it serves.
 
 ### C009
 - key: Watch each plan's outcome on the controller tick, from its pull request's state and the goal tree, and send no record to a worker.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:26
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat watch outcomes and the tree. Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat watch outcomes and the tree. Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The plan's Out of Scope keeps the goal persona's cadence the controller tick, and no runbook sends it an outcome record, so the seat reads each plan's state where it lives, the pull request. A worker's queue is steered by the coordinator, so a record from the goal persona straight to a worker would be a second steer the coordinator never saw.
 - passage: Watch each plan's outcome on the controller tick, from its pull request's state read with `gh pr view <number> --json state` and from the goal tree, since no record reports an outcome to the seat.
-- passage: Send no record to a worker, whose queue is the coordinator's to steer.
 
 ### C010
 - key: Pause a step with `goal_edit` while its plan is out, naming the plan and giving the seat's own persona name as its `releasedBy`, and resume it with `goal_resume` in the turn that reads its plan's outcome.
 - class: mechanic
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:28
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the `goal_edit` description in `plugins/personas/hooks/index.ts`, which reads "a pause is for stuck work that waits on someone". Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself. Rewritten by `docs/archive/claude-kit_stalled-entries-visible-and-recoverable_spec_v1.md` section 6 2026-11-11, where a pause names its releaser.
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the `goal_edit` description in `plugins/personas/hooks/index.ts`, which reads "a pause is for stuck work that waits on someone". Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself. Rewritten by `docs/archive/claude-kit_stalled-entries-visible-and-recoverable_spec_v1.md` section 6 2026-11-11, where a pause names its releaser. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/archive/claude-kit_stalled-entries-visible-and-recoverable_spec_v1.md` section 6
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: An active step draws a nudge turn at each quiet interval, and `plugins/personas/hooks/turn-complete.ts`'s turn-budget comment counts a nudge among the turns spent, so a step left active while a plan is out spends the budget on waiting. The plugin refuses a pause with no `releasedBy`, and the releaser is the party whose act moves the entry (the plugin README's "Queued work stays pending"). The seat's own resume on reading the outcome is that act, so it names itself, and the coordinator's stall read (BK001 under the coordinator ledger) leaves the step to it.
-- passage: Pausing a step with `goal_edit` while its plan is out lets the controller start the next pending step. So pause a step only where the next one does not wait on the same plan, name the plan in the reason, and give the seat's own persona name as its `releasedBy`. Resume a paused step with `goal_resume` in the turn that reads its plan's outcome. An active step waiting on a plan still spends a turn at each quiet interval.
+- passage: An active step waiting on a plan still spends a turn at each quiet interval.
 
 ### C011
 - key: Close a step with `goal_done` once its plan merged, landed by a push or was abandoned, and leave a failed plan's step open with a new ask naming the failure.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:30
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26. The landing by a push is `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5, 2026-11-15, on the operator's words of 2026-11-11 and 2026-11-12 quoted in that plan's `## Intent`.
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26. The landing by a push is `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5, 2026-11-15, on the operator's words of 2026-11-11 and 2026-11-12 quoted in that plan's `## Intent`. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: 58cd6259a section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The root's completion gate needs every entry complete or abandoned (C016), so each step is closed as its plan settles. A failed plan has moved no statement, so its step stays open for the next ask. A plan that landed by a push, on the open ending of step 7 of the finishing-work skill, is finished as a merged one is, so its step closes as on a merge, and the watch tells it from an abandoned plan (BU001).
-- passage: Close a step with `goal_done` once its plan has merged, has landed by a push, or has been abandoned, the note naming the plan and what it changed. A step whose plan failed stays open, and the architect gets a new ask naming the failure.
+- passage: Close a step with `goal_done` once its plan has merged, has landed by a push, or has been abandoned, the note naming the plan and what it changed.
 
 ### C012
 - key: Write to kit memory what the seat learns while holding the goal, each learning where it passes the memory-system skill's write bar.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:34
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat write what it learns to memory. Rewritten by `docs/plans/claude-kit_memory-earns-its-place_spec_v1.md` section 1 2026-11-15, whose sweep found this sentence inviting volume with no test.
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, whose Approach has the seat write what it learns to memory. Rewritten by `docs/plans/claude-kit_memory-earns-its-place_spec_v1.md` section 1 2026-11-15, whose sweep found this sentence inviting volume with no test. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: `docs/plans/claude-kit_memory-earns-its-place_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: A goal is long-lived and its persona's store and memory outlast its retirement, so what one goal taught reaches the next. Which learning earns a record, and how a record is written, are the memory-system skill's, so the passage points at its write bar in one clause and keeps its examples (BW001 under the memory-system ledger).
-- passage: Write to kit memory what the seat learns while holding the goal: a design the architect could not plan, a statement harder than it read, a plan that failed and why, each where it passes the memory-system skill's write bar. The memory-system skill owns how a record is written.
+- passage: The memory-system skill owns how a record is written.
 
 ### C013
 - key: Spend a turn only on an act that moves a done statement.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:38
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Approach, third paragraph, on the turn budget. Rewritten by `docs/archive/claude-kit_quiet-records-open-no-turn_spec_v1.md` section 4 2026-11-13.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Approach, third paragraph, on the turn budget. Rewritten by `docs/archive/claude-kit_quiet-records-open-no-turn_spec_v1.md` section 4 2026-11-13. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The plugin counts every completed turn against the root's budget, so a turn spent on anything else brings the block nearer without moving the goal. A quiet record opens no turn, so it spends none.
-- passage: The goal context block shows the turns spent against the root's budget. Every completed turn spends one, a nudge and a record delivered as a prompt among them. So the seat's lever is ending each turn once its act is done. A record its sender marked quiet, a mark unrelated to the quiet interval above, opens no turn at its receiver and spends none there. The `agentic_say` description says when to mark a record.
+- passage: The goal context block shows the turns spent against the root's budget. A record its sender marked quiet, a mark unrelated to the quiet interval above, opens no turn at its receiver and spends none there. The `agentic_say` description says when to mark a record.
 
 ### C014
 - key: Wait once the budget is spent, since the root's release is `goal_resume` in a turn the ask names and never a controller turn.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:40
 - provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's Approach, third paragraph, which releases the budget with `goal_resume` in an operator- or coordinator-opened turn.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The block is the operator's stop on the goal's spend, and `goal_resume` lifts it only in a turn one of the named openers started, so a seat that kept working would spend turns the budget no longer grants.
 - passage: When the budget is spent, the plugin blocks the root and opens an ask to the operator naming the count, and the seat waits. The ask names the turns that may release the root with `goal_resume`, and a turn the controller starts is not among them.
 
@@ -159,7 +176,9 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - class: mechanic
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:44
 - provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26; the plan's fifth Standing Brief Amendment, which holds a root carrying `doneWhen` from both automatic completions; the root branch of `goal_done` in `plugins/personas/hooks/tool-call.ts`, whose comment opens "The root completes by name on one admission".
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The plugin withholds the planner's zero-plan completion and the unplanned-root completion on a root carrying done statements, so the seat's own call is what completes it, and the tool's two descendant checks are the conditions the call must meet.
 - passage: The plugin never completes a root carrying done statements on its own, so `goal_done` naming the root is the one route, and it refuses the root until every entry under it is complete or abandoned, with at least one complete.
 
@@ -167,17 +186,21 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - key: Call `goal_done` on the root only in a turn the operator, the coordinator persona or the architect persona's `[QUEUE]` record opened, which for the seat is the operator's answer to its evidence lines.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:46
-- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, at the main thread's adjudication of that section's first report; the deny text of `goal_done`'s root branch in `plugins/personas/hooks/tool-call.ts`, "the root closes only in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record opened". Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself.
-- verdict: keep
+- provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26, at the main thread's adjudication of that section's first report; the deny text of `goal_done`'s root branch in `plugins/personas/hooks/tool-call.ts`, "the root closes only in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record opened". Amended in place by docs/archive/claude-kit_goal-persona_spec_v1.md finishing pass 2026-10-27, whose goal read found no runbook sends a goal persona an outcome record and whose design-stop ruling has the seat read outcomes itself. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The plan's Intent keeps every gate on turn origin, and the root's completion is one of them, so the passage states the gate as the tool's deny text does. No record reports an outcome to a goal persona, so the operator's answer to the seat's evidence lines is the turn it meets the gate in, which also tells the operator the evidence.
-- passage: The root closes only in a turn the operator, the coordinator persona or the architect persona's `[QUEUE]` record opened. So once every statement holds, send the operator one line per statement naming its evidence, and call `goal_done` with the root's id in the turn the operator's answer opens. The note names each statement's evidence. Under a goal lifetime the coordinator then retires the persona.
+- passage: The root closes only in a turn the operator, the coordinator persona or the architect persona's `[QUEUE]` record opened. So once every statement holds, send the operator one line per statement naming its evidence, and call `goal_done` with the root's id in the turn the operator's answer opens.
 
 ### C018
 - key: Take a statement that cannot be made to hold to the operator, and never complete the root around it.
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:48
 - provenance: docs/archive/claude-kit_goal-persona_spec_v1.md section 3 2026-10-26.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The statements are the operator's finish line, so only the operator can change or drop one, and a root completed with one unmet would retire the persona under a goal lifetime with the goal undone.
 - passage: A statement that cannot be made to hold goes to the operator, naming what blocks it. The seat never completes the root around it.
 
@@ -231,7 +254,9 @@ Written by `docs/archive/claude-kit_goal-persona_spec_v1.md` section 3 on 2026-1
 - class: rule
 - source: plugins/grimoire/skills/goal-holder/SKILL.md:8
 - provenance: docs/plans/claude-kit_agent-effort-reference-corrected_spec_v1.md section 3 2026-11-11; kaizen issue 1124 on the kit's repository.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A goal persona asked the operator on its own channel for a roster change and a worker's restart, and the coordinator, which performs the restart and takes the operator's word for it only where its own session hears it, asked him again on its thread, so one approval cost two answers. The roster field change in that incident stays the operator's own edit, as the coordinator skill's paragraph on `fleet_add` and `fleet_retire` states, so the passage names only the acts the coordinator performs. The seat that acts is the seat that asks, and the role skill's section owns what the ask names, so this passage points there and states no shape of its own. C003's route to the operator stands for every other question.
 - passage: An ask for an act another seat performs is the exception. Adding, retiring or restarting a persona is the coordinator's act, so the seat asks the coordinator, as the role skill's Authority Over Machine-Shared State section states the ask, and the coordinator asks the operator on its own channel. The coordinator takes the operator's word for such an act only where its own session hears it, so a yes given on this seat's thread has to be given a second time. Where no coordinator is seated, that section sends the ask to the operator.
 

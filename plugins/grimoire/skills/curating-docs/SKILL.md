@@ -5,42 +5,35 @@ description: "Keeps a project's docs/ folder a curated library rather than an at
 
 # Curating Docs
 
-A plan is finished when it has moved to the archive, the backlog is pruned, and related plans point at each other. Closing a plan is not finishing it.
-
 ## Docs Taxonomy
 
-Three zones, each with one job, plus the briefs folder, the changelog folder, the features folder, the living backlog and the operator's direction ledger.
+Three zones, each with one job, plus the briefs folder, the changelog folder, the features folder, the backlog and the operator's direction ledger.
 
 | Location | Holds | Discipline |
 |---|---|---|
-| `docs/` root | Stable about-the-solution docs (architecture, security model) and the README, the index of the stable documents rather than of plans | Updated in place as the solution changes |
+| `docs/` root | Stable about-the-solution docs and the README, the index of the stable docs rather than of plans | Updated in place as the solution changes |
 | `docs/plans/` | Active plans only (open or in progress) | A plan leaves the moment it is Complete or abandoned |
 | `docs/briefs/` | The plan brief of each active plan that has one, named `<plan stem>.md` after its plan, in the form the `prose-register` skill's Plan Brief section states. A plan written before briefs gains one at its finishing pass | Moves to `docs/archive/briefs/` with its plan at the close path |
 | `docs/changelog/` | One entry per finished plan whose change a user can see, at `docs/changelog/<YYYY-MM>/<YYYY-MM-DD>_<plan stem>.md` dated the day it is drafted, in the form the `prose-register` skill's Changelog Entry section states. A second close of one plan on the same day adds `_2` before `.md`, and work with no plan takes a short slug for the stem. The folder's `README.md` is seeded from the templates with a new or retrofitted library, or, where it is missing, when the first entry is written | Append-only history: an entry is never rewritten, moved, archived or pruned. A wrong entry is answered by a new one carrying `Corrects:`, and the wrong one gains a single `Corrected by:` line. A reverted change writes an entry of kind `withdrawn` |
-| `docs/features/` | One folder per feature, named `<plan stem>` after the marked plan that last remade it, holding `technical.md` and `user-guide.md` in the forms the `prose-register` skill's Technical Document and User Guide sections state | A plan marked `Feature Pack: yes` writes its feature's folder at its finish, always under `docs/features/<its own stem>/`, and attaches them to its DevOps board item. A later plan with no mark that changes the feature updates the folder in place in its own documentation curation and attaches nothing, since an unmarked plan has no pack. The finishing session of a plan whose change removes or replaces a feature deletes or rewrites that feature's folder in the same delivery, and names it in its final Chapter. No use of these documents can be recorded, so this judged step is their exit, and git keeps the deleted text. A rewrite by a marked plan lands under that plan's own stem: the old folder is removed and its content rewritten in the new one. A later marked plan that changes a feature with a folder takes that rewrite in the same delivery, and repoints the links into the old folder by the close path's step 3 search and sort, with the bare old stem as that step's `<file>`, `docs/features/<old stem>/` as the old path and the new folder as the target, skipping `docs/changelog/` as append-only beside that step's own skips. Its inbound count is unproven, since step 3's control fits no folder |
+| `docs/features/` | One folder per feature, named `<plan stem>` after the marked plan that last remade it, holding `technical.md` and `user-guide.md` in the forms the `prose-register` skill's Technical Document and User Guide sections state | A plan marked `Feature Pack: yes` writes its feature's folder at its finishing pass, always under `docs/features/<its own stem>/`, and attaches them to its DevOps board item. A later plan with no mark that changes the feature updates the folder in place in its own documentation curation and attaches nothing, since an unmarked plan has no pack. The finishing session of a plan whose change removes or replaces a feature deletes or rewrites that feature's folder in the same delivery, and names it in its final Chapter. No use of these documents can be recorded, so this judged step is their exit, and git keeps the deleted text. A rewrite by a marked plan lands under that plan's own stem: the old folder is removed and its content rewritten in the new one. A later marked plan that changes a feature with a folder takes that rewrite in the same delivery, and repoints the links into the old folder by the close path's step 3 search and sort, with the bare old stem as that step's `<file>`, `docs/features/<old stem>/` as the old path and the new folder as the target, skipping `docs/changelog/` as append-only beside that step's own skips. Its inbound count is unproven, since step 3's control fits no folder |
 | `docs/archive/` | Finished and abandoned plans (Chapters intact), their briefs under `briefs/`, and dated backlog snapshots | Immutable history; nothing here is live |
 | `docs/backlog.md` | The handoff doc for cross-effort next-steps, active items only, never a wait on the operator | Pruned-live: completed items move to a dated snapshot |
 | `docs/direction.md` | The operator's direction ledger for this repository, in the operator's own words, in the line shape the role skill's coordinator-directory contract states | Operator-owned: sessions read it and never write it |
 
-A repository that keeps no `docs/plans/README.md` is left absent one. The root README indexes the stable documents, and a plan index is a retrofit's choice the templates serve, so a curator reads a missing one as the repository's shape and never as drift.
-
 ## Archiving a Completed Plan
 
-Run this close path at close-out, in order:
+Run this close path at the finishing pass, in order:
 
 1. Confirm `Status: Complete` (or abandoned) and a final Chapter. If the plan is not done, stop. A session archiving an abandoned plan whose Chapters record no `DevOps:` line for `move --to abandoned` runs `board-item.js move --to abandoned` on its DevOps board item before step 2, as `references/board.md` states.
-2. Move the file with `git mv docs/plans/<file> docs/archive/<file>`, and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder. Outside git, move them plainly. A plan written before briefs existed may have none to move. The Chapters travel untouched. Then `git add` each moved file again if it carries unstaged edits. `git mv` stages the index content, not the worktree, and an `RM` pair in `git status --short` is the tell.
-3. Repoint the plan's own relative links, before or right after the move. A sibling linked as `../archive/<file>` becomes `<file>` once the plan is itself in `archive/`. Grep the moved file for `../archive/` and fix every hit. Then repoint every pointer at the old paths, since a moved file's inbound links die the same way. After the move, before any inbound repoint, run `git grep -n -F --untracked -e '<file>'` from the repository root and sort each occurrence once. One under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, as append-only history. One elsewhere that links to or spells the old path of the plan or its brief, from the root or from the file holding it, is inbound and repointed to the archive. Any other, such as a table cell naming the plan or a file name ending the same way, stays. The Chapter records the outbound count and the inbound, skipped and stayed counts, which sum to the occurrences. A rationale ledger's amendment line naming the plan is the control that must sort as inbound, and without one the Chapter calls the inbound count unproven. Last, `git grep -n -F --untracked -e 'plans/<file>' -e 'docs/briefs/<file>' -e '../briefs/<file>'` returns only skipped occurrences. It tests those spellings alone, so only the sort guards a sibling's bare `<file>` link. Outside git, `grep -rnF` from the root runs each search.
-4. Cross-reference. If the plan built on or superseded another, link both through a `## Related` section and mark a superseded plan in its header. Act on any cross-reference gap `docs-curator` flagged at `skills/finishing-work/SKILL.md`'s Documentation curation step. If the other plan is already archived, only the moving plan gets the `## Related` section.
+2. Move the file with `git mv docs/plans/<file> docs/archive/<file>`, and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder. Then `git add` each moved file again if it carries unstaged edits.
+3. Repoint the plan's own relative links, before or right after the move. Then repoint every pointer at the old paths, since a moved file's inbound links die the same way. After the move, before any inbound repoint, run `git grep -n -F --untracked -e '<file>'` from the repository root and sort each occurrence once. One under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, as append-only history. One elsewhere that links to or spells the old path of the plan or its brief, from the root or from the file holding it, is inbound and repointed to the archive. Any other stays. The Chapter records the outbound count and the inbound, skipped and stayed counts, which sum to the occurrences. A rationale ledger's amendment line naming the plan is the control that must sort as inbound, and without one the Chapter calls the inbound count unproven. Last, `git grep -n -F --untracked -e 'plans/<file>' -e 'docs/briefs/<file>' -e '../briefs/<file>'` returns only skipped occurrences.
+4. If the plan built on or superseded another, link both through a `## Related` section and mark a superseded plan in its header. If the other plan is already archived, only the moving plan gets the `## Related` section.
 5. Prune the backlog, per Backlog Pruning below.
-
-Archive in the same close-out that finished the work, never later or in a batch.
 
 ## Registering a New Plan
 
-This is the create path. Run it when `brainstorming` writes a new spec, before `executing-work` takes it:
+This is the create path.
 
-1. Check that `docs/briefs/<plan stem>.md` exists for the new plan, the brief `brainstorming` step 9 writes in the form the `prose-register` skill's Plan Brief section states. A plan with no brief goes back to that step before the path continues.
 2. Seed a missing `docs/verification.md` from the templates, and add a row per instrument the spec's `Verify:` lines name that it lacks. Seed the Failure by Area table, and a row per top-level area the spec's Files in scope touch, where either is missing.
 3. If it builds on or supersedes another plan, cross-reference it per the close path's step 4. The new plan takes the moving plan's part there, the archived-plan carve-out included.
 4. Add each cross-effort next-step that surfaced during design and passes `brainstorming`'s worth test to `docs/backlog.md`. One that passes on no ground stays under the plan's `## Out of Scope` as a `Seen, not built:` line.
@@ -48,19 +41,16 @@ This is the create path. Run it when `brainstorming` writes a new spec, before `
 
 ## Backlog Pruning
 
-Move a done item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating it if absent and appending within the quarter. Do not strike items through in place.
+Move a completed item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating it if absent and appending within the quarter. Do not strike items through in place.
 
 The prune pass is also the aging check. Name every active item parked over 90 days, with its date, for a promote, retire or keep call. Promote: spec it now, where it passes `brainstorming`'s worth test. An item that passes on no ground retires instead, its reason naming the test. Retire: move it to the snapshot with the reason. Keep: write the fresh adjudication date ahead of the original, `(YYYY-MM-DD, parked YYYY-MM-DD)`, with the reason it stays. An undated item is past the threshold: date it from git history, or today's marked `backfilled`, and adjudicate it in the same pass.
-
-When no close-out is near and `hooks/session-start.js`'s block reports an oldest item past the threshold, offer the prune pass in one line. 90 days is the tunable knob.
 
 ## Retrofitting an Existing Tree
 
 When asked to tidy or retrofit a `docs/` that predates this structure:
 
-1. **Audit, read-only.** List every doc, read each plan's `Status` header, and classify each: active plan, completed or abandoned plan, about-the-solution doc, or stray.
-2. **Propose the migration.** Name the plans moving to the archive, what the index and backlog will hold, and which READMEs get seeded. Move nothing until it is confirmed. Unless a plan already made that call, the stop is the blocker-set member in `executing-work/SKILL.md` for a decision the spec does not cover that is the operator's.
-3. **Apply on approval.** Create the zones and READMEs from the templates, `git mv` the completed and abandoned plans into the archive, seed the index and backlog, and report what moved. Relocate a file, never delete it.
+2. **Propose the migration.** Move nothing until it is confirmed.
+3. **Apply on approval.** Relocate a file, never delete it.
 
 ## Plan Doc Machine Contract
 
@@ -96,9 +86,5 @@ Adding any of these headings to an approved plan mid-run is an edit above `## Ch
 
 ## Templates
 
-Seed every skeleton from `references/templates.md`, never inventing a new shape per project.
+Seed every skeleton from `references/templates.md`, never inventing a new shape per repository.
 
-## Antipatterns
-
-- Forking a parallel copy of a doc instead of updating it in place.
-- Editing an archived plan for new work. New work gets a new plan, cross-referenced to the one it builds on.

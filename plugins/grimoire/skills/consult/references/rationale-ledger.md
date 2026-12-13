@@ -91,7 +91,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rationale-example
 - source: plugins/grimoire/skills/consult/SKILL.md:12
 - provenance: 1d9c467 2026-08-15, the plan's trigger philosophy paragraph.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Without this sentence the floor's bullets read as symptoms to recognize in oneself, which is the under-firing the floor exists to defeat; the 2026-09-08 kaizen note (now a `migrated` kaizen issue) records a section that owed the consult at the second round and got it at the sixth, so the class is still live and no machinery counts the floor.
 - passage: Stuck sessions feel almost done, not stuck, so the triggers are a counted floor a re-reader can recognize.
 
@@ -163,7 +165,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: pointer
 - source: plugins/grimoire/skills/consult/SKILL.md:19
 - provenance: 1d9c467 2026-08-15, the plan's preference-versus-facts discriminator (decided 2026-08-15). Rewritten by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, which moved the test to the doctrine's intake bullet (its H004).
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The test binds every session at intake, not only the consultant and a stuck session, so its one statement moved to the always-loaded bullet and this sentence points there by the bullet's lead. The facts clause stays, since it is what the consultant may rule on, and the mixed-question sentence after it still bounds what reaches the operator.
 - passage: Whether a spec gap is the operator's is the test in the doctrine's intake bullet, opening "Enumerate the gaps at intake". Where it turns on facts about the system, it is rulable.
 
@@ -172,7 +176,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:19
 - provenance: 1d9c467 2026-08-15, the same discriminator paragraph.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Narrows the operator gate rather than creating one; what survives is still the operator's fork (operator-decision). Two seats apply it, so both surfaces carry it.
 - passage: A mixed question is ruled first, so only the small real fork reaches the operator.
 
@@ -190,7 +196,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:25
 - provenance: 1d9c467 2026-08-15, the plan's brief template; the plan-reviewer's kindred rule (ead49db 2026-09-08) was modelled on it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Two charters, two dispatches, two missing inputs; the consult's copy is the session-side statement of what a decision-less brief buys.
 - passage: A brief without one gets NEEDS_CONTEXT back, not a survey.
 
@@ -316,8 +324,10 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:39
 - provenance: 1d9c467 2026-08-15, "Why static Fable-at-high, never dynamic (decided 2026-08-15)".
-- verdict: rewrite
+- verdict: retire
 - landed: 433c23d section 39
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A rule with no machinery behind it (nothing stops a session choosing a lower tier for a consult) whose incident class recurs whenever a stuck session judges its own question simple. Flipped to rewrite at section 39's close by C034's retire, which took the colon clause: the opening clause now stands as the whole sentence, closing on a period.
 - proposed: The model choice is static, never dynamic.
 - passage: The model choice is static, never set by how hard the question looks.
@@ -349,7 +359,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: mechanic
 - source: plugins/grimoire/skills/consult/SKILL.md:43
 - provenance: 1d9c467 2026-08-15, the plan's adjudication section and the charter's output contract.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The charter owns the output contract; this one sentence names the sections the session must adjudicate, without which C037 to C039 cannot be stated. The OPERATOR FORK carries an operator-decision gate that stays.
 - passage: The consultant returns a RULING with its EVIDENCE and CONFIDENCE, plus an OPERATOR FORK when one survives.
 
@@ -376,7 +388,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:43
 - provenance: 1d9c467 2026-08-15, the plan's trigger (b) routing stated at adjudication.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The routing act at the moment it happens; operator-decision class, guarding the operator's call. C013 is its anticipation at the trigger and both were kept apart deliberately.
 - passage: A surviving preference fork goes to the operator as the BLOCKED, with the ruling attached.
 
@@ -475,7 +489,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rationale-example
 - source: plugins/grimoire/skills/consult/SKILL.md:8
 - provenance: 9f1ed1b 2026-09-09 rewrote the line; the rationale is 1d9c467 2026-08-15, "Why the consult exists": the advisor confirmed the wrong framing because it shared the transcript.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The HEAD form of C007. Withholding the transcript is an omission whose value is invisible from the act, no hook reads brief contents, and the incident (a shared-context judge ratifying a wrong frame) recurs the first time a session pastes its reasoning in.
 - passage: It never sees this session's transcript, so it can test the framing rather than extend it.
 
@@ -484,7 +500,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:8
 - provenance: 9f1ed1b 2026-09-09 rewrote the line; the mandate is 1d9c467 2026-08-15.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The HEAD form of C006; the session-side statement of the mandate the charter owns, one sentence, which the session adjudicating a return needs on its own surface.
 - passage: It rules rather than surveys, tests the querent's framing rather than ratifying it, and ends implementable.
 
@@ -493,7 +511,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:8
 - provenance: 9f1ed1b 2026-09-09 rewrote the line; the sentence is 1d9c467 with the advisor retired in d6cd30d 2026-08-15.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The HEAD form of C008; the advisor is a live harness setting the kit never edits, so the sentence is what fixes the escalation route for a session that meets it enabled.
 - passage: The kit has no in-context advisor, and the consult is its escalation instrument.
 
@@ -513,7 +533,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: mechanic
 - source: plugins/grimoire/skills/consult/SKILL.md:18
 - provenance: 9f1ed1b 2026-09-09, the design stop, added so a re-reader counting second-attempt shapes finds it. goal-fit section 3 2026-09-19 moved it out of bullet (a) into its own bullet (e), the stop no longer being a second failed attempt but a question put before the first one.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The one shape on the floor whose seat is not the consultant; stated here because a session counting the floor would otherwise dispatch the consultant with the lean that judge must never receive. Executing-work step 4 owns the stop and this is the pointer.
 - passage: Executing-work's step 4 convenes its judge, never the `consultant`, because that judge must never receive the querent's lean.
 
@@ -613,8 +635,10 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: pointer
 - source: plugins/grimoire/skills/consult/SKILL.md:14
 - provenance: cf78ef5 2026-09-09, the pointer clause at trigger (b), installed so the consult skill and executing-work agree on the one moment a judge stood in for the consultant. Rewritten by `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2 2026-12-08, on the operator's ruling of 2026-12-07 that a consult answers the fifth review round, which moved this skill's pointer at the backstop paragraph to trigger (a).
-- verdict: rewrite
+- verdict: retire
 - landed: `docs/archive/claude-kit_fifth-round-takes-a-consult_spec_v1.md` section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The backstop convenes this consult at its own count, so a re-reader counting the floor's shapes finds that route on the floor, beside the ladder's (CJ001). A loop still open after the backstop's count is a repeated failure at one problem, which is trigger (a)'s shape. The sentence names no round and no number, since `test/review-loop-provenance.test.js` subject 3 holds the backstop's ordinal and numbers to one carrier, the backstop's own paragraph in executing-work.
 - passage: Executing-work's review-round backstop convenes this consult too, at the round its own paragraph names.
 
@@ -632,8 +656,10 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:18
 - provenance: `docs/plans/claude-kit_judge-brief-carries-what_spec_v1.md` section 2, 2026-11-10, answering kit issue 523, on the architect's ruling of 2026-10-07 in that issue that the adjudicator's bucket governs over a consult's no-fork ruling.
-- verdict: keep
+- verdict: retire
 - landed: 1e73e145a section 2
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The two seats rule different questions. The adjudicator rules whether a mechanism is on the Goal's path, and the consultant how it is built within it, so a consult finding no fork in the build answers nothing about whether the mechanism was asked for. The consult rides with the ask because it is the evidence the operator decides the build from once the scope is answered.
 - passage: A consult's no-fork ruling never settles the adjudicator's `ASK` on the same mechanism, so the ask goes up with the consult attached. The adjudicator rules whether the mechanism is in the Goal, and the consultant how it is built.
 
@@ -642,7 +668,9 @@ Extracted at `6bc07fb`: whole document (`skills.consult.SKILL.md`). Re-extracted
 - class: rule
 - source: plugins/grimoire/skills/consult/SKILL.md:14
 - provenance: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1 2026-11-22, on the operator's ruling of 2026-11-22 on the ARCHITECT persona's thread that "After three failed review rounds in a row, Fable reads the failures and writes the direction, and Opus writes the fix."
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/claude-kit_fable-designs-opus-writes_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The consultant is the kit's one Fable seat that rules on a stuck session, so the ladder's three failed rounds in a row bring every dispatched section here (CJ001 under executing-work's implementing.md heading). The ladder still counts the rounds, so a second failed review round draws no consult under the lead's "second".
 - passage: A failed review round is counted by executing-work's ladder, which convenes this consult at the third in a row for every dispatched section.

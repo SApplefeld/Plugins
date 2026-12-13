@@ -37,7 +37,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: f8c0649 2026-06-10, INIT; 058e3a3 2026-07-24 rewrote the surrounding sentences from the operator's hand-edit review of Claude-authored C# in the PrePass plugin.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The signature trait of the style and the thing no formatter produces; the reference §6 is this skill's own detail layer, not a second owner, so the philosophy statement stays whole.
 - passage: A short `// Title.` comment heads each block as its section header.
 
@@ -46,7 +48,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: f8c0649 2026-06-10, INIT, installed at once as philosophy, antipattern and checklist line.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: CSharpier (format-on-edit.js) does not touch comment punctuation, so the prose is the only guard; the reference §11 match-the-file note is a legacy-file carve-out for `RegisterServices.cs` group labels, not a contradiction of this rule for a section comment a session writes.
 - passage: **Every section comment ends with a period.**
 
@@ -55,7 +59,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: 058e3a3 2026-07-24, the operator's hand-edit review of Claude-authored C# (PrePass plugin, 2026-07-21) sharpened the comment voice; installed in the philosophy and reference §6 together.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born (wrong comment voice in shipped code), the incident recurs on every C# task, and no machinery checks voice. The antipattern bullet C038 is the observed-habit side of the same rule and was installed for that purpose.
 - passage: 1. **Comments are visual structure.** A short `// Title.` comment heads each block as its section header. **Every section comment ends with a period.** It states imperatively what the next block does: "Validate Parameters." not "Now we check the inputs". Judge intent, not vocabulary: `// Abort if we don't have a Valid VIN, make no changes.` is in-voice. A comment never explains history, decisions, alternatives weighed or issues met. A WHY comment is rare, and its reason follows as its own sentence.
 
@@ -64,7 +70,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rationale-example
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: 058e3a3 2026-07-24, the operator's clarification that an incidental "we" is fine.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The intent test cannot be applied without one instance whose casual "we" still passes; remove the specimen and a session bans the word instead of the voice, which is the misreading the operator corrected.
 - passage: Judge intent, not vocabulary: `// Abort if we don't have a Valid VIN, make no changes.` is in-voice.
 
@@ -73,7 +81,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: 058e3a3 2026-07-24, the same hand-edit review; installed in this skill, its reference, and the SQL skill and reference for T-SQL sentence-style comments in one change.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Each style skill owns its language's comment forms (the SQL side carries a banner carve-out this side does not need), so the four copies are per-language statements, not one rule looking for an owner.
 - passage: A comment never explains history, decisions, alternatives weighed or issues met.
 - passage: A WHY comment is rare
@@ -121,7 +131,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:14
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The SQL skill states the same principle for deployment scripts; each language's skill owns its own artifact, so neither points at the other.
 - passage: **Idempotent by default.** Code never breaks on re-execution.
 
@@ -130,7 +142,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:15
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Signature trait; the canonical order lives in checklist C050 and reference §2 as the gate and the detail of this principle.
 - passage: **Section banners over inline narration.** `#region Title` / `#endregion` organize every class.
 
@@ -139,7 +153,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:16
 - provenance: f8c0649 2026-06-10, INIT; bounded to code already in this style by 830ff28 2026-06-17.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The "highly self-similar" clause is the premise that a sibling exists and the search is worth running; the Precedence section bounds it. The SQL twin is per-language.
 - passage: When in doubt, follow the layout of an existing file of similar shape exactly.
 
@@ -148,7 +164,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:16
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Sends the reader to this language's exemplar and templates; a pointer to the SQL twin would name the wrong language.
 - passage: With no sibling, use the exemplar below and the reference's section 1 file structure and section 2 skeleton.
 
@@ -176,7 +194,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:20
 - provenance: 830ff28 2026-06-17, as C016; the session mining found sessions dropping the style to match a foreign repo's siblings.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This clause closes the loophole philosophy point 5 opens; the SQL reference's unbounded sibling sentence is not a runtime conflict for a C# decision and sits under its own SKILL.md bound.
 - passage: A sibling never takes you out of this style in a foreign repo.
 
@@ -185,7 +205,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rationale-example
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:55
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A self-check a session can run on its own method (read only the comments), which neither C003 nor C005 states; it is a procedure rather than a why.
 - passage: The comments alone should tell the story of the method.
 
@@ -340,7 +362,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:69
 - provenance: ddd6c72 2026-08-23.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The positional-record and primary-constructor clause is the bound that tells a session when a repeat is expected; without it a repeat reads as a duplicate declaration.
 - passage: A positional record or primary constructor shows in both lists, counted once.
 
@@ -349,7 +373,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:69
 - provenance: ddd6c72 2026-08-23.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Region labels are the section structure in this style and carry intent the code does not state; a summarized label loses exactly that.
 - passage: Take `#region` labels verbatim.
 
@@ -358,7 +384,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rationale-example
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:69
 - provenance: ddd6c72 2026-08-23.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Half of it is a reading instruction (on a canonical file the region grep alone suffices) and the other half tells a session what summarizing would lose; neither is a bare why.
 - passage: In canonical region order they are the whole map.
 
@@ -367,7 +395,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:73
 - provenance: f8c0649 2026-06-10, INIT; 058e3a3 2026-07-24 re-scoped it to "when a new file declares a namespace at all" after the PrePass review, in the antipattern and reference §1 together.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born re-scoping; the reference is this skill's detail layer, not a second owner.
 - passage: - ❌ Block-scoped namespaces in *new* files - a new file that declares a namespace uses file-scoped (`namespace X;`), and existing block-scoped files are left alone
 - flag: weak-reason
@@ -377,7 +407,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:73
 - provenance: 058e3a3 2026-07-24, the PrePass hand-edit review: Claude had generated folder-mirroring sub-namespaces.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born, the habit recurs on every new file, and no analyzer in the kit enforces namespace shape.
 - passage: - ❌ Fine-grained namespaces - keep them coarse and minimal, one root namespace per project where warranted, and never map folders to sub-namespaces
 
@@ -404,7 +436,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:76
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The right/wrong specimen is the antipattern surface of C004; the reference's match-the-file note governs editing legacy group labels in `RegisterServices.cs`, not a section comment a session writes.
 - passage: - [ ] Section comments inside methods use `// Title.`, never `// Save Services`; blank line before each
 
@@ -413,7 +447,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:77
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Antipattern surface; checklist C056 is its gate and widens it to all `Task` methods.
 - passage: - [ ] `Async` suffix on every `Task` and `Task<T>` method; `CancellationToken` last and passed down the chain
 
@@ -422,7 +458,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:78
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Antipattern surface; checklist C056 is its gate and adds the pass-down-the-chain clause.
 - passage: `CancellationToken` last and passed down the chain
 
@@ -431,7 +469,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:79
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Names the exact argument a model makes when refactoring, which is the habit the list guards.
 - passage: - ❌ Removing `#region` blocks because "modern style" dislikes them
 
@@ -469,7 +509,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:82
 - provenance: 6b3cbec 2026-07-26, the doctrine-rightsizing plan (docs/archive/claude-kit_doctrine-rightsizing_spec_v1.md, edit E11) relocated it from the doctrine's "Don't waste your own moves" to this skill as its point-of-action home, with item-by-item operator approval. The original doctrine install narrates no incident.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Deliberately relocated here; reference §11 carries the `IOptionsMonitor<T>` / `.CurrentValue` mechanic as the detail layer. Whole at the clause grain at section 37's close: line 82 ends at "request time", C048's clause gone after the spaced hyphen.
 - passage: - ❌ Resolving configuration options once at startup instead of lazily at request time
 
@@ -491,7 +533,7 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - provenance: 6b3cbec 2026-07-26, as C047.
 - verdict: keep
 - reason: No finding. Relocated here on purpose; no analyzer checks pipeline order.
-- passage: - ❌ Ordering middleware by convenience rather than cost - cheap rejection (rate limiting) belongs before expensive work (authentication)
+- passage: - ❌ Ordering middleware by convenience rather than cost - cheap rejection belongs before expensive work
 
 ### C050
 - key: Wrap each major section in `#region` / `#endregion` in the canonical order: Constants, Variables, Constructor, public method-group regions, Private Methods.
@@ -507,7 +549,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:88
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The gate for C009 plus the two naming mechanics; after C010 retires this is where SKILL.md names the `// Group.` label form.
 - passage: - [ ] Private fields `_camelCase`, `readonly` for injected dependencies, grouped with `// Group.` labels
 
@@ -516,7 +560,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:89
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: CSharpier via format-on-edit.js re-lays out parameters where a repo has it installed, which is the mechanically-enforced contract C016 already yields to; it is not machinery enforcing this line, so the line is not superseded.
 - passage: - [ ] Constructor parameters one per line when 2+, eight spaces deeper than the signature line, closing `)` on its own line at the signature line's indent, body starts `// Save Services.`
 
@@ -525,7 +571,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:90
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The gate for C004 and the only SKILL.md statement of the blank-line-before convention; the reference's "preferred" is the detail layer admitting the exception a gate does not.
 - passage: - [ ] Section comments inside methods use `// Title.`, never `// Save Services`; blank line before each
 
@@ -534,7 +582,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:91
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The reference's early-return example (`if (document == null) return default;`) contradicts both this line and the reference's own `is null` rule two lines later; this line is the right side and the example gives way.
 - passage: - [ ] Early returns with `default` (not `null`); `is null` / `is not null`; `??=` for late-init
 - flag: stale
@@ -544,7 +594,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:92
 - provenance: 058e3a3 2026-07-24, grounded in a real data-loss bug: a discarded `Enumerable.Append` result in the source session.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born (a discarded `Append` return silently lost data) and the spread form makes that shape impossible; no analyzer enforces it.
 - passage: - [ ] Collection expressions and spreads, such as `[.. existing, item]` not `Append`/`Concat` + `ToArray`
 
@@ -553,7 +605,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:93
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The gate for C041 and C042, and the only SKILL.md statement of pass-down-the-chain and of the widening from `Task<T>` to all `Task`.
 - passage: - [ ] `Async` suffix on every `Task` and `Task<T>` method; `CancellationToken` last and passed down the chain
 
@@ -562,7 +616,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:94
 - provenance: adf3d51 2026-07-24, a prior kit audit found the checklist prescribing a strict order its own reference contradicted and repaired it to match, recording that the reference stays the owner.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Already adjudicated once: a one-line summary with a §1 pointer, the reference owning the detail. Re-ordering the checklist against the reference is the drift that audit repaired.
 - passage: `using` lines: System.* first, then project and third-party namespaces, third-party where convenient (reference §1), no blank lines between groups
 - flag: weak-reason
@@ -582,7 +638,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:95
 - provenance: 7964c7e 2026-06-28, "Style Cleanups", which deleted the INIT antipattern banning `ILogger<T>` and made it the preferred pattern in the checklist and reference §8 together; the message states no reason.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A deliberate reversal of an INIT ban; the reference's match-the-surrounding-file bound is the detail layer of the same rule.
 - passage: Logging via `ILogger<T>` (preferred) or the static Serilog `Log`
 
@@ -591,7 +649,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:95
 - provenance: f8c0649 2026-06-10, INIT; 7964c7e added the second example when `ILogger<T>` became preferred.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The two examples show the period inside the string literal for both logger shapes, which is the thing a session gets wrong.
 - passage: messages end with a period: `logger.LogError(ex, "Message.")` or `Log.Error(ex, "Message.")`
 
@@ -600,7 +660,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:96
 - provenance: f8c0649 2026-06-10, INIT.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The gate for C011 with the file and grouping added; reference §11 is the detail layer.
 - passage: - [ ] DI registration in `Assembly/RegisterServices.cs`: `.AsImplementedInterfaces().PreserveExistingDefaults()`, grouped by domain label
 
@@ -609,7 +671,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: mechanic
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:97
 - provenance: f8c0649 2026-06-10, INIT; 058e3a3 2026-07-24 promoted the Interfaces/ placement from this checklist mention to an explicit reference §1 rule after the PrePass review found co-located interfaces.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born placement rule; the reference's rule was grown from this line on purpose, so both stand as gate and detail.
 - passage: - [ ] Class declares its interface inline: `public class FooService : IFooService`; interface in `Interfaces/IFooService.cs`
 
@@ -638,7 +702,9 @@ Extracted at `6bc07fb`: whole document (`skills.csharp-style.SKILL.md`). Amended
 - class: rule
 - source: plugins/grimoire/skills/csharp-style/SKILL.md:12
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 4, which made the register govern every piece written for a reader and pointed each style skill's comment rules at it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: C005 and C007 fix what a comment says and this fixes the order it says it in, which no rule in this skill stated. The doctrine owns the register, so the pointer form keeps this skill from becoming a second owner of a rule that governs every piece. A section comment carries the rule alone, so the pointer adds an order without loosening the rare-WHY bound the same item states.
 - passage: A WHY comment is rare, and its reason follows as its own sentence.
 

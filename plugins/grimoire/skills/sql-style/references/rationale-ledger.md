@@ -63,18 +63,20 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - key: Write every deployment script so it is idempotent and never breaks on re-execution.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:12
-- provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative. Rewritten on 2026-12-12 by section 7 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
 - reason: The C# skill's idempotence rule is about C# code; each style skill owns its own language under the ownership map and a cross-language pointer sends the reader to the wrong document.
 - passage: **Idempotent deployment.**
-- passage: A script never breaks on re-execution.
 
 ### C007
 - key: Tab-align related values so names align, then types align, then defaults align.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:13
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The reference's four restatements are per-construct templates of the same owner; "Non-negotiable" is emphasis that holds under pressure and no incident says it misfired.
 - passage: **Tab alignment.** In parameter, DECLARE, column and SET lists, names align, then types, then defaults. Non-negotiable.
 
@@ -83,7 +85,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:14
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Antipattern (C029) and checklist (C048) are the same rule at the writing and completion moments; the reference §12 enumeration is the detail layer.
 - passage: A comma starts each continuation line. The items then line up.
 
@@ -91,10 +95,12 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - key: Begin statements with a leading semicolon.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:14
-- provenance: f8c0649 2026-06-10, the initial consolidation; ddd6c72 2026-08-23 cited this sentence's terminator reason as evidence the skill owns the idiom.
-- verdict: keep
+- provenance: f8c0649 2026-06-10, the initial consolidation; ddd6c72 2026-08-23 cited this sentence's terminator reason as evidence the skill owns the idiom. Rewritten on 2026-12-12 by sections 7 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: This is the general rule with its reason; the reference's four mentions are template annotations. The reason clause is referenced by the Outlining section at :73 and by the outline-first consult, so it is load-bearing beyond this line.
-- passage: Statements lead with `;`. That guards against a missing terminator in the previous batch.
+- passage: Statements lead with `;`.
 - flag: stale
 
 ### C010
@@ -102,7 +108,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:15
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §10 is the same owner's detail layer carrying the phase order.
 - passage: **Banners over narration.** `/********** TITLE **********/` banners divide every procedure into named phases.
 
@@ -111,7 +119,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:15
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The form is the skill's shorthand name for the banner style, used the same way in reference §17; the literal 92-character multi-line block is in this file's exemplar at :46-48 and in §10, so the contention with §10 is not real.
 - passage: `/********** TITLE **********/` banners divide every procedure into named phases.
 
@@ -120,7 +130,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:16
 - provenance: f8c0649 2026-06-10 for the rule; 830ff28 2026-06-17 added the foreign-repo bound in the Precedence section, ported from a peer fork.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Each style skill owns the sibling rule for its language; the SKILL carries the foreign-repo carve-out and the reference's narrower in-library mentions are consistent with it.
 - passage: **Mimic a sibling.** When unsure, copy a similar procedure or table's layout, or in a greenfield repo the exemplar below and the reference's templates.
 
@@ -129,7 +141,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:16
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Each skill sends the reader to its own exemplar; a pointer to the C# skill points at the wrong language.
 - passage: **Mimic a sibling.** When unsure, copy a similar procedure or table's layout, or in a greenfield repo the exemplar below and the reference's templates.
 
@@ -137,11 +151,11 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - key: Let a repository's mechanically-enforced contract override this style.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:20
-- provenance: 830ff28 2026-06-17, the style-precedence rule installed in the doctrine and both style skills in one change, ported from a peer fork; the live incident class is kaizen/archive/2026-07-30-reviewer-style-skill-paths.md, a reviewer that judged by repo convention.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the style-precedence rule installed in the doctrine and both style skills in one change, ported from a peer fork; the live incident class is kaizen/archive/2026-07-30-reviewer-style-skill-paths.md, a reviewer that judged by repo convention. Rewritten on 2026-12-12 by section 7 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
 - reason: The ownership map makes the style skills the owners and the doctrine's Defaults bullet the pointer, and the copy here is the one a subagent reads because subagents do not inherit the doctrine. The third sentence bounds the sibling rule against the legacy-sibling reading and stays.
 - passage: The doctrine's Defaults rule governs.
-- passage: A messy legacy sibling in a foreign repo is no reason to drop the style.
 
 ### C015
 - key: Treat this style as the default authority where no mechanically-enforced contract exists.
@@ -156,17 +170,20 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - key: Substitute the project's own schema and error-logging procedure for the exemplar's placeholders.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:24
-- provenance: 830ff28 2026-06-17, written when a concrete client schema was replaced with placeholders in the same change.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, written when a concrete client schema was replaced with placeholders in the same change. Rewritten on 2026-12-12 by section 7 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
 - reason: Naming `<schema>`, `<schema_owner>` and `usp_AuditError` as placeholders is what stops them being copied as names; the reference's equivalent sentence covers its own examples, not this file's exemplar.
-- passage: `<schema>`, `<schema_owner>` and `usp_AuditError` are placeholders for the project's own schema, owner and error-logging proc.
+- passage: `<schema>`, `<schema_owner>` and `usp_AuditError` are placeholders for the project's own schema, owner and error-logging procedure.
 
 ### C017
 - key: Apply `WITH EXECUTE AS` only where the project uses owner-impersonation, and drop it where it does not.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:24
 - provenance: 830ff28 2026-06-17; ce7b530 2026-06-28 is the incident, a reference that framed impersonation as universal and was aligned to this sentence.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This sentence conditions the `WITH EXECUTE AS` line in the exemplar it precedes; without it the exemplar reads as universal, which is exactly the defect ce7b530 repaired in the reference. The checklist (C043) gates the same rule at completion with the inline-TVF exclusion.
 - passage: Keep `WITH EXECUTE AS` only where the project uses owner-impersonation.
 
@@ -217,7 +234,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:75
 - provenance: ddd6c72 2026-08-23, as C021.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The sentence survives verbatim in the C021 rewrite; its one-clause reason (range-restricting grep forms renumber their output) is the bound that stops a session scoping the grep under context pressure.
 - passage: Read past hits outside the definitions' ranges rather than scoping the grep, since range-restricting forms renumber lines.
 
@@ -246,8 +265,10 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:75
 - provenance: ddd6c72 2026-08-23, as C021.
-- verdict: rewrite
+- verdict: retire
 - landed: e6f408d section 38
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Survives in the C021 rewrite with its figure as the bound and its antecedent respelled; a `GO` anchor is the obvious wrong move on a T-SQL install script and the rule is what forecloses it. Respelled at section 38's close by C024's retire, which took the install script its "that one" pointed at; lands at line 75 as "Do not anchor on `GO` at all: it carries no structure, and one vendor install script holds 936 of them.", the rule and the figure unchanged.
 - proposed: Do not anchor on `GO` at all: it carries no structure, and one vendor install script holds 936 of them.
 - passage: Never anchor on `GO`, which carries no structure.
@@ -257,8 +278,10 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:75
 - provenance: ddd6c72 2026-08-23, as C021.
-- verdict: rewrite
+- verdict: retire
 - landed: e6f408d section 38
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Survives in the C021 rewrite with its antecedent respelled; the case-sensitivity cost (9 of 5,332) is the bound that tells a session when the flag matters. Respelled at section 38's close by C020's retire on line 73, which took the deployment corpus its "that corpus" pointed at; lands at line 75 as "The pattern is case-sensitive where T-SQL is not, which costs 9 definitions out of 5,332 on one deployment corpus and matters only in a file this style did not write, so add `-i` when you are reading a vendor script.", the bound unchanged.
 - proposed: The pattern is case-sensitive where T-SQL is not, which costs 9 definitions out of 5,332 on one deployment corpus and matters only in a file this style did not write, so add `-i` when you are reading a vendor script.
 - passage: Add `-i` for a vendor script, since the definitions pattern is case-sensitive.
@@ -268,7 +291,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:75
 - provenance: ddd6c72 2026-08-23, as C021.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Survives verbatim in the C021 rewrite; it names the pattern's deliberate exclusions so a session does not widen the keyword list.
 - passage: Find `LOGIN`, `ROLE`, `SEQUENCE` and `SYNONYM` by name.
 
@@ -295,7 +320,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:81
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding.
 - passage: ❌ Lowercase keywords - UPPERCASE
 - flag: weak-reason
@@ -305,7 +332,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:82
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §12 is the same owner's detail layer with the even-when-unnecessary bound and reason.
 - passage: ❌ Unbracketed columns - `[ColumnName]`
 
@@ -360,7 +389,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:87
 - provenance: cabbf89 2026-06-28, the doc-closeout-discipline plan (docs/archive/claude-kit_doc-closeout-discipline_spec_v1.md), which specified a one-line cross-reference to the doctrine's current-state rule in both style skills because implementers read the style skills and not the doctrine; baseline-tested under mimicry and deferral pressure.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The line already names the doctrine as owner, which is the pointer form, and its specimen phrases are the recognizable habit; compressing baseline-tested wording with no incident behind the compression is a re-baseline for nothing.
 - passage: - ❌ Change-narrative comments - per the doctrine's current-state rule.
 
@@ -369,7 +400,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:87
 - provenance: 058e3a3 2026-07-24, six deltas distilled from the operator's hand-edit review of Claude-authored code; reference §17 set as owner, §10 pointing, this antipattern line extended in the same change.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The copy at the writing moment was the install decision, and the line names the SQL comment forms the C# skill does not govern.
 - passage: Sentence-style comments (`/* Sub-Section Title. */`, `-- Comment.`) state only what the next block does.
 
@@ -387,7 +420,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:89
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §13 is the same owner's detail layer.
 - passage: ❌ Right-hand aliases (`expr AS Alias`) in SELECT - left-hand form: `[Alias] = expression`
 
@@ -414,17 +449,20 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - key: Put `WITH EXECUTE AS '<schema_owner>'` on procs and scalar or multi-statement functions where the codebase impersonates.
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:95
-- provenance: ce7b530 2026-06-28, SQL Server rejecting `WITH EXECUTE AS` on inline TVFs so two reference templates would not deploy; the checklist line gained the exclusion and the drop case.
-- verdict: keep
+- provenance: ce7b530 2026-06-28, SQL Server rejecting `WITH EXECUTE AS` on inline TVFs so two reference templates would not deploy; the checklist line gained the exclusion and the drop case. Rewritten on 2026-12-12 by section 7 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
 - reason: The exclusion is a deployment-failure class, not style, and this line is where the completion gate catches it; the reference agrees by repair.
-- passage: - [ ] `WITH EXECUTE AS '<schema_owner>'` on procs and scalar or multi-statement functions where the codebase impersonates, never on inline TVFs
+- passage: - [ ] `WITH EXECUTE AS '<schema_owner>'` on procedures and scalar or multi-statement functions where the codebase impersonates, never on inline TVFs
 
 ### C044
 - key: Write the banner header as SCRIPT / AUTHOR / DATE in ordinal English / VERSION / NOTES, and add a note line for a new version rather than rewriting history.
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:96
 - provenance: f8c0649 2026-06-10, the initial consolidation; cabbf89 2026-06-28 installed the change-narrative antipattern into this file and left this line standing.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The contention with the doctrine's current-state rule is not real: that rule exempts append-only history in terms and a banner's NOTES block is a changelog. Reference §6 is the same owner's detail layer.
 - passage: - [ ] Banner header: SCRIPT / AUTHOR / DATE (ordinal English) / VERSION / NOTES only, a new version adding a note line rather than rewriting history
 
@@ -433,7 +471,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:97
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §2 is the same owner's detail layer.
 - passage: - [ ] `BEGIN	-- PROCEDURE` with tab + trailing label after `AS`
 
@@ -451,7 +491,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:99
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §7, §9 and §18 are the same owner's detail layer; that the reference states each naming rule twice is the reference's concern, not this line's.
 - passage: - [ ] `@p_` parameters, plain `@PascalCase` locals, an `@True`/`@False` BIT pair where conditionals exist
 
@@ -460,7 +502,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:100
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The completion gate for the layout rules; ruled with C008.
 - passage: - [ ] First item of every multi-line list with a leading space
 
@@ -469,7 +513,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:101
 - provenance: f8c0649 2026-06-10, the initial consolidation; 058e3a3 2026-07-24 set reference §17 as the owner of the sentence-versus-label convention.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The completion gate for the punctuation convention; §17 is the same owner's detail layer.
 - passage: `/* Sub-Section. */` comments ending in a period, group labels without one
 
@@ -478,7 +524,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:102
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §4 and §18 are the same owner's detail layer.
 - passage: - [ ] Tables: `/* Group Name */` column groups, audit fields (CreatedDt/UpdatedDt, SYSDATETIMEOFFSET defaults) at the bottom, `PK_<Table>` last
 
@@ -487,7 +535,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: mechanic
 - source: plugins/grimoire/skills/sql-style/SKILL.md:103
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §5 and §18 are the same owner's detail layer.
 - passage: - [ ] Indexes: `IX_<Table>_<Cols>`, own IF NOT EXISTS block, in the table's file
 
@@ -496,7 +546,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:104
 - provenance: adf3d51 2026-07-24, a kit-wide consistency audit that found this line unconditional while §11 sanctioned a nested THROW; the carve-out and §11 pointer were added with the reference staying owner.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The line already points at §11 for the exception and was repaired to agree with it; the completion gate is where an unconditional no-re-throw would otherwise be enforced wrongly.
 - passage: - [ ] TRY/CATCH around main logic, re-throwing only from a nested CATCH whose error must propagate (reference §11)
 
@@ -505,7 +557,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:105
 - provenance: f8c0649 2026-06-10, the initial consolidation; no incident narrative.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reference §2 is the same owner's detail layer.
 - passage: - [ ] File ends with `GO`
 
@@ -523,8 +577,10 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rationale-example
 - source: plugins/grimoire/skills/sql-style/SKILL.md:73
 - provenance: ddd6c72 2026-08-23, as C019.
-- verdict: rewrite
+- verdict: retire
 - landed: e6f408d section 38
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The instruction (read past, never filter) is a rule a session obeys and survives as one clause beside the pattern; the surrounding justification of the object-keyword requirement is rationale recorded under C019. Safe because the obeyed instruction is unchanged in substance. Lands at line 73 (section 38's close) as its own sentence, "A banner sentence opening with a real object keyword still matches and is read past rather than filtered.", beside C020's replacement sentence rather than as a clause of it.
 - proposed: Keep "a banner sentence opening with a real object keyword still matches and is read past rather than filtered" as a clause in the one-sentence replacement for :73; drop the surrounding justification.
 - baseline-test: yes
@@ -546,7 +602,9 @@ Extracted at `6bc07fb`: whole document (`skills.sql-style.SKILL.md`). Amended by
 - class: rule
 - source: plugins/grimoire/skills/sql-style/SKILL.md:87
 - provenance: docs/plans/claude-kit_prose-register_spec_v1.md section 4, which made the register govern every piece written for a reader and pointed each style skill's comment rules at it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 7
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: C038 fixes what a sentence-style comment says and this fixes the order it says it in, which no rule in this skill stated. The doctrine owns the register, so the pointer form keeps this skill from becoming a second owner of a rule that governs every piece. Banners and group labels stay outside it as titles, which the line's closing clause already says.
 - passage: A rare WHY comment follows the doctrine's prose register. Banners and group labels are titles
 

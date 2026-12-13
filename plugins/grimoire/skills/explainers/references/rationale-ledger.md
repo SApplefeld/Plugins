@@ -28,10 +28,11 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Split an explainer three ways: the session writes what it shows and says, a builder draws it, and the session reviews it; read the builder's part in its charter and the brief's shape in the form.
 - class: pointer
 - source: plugins/grimoire/skills/explainers/SKILL.md:8
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Approach names the three homes and what each must survive.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Approach names the three homes and what each must survive. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: A rule lives in one of the three homes and the other two point at it, as the Approach states, so the skill names the charter and the form rather than restating them.
-- passage: The session writes what an explainer must show and say, a builder agent draws it, and the session reviews it before the operator sees it. The `explainer-builder` charter holds the builder's part, and `references/builder-brief.md` is the form of the brief.
+- passage: The `explainer-builder` charter holds the builder's part, and `references/builder-brief.md` is the form of the brief.
 
 ### C003
 - key: Resolve `<plugin-root>` as the kit plugin root, two folders above this skill's folder.
@@ -73,17 +74,20 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Stop and name each missing piece where the preflight exits 1.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:22
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, from the preflight's exits in `plugins/grimoire/scripts/explainer-preflight.js`.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, from the preflight's exits in `plugins/grimoire/scripts/explainer-preflight.js`. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The preflight prints a line for each piece and exits 1 where any is missing and 2 for a refused argument, as its header states, and the Intent's done record stops such a machine with the piece named.
-- passage: It prints a line for each piece, `found`, with a path where the piece has one, or `missing` with what to do. It exits 0 where every piece is found, 1 where any is missing, and 2 for a refused argument. On 1, stop and tell the operator each missing piece.
+- passage: Where the preflight exits 1, stop and tell the operator each missing piece.
 
 ### C008
 - key: Pass `--ffmpeg` or `--settings` where ffmpeg sits in a place the preflight does not know or the settings file is not at its default place, and give the builder the same path in the brief.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:24
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Approach finds each program from a closed list or an `--ffmpeg` flag naming an absolute path.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No script searches PATH and the settings file has one default place, so a program the list lacks or a moved settings file reaches the builder's scripts only by the flag, and the builder runs those scripts from the brief alone.
 - passage: Where ffmpeg sits in a place the preflight does not know, or the settings file is not at its default place, pass its absolute path with `--ffmpeg` or `--settings`, and give the builder the same path in the brief.
 
@@ -92,7 +96,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:26
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A diagram needs only the browser, and `render-html.js` exits 2 naming every path it tried where none is found.
 - passage: A diagram needs no preflight, since `render-html.js` names a missing browser itself.
 
@@ -100,10 +106,11 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Write the concept, the storyboard and the exact narration in the session, and dispatch `grimoire:explainer-builder` at dispatch table row "Explainer builder" on executing-work's `references/review.md` with the filled brief.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:30
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The dispatch table is the one place a dispatch's tier is stated, as the Approach says, so the skill points at the row and names no level, and it names the table's file, since a session acting from the skill alone cannot find the table otherwise.
-- passage: The session writes the concept, the storyboard and the exact narration, and a builder builds. Dispatch `grimoire:explainer-builder` with the Agent tool at dispatch table row "Explainer builder" on executing-work's `references/review.md`, where a row gives the model and the effort, with the filled brief as its prompt.
+- passage: Dispatch `grimoire:explainer-builder` with the Agent tool at dispatch table row "Explainer builder" on executing-work's `references/review.md`, where a row gives the model and the effort, with the filled brief as its prompt.
 
 ### C011
 - key: Never build on the session's own model, ask which model builds or offer a cheaper build.
@@ -128,7 +135,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:32
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, on the draft label the plan's Intent records as agreed.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A draft that reads like the finished video would be judged as one.
 - passage: A draft says `draft` in its file name and in the message that delivers it, so it never passes for the finished video.
 
@@ -146,7 +155,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:38
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A watcher follows an explanation that answers a question already held, and the return shows the answer landed.
 - passage: **The storyboard opens on the watcher's own problem and closes by returning to it, solved.** A watcher follows an answer to a question already held.
 
@@ -155,7 +166,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:39
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Two ideas in one scene leave the watcher unsure which one the picture shows.
 - passage: **One scene carries one idea, under a title of a few words.** Two ideas leave the watcher unsure which one the picture shows.
 
@@ -164,7 +177,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:40
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Narration is heard once at speaking pace and never reread.
 - passage: **The narration is written for the ear and to the watcher.** It is heard once and never reread.
 
@@ -173,7 +188,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:41
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: What must be seen is the session's call, and the motion that shows it is the builder's design, so the note leaves the builder room to move things.
 - passage: **A picture note says what must be seen and never how it moves.** It names what arrives, travels or changes, and the motion is the builder's design.
 
@@ -182,7 +199,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:42
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A builder that invents its own names lets the picture and the narration call one thing two ways.
 - passage: **The brief fixes the invented names.** The picture and the narration then call each made-up thing the same.
 
@@ -190,10 +209,12 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Say in the last line and the last frame where a video shows something not built.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:43
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: A watcher who misses it takes a design for a working product, which the doctrine's nothing-untrue rule forbids.
-- passage: **A video of something not built says so in its last line and its last frame.** A watcher who misses it takes a design for a product.
+- passage: **A video of something not built says so in its last line and its last frame.**
 
 ### C021
 - key: Keep every customer's name, person's name and machine path out of the narration.
@@ -218,7 +239,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: mechanic
 - source: plugins/grimoire/skills/explainers/SKILL.md:49
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, from the narration file's fields in `plugins/grimoire/scripts/explainer-voice.js`.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The record holds each name as shown and as sent, and the form's Spellings field places the shown form in a scene's `text` and the sent form in its `spoken`, so the skill names both forms and the form names their fields.
 - passage: The brief carries each spelling the video needs, in both forms.
 
@@ -236,7 +259,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:51
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal has every new name read back by a speech recognizer before the video reaches the operator's ear.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The narration script prints a line for each scene with the words the recognizer missed and added, and the builder is the one placed to try a spelling and run again.
 - passage: The builder reads that line for each new name, tries another spelling where the name was misheard, and reports what it settled on.
 
@@ -245,7 +270,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:51
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The missed and added listing is the narration script's printed output, which reaches the session through the builder's report, and `heard` is the recognizer's own text the timeline keeps, so the session checks the one against the other without a new call.
 - passage: The session reads the final listing itself: the line the builder reports for each new name, against that scene's `heard` text in the build folder's `timeline.json`.
 
@@ -271,10 +298,11 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Review the build before the operator sees it: run the check with a sheets folder in the build folder and read every contact sheet.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:59
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The check is a floor that catches a frozen screen, and whether the motion means anything is the session's judgment on the sheets, as the Approach states.
-- passage: The session reviews the build before the operator sees it. Run the check with a sheets folder in the build folder, and read every contact sheet:
+- passage: Run the check with a sheets folder in the build folder, and read every contact sheet:
 
 ### C030
 - key: Run the check with `node <plugin-root>/scripts/explainer-check.js` and its four flags.
@@ -290,7 +318,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:65
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A fault named by the check or the sheets is the builder's to fix, and a fix can break another scene.
 - passage: Send the builder each fault by name, and review again after its fix.
 
@@ -299,7 +329,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:67
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Out of Scope leaves a floor on changed area to the session's read of the sheets.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The check script catches only a frozen screen, so a picture that barely changes is caught by reading or not at all.
 - passage: Two neighbouring frames on a sheet that show the same picture are a fault.
 
@@ -308,7 +340,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:69
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A builder grading its own work sees what it meant to draw.
 - passage: A builder's own check does not replace this review, since a builder grading its own work sees what it meant.
 
@@ -325,19 +359,22 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Name in the delivery message each name the operator's ear has not yet approved.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:73
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: No session can hear, so the operator is the first listener of a new name and needs to know which ones to listen for.
-- passage: The message names each name the operator's ear has not yet approved, since no session can hear.
+- passage: The channel message names each name the operator's ear has not yet approved, since no session can hear.
 
 ### C036
 - key: Split a diagram as a video: the session writes what must be seen, and the builder, dispatched at dispatch table row "Explainer builder", or at "Explainer draft" only on the rough-draft words, draws one self-contained page, renders it and reads the image.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:77
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, on the diagrams the plan's Intent records the operator including, and its Opus-for-every-diagram recommendation recorded as agreed.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, on the diagrams the plan's Intent records the operator including, and its Opus-for-every-diagram recommendation recorded as agreed. Rewritten on 2026-12-12 by sections 5 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: A diagram meets the same failures as a video, a session drawing on its own model and a build no one reviewed, so it takes the same split and the same two rows, the draft row on the same words a video's draft takes.
-- passage: A diagram takes the same split. The session writes what must be seen. The builder is dispatched at dispatch table row "Explainer builder", or at "Explainer draft" only on the same rough-draft words, and draws one self-contained page, renders it and reads the image:
+- passage: The builder is dispatched at dispatch table row "Explainer builder", or at "Explainer draft" only on the same rough-draft words, and draws one self-contained page, renders it and reads the image:
 
 ### C037
 - key: Render a diagram with `node <plugin-root>/scripts/render-html.js` and its three flags.
@@ -353,7 +390,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:83
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The builder's reading grades its own work, and the doctrine's visual rule has the sender read the image before it is attached.
 - passage: The session reads the image again before sending it, since the builder's reading grades its own work.
 
@@ -371,7 +410,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: mechanic
 - source: plugins/grimoire/skills/explainers/SKILL.md:24
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Approach places the voice settings in that file.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The preflight and the `--settings` rule name the file, and a session that has never made a video has met it nowhere else.
 - passage: The settings file is the Channels broker's settings file, which names the voice key file and the voice.
 
@@ -388,17 +429,20 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Know the narration script as `explainer-voice.js`, which sends each scene to an outside voice service, has its recognizer read the audio back, and refuses a path but not a name.
 - class: mechanic
 - source: plugins/grimoire/skills/explainers/SKILL.md:45
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Section 1 sends the narration to the voice service and screens paths, web addresses and email addresses.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Section 1 sends the narration to the voice service and screens paths, web addresses and email addresses. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The rule keeping names and paths out of the narration (C021) rests on where the narration goes and on what the script's screen can catch, and the read-back rules below name the recognizer.
-- passage: The narration script, `explainer-voice.js`, sends each scene to an outside voice service and has that service's recognizer read the audio back. It refuses a path but cannot tell which words are names.
+- passage: The narration script, `explainer-voice.js`, sends each scene to an outside voice service and has that service's recognizer read the audio back.
 
 ### C043
 - key: Where the spellings record is not found, every name is new and goes as written, and the delivery message says so.
 - class: rule
 - source: plugins/grimoire/skills/explainers/SKILL.md:49
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Assumptions state this as the reversal of the assumption that every machine reads the operator tier.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: With no record no spelling is approved, so every name takes the read-back a new name takes, the operator is the first to hear each one, and the message says why none was settled.
 - passage: Where the command finds no record, every name is new and goes as written, and the delivery message says so.
 
@@ -425,7 +469,9 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - class: mechanic
 - source: plugins/grimoire/skills/explainers/SKILL.md:73
 - provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The operator watches on the phone the channel reaches, and how a diagram's image goes out over the channel stays with the doctrine's visual rule, which the ownership map's rendered-visual row names.
 - passage: The video goes attached to the channel message, by the reply tool's file argument.
 
@@ -433,21 +479,22 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - key: Apply these rules also to the video of a feature's documentation pack, made for the team, as finishing-work's `references/feature-pack.md` states.
 - class: pointer
 - source: plugins/grimoire/skills/explainers/SKILL.md:3
-- source: plugins/grimoire/skills/explainers/SKILL.md:8
-- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 2026-12-11, item 3, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`, "for an entire feature, we make a short explainer video walking through it, and attach that".
-- verdict: keep
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 2026-12-11, item 3, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`, "for an entire feature, we make a short explainer video walking through it, and attach that". Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
 - reason: The finishing pass builds a pack's video with the same preflight, brief, builder, check and review, so the description pulls this skill in for it and the opening says so. Its watchers are the operator's team, which is the one thing about the build that plan changes, as its Intent states. The pack's own steps live in finishing-work's reference file, so the opening points there and restates none of them.
 - passage: Rules for an explainer video or a diagram made for the operator, and for the video of a feature's documentation pack, made for the team
-- passage: The rules also bind the video of a feature's documentation pack, made for the team, as the finishing-work skill's `references/feature-pack.md` states.
 
 ### CW002
 - key: Know that a pack's video is also attached to the plan's DevOps board item by the finishing pass.
 - class: pointer
 - source: plugins/grimoire/skills/explainers/SKILL.md:73
 - provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 2026-12-11, item 3, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`, "attach that".
-- verdict: keep
+- verdict: retire
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A session reading the delivery rule for a pack's video learns that the channel is not its only destination. Finishing-work's reference file states the attach (CW006 under that ledger's `references/feature-pack.md` heading), so this sentence names it and no more. The 8 MB bound (C034) sits under the board script's bound of 10,485,760 bytes, so a video that passes the check can be attached.
 - passage: A pack's video is also attached to the plan's DevOps board item by the finishing pass.
 

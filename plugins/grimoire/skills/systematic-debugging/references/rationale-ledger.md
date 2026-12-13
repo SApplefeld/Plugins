@@ -18,11 +18,11 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - key: Load and follow this debugging discipline whenever investigating a bug, failure, unexpected behavior, failing test, or incident, before proposing any fix.
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:3
-- provenance: 51e8c42 2026-06-11, the skill's creation commit, which states the discipline as a design rather than an incident; 0e47170 2026-07-15 quoted the description and left its trigger list whole while trimming sibling skills' tails.
-- verdict: keep
+- provenance: 51e8c42 2026-06-11, the skill's creation commit, which states the discipline as a design rather than an incident; 0e47170 2026-07-15 quoted the description and left its trigger list whole while trimming sibling skills' tails. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The description is the harness's skill-selection surface, so its trigger words are matching machinery rather than prose to a reader; the failed-fix trigger is repeated at line 41 because that line is read by a session already inside the skill weighing the trivial-fix carve-out.
 - passage: Use whenever investigating a bug, failure, unexpected behavior, failing test, or production incident - BEFORE proposing any fix.
-- passage: A failed first fix means you are now debugging, so use this skill.
 
 ### C002
 - key: Never propose a fix until you have reproduced and understood the root cause.
@@ -67,8 +67,10 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:12
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: rewrite
+- verdict: retire
 - landed: e4f8ade section 44
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The cannot-reproduce carve-out is this skill's alone and stays; the change is that the next sentence's quoted offer ("I can't reproduce it but this change should help") folds into this one as the named antipattern, so the passage forbids the fix once rather than twice. Behavior-shaping wording, so baseline-test the merged sentence. Lands at line 12 (section 44's close) as "If the failure cannot be reproduced, the job is evidence-gathering (logging, narrowing inputs, environment comparison) rather than fixing, which is why 'I can't reproduce it but this change should help' is never a debugging outcome.", one sentence composed from this proposal's shape with C007's quoted offer kept verbatim inside it; C004's and C005's sentences before it are unchanged.
 - proposed: (via A012) One sentence: the job is evidence-gathering rather than fixing, and "I can't reproduce it but this change should help" is the offer that sentence forbids.
 - baseline-test: yes
@@ -78,18 +80,21 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - key: Never offer "I can't reproduce it but this change should help" as a debugging outcome.
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:12
-- provenance: 51e8c42 2026-06-11, the skill's creation commit; no incident found behind the quoted form.
+- provenance: 51e8c42 2026-06-11, the skill's creation commit; no incident found behind the quoted form. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: e4f8ade section 44
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The same prohibition as C006's "not fixing", voiced as the sentence a session would type; it survives as the antipattern named inside C006's sentence rather than as a separate rule. Keep the quoted form when merging, since a named antipattern is what a reader recognizes in its own draft. Lands at line 12 (section 44's close) inside C006's sentence, the quoted offer verbatim in double quotes; C006's entry records the landed sentence.
-- passage: Reproduce the failure reliably before investigating, with a minimal temporary script or test per the doctrine's "Make the test earn its green" bullet. If it will not reproduce, gather evidence by logging, narrowing inputs and comparing environments. "I can't reproduce it but this change should help" is never an outcome.
+- passage: Reproduce the failure reliably before investigating, with a minimal temporary script or test per the doctrine's "Make the test earn its green" bullet.
 
 ### C008
 - key: Build the evidence before forming any opinion about the cause.
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:16
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The Phase 2 lead and the document's earliest statement of evidence-before-opinion; the Phase 3 closing tag "Evidence first, code second" (C024) retires as its duplicate, which makes this the surviving in-skill statement.
 - passage: Build the evidence before forming opinions:
 
@@ -98,7 +103,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:18
 - provenance: 51e8c42 2026-06-11, the skill's creation commit; 830ff28 2026-06-17 genericized the ELEOS.ErrorLog reference in the same bullet.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine's red-is-a-signal bullet gates calling a red a flake; this gates the investigation's first read of the error, a different act. The bullet is re-cut so this instruction and the server-side check (C010) stand as two sentences.
 - passage: **Read the actual error** whole.
 
@@ -107,8 +114,10 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:18
 - provenance: 51e8c42 2026-06-11 installed it as "Check ELEOS.ErrorLog / usp_AuditError payloads"; 830ff28 2026-06-17 genericized the target, pattern kept.
-- verdict: rewrite
+- verdict: retire
 - landed: e4f8ade section 44
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The instruction stands on its own once C011's reason moves here; it names where the server-side view lives on a stack whose client exception and server error are recorded separately. Flipped to rewrite at section 44's close by C011's retire, which took the clause after its semicolon: the words are unchanged and the sentence closes on a period.
 - proposed: Check the project's server-side error log or audit table for the server-side view.
 - passage: Check the project's server-side error log or audit table for the server-side view.
@@ -169,7 +178,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:22
 - provenance: 51e8c42 2026-06-11, whose message names deployment drift as one of this stack's recurring root causes.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Shell-then-ALTER deployment (the sql-style house convention) is what makes a missed deployment silent, and the commit installing it names drift as a recurring cause; nothing mechanical detects a stale proc.
 - passage: Deployment drift: does the deployed object match source? (shell-then-ALTER means a missed deployment leaves a stale proc silently in place - compare `sys.sql_modules` against the file).
 - flag: environment
@@ -179,7 +190,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:23
 - provenance: 51e8c42 2026-06-11, whose message names EXECUTE AS context as one of this stack's recurring root causes.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Named at install as a recurring, invisible cause on a stack where application principals are EXECUTE-only and procs impersonate; no machinery surfaces it.
 - passage: Security context: is a trigger or nested call running as the caller instead of the impersonated user? `WITH EXECUTE AS` boundaries are a classic invisible cause.
 - flag: environment
@@ -189,7 +202,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:24
 - provenance: 51e8c42 2026-06-11, whose message names data shape as one of this stack's recurring root causes.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The doctrine's Root-cause bullet says to interrogate the actual data at the principle level; this is the owner's checklist item with the shapes that recur (NULLs, duplicates, empty string versus NULL).
 - passage: Actual data: query it for the shape nobody believed existed, such as NULLs, duplicates, or empty strings vs NULL.
 
@@ -198,7 +213,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:25
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. A READ UNCOMMITTED proc returning mid-transaction state is a cause no other document names and no tool flags.
 - passage: Isolation level: READ UNCOMMITTED procs can return mid-transaction state; confirm the proc's declared level matches its use.
 - flag: environment
@@ -207,19 +224,21 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - key: State one hypothesis at a time explicitly, in the form "X causes Y because Z."
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:29
-- provenance: 51e8c42 2026-06-11, the skill's creation commit ("hypothesize one change at a time").
-- verdict: keep
+- provenance: 51e8c42 2026-06-11, the skill's creation commit ("hypothesize one change at a time"). Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The Phase 3 method; the paragraph around it is re-cut only to drop C023's cost clause and C024's closing tag, and this sentence stands verbatim.
-- passage: State one hypothesis at a time: "X causes Y because Z." Test it with the smallest check that can falsify it, such as a query, a log line or a one-variable change. Never bundle changes.
+- passage: State one hypothesis at a time. Test it with the smallest check that can falsify it. Never bundle changes.
 
 ### C021
 - key: Test each hypothesis with the smallest test that can falsify it, such as a query, a log line, or a one-variable change.
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:29
-- provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- provenance: 51e8c42 2026-06-11, the skill's creation commit. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Stands verbatim inside the re-cut Phase 3 paragraph; the falsifying test is what makes a hypothesis a hypothesis rather than a guess.
-- passage: Test it with the smallest check that can falsify it, such as a query, a log line or a one-variable change.
+- passage: Test it with the smallest check that can falsify it.
 
 ### C022
 - key: Never bundle changes while testing a hypothesis.
@@ -277,8 +296,10 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:33
 - provenance: 51e8c42 2026-06-11 wrote "surrounding tests"; the targeted lane was defined later, at 27ac5d7 2026-08-27 (testing-discipline skill) and efcfa16 2026-08-27 / a321af3 2026-08-30 (the doctrine's lane bullet).
-- verdict: rewrite
+- verdict: retire
 - landed: e4f8ade section 44
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A real conflict: "surrounding tests" is looser than the targeted lane (the changed files' tests plus any whole-tree pin whose subject those files are), so a session obeying this line can skip a family pin the doctrine requires at a fix round. The doctrine owns which lane each moment takes, so this line names the targeted lane and points at that bullet; baseline-test the reworded step. Lands at line 33 (section 44's close) as "run the targeted lane the doctrine's After-each-step bullet names for a fix round", the proposal's words; the bullet it points at opens 'After each step, run the lane the moment calls for, and report the delta.' at line 100 of `plugins/grimoire/skills/operating-instructions/SKILL.md` (line 95 of the frontmatter-free doctrine copies), and C026's and C029's sentences beside it are unchanged.
 - proposed: Replace "run the surrounding tests to confirm nothing else moved" with "run the targeted lane the doctrine's After-each-step bullet names for a fix round".
 - baseline-test: yes
@@ -337,7 +358,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:37
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: What a session does instead of the third attempt; stands verbatim inside the re-cut escalation paragraph.
 - passage: List every assumption in play and verify each against evidence.
 
@@ -346,7 +369,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:37
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Stands verbatim. Note for a session editing this paragraph: Scenario B's RED arm read "widen the frame" as licence for a third unassisted investigation, and the consult sentence that follows (C035) is what closed that reading, so the two sentences are edited together.
 - passage: Widen the frame to the design, the spec, the deployment and the data, not just the suspect code.
 
@@ -377,8 +402,10 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: pointer
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:37
 - provenance: 1d9c467 2026-08-15; its review round replaced a repo-tree path that does not exist on an installed machine with the plugin-relative one.
-- verdict: rewrite
+- verdict: retire
 - landed: e4f8ade section 44
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The pointer at the owner the ownership map names for consult triggers and mechanics; a compression that drops it would leave this skill carrying a copy of a rule it does not own. Flipped to rewrite at section 44's close by C036's retire, which left this clause to open its own sentence: the words are unchanged and its first letter is capitalised.
 - proposed: The consult skill (`consult/SKILL.md`) owns the triggers and the mechanics.
 - passage: The consult skill (`consult/SKILL.md`) owns the triggers and mechanics.
@@ -409,6 +436,8 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:41
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
 - verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: row 1220 (Trivial-fix exemption and re-entry), shrunk. The frontmatter description's "Skip only for trivial fixes where the cause is directly visible." still carries the act.
 - passage: A directly visible cause with a trivial fix, such as a typo, skips the phases and is fixed under the doctrine's rules.
 
@@ -417,7 +446,9 @@ Extracted at `6bc07fb`: whole document (`skills.systematic-debugging.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/systematic-debugging/SKILL.md:41
 - provenance: 51e8c42 2026-06-11, the skill's creation commit.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bound on C040's carve-out, read by a session already inside the skill; the frontmatter's failed-fix trigger serves the harness's selection and is not re-read mid-work, so the body line is not a duplicate of it. The doctrine's craft bullet on re-diagnosing a new symptom instructs a different next act.
 - passage: A failed first fix means you are now debugging, so use this skill.
 

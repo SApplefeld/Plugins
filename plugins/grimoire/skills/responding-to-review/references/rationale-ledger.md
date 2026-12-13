@@ -89,7 +89,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:14
 - provenance: 830ff28 2026-06-17, installed with the skill; no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: An operator-decision gate (A007): the scope of the operator's own instruction is theirs to state, and the doctrine's intake gap check routes a material gap to them. Retiring it would have a session guess the scope of a trusted instruction.
 - passage: Still verify scope when it is unclear, and still say so when you see a problem with it.
 
@@ -98,7 +100,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:14
 - provenance: 830ff28 2026-06-17, installed with the skill; no incident narrated.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill's instance of the doctrine's Disagree-up-front bullet at the moment feedback arrives; unchanged by the line 14 rewrite.
 - passage: Still verify scope when it is unclear, and still say so when you see a problem with it.
 
@@ -139,13 +143,14 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - key: Confirm a finding is real in the actual code and on this stack before implementing it.
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:19
-- provenance: 830ff28 2026-06-17, installed with the skill; the doctrine's a-finding-is-a-hypothesis bullet is its authority.
+- provenance: 830ff28 2026-06-17, installed with the skill; the doctrine's a-finding-is-a-hypothesis bullet is its authority. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 1de7db7 section 34
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The rule stands and this skill owns it (A011, A013); the item drops its reason sentence here (A012). The why: a reviewer reasoning from a diff can be wrong about code it could not see, and the blind lens sees only the diff by design. Lands at line 19 (section 34's close): the lead and the confirm-in-the-actual-code sentence stand word for word, the diff-reasoning sentence is gone, and the kaizen prose batch's section 6 fold follows them as two sentences, "A finding whose substance is an absence is a scope claim first, so re-read the spec section before you design the fix. An absence outside what the section asked for takes executing-work's out-of-scope route at its step 4 rather than a fix here." The second sentence's scope clause was reworded at round 1 to key on what the section asked for rather than on what its spec text spelled out, since a missing bound inside asked-for code is spec-traceable. The route sits under the bold lead "The out-of-scope route." at executing-work SKILL.md line 423 at HEAD.
 - proposed: Keep the lead and the confirm-in-the-actual-code sentence; move the diff-reasoning reason to this ledger under C013.
 - baseline-test: yes
-- passage: Before implementing a finding, confirm it is real in the actual code and on this stack. A finding of an absence is a scope claim first: re-read the spec section before you design the fix, and send an absence outside what the section asked for to executing-work's out-of-scope route at its step 4.
+- passage: Before implementing a finding, verify it is real in the actual code and on this stack. A finding of an absence is a scope claim first: re-read the spec section before you design the fix, and send an absence outside what the section asked for to executing-work's out-of-scope route at its step 4.
 - flag: stale
 
 ### C014
@@ -162,7 +167,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:20
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding.
 - passage: Grep for a pushed-for abstraction's caller, per the doctrine's write-the-minimum rule, and leave it out where none exists.
 
@@ -171,7 +178,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:20
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The outcome half of item 3, kept with it under A015.
 - passage: Grep for a pushed-for abstraction's caller, per the doctrine's write-the-minimum rule, and leave it out where none exists.
 
@@ -180,7 +189,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:21
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The item is kept whole (A016) because the re-check clause inside it is baseline-tested wording and the proposed compression breaks it.
 - passage: 2. **Push back with the reason, up front.** The doctrine's "Disagree up front" bullet governs.
 
@@ -225,7 +236,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:21
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The closing rule of item 4, kept with it under A016; the "no defense" clause is the anti-sycophancy rule's mirror for the session's own error.
 - passage: If you pushed back and were wrong, say so plainly and implement, with no defense.
 
@@ -233,10 +246,11 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - key: Handle Critical, Major and Minor findings exactly as executing-work's "Address findings" step defines, and read that step for the triage rule.
 - class: pointer
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:22
-- provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, installed with the skill. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: no finding. The pointer at the owner of triage, and the sentence that settles the probe fork on C014.
-- passage: 3. **Triage and record.** Critical, Major, Minor are handled exactly as executing-work's "Address findings" step defines. This skill governs how you weigh and answer a finding before that triage.
+- passage: 3. **Triage and record.** This skill governs how you weigh and answer a finding before executing-work's Address findings triage.
 
 ### C024
 - key: When ordering fixes, weight convergence between two independent lenses on one defect above either finding's severity rating.
@@ -253,7 +267,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rationale-example
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:26
 - provenance: a5e184b 2026-08-25, kaizen-batch plan section 4.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The instance fixes the rule's reading (ordering, not a tie-break) and hosts the lone-Critical bound (A018).
 - passage: So a corroborated Major goes ahead of a lone Critical, which still gets step 1's verification.
 
@@ -262,7 +278,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:26
 - provenance: a5e184b 2026-08-25, kaizen-batch plan section 4.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bound that keeps the ordering rule from reading as a downgrade of an uncorroborated Critical (A017).
 - passage: So a corroborated Major goes ahead of a lone Critical, which still gets step 1's verification.
 
@@ -280,7 +298,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:28
 - provenance: a5e184b 2026-08-25, kaizen-batch section 4 adversarial finding that Standing Brief Amendments break independence while the contamination test clears them.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born and recurring (a 2026-09-06 note records a brief carrying a prior adjudication that turned a lens into a restatement); nothing mechanical reads what a lens was given (A020).
 - passage: Check what each lens was given before you count two.
 - flag: weak-reason
@@ -328,7 +348,7 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - provenance: 6b7b384 2026-08-29, review-and-record plan section 7; the class sentence is pinned once on three surfaces by test/doctrine-parity.test.js.
 - verdict: keep
 - reason: The incident's own rule, and its class sentence is a pinned copy; operator memory two-surfaces-corroborate-only-if-no-upstream-reaches-both records the general form.
-- passage: Two citing it as evidence of a fact the effort does not own, such as a contract or a tool's output, are one finding, and that fact needs evidence from outside the effort. Fixtures, stubs, golden files, sample payloads, and generated files are instances rather than the boundary: the class is any artifact this effort authored, cited as evidence of a fact the effort does not own.
+- passage: Two citing it as evidence of a fact the effort does not own are one finding, and that fact needs evidence from outside the effort. Fixtures, stubs, golden files, sample payloads, and generated files are instances rather than the boundary: the class is any artifact this effort authored, cited as evidence of a fact the effort does not own.
 
 ### C034
 - key: For a fact the effort does not own, take corroboration only from evidence originating outside the effort.
@@ -337,14 +357,16 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - provenance: 6b7b384 2026-08-29, review-and-record plan section 7.
 - verdict: keep
 - reason: The remedy half of C033; unenforced by machinery.
-- passage: Two citing it as evidence of a fact the effort does not own, such as a contract or a tool's output, are one finding, and that fact needs evidence from outside the effort.
+- passage: Two citing it as evidence of a fact the effort does not own are one finding, and that fact needs evidence from outside the effort.
 
 ### C035
 - key: Count an artifact authored before this effort began toward independence, and do not use merge state as the test.
 - class: mechanic
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:30
 - provenance: 6b7b384 2026-08-29; the section 7 first draft keyed independence on merge state, which the plan's own commit model falsified within the hour, and the review round replaced it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: no finding. A review-caught repair; a session tempted to simplify the test back to merge state re-opens that defect.
 - passage: An artifact predating the effort counts toward independence, and merge state is not the test.
 
@@ -371,7 +393,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:30
 - provenance: 6b7b384 2026-08-29, review-and-record plan section 7.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The orchestrator's disposition generalized over the class, distinct from the reviewer's fixture diagnosis the parity test places on the charters alone (A026, A027).
 - passage: Where none states it, the contract is unstated and the asserting artifact a proposal.
 
@@ -406,22 +430,24 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - key: Treat a reviewer's explicit clearance as a claim about the code, not a fact you inherit, and never adopt a load-bearing one on the agent's word alone.
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:38
-- provenance: a738710 2026-08-28, review-and-record plan section 1: a security lens cleared "no model-writable input can produce a deny", the prose lens rated the line Critical, and the trace proved the prose lens right.
+- provenance: a738710 2026-08-28, review-and-record plan section 1: a security lens cleared "no model-writable input can produce a deny", the prose lens rated the line Critical, and the trace proved the prose lens right. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 1de7db7 section 34
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The rule, its examples and its step-2 parallel stand; the paragraph's motivating third sentence moves here (A031). The why: a clearance arrives looking like the settled state and costs nothing to adopt, which is why it is the harder half to remember. Lands at line 38 (section 34's close): the clearance definition, the examples and the step-2 parallel stand word for word, the paragraph now ending "and a load-bearing clearance owes the same before the section closes on it."; the motivating third sentence is gone.
 - proposed: Drop the paragraph's third sentence to this ledger under C042; keep the clearance definition, the examples, and the step-2 parallel.
 - baseline-test: yes
-- passage: A reviewer's explicit clearance ("this line is fine", "no finding on X") is a claim about the code, not a fact you inherit. A load-bearing one owes step 1's verification before the section closes on it, never adoption on the agent's word.
+- passage: A load-bearing clearance owes step 1's verification before the section closes on it, never adoption on the agent's word.
 
 ### C043
 - key: Verify a load-bearing clearance against the code before the section closes on it.
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:38
-- provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: keep
+- provenance: a738710 2026-08-28, review-and-record plan section 1. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The act the incident required; unchanged by A031.
-- passage: A load-bearing one owes step 1's verification before the section closes on it, never adoption on the agent's word.
+- passage: A load-bearing clearance owes step 1's verification before the section closes on it, never adoption on the agent's word.
 
 ### C044
 - key: Judge a clearance load-bearing when believing it retires a check you would otherwise have run.
@@ -430,14 +456,16 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - provenance: a738710 2026-08-28, review-and-record plan section 1.
 - verdict: keep
 - reason: no finding. The test C045's instances make recognizable.
-- passage: A clearance is load-bearing when believing it retires a check you would otherwise run, such as that model-writable input cannot reach the sink.
+- passage: A clearance is load-bearing when believing it retires a check you would otherwise run.
 
 ### C045
 - key: Verify the named property a clearance rests on, such as the trust boundary holding, model-writable input not reaching the sink, or the code refusing a case.
 - class: rationale-example
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:40
 - provenance: a738710 2026-08-28; the second instance is the incident itself.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The recognizer for C044's abstract test and the carrier of its imperative; the incident showed recognition is what sessions miss (A032).
 - passage: A clearance is load-bearing when believing it retires a check you would otherwise run, such as that model-writable input cannot reach the sink.
 
@@ -446,7 +474,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:40
 - provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Rule, discriminator and a pointer at executing-work's orchestrator-stays-lean rule, which owns the diff-reading bound (A033).
 - passage: A bare `APPROVED` verdict retires no specific check, so it does not put you back in the diff.
 
@@ -464,7 +494,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28; tracing the gate's own branch order is what settled the incident.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The incident's remedy stated as the rule.
 - passage: For what the code does, trace it yourself and record the evidence, such as the file:line, not the verdict you sided with.
 
@@ -473,7 +505,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: What makes a recorded trace checkable later rather than a vote count.
 - passage: For what the code does, trace it yourself and record the evidence, such as the file:line, not the verdict you sided with.
 
@@ -482,7 +516,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The intent half of the artifact rule; the code cannot settle it.
 - passage: For whether it does what was asked, read the spec section's own words and record that reading.
 
@@ -491,7 +527,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28; in the incident the higher severity happened to be right, which is why severity is named as no tie-break.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Consistent with C024's currency distinction; unenforced.
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 
@@ -500,7 +538,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28; the security lens cleared inside its own specialty and was wrong.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The incident's sharpest lesson, and the clause the compress proposal would have deleted (A034).
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 
@@ -509,7 +549,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:42
 - provenance: a738710 2026-08-28, review-and-record plan section 1.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Follows from the blind lens being denied the spec on purpose; it is how a blind clearance over a spec question is weighed.
 - passage: Neither severity nor specialty breaks the tie, and a lens denied the relevant input rules only on what it held.
 
@@ -517,17 +559,20 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - key: Apply the kit doctrine's anti-sycophancy rule in full when replying to a review.
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:46
-- provenance: 830ff28 2026-06-17; fdd7b82 2026-07-15 repointed the reference at the doctrine; 5620b2b 2026-09-07 removed the doctrine restatement.
-- verdict: keep
+- provenance: 830ff28 2026-06-17; fdd7b82 2026-07-15 repointed the reference at the doctrine; 5620b2b 2026-09-07 removed the doctrine restatement. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Already trimmed to a pointer plus the review-specific instances (A035).
-- passage: 4. **No performative agreement.** Per the doctrine's no-flattery and skip-the-preamble bullets, a review reply carries no "Good catch", no "You're absolutely right", and no thanks for the finding.
+- passage: 4. **No performative agreement.**
 
 ### C055
 - key: In a review reply, write no "Good catch", no "You're absolutely right", and no thanks to the reviewer or the operator for the finding.
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:46
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill's own instance list; the doctrine names different phrasings, so this is not a copy.
 - passage: 4. **No performative agreement.** Per the doctrine's no-flattery and skip-the-preamble bullets, a review reply carries no "Good catch", no "You're absolutely right", and no thanks for the finding.
 
@@ -536,7 +581,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:46
 - provenance: 830ff28 2026-06-17, installed with the skill.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The positive form of the reply; kept with the section under A035.
 - passage: State the fix or the disagreement.
 
@@ -682,10 +729,11 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - key: Treat every review-agent finding as fallible, because it can be wrong, out of scope, or built on context the agent lacked.
 - class: rationale-example
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
-- provenance: 830ff28 2026-06-17, installed with the skill as ported from Daren's fork and session mining; 55c5abc 2026-09-09 changed only the step number beside it.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, installed with the skill as ported from Daren's fork and session mining; 55c5abc 2026-09-09 changed only the step number beside it. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: The three named failure modes are the recognizer a session adjudicates a finding against, and C002's retirement of the line 8 motivation rests on this operative form staying here; nothing mechanical checks a finding for any of the three.
-- passage: **Review-agent findings**, from any lens, are input to your judgment, not orders. A finding can be wrong, out of scope, or built on context the agent lacked.
+- passage: **Review-agent findings**, from any lens, are input to your judgment, not orders.
 
 ### S002
 - key: Give every finding an honest verdict.
@@ -728,7 +776,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
 - provenance: f26619c 2026-09-08, review-loop-provenance plan section 2, from the twenty-round section of 2026-09-08 where a Major nobody asked for was built one repair per round (now a `migrated` kaizen issue); 55c5abc 2026-09-09 changed only the step number beside it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born and the one sentence the plan directed this skill to carry as the adjudication-time pointer at executing-work's provenance read; supersedes R005.
 - passage: Executing-work's step 4 routes each finding, its trace and provenance read before its severity, claim findings included.
 
@@ -746,7 +796,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
 - provenance: f26619c 2026-09-08, review-loop-provenance plan section 2; 55c5abc 2026-09-09 changed only the step number beside it.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Routes to the owner of the disposition, consistent with C023, and the provenance paragraph still sits at executing-work's step 4 at HEAD (executing-work SKILL.md line 423); supersedes R007. Amendment 2 note at section 34's close: "line 423" describes executing-work before section 4; at HEAD the provenance paragraph sits at line 411, under the bold lead "A Major enters a fix round on its provenance, never on its severity alone.", inside step 4's block, and line 423 is the out-of-scope route. The claim holds.
 - passage: Executing-work's step 4 routes each finding, its trace and provenance read before its severity, claim findings included.
 - flag: stale
@@ -774,7 +826,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: rule
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
 - provenance: 830ff28 2026-06-17 routed the report to the operator; dd5e568 2026-08-24 (verification-artifacts plan) replaced the "exactly one" cap with the class finishing-work defines; 55c5abc 2026-09-09 renumbered the step the parenthetical names.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Finishing-work owns the stop on a `mistake` and this is the pointer a non-owner keeps, an operator-decision gate because the resolution picks which of code, spec or doc is the truth; supersedes C006, of which R010 was a retired duplicate.
 - passage: Finishing-work's step 5 routes the docs-curator's Drift Report.
 
@@ -783,7 +837,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: pointer
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
 - provenance: dd5e568 2026-08-24 installed the pointer at finishing-work's step 4; 55c5abc 2026-09-09 (review-loop-provenance plan section 6) inserted the goal read as step 4 and renumbered steps 5 to 9, repointing this at step 5.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Finishing-work step 5 at HEAD is Documentation curation and defines the `mistake`/`deviation` class, the `Basis:` line and the pre-change read (finishing-work SKILL.md line 62), so the pointer is correct, and no test pins the step number in this file; shares the C006 -> S011 supersession, R011 having been C006's retired duplicate.
 - passage: Finishing-work's step 5 routes the docs-curator's Drift Report.
 - flag: stale
@@ -802,7 +858,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:12
 - provenance: dd5e568 2026-08-24, verification-artifacts plan; 55c5abc 2026-09-09 renumbered the step it points at.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Carries no mechanic of its own, only the owner's, so it is already the pointer form; shares the C006 -> S011 supersession, R012 having been C006's retired duplicate.
 - passage: Finishing-work's step 5 routes the docs-curator's Drift Report.
 
@@ -811,8 +869,10 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: pointer
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:34
 - provenance: 5620b2b 2026-09-07, review-loop-exit plan section 2: a false sentence could hold a section open because the loop had no class-keyed exit; abfa98d 2026-09-09 appended S020 beside it.
-- verdict: rewrite
+- verdict: retire
 - landed: 1de7db7 section 34
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The pointer at the owner, which still holds the class, the exceptions and the four dispositions at its step 4 (executing-work SKILL.md line 435); supersedes C039. Amendment 2 note: "line 435" describes executing-work before section 4; at HEAD the class and its exceptions sit between the KIT-CLAIM-CLASS markers at lines 407 to 409 and the four dispositions at line 417, all inside step 4's block, and line 435 is step 5. Flipped from keep at section 34's close, a respell forced by S016: S016's retire took out the enumeration the sentence's terminal colon introduced, so the colon became a period; the words are unchanged. Landed as the proposal below.
 - proposed: The class and its exceptions are executing-work's (`skills/executing-work/SKILL.md` under the kit plugin root), and so are the dispositions of a claim the exceptions do not hold, listed at its step 4.
 - passage: Executing-work's step 4 routes each finding, its trace and provenance read before its severity, claim findings included.
@@ -920,7 +980,9 @@ Extracted at `6bc07fb`: whole document (`skills.responding-to-review.SKILL.md`).
 - class: mechanic
 - source: plugins/grimoire/skills/responding-to-review/SKILL.md:18
 - provenance: `docs/plans/claude-kit_kit-copy-at-dispatch_spec_v1.md` section 1 2026-11-13, for issues 799 and 870, on the plan author's ruling of 2026-11-13 recorded under that plan's `## Intent`.
-- verdict: keep
+- verdict: retire
 - landed: `docs/plans/claude-kit_kit-copy-at-dispatch_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The `Kit root:` line prints a root under the home directory with a leading `~`, while a reviewer may cite the same copy by its absolute path, so the two spellings must not read as two copies and turn every finding into kit drift.
 - passage: A root with a leading `~` and its absolute form are one root.

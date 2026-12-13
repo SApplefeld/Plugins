@@ -19,7 +19,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:14
 - provenance: f62fc16 2026-06-15, the design-council install, which adapted the blind-then-converge protocol from DheerG/swarms Converge and built every rule against false convergence; the seed's a8770b3 changed only pronouns.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doer-is-not-judge separation is the skill's central defense and nothing mechanical enforces it; the hard-requirements copy (C037) retires so this bullet is the single statement.
 - passage: The orchestrator does not judge convergence and is not a council member.
 
@@ -28,7 +30,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: mechanic
 - source: plugins/grimoire/skills/design-council/SKILL.md:14
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding; the seat definition the rest of the procedure assumes.
 - passage: It frames the fork, dispatches agents, carries text between rounds, and presents the result to me.
 - flag: weak-reason
@@ -37,10 +41,11 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: Use read-only `council-member` agents, one per lens, to research the repo and data, take positions, and engage each other across rounds.
 - class: mechanic
 - source: plugins/grimoire/skills/design-council/SKILL.md:15
-- provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Picks the agent type the orchestrator dispatches; the read-only property is enforced for that type by plugins/grimoire/hooks/readonly-agent-guard.js, so the word here is descriptive and the type name is what steers dispatch.
-- passage: **Council members** - read-only `council-member` agents, one per lens. They research the real repo and data, take positions, and engage each other across rounds.
+- passage: **Council members** - read-only `council-member` agents, one per lens.
 
 ### C004
 - key: Assume members start blank and put the lens and everything they need into the brief.
@@ -132,10 +137,12 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: Frame by outcome because it widens the debate, while naming a solution pre-commits the argument.
 - class: rationale-example
 - source: plugins/grimoire/skills/design-council/SKILL.md:24
-- provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by sections 6 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: "Outcome" is glossed only abstractly; the 50ms-versus-Redis pair is what tells an orchestrator which side of the line a phrasing falls on, so the rule cannot be reliably obeyed without it.
-- passage: State the decision as an **outcome**, what is true when done, plus the 2–N candidate approaches. "Profile reads return under 50ms and skip the DB when cached" lets the council weigh caching against query optimization, while "add a Redis cache" pre-commits the argument. The default lenses are performance, maintainability/architecture, and risk-security, which reads `docs/security-model.md` if present. Swap a lens to fit the fork, such as a data-model lens on a schema decision, or an opposite-approach steelman when one option is the obvious favorite. Name the cost to me as seats × round cap, and dispatch nothing before my yes.
+- passage: State the decision as an **outcome**, what is true when done, plus the 2–N candidate approaches. The default lenses are performance, maintainability/architecture, and risk-security, which reads `docs/security-model.md` if present. Name the cost to me as seats × round cap, and dispatch nothing before my yes.
 
 ### C013
 - key: Default the lens roster to three: performance, maintainability/architecture, and risk-security, with the risk-security lens reading `docs/security-model.md` where it exists.
@@ -151,7 +158,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:24
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bound on C013's default and the only statement of when a non-default lens is used; the member charter names the lenses but not the trigger.
 - passage: Swap a lens to fit the fork, such as a data-model lens on a schema decision, or an opposite-approach steelman when one option is the obvious favorite.
 
@@ -178,7 +187,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:28
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Separate dispatch is how blindness is achieved; brainstorming's bar on delegating the conversation does not reach it, since the council argues the fork and returns to the conversation (line 8).
 - passage: Dispatch each member separately and in parallel.
 
@@ -186,11 +197,13 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: Put verbatim into each round-one brief the outcome, the candidate approaches, that member's lens, the repo paths and data worth reading, and the read-only constraint.
 - class: mechanic
 - source: plugins/grimoire/skills/design-council/SKILL.md:28
-- provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by sections 6 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The brief contract the orchestrator composes from, and the single owner of it once C004 retires. The read-only item is now also enforced by plugins/grimoire/hooks/readonly-agent-guard.js for the council-member type, so a later pass may drop that one field without loss.
 - passage: Each brief carries verbatim the outcome, the approaches, that member's lens, and the repo paths and data worth reading.
-- passage: Members inherit nothing else
+- passage: Members inherit nothing but their brief
 
 ### C019
 - key: Keep members from seeing each other's briefs or outputs during round one.
@@ -232,7 +245,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:32
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The hand-off that makes the neutral seat the judge; the charter states the receiving side and neither seat loads the other's document.
 - passage: Hand the facilitator all member positions.
 
@@ -240,20 +255,23 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: Require the facilitator to return the agreement map, the attributed live disagreements, each dispute's crux, and a status of CONVERGED, ANOTHER_ROUND with a targeted question per member, or DEADLOCK.
 - class: mechanic
 - source: plugins/grimoire/skills/design-council/SKILL.md:32
-- provenance: f62fc16 2026-06-15, the design-council install.
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 970ecf1 section 40
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Becomes the single statement of the facilitator's return contract in this document, absorbing C038's soft-convergence flag; the orchestrator checks the output against this line and never loads the charter, so a pointer would drop it. Lands at line 32 (section 40's close) with the contract sentence word for word and the classification and the soft-convergence flag as two sentences after it, "It classes each resolved point as evidence-resolved or capitulation. It flags a member that caved without citing why as soft convergence rather than agreement.", the two-sentence form taken on the writing-skills one-idea bar where the proposal says the sentence gains one clause.
 - proposed: Line 32's contract sentence gains "with each resolved point classed as evidence-resolved or capitulation, and a member that caved without citing why flagged as soft convergence rather than agreement".
 - baseline-test: yes
-- passage: It returns the agreement map, the attributed live disagreements, each one's crux, each agreed point classed as evidence-resolved or soft, and a status: CONVERGED, ANOTHER_ROUND with a targeted question per member, or DEADLOCK.
+- passage: The facilitator returns the agreement map, the attributed live disagreements, each one's crux, each agreed point classed as evidence-resolved or soft, and a status: CONVERGED, ANOTHER_ROUND with a targeted question per member, or DEADLOCK.
 
 ### C024
 - key: Treat a CONVERGED verdict after one round as suspect and check it is not just correlated models agreeing.
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:32
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The orchestrator is the one seat that can send another round after the facilitator has signed, so its own instruction to distrust an instant CONVERGED stays beside the charter's.
 - passage: Check a first-round CONVERGED is not just correlated models agreeing.
 
@@ -302,7 +320,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:36
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The requirement the orchestrator's brief carries; the charter states the member's act and output shape. Compose versus act.
 - passage: It must engage the strongest objection aimed at it by conceding, rebutting with evidence, or revising, and report what it conceded versus held.
 
@@ -311,7 +331,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:36
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The loop-back from step 4 to step 3; five words of control flow the procedure has no other statement of.
 - passage: Then run another facilitator pass.
 
@@ -328,29 +350,33 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: Present the facilitator's synthesis to the operator: the converged recommendation with its evidence and trade-offs, plus any unresolved fork stated prominently as the operator's decision with each option's optimization.
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:40
-- provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Operator-decision gate: the design fork is the operator's, the doctrine's own example of a decision no seat makes; C039's value-trade-off restatement folds here.
-- passage: Present the facilitator's synthesis: any converged recommendation with its evidence and trade-offs, and prominently any unresolved fork as my decision, with what each option optimizes for.
+- passage: Present the facilitator's synthesis: any converged recommendation with its evidence and trade-offs, and prominently any unresolved fork as my decision, with what each approach optimizes for.
 
 ### C033
 - key: When the council deadlocked or hit the cap, say so and show the standing positions rather than papering over it.
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:40
-- provenance: f62fc16 2026-06-15, the design-council install.
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 970ecf1 section 40
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Stays as the delivery act and absorbs C040's fixed return string "unresolved - standing positions follow", so the deadlock delivery is stated once where it is performed. Lands at line 40 (section 40's close) as the proposal's sentence word for word, "If the council deadlocked or hit the cap, return "unresolved - standing positions follow" and show them; do not paper over it or force a consensus.", its semicolon kept as ruling A066 spelled it.
 - proposed: (via A066) Line 40's deadlock sentence reads "If the council deadlocked or hit the cap, return "unresolved - standing positions follow" and show them; do not paper over it or force a consensus." and line 48 is deleted.
 - baseline-test: yes
-- passage: If the council deadlocked or hit the cap, return "unresolved - standing positions follow" and show them, never forcing a consensus.
+- passage: If the council deadlocked or hit the round cap, return "unresolved - standing positions follow" and show them, never forcing a consensus.
 
 ### C034
 - key: Record the operator's decision and its rationale in the plan doc per the kit.
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:40
 - provenance: f62fc16 2026-06-15, the design-council install.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Already the pointer form ("per the kit") at the doctrine's decision-record rule, which owns the dated form and the memory destination.
 - passage: Record my decision per the doctrine's Surface decisions in batches bullet.
 
@@ -359,7 +385,9 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:40
 - provenance: f62fc16 2026-06-15, the design-council install; 1d9c467 2026-08-15 leaned on it as the council's discriminator from the ruling consult.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The council's mandate limit and the gate the skill exists for; the consult rules, the council informs, and the consult plan wrote that distinction into this skill's description on purpose.
 - passage: The council informs the call; it never makes it.
 
@@ -408,13 +436,14 @@ Extracted at `6bc07fb`: whole document (`skills.design-council.SKILL.md`). Redra
 - key: When the round cap is hit without real convergence, return "unresolved - standing positions follow" instead of a forced consensus.
 - class: rule
 - source: plugins/grimoire/skills/design-council/SKILL.md:48
-- provenance: f62fc16 2026-06-15, the design-council install.
+- provenance: f62fc16 2026-06-15, the design-council install. Rewritten on 2026-12-12 by section 6 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 970ecf1 section 40
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 6
 - reason: Restates C033 and fixes the return string; the string folds into C033 at the delivery step and this list entry goes. The facilitator charter carries the seat-side bar on manufacturing convergence. Lands at section 40's close as the deadlock sentence on line 40 recorded under C033, with item 5 of the defenses block gone.
 - proposed: (via A066) Line 40's deadlock sentence reads "If the council deadlocked or hit the cap, return "unresolved - standing positions follow" and show them; do not paper over it or force a consensus." and line 48 is deleted.
 - baseline-test: yes
-- passage: If the council deadlocked or hit the cap, return "unresolved - standing positions follow" and show them, never forcing a consensus.
+- passage: If the council deadlocked or hit the round cap, return "unresolved - standing positions follow" and show them, never forcing a consensus.
 
 ### C041
 - key: Require every load-bearing claim to cite evidence the member actually read, and give ungrounded assertions no weight.

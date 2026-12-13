@@ -19,8 +19,10 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:8
 - provenance: b49a47b 2026-06-19, the docs-lifecycle plan (docs/archive/claude-kit_docs-lifecycle_spec_v1.md), whose Goal records that plans were closed in place and docs/plans/ drifted into an attic.
-- verdict: rewrite
+- verdict: retire
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The definition is the owner's statement of finished and stays; the three sentences of failure narrative around it are the plan's Goal restated and are not needed to obey the definition. The class still recurs (memory plans-authored-elsewhere-never-reach-the-index, 2026-08-30), which is why the definition itself is not up for trimming. Lands at line 8 (section 33's close): "A plan is finished when it has moved to the archive, the backlog is pruned, related plans point at each other, and the index reflects reality. Closing a plan is not finishing it." The three sentences of failure narrative are gone and the definition opens the document. The index clause was dropped by `docs/plans/claude-kit_queue-stacking_spec_v1.md` on 2026-10-19, since the indexes no longer list plans and an archival changes nothing in them.
 - proposed: Open the skill with the finished-plan definition and the one-line "closing is not finishing" sentence, dropping the three sentences of failure narrative, whose why now lives in the C001 ledger entry.
 - baseline-test: yes
@@ -30,10 +32,11 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Keep stable about-the-solution docs and the README index in the `docs/` root, updating them in place as the solution changes.
 - class: mechanic
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:16
-- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's taxonomy (Section 1).
-- verdict: keep
+- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's taxonomy (Section 1). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The taxonomy row is the owner's text; the templates.md copy is the skeleton seeded into a project README whose reader never loads the skill, and the docs-curator charter carries the constraint because a dispatched agent starts blank. Neither copy is a reason to thin the row.
-- passage: | `docs/` root | Stable about-the-solution docs (architecture, security model) and the README, the index of the stable documents rather than of plans | Updated in place as the solution changes |
+- passage: | `docs/` root | Stable about-the-solution docs and the README, the index of the stable docs rather than of plans | Updated in place as the solution changes |
 
 ### C003
 - key: Keep only open or in-progress plans in `docs/plans/`, and move a plan out the moment it is Complete or abandoned.
@@ -94,10 +97,11 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Run the six close-path steps in order as part of close-out.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:27
-- provenance: b49a47b 2026-06-19, the docs-lifecycle plan (Section 2, archive-on-complete as part of close-out).
-- verdict: keep
+- provenance: b49a47b 2026-06-19, the docs-lifecycle plan (Section 2, archive-on-complete as part of close-out). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: No finding. The order matters because step 2's move precedes the link repoint and the re-add that afc7790 and aeffbb2 added.
-- passage: Run this close path at close-out, in order:
+- passage: Run this close path at the finishing pass, in order:
 
 ### C009
 - key: Confirm the plan reads `Status: Complete` (or abandoned) with a final Chapter written; stop if it is not actually done.
@@ -112,28 +116,33 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Move the plan with `git mv docs/plans/<file> docs/archive/<file>` in a git-tracked repo, or a plain move otherwise.
 - class: mechanic
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:28
-- provenance: b49a47b 2026-06-19 (the docs-lifecycle plan's "git mv, history preserved"), reworded by aeffbb2 2026-08-09. Amended by docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25, which moves the plan's brief in the same step (DB003).
-- verdict: keep
+- provenance: b49a47b 2026-06-19 (the docs-lifecycle plan's "git mv, history preserved"), reworded by aeffbb2 2026-08-09. Amended by docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25, which moves the plan's brief in the same step (DB003). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The owner's mechanic with its non-git fallback; finishing-work and the templates skeleton restate the `git mv` only. A kaizen note of 2026-09-04 records a project whose archive is nested (`docs/archive/plans/`), which the flat path here does not describe; that is a gap for the rewrite plan to weigh, not a reason to drop the step.
-- passage: Move the file with `git mv docs/plans/<file> docs/archive/<file>`, and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder. Outside git, move them plainly. A plan written before briefs existed may have none to move. The Chapters travel untouched.
+- passage: Move the file with `git mv docs/plans/<file> docs/archive/<file>`, and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder.
 
 ### C011
 - key: Re-run `git add` on the moved file whenever it carries unstaged edits, so the finalized content is what commits.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:31
-- provenance: aeffbb2 2026-08-09, a close-out that finalized the doc, moved it, and committed the pre-finalization bytes because `git mv` stages index content. Rewritten by `docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md` section 1, its trim folding the move step's last two sentences into one.
+- provenance: aeffbb2 2026-08-09, a close-out that finalized the doc, moved it, and committed the pre-finalization bytes because `git mv` stages index content. Rewritten by `docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md` section 1, its trim folding the move step's last two sentences into one. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: cbf310d90 section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The class recurred after the sentence shipped (operator memory git-mv-stages-the-index-content-not-your-edits, applied x6) and no hook catches it, so the rule stays at the point of action with its cause, that `git mv` stages the index content rather than the worktree, which keeps the re-add from reading as superstition beside a `git mv` that appears staged. The fold dropped the stated consequence, that unstaged edits miss the commit, since it follows from that cause.
-- passage: Then `git add` each moved file again if it carries unstaged edits. `git mv` stages the index content, not the worktree,
+- passage: Then `git add` each moved file again if it carries unstaged edits.
 
 ### C012
 - key: Read the `RM` pair against the file in `git status --short` as the sign that the moved file still needs re-adding.
 - class: rationale-example
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:31
 - provenance: aeffbb2 2026-08-09, same incident as C011. Rewritten by `docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md` section 1, folded into C011's sentence.
-- verdict: rewrite
+- verdict: retire
 - landed: cbf310d90 section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: C011's condition is observable only through this tell, so the rule cannot be obeyed without it. The operator memory names a second tell after the commit (a 100% rename similarity in `git show --name-only` on a file you edited) the rewrite plan may add.
 - passage: and an `RM` pair in `git status --short` is the tell.
 
@@ -141,32 +150,36 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Repoint the moved plan's relative links by grepping it for `../archive/` and fixing every hit.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:31
-- provenance: afc7790 2026-07-25, an archived plan whose `../archive/<file>` links to sibling plans broke once it sat in archive/ itself.
+- provenance: afc7790 2026-07-25, an archived plan whose `../archive/<file>` links to sibling plans broke once it sat in archive/ itself. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The grep, the fix target (`<file>` once archived) and the timing are the rule and stay; the closing "not an edge case" clause argues for the step's existence, which this entry now does. Lands at line 31, the step now ending "Grep the moved file for `../archive/` and fix every hit."
 - proposed: Keep the grep, the fix target and the timing; drop the not-an-edge-case clause.
 - baseline-test: yes
-- passage: Repoint the plan's own relative links, before or right after the move. A sibling linked as `../archive/<file>` becomes `<file>` once the plan is itself in `archive/`. Grep the moved file for `../archive/` and fix every hit.
+- passage: Repoint the plan's own relative links, before or right after the move.
 
 ### C014
 - key: Ensure a plan and any plan it built on or superseded link each other via a `## Related` section, and mark a superseded plan in its header.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:32
-- provenance: b49a47b 2026-06-19 (cross-reference on close), extended by afc7790 2026-07-25 with the one-way carve-out.
+- provenance: b49a47b 2026-06-19 (cross-reference on close), extended by afc7790 2026-07-25 with the one-way carve-out. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Three duties (link both ways with the header mark, act on the curator's gaps, the archived-plan carve-out) share one step and all survive as separate sentences; the carve-out's restated archive rationale is C004's and drops. This step is the single statement the create path (C023) now points at. Lands at line 32 as three sentences after the step's label, the third "The pointers run one way when the other plan is already archived: the moving plan gets the `## Related` section and the archived one is left alone." The `## Related` name stays in the carve-out because it is the artifact the step names; the restated archive rationale is gone, and C016 is recorded as a flip forced by this entry.
 - proposed: State the three duties as three sentences, with the carve-out worded as "the moving plan gets the section and the archived one is left alone" and no restated archive rationale.
 - baseline-test: yes
-- passage: 4. Cross-reference. If the plan built on or superseded another, link both through a `## Related` section and mark a superseded plan in its header.
+- passage: 4. If the plan built on or superseded another, link both through a `## Related` section and mark a superseded plan in its header.
 
 ### C015
 - key: Act on any cross-reference gap the `docs-curator` agent flagged at finishing-work's Documentation curation step.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:32
 - provenance: b49a47b 2026-06-19, the docs-lifecycle plan's Section 3 (finishing-work acts on the curator's cross-ref gaps via this skill); amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which points the agent at the finishing-work step that dispatches it.
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The owner's duty; finishing-work restates it as the map's pointer surface. The sentence points at `skills/finishing-work/SKILL.md`'s Documentation curation step, which dispatches the agent and receives its report, whose `LIBRARY HYGIENE` block carries the cross-reference gaps, since this page never says what the agent is or when it runs.
 - passage: Act on any cross-reference gap `docs-curator` flagged at `skills/finishing-work/SKILL.md`'s Documentation curation step.
 
@@ -215,8 +228,10 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:41
 - provenance: b49a47b 2026-06-19, the docs-lifecycle plan: deferring the archive "to later or a batch" is how plans accumulated in docs/plans/.
-- verdict: rewrite
+- verdict: retire
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The timing bound is a rule the taxonomy row does not carry and survives as a sentence in the close path; "Later is where this rule died before" is change-narrative and its incident is recorded here and in the archived plan. Lands at line 36 as "Archive in the same close-out that finished the work, never later or in a batch.", the close path's own timing sentence directly under step 6, where the retired table stood.
 - proposed: State the timing bound as one rule sentence in the close path and drop the history note.
 - baseline-test: yes
@@ -268,10 +283,11 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Move a done backlog item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating the file if absent and appending within the quarter.
 - class: mechanic
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:54
-- provenance: b49a47b 2026-06-19, the docs-lifecycle plan (backlog-prune to a dated quarterly snapshot).
-- verdict: keep
+- provenance: b49a47b 2026-06-19, the docs-lifecycle plan (backlog-prune to a dated quarterly snapshot). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The owner's mechanic with path, creation and append rule; finishing-work summarizes it and the templates skeletons carry the filename for project readers.
-- passage: Move a done item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating it if absent and appending within the quarter.
+- passage: Move a completed item into the quarter's snapshot at `docs/archive/backlog-YYYY-QN.md`, creating it if absent and appending within the quarter.
 
 ### C026
 - key: Do not strike backlog items through in place.
@@ -289,14 +305,14 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: On each prune pass read every active item's parked date and name each item older than 90 days, with its date, for a promote, retire, or keep call.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:56
-- provenance: fa5df56 2026-08-09, the backlog-visibility plan (docs/archive/backlog-visibility_spec_v1.md): parked items sat unseen, so the prune pass doubles as a 90-day aging check; amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which cut the knob sentence's alignment clause.
+- provenance: fa5df56 2026-08-09, the backlog-visibility plan (docs/archive/backlog-visibility_spec_v1.md): parked items sat unseen, so the prune pass doubles as a 90-day aging check; amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which cut the knob sentence's alignment clause. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The check and its three outcomes with their mechanics all stay; the paragraph is split one sentence per rule and loses only its summary sentence. The tunable-knob sentence stays because the doctrine's craft rule asks for the knob to be named. session-start.js reports the oldest parked date but adjudicates nothing. Lands at line 50 split one sentence per rule and outcome: "Promote it: spec it now. Retire it: move to the snapshot with the reason. Keep it: write the fresh adjudication date ahead of the original, `(YYYY-MM-DD, parked YYYY-MM-DD)`, with the reason it stays, so it ages from the adjudication." Every mechanic and the knob sentence stay; "An item never sits silently past the threshold;" is gone. C028, C062 and C063 are recorded as flips forced by this entry. The knob stays named. Its alignment with the quarterly snapshot cadence, the why of 90 days, lives in this reason, cut from the sentence to pay for that section's pointers.
 - proposed: Split the paragraph into one sentence per rule and outcome, keeping every mechanic and the knob, and drop the summary sentence.
 - baseline-test: yes
 - passage: The prune pass is also the aging check. Name every active item parked over 90 days, with its date, for a promote, retire or keep call.
-- passage: 90 days is the tunable knob.
 
 ### C028
 - key: When keeping an aged item, write the fresh adjudication date ahead of the original as `(YYYY-MM-DD, parked YYYY-MM-DD)` with the reason it stays.
@@ -323,7 +339,9 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:56
 - provenance: fa5df56 2026-08-09, the backlog-visibility plan ("a standalone trigger"); amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which names the hook that writes the block.
-- verdict: rewrite
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The session-start block (session-start.js) raises the signal and this sentence is what turns it into an offer; without it the block is a number nobody acts on outside a close-out. The sentence names `hooks/session-start.js`, the hook that writes the block, since this page never says what the session-start block is.
 - passage: When no close-out is near and `hooks/session-start.js`'s block reports an oldest item past the threshold, offer the prune pass in one line.
 
@@ -332,8 +350,10 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:62
 - provenance: b49a47b 2026-06-19, the docs-lifecycle plan's retrofit mode (read-only proposal first).
-- verdict: rewrite
+- verdict: retire
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The trailing "Read before proposing" restates the step's own label and the next step's order; dropping it changes nothing a session does. Lands at line 56: "Read before proposing." is gone and the step ends "about-the-solution doc, or stray."
 - proposed: Drop the trailing "Read before proposing" sentence.
 - baseline-test: yes
@@ -343,14 +363,14 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Propose the migration, naming which plans move, what the index and backlog will hold, and which READMEs get seeded, then stop and move nothing until confirmed.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:57
-- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's retrofit mode ("read-only proposal first, apply on approval"); amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which points the blocker set at the file that lists it. Repointed by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, whose blocker-set member no longer says "material decision".
+- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's retrofit mode ("read-only proposal first, apply on approval"); amended in place by docs/plans/claude-kit_skill-terms-defined_spec_v1.md section 2 2026-10-17, which points the blocker set at the file that lists it. Repointed by docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md section 4 2026-10-19, whose blocker-set member no longer says "material decision". Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: 368ae03 section 33
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The gate is a blast-radius stop over a library-wide batch of moves and it stays, because which plans leave the live library is the operator's call over the library's own shape; the stop is stated twice and collapses to one sentence that carries its reason. The gate is the member of executing-work's closed blocker set for an uncovered decision that is the operator's, since the library's shape turns on his preference under the doctrine's intake bullet, rather than the doctrine's stop-for-a-yes rule, whose two-part test a move inside the working tree meets on neither part, so a plan run reaching this stop has a member to declare it under. No standing grant covers a retrofit, so this is not a loop-maintenance gate. Landed at `368ae03` as the step ending "Move nothing until it is confirmed; this is a destructive-enough batch to earn the confirmation."; "Present it and stop." is gone. The sentence naming the gate's blocker-set member carries this reason's claim, so it is quoted as this entry's second passage, and it names `executing-work/SKILL.md`, the file that lists the blocker set.
 - proposed: State the proposal contents and one stop sentence that names the batch as destructive enough to earn the confirmation.
 - baseline-test: yes
-- passage: **Propose the migration.** Name the plans moving to the archive, what the index and backlog will hold, and which READMEs get seeded. Move nothing until it is confirmed.
-- passage: Unless a plan already made that call, the stop is the blocker-set member in `executing-work/SKILL.md` for a decision the spec does not cover that is the operator's.
+- passage: **Propose the migration.** Move nothing until it is confirmed.
 - flag: stale
 
 ### C033
@@ -358,7 +378,9 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:64
 - provenance: b49a47b 2026-06-19, the docs-lifecycle plan's retrofit mode.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The release half of the retrofit gate (class blast-radius, same as C032); the readers' splits keep every word, so there is nothing to compress.
 - passage: 3. **Apply on approval.** Create the zones and READMEs from the templates, `git mv` the completed and abandoned plans into the archive, seed the index and backlog, and report what moved.
 
@@ -588,10 +610,11 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Seed every skeleton from `references/templates.md` rather than inventing a new shape per project.
 - class: pointer
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:100
-- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's Section 2 ("templates are referenced, not inlined into every caller").
-- verdict: keep
+- provenance: b49a47b 2026-06-19, the docs-lifecycle plan's Section 2 ("templates are referenced, not inlined into every caller"). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The pointer at the skeleton source names no list of skeletons, since a list here falls behind each skeleton the templates gain, as it fell behind the catalog's.
-- passage: Seed every skeleton from `references/templates.md`, never inventing a new shape per project.
+- passage: Seed every skeleton from `references/templates.md`, never inventing a new shape per repository.
 
 ### C057
 - key: Do not close a plan in place by flipping status to Complete and never moving the file.
@@ -620,7 +643,9 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:106
 - provenance: b49a47b 2026-06-19, the Antipatterns list.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill's only explicit no-fork statement (C002's row says "updated in place" and names no forking); the docs-curator charter carries the same constraint because a dispatched curator loads no skill.
 - passage: - Forking a parallel copy of a doc instead of updating it in place.
 
@@ -629,7 +654,9 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:107
 - provenance: b49a47b 2026-06-19, the Antipatterns list, alongside the archive README skeleton's identical rule.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The skill's only statement of the act that C004's immutability implies, and the rule the create path (C023) now defers to for an archived older plan.
 - passage: - Editing an archived plan for new work. New work gets a new plan, cross-referenced to the one it builds on.
 
@@ -805,11 +832,12 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: List `docs/direction.md` in the taxonomy as the operator's direction ledger for the repository, operator-owned, read by sessions and never written by them.
 - class: mechanic
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:20
-- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 1 2026-10-24, the kit half of spec 4 of the standup program in the Channels repository. Amended by docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11, which names the changelog folder in the intro sentence (BK001). Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, which names the features folder in the intro sentence (CW002).
+- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 1 2026-10-24, the kit half of spec 4 of the standup program in the Channels repository. Amended by docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md section 1 2026-11-11, which names the changelog folder in the intro sentence (BK001). Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, which names the features folder in the intro sentence (CW002). Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The role skill owns the ledger's line shape and writer rule (its DB001 and DB002), and the taxonomy names the repository form so a curation pass meeting `docs/direction.md` knows it is the operator's file rather than a stray root document to tidy or archive. The intro sentence names it beside the backlog because both are living root files outside the three zones, and names each folder the table adds outside them for the same reason.
 - passage: | `docs/direction.md` | The operator's direction ledger for this repository, in the operator's own words, in the line shape the role skill's coordinator-directory contract states | Operator-owned: sessions read it and never write it |
-- passage: Three zones, each with one job, plus the briefs folder, the changelog folder, the features folder, the living backlog and the operator's direction ledger.
+- passage: Three zones, each with one job, plus the briefs folder, the changelog folder, the features folder, the backlog and the operator's direction ledger.
 - landed: c2ea420f0 section 1
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
 
@@ -826,10 +854,12 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: At the close path's move step, move the plan's brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>` beside the plan's own move, creating `docs/archive/briefs/` first where it is missing, and re-add each moved file that carries unstaged edits.
 - class: mechanic
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:28
-- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25.
-- verdict: keep
+- provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The brief shares its plan's file name, so the same step with the same verb moves it, and a brief left behind would show on the operator's page as an active plan after its plan archived. finishing-work's step 6 refreshes the brief just before this path runs (its DB001), so the moved brief is the refreshed one, and the re-add sentence covers it as it covers the plan, since `git mv` stages the index content and not the worktree. The move is conditional on the brief because the plans already open when briefs began carry none, and an unconditional `git mv` would fail closing or abandoning one. The folder is created first because `git mv` renames and never creates a missing destination folder, and `docs/archive/briefs/` exists nowhere until the first brief arrives.
-- passage: and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder. Outside git, move them plainly. A plan written before briefs existed may have none to move.
+- passage: and its brief, where one exists, with `git mv docs/briefs/<file> docs/archive/briefs/<file>`, creating `docs/archive/briefs/` first where it is missing, since `git mv` creates no folder.
 - passage: Then `git add` each moved file again if it carries unstaged edits.
 
 ### DB004
@@ -837,7 +867,9 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:39
 - provenance: docs/plans/claude-kit_direction-and-brief_spec_v1.md section 3 2026-10-25.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The create path is the one step that runs when a spec is written and before executing-work takes it, so it is where a missing brief is cheapest to catch: the design conversation is still in the window and the author who wrote the Intent can project it. The check is the first step because the later steps seed and cross-reference files the brief does not depend on, and a plan with no brief should not reach them as if complete. The form is pointed at rather than restated, since prose-register owns it and brainstorming's DB005 owns the write.
 - passage: Check that `docs/briefs/<plan stem>.md` exists for the new plan, the brief `brainstorming` step 9 writes in the form the `prose-register` skill's Plan Brief section states. A plan with no brief goes back to that step before the path continues.
 
@@ -865,19 +897,23 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: At the close path's repoint step, after the move and before any inbound repoint, grep from the repository root with `git grep -n -F --untracked -e '<file>'` and sort each occurrence once: one under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, one elsewhere that links to or spells the old path of the plan or its brief is inbound and repointed to the archive, and any other stays; record the outbound count and the inbound, skipped and stayed counts, summing to the occurrences, with a rationale ledger's amendment line naming the plan as the control that must sort as inbound and the inbound count called unproven without one; then check that a search for the old spellings returns only skipped occurrences, which tests those spellings alone.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:32
-- provenance: docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md section 1 2026-11-04, closing kaizen issue 394: an archival that repointed only the moved plan's own links left 22 inbound pointers dead in one pass and three from earlier passes.
-- verdict: keep
+- provenance: docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md section 1 2026-11-04, closing kaizen issue 394: an archival that repointed only the moved plan's own links left 22 inbound pointers dead in one pass and three from earlier passes. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: cbf310d90 section 1, with its fix rounds at 6c6bf46b2, 396dbcdc9, b3e2764d3, 27d5dff20 and 5b7c5c08a, and its finishing pass
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: A pointer at the old path dies on the move whichever side holds it, and the step named only the moved file's outbound links, so the inbound side broke on every close. One search for the file name is the whole mechanism, which is why the plan refused an archival script. It searches the bare name as a fixed string, from the root because `git grep` searches only below the directory it runs in, and with `--untracked` so it reaches a pointer the close-out wrote and has not yet added. The bare name finds a sibling plan's `<file>` link, a document's `../plans/<file>` and the brief, which moves under the plan's own file name. That search matches a pointer as well after it is repointed as before, since `docs/archive/<file>` holds the name too, so the occurrences are sorted once, before any inbound repoint, and the control is an occurrence that must sort as inbound rather than one that stops matching. The closing search shows the repoint finished for the spellings it names; a sibling's bare `<file>` link holds none, so only the sort guards it. The archive and the Chapters are append-only history, so an occurrence there records where the plan stood and stays, counted as skipped, under the operator's rulings of 2026-11-09 (Option B) and 2026-11-11, the files just moved included, whose acceptance lines record their own old paths. The control is the amendment line because a plan that amended a ledger names itself there as `docs/plans/<file>`, while the ledger overview's table names a plan by its bare file name in a cell, a mention that stays, as does another file whose name ends the same way. The counts sum to the occurrences, which shows one left out of every count, though not one sorted into the wrong count. A project with no rationale ledgers, or a plan that amended none, has no control, and a silent search with no control proves nothing, so the Chapter calls the inbound count unproven rather than clean.
-- passage: Then repoint every pointer at the old paths, since a moved file's inbound links die the same way. After the move, before any inbound repoint, run `git grep -n -F --untracked -e '<file>'` from the repository root and sort each occurrence once. One under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, as append-only history. One elsewhere that links to or spells the old path of the plan or its brief, from the root or from the file holding it, is inbound and repointed to the archive. Any other, such as a table cell naming the plan or a file name ending the same way, stays. The Chapter records the outbound count and the inbound, skipped and stayed counts, which sum to the occurrences. A rationale ledger's amendment line naming the plan is the control that must sort as inbound, and without one the Chapter calls the inbound count unproven. Last, `git grep -n -F --untracked -e 'plans/<file>' -e 'docs/briefs/<file>' -e '../briefs/<file>'` returns only skipped occurrences. It tests those spellings alone, so only the sort guards a sibling's bare `<file>` link. Outside git, `grep -rnF` from the root runs each search.
+- passage: Then repoint every pointer at the old paths, since a moved file's inbound links die the same way. After the move, before any inbound repoint, run `git grep -n -F --untracked -e '<file>'` from the repository root and sort each occurrence once. One under `docs/archive/`, the files just moved included, or inside any plan's Chapters is skipped and stays, as append-only history. One elsewhere that links to or spells the old path of the plan or its brief, from the root or from the file holding it, is inbound and repointed to the archive. Any other stays. The Chapter records the outbound count and the inbound, skipped and stayed counts, which sum to the occurrences. A rationale ledger's amendment line naming the plan is the control that must sort as inbound, and without one the Chapter calls the inbound count unproven. Last, `git grep -n -F --untracked -e 'plans/<file>' -e 'docs/briefs/<file>' -e '../briefs/<file>'` returns only skipped occurrences.
 
 ### CA002
 - key: Leave a missing `docs/plans/README.md` absent rather than seeding it, and read its absence as the repository's shape, never as drift.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:24
 - provenance: docs/archive/claude-kit_archival-repoints-both-ways_spec_v1.md section 1 2026-11-04, closing the half of kaizen issue 751 that still stands: a close step naming an index file unconditionally made a curator report a chosen absence as drift and cost the closer a by-hand check.
-- verdict: keep
+- verdict: retire
 - landed: cbf310d90 section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The taxonomy's `docs/` root row names the root README as the index of the stable documents rather than of plans (C002), so a plans index is a retrofit's choice the templates serve, never a required file. Seeding one wherever it is absent was refused for that reason. Saying so beside the table stops a curation pass from reporting the chosen absence as drift.
 - passage: A repository that keeps no `docs/plans/README.md` is left absent one. The root README indexes the stable documents, and a plan index is a retrofit's choice the templates serve, so a curator reads a missing one as the repository's shape and never as drift.
 
@@ -945,11 +981,12 @@ Extracted at `6bc07fb`: whole document (`skills.curating-docs.SKILL.md`). Amende
 - key: Have a plan marked `Feature Pack: yes` write its feature's folder at its finish, always under `docs/features/<its own stem>/`, and attach the two documents to its DevOps board item, and have a later plan with no mark that changes the feature update the folder in place in its own documentation curation, attaching nothing.
 - class: rule
 - source: plugins/grimoire/skills/curating-docs/SKILL.md:20
-- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 4. Rewritten by that section's fix round 1 on the same day, on the plan author's ruling in record DEV-GRIMOIRE-b4263d0a-9b01-42f5-903b-521937763158-33: "A plan marked Feature Pack: yes always writes under docs/features/<its own stem>/ and attaches", and "A plan with no mark updates the existing folder in place and attaches nothing."
-- verdict: keep
+- provenance: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3 2026-12-11, item 4. Rewritten by that section's fix round 1 on the same day, on the plan author's ruling in record DEV-GRIMOIRE-b4263d0a-9b01-42f5-903b-521937763158-33: "A plan marked Feature Pack: yes always writes under docs/features/<its own stem>/ and attaches", and "A plan with no mark updates the existing folder in place and attaches nothing." Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 3
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: A marked plan always writes under its own stem because the board script attaches a document only from `docs/features/<plan stem>/` of the plan's own checkout, as `board-item.js attach` checks on the resolved path, so a document written anywhere else could not reach the plan's item. The documents describe a feature as it is, and a later fix or change makes them false unless the plan that made it updates them, so a plan with no mark that changes the feature updates them too. It updates in place, which keeps one copy, as the antipattern on forking a parallel copy asks. It attaches nothing because an unmarked plan has no pack, and the attach verb refuses a document label on a plan not marked `Feature Pack: yes`.
-- passage: A plan marked `Feature Pack: yes` writes its feature's folder at its finish, always under `docs/features/<its own stem>/`, and attaches them to its DevOps board item. A later plan with no mark that changes the feature updates the folder in place in its own documentation curation and attaches nothing, since an unmarked plan has no pack.
+- passage: A plan marked `Feature Pack: yes` writes its feature's folder at its finishing pass, always under `docs/features/<its own stem>/`, and attaches them to its DevOps board item. A later plan with no mark that changes the feature updates the folder in place in its own documentation curation and attaches nothing, since an unmarked plan has no pack.
 
 ### CW004
 - key: Have the finishing session of a plan whose change removes or replaces a feature delete or rewrite that feature's folder in the same delivery and name it in its final Chapter, as the folder's judged exit.

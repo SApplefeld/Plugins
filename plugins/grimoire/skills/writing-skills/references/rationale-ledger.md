@@ -53,7 +53,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:12
 - provenance: 830ff28 2026-06-17, the fork port; no incident beyond the port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The create test is the only statement of when a skill earns a file, and no hook or test judges it.
 - passage: **Create when** the technique is non-obvious, recurs across efforts, and is general.
 
@@ -62,7 +64,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:12
 - provenance: 830ff28 2026-06-17, the fork port; no incident beyond the port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The routing of a project convention away from the kit is unenforced and recurs at every kaizen change.
 - passage: A single project's convention goes in that project's CLAUDE.md.
 
@@ -90,7 +94,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:14
 - provenance: 830ff28 2026-06-17, the fork port; no incident beyond the port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bar stands as worded; the antipattern copy at line 100 (C132) retires and the cost claim (C010) moves here. The why: every skill is paid for in every session's skill list, since the skill catalog rides every session's prompt.
 - passage: A new skill must beat one more paragraph in an existing skill.
 
@@ -99,7 +105,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:14
 - provenance: 830ff28 2026-06-17, the fork port; no incident beyond the port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The default stands as worded; the line 100 antipattern that restated it retires, and no machinery decides the fold-versus-file call.
 - passage: When in doubt, fold it in rather than add a file.
 
@@ -160,8 +168,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:15
 - provenance: c591c49 2026-09-08, the bare form's clean-tree refusal designed in the same commit.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The refusal conditions are enforced by plugins/grimoire/scripts/kit-size.js (usage text: sync runs "over a clean tree"; refusal at exit 2 on a file or the budget differing from HEAD, untracked or ignored), so the enumeration retires as superseded; the form-choice sentence stays because no program decides which form a writer reaches for. Lands at line 15 as 'The bare form with no paths moves every cap and belongs to an audit over a clean tree.', the enumerated refusal conditions gone; the script's usage text at `plugins/grimoire/scripts/kit-size.js` line 1918 and its two refusals at lines 1827 and 1833 at dcb01e7 report them.
 - proposed: Keep "The bare form with no paths moves every cap and belongs to an audit over a clean tree"; drop the enumerated refusal conditions, which the script reports itself.
 - passage: The bare form with no paths belongs to an audit over a clean tree.
@@ -180,7 +190,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:15
 - provenance: c591c49 2026-09-08, the operator's ruling that the ratchet never forbids adding.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: It is the reviewer's duty that follows from the ledger principle (C133), which the principle does not state; the two are one bullet by design and no test weighs words.
 - passage: A reviewer weighs only whether the added words earn their place, and a rewording takes the shrink where one is available.
 
@@ -189,7 +201,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:15
 - provenance: c591c49 2026-09-08, the third clause of the ledger bullet.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding of its own; it is the subtraction half of the ledger rule and nothing enforces it.
 - passage: A reviewer weighs only whether the added words earn their place, and a rewording takes the shrink where one is available.
 
@@ -198,8 +212,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:19
 - provenance: 830ff28 2026-06-17, the port, which installed the no-em-dash rule in the doctrine and here in one commit.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The em-dash ban is the doctrine's Style bullet whole, with its scope; no test enforces it over the plugin payload, so it is a restatement rather than a superseded rule, and the doctrine owns it. Drop the item from the voice list; the rest of the line stands. Lands at line 19 as 'One SKILL.md, in the kit's voice: direct, opinionated, anti-dogma.' under A021, 'no em dashes' gone from the voice list and the rest of the line word for word; the doctrine's Style bullet (`plugins/grimoire/skills/operating-instructions/SKILL.md` line 24 at dcb01e7) owns the bar with its scope, and the landed file carries none.
 - proposed: (via A021) Line 19 drops "no em dashes" from the voice list, the doctrine's Style bullet being the owner; the rest of the line stands.
 - baseline-test: yes
@@ -221,7 +237,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:20
 - provenance: 830ff28 2026-06-17 installed it; 73a485e 2026-07-15 found eight agent descriptions unquoted under it and quoted them.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule stands; its mechanism (C022) moves here: an unquoted value containing a colon-space breaks the YAML silently and drops all skill metadata, and no test parses the frontmatter for the writer.
 - passage: **Frontmatter: always quote the description.**
 
@@ -240,7 +258,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:20
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. A harness fact the writer needs at authoring; note it is a harness claim and would fall under the line 96 antipattern if the harness gained a third field.
 - passage: `name` and `description` are the two fields that matter.
 
@@ -249,7 +269,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:21
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The anatomy every SKILL.md follows; the reader's compression of line 21 dropped it, which is why that compression was refused.
 - passage: Body: the principle, the rules that carry judgment, the antipatterns.
 
@@ -258,7 +280,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:21
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Line 21's three sentences are each one idea and inside the bar; the compress finding was taste.
 - passage: Tables for what gets scanned, prose for the why, and a flowchart only for a decision the agent might get wrong.
 
@@ -267,7 +291,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:22
 - provenance: 830ff28 2026-06-17, the fork port (the seed's 73a485e touched the line, not the sentence).
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Stands with line 21; nothing to compress without loss.
 - passage: Tables for what gets scanned, prose for the why, and a flowchart only for a decision the agent might get wrong.
 
@@ -276,8 +302,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:22
 - provenance: 73a485e 2026-07-15, the stabilization effort's authoring rule closing the drift generator it had reconciled (a dozen drifted copies, one in contradiction); the doctrine's "One owner per moment" bullet and the ownership map followed at 5cd8f22 2026-09-01.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine now owns the principle with its form list and carve-outs and ranks above the skill for principles, so line 22 points at the doctrine's bullet and the map, keeping the authoring residue (C030). The why (C029, moved here): a rule stated twice is two rules a week later; the 2026-07-14 audit found a dozen drifted copies, one in outright contradiction. Lands at line 22 under A026 as 'The doctrine's one-owner bullet owns the principle and the forms a mention may take (`skills/operating-instructions/SKILL.md` under the kit plugin root). The ownership map that bullet names carries the owning document for each moment.', the bold lead word for word, C030's sentence standing as the authoring residue and C029's dated sentence gone.
 - proposed: (via A026) Line 22 opens with a pointer at the doctrine's one-owner bullet and the ownership map, keeps C030 as the authoring residue, and drops C029 to the ledger (A032).
 - baseline-test: yes
@@ -288,8 +316,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:22
 - provenance: 73a485e 2026-07-15 installed the pointer form; ab3d766 2026-08-29 added the operational-residue form for the executing-work fix-round pointer.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Real conflict with the doctrine's form list, which licenses a whole copy under a parity pin or build step; d2e2f37 confirmed that carve-out lives in the doctrine and the map and not here, and line 73 already treats the pinned set as a disposition. Line 22 gives way to a pointer at the doctrine's forms; the doctrine's list lacks the residue form and should gain it in the same change (the operating-instructions unit's finding). Lands at line 22 under A030 with the pointer C027 records and one sentence beside it, 'An operational residue at a rule's point of action is a form this kit ships that the doctrine's list does not name.', because the doctrine's landed bullet (`plugins/grimoire/skills/operating-instructions/SKILL.md` line 48 at dcb01e7, bold lead **One owner per moment, and the map names it**) lists the pointer and the whole copy under a parity pin or a build step and no residue form; the residue sentence leaves when that list gains the form, which stays the operating-instructions unit's finding as A030 ruled. Round 1 dropped that residue sentence: the doctrine's landed bullet admits a pointer or a whole copy and never a part, so a lower surface stating the residue form as a fact contradicted it, and the doctrine's missing form is the operating-instructions unit's finding, captured in the kaizen inbox on 2026-09-12.
 - proposed: (via A030) Line 22 points at the doctrine's bullet for the forms a mention may take; the doctrine's list should gain the operational-residue form in the same change, which is a finding for the operating-instructions unit.
 - baseline-test: yes
@@ -340,8 +370,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:27
 - provenance: 830ff28 2026-06-17, the fork port; fdd7b82 2026-07-15 collapsed the stale live specimen to the rule and its evidence.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The rule stands; the antipattern copy at line 97 (C129) retires. The why (C034, C035 moved here): an agent that reads a process summary acts on the summary and skips the body, so a step the body insists on gets dropped; a description reading "code review between tasks" yielded one review where the body specified two. Flipped from keep to rewrite at section 31's close: C034's retirement took the colon clause after this sentence, so its terminal mark is now a period after 'there', and the sentence was respelled to stand as landed. Landed as the proposal below.
 - proposed: Do not summarize the skill's process there.
 - passage: Do not summarize the skill's process there.
@@ -372,29 +404,31 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Name the failure first, then pick the form that fixes that failure.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:33
-- provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The owner of the name-then-pick rule, with the table and the bound that a form bulletproofing one failure backfires on another; C001 and C002 retire in its favour.
-- passage: Name the failure first, then pick the form that fixes it. The form that fixes one failure backfires on another.
+- passage: Name the failure first, then pick the form that fixes it.
 
 ### C037
 - key: For an agent that knows the rule but skips it under pressure, write a prohibition plus a rationalization table plus a red-flags list, not soft "prefer..." guidance.
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:37
-- provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: No finding. A table row pairing a failure with its form; unenforced.
-- passage: | Knows the rule, skips it under pressure | Prohibition, rationalization table and red-flags list | Soft "prefer
-- passage: guidance |
+- passage: | Knows the rule, skips it under pressure | Prohibition, rationalization table and red-flags list | Soft guidance |
 
 ### C038
 - key: For compliant but wrong-shaped output, write a positive recipe stating what the output is and its parts in order, not a prohibition list.
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:38
-- provenance: 830ff28 2026-06-17, the fork port; 8cdb3f5 2026-09-04 records a section shipping the backfiring form this row names, which is the row's live incident.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port; 8cdb3f5 2026-09-04 records a section shipping the backfiring form this row names, which is the row's live incident. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: The row owns the recipe rule with its backfire column; the antipattern copy at line 98 (C130) retires.
-- passage: | Complies, but the output is wrong-shaped (bloated, buried, restated) | Positive recipe: what the output IS, its parts in order | Prohibition list ("don't restate") |
+- passage: | Complies, but the output is wrong-shaped | Positive recipe: what the output IS, its parts in order | Prohibition list |
 
 ### C039
 - key: For an omitted required element, add a structural slot: a REQUIRED field in the template the agent fills, not a prose reminder near the template.
@@ -410,7 +444,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:40
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The table row pairs one failure with its form; line 44 (C042) governs how any exception in any rule is written. Two scopes, both kept.
 - passage: | Behavior should depend on a condition | Conditional on an observable predicate ("if the brief exists, reference it") | Unconditional rule plus exemption clauses |
 
@@ -418,10 +454,11 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Write no nuance clauses such as "don't X unless it matters", which reopen the negotiation.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:44
-- provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Three short sentences each one idea; the compress finding was taste. The quoted clause defines the term for the reader.
-- passage: **No nuance clauses.** "Don't X unless it matters" reopens the negotiation.
+- passage: **No nuance clauses.**
 
 ### C042
 - key: Express a real exception as its own conditional on something observable.
@@ -456,10 +493,11 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Close every enumeration by stating, where the list ends, the class its instances belong to.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:46
-- provenance: 0605d85 2026-08-01, the capacity stop that rode a fatigue-shaped rationalization table no row of which matched a quality-shaped excuse.
-- verdict: keep
+- provenance: 0605d85 2026-08-01, the capacity stop that rode a fatigue-shaped rationalization table no row of which matched a quality-shaped excuse. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Incident-born, recurrable at every list, and no machinery closes an enumeration; the two quoted closing phrases stay as the recipe. The why (C046, moved here): a list of instances reads as exhaustive the moment it ships, so an unlisted variant presents itself as licensed, and a class statement makes the novel variant meet the rule.
-- passage: **Close every enumeration with its class.** Where the list ends, state its class ("the table is instances, not the boundary"; "the set is closed"), so a novel variant meets the rule.
+- passage: **Close every list with its class.** Where the list ends, state its class, so a novel variant meets the rule.
 
 ### C046
 - key: Close the list because it reads as exhaustive on shipping, so an unlisted variant presents itself as licensed; a class statement makes a novel variant meet the rule.
@@ -477,7 +515,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:48
 - provenance: a5e184b 2026-08-25, a review round whose three Majors were one defect: motivating clauses whose asserted mechanism the file's own contract or a grep denied; re-quoted by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, a narrow corpus cut with the meaning unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Incident-born and unenforced. The why (C049, C135 moved here): "`memq recall` returns the whole memory store as one bounded digest" and "the memory store is available in bulk" are the same fact and only the first names something the reader can run; a rule taken on trust cannot be repaired when the fact under it moves, so the reader keeps obeying a rule that describes nothing.
 - passage: The doctrine's "A claim is written in the form a reader can check" bullet owns checkable framing.
 
@@ -506,8 +546,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:50
 - provenance: a5e184b 2026-08-25, the same round (a search key anchored on a set name the rule's own worked examples did not carry); re-quoted by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, a narrow corpus cut with the meaning unchanged.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Merged with C052 into one rule, since the bullet's closing sentence restated its opening plus "say what would close it". The why (C136, moved here): an enumeration extracted from one fully-observed sample reads as exhaustive to its writer because every field was present and nothing contradicted it, so a reader branching on a field's absence is wrong for every instance the sample never contained. Lands at line 51 on both proposals together, read as complementary: the bold lead, then 'Closure comes from the contract (a schema, an enum, a validated surface with a published shape), never from the sample agreeing with itself.' (C051, word for word), then A051's one rule as the merged closing, 'So write the list as open and say what would close it, or cite the contract that already does.'; the fact-layer framing and C136's two sentences are gone.
 - proposed: Line 53 keeps the bold rule, the closure-comes-from-the-contract sentence and the merged closing; the fact-layer framing and the fooled-writer sentences go to the ledger.
 - proposed: (via A051) One rule: state a list drawn from observed instances as open and say what would close it, or cite the contract that already does.
@@ -520,7 +562,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:53
 - provenance: a5e184b 2026-08-25, the same round.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bound of C050, which the rule cannot be applied without; stays as its own sentence.
 - passage: Closure comes from a contract (a schema, an enum, a validated surface with a published shape), never from the sample agreeing with itself.
 
@@ -529,8 +573,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:50
 - provenance: a5e184b 2026-08-25, the same round; re-quoted by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, a narrow corpus cut with the meaning unchanged.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Merged into C050; only the "say what would close it" clause is new and it rides in the merged sentence. Lands at line 51 inside C050's merged closing, 'So write the list as open and say what would close it, or cite the contract that already does.', the 'say what would close it' clause the only new words. The key's cite-the-contract half rests on the bullet's lead sentence, which says closure comes from a contract.
 - passage: An open list says what would close it.
 
@@ -548,7 +594,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: pointer
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:59
 - provenance: 8cdb3f5 2026-09-04, the subtraction-bars section 3 Critical: a delete test stated here reached append-only history and 94,000 words of reference documents, so whether a sentence belongs became the doctrine's call, pointed at.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The pointer is the repair for a widening both review lenses found independently; restating the litmus here is the defect it replaced.
 - passage: Whether a sentence belongs is the doctrine's "Documents ship the current state; the journey lives in git" bullet's call.
 
@@ -575,8 +623,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:63
 - provenance: 8b03bfb 2026-09-08, the forty-word rule-plus-bound sentence being the exact shape the operator could not follow.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The sentence stating this rule runs to about forty words with its exception clause inside, which is the bar's own failure; split into rule, bound and exception, nothing removed. Lands at line 61 as three sentences, 'A rule and the bound that limits it are two sentences, the bound following the rule at once. That way neither sentence is long and the rule is never read without its bound. They share one sentence only where the split would leave the rule readable alone.', nothing removed; the bullet's lead `- **One idea.**` stands at its line start, which the doctrine-parity test declared at line 787 pins.
 - passage: A rule and the bound that limits it are two sentences, the bound right after the rule. They share one sentence only where the split would leave the rule readable alone.
 
@@ -585,7 +635,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:63
 - provenance: 8b03bfb 2026-09-08, the twenty-word tightening.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Only this file says the twenty is a diagnostic rather than the bar; the doctrine points here.
 - passage: A count past twenty is the diagnostic that finds a second idea, read per sentence and never as a target.
 
@@ -594,7 +646,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:63
 - provenance: 8b03bfb 2026-09-08, installed in the doctrine's core and here together.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: This sentence sits beside the count it qualifies for curated prose. Its doctrine copy went with the twenty-word check in `docs/plans/claude-kit_sentence-shape-rule-tested_spec_v1.md` section 3, operating-instructions c1.C016, and the doctrine keeps "Vary sentence length." as c1.C022.
 - passage: A count past twenty is the diagnostic that finds a second idea, read per sentence and never as a target.
 
@@ -603,7 +657,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:63
 - provenance: 8cdb3f5 2026-09-04, the one-idea bar's paragraph clause.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding of its own; survives the line 63 split as its own sentence.
 - passage: A paragraph makes one point, or says why its parts must be read together.
 
@@ -621,8 +677,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:64
 - provenance: 8cdb3f5 2026-09-04, the literal-phrase bar.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The sentence carries the rule and the three-clause definition of mannered prose; the definition is the term's meaning and the bar cannot be applied without it, so it stays as its own sentence rather than being cut. Lands at line 62 as two sentences, 'A metaphor stands where it is the established term for the thing and is mannered prose everywhere else. Mannered prose is metaphor and flourish substituted for direct statement, written to display the writer, dragging in connotations the writer did not choose.', the definition kept; the bullet's lead `- **The literal phrase.**` stands at its line start, which the doctrine-parity test declared at line 787 pins.
 - passage: A metaphor stands only where it is the established term, and elsewhere it is mannered prose, flourish in place of direct statement, fixed by the literal phrase.
 
@@ -631,7 +689,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:64
 - provenance: 8cdb3f5 2026-09-04, the literal-phrase bar.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The fix sentence; the reader's compression dropped it, which is why that compression was refused.
 - passage: A metaphor stands only where it is the established term, and elsewhere it is mannered prose, flourish in place of direct statement, fixed by the literal phrase.
 
@@ -649,8 +709,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: pointer
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:60
 - provenance: 8cdb3f5 2026-09-04, the third bar as a pointer at the Anatomy rule; re-quoted by `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, a narrow corpus cut with the meaning unchanged.
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Stands; once line 22 points at the doctrine's form list (C028), this pointer resolves through it. Flipped to rewrite at section 31's round 1: C027's pointer left this sentence saying Anatomy states the forms where it now points at the doctrine for them. Its landed sentence: 'The one-owner rule under Anatomy above points at the doctrine's bullet for the forms a mention may take; this bar adds no form to that list and no exception.'
 - proposed: The one-owner rule under Anatomy above points at the doctrine's bullet for the forms a mention may take; this bar adds no form to that list and no exception.
 - passage: The doctrine's one-owner bullet lists the forms, and this bar adds none.
@@ -660,7 +722,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:67
 - provenance: 8cdb3f5 2026-09-04, the class closure the review required after the draft's carve-out list did not close with its class.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The doctrine's re-read question is asked of a whole artifact; this is the class the three bars instance, which the doctrine's line defers to.
 - passage: The three are instances of one class: prose that costs the reader more to read than it changes for them. A form none of them names is inside the bar.
 
@@ -678,7 +742,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:71
 - provenance: ab3d766 2026-08-29, section 9.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The method of C067; stands as worded in the line 71 split.
 - passage: Re-derive the whole paragraph from the corrected claim.
 
@@ -707,8 +773,10 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rationale-example
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:71
 - provenance: ab3d766 2026-08-29, each carrier a kind the round found left behind (a test's assertion message, a charter, a README payload map).
-- verdict: rewrite
+- verdict: retire
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Kept in the document, not the ledger, because the rule cannot be reliably obeyed without it: the incident was carriers of unnamed kinds going unchecked. It becomes its own sentence, closed as instances. Lands at line 69 as its own sentence, 'The carriers this kit keeps producing are a doctrine parity copy, the output style's register block, an agent charter, a test's assertion message, a memory record, and a README's payload map, and that list is instances rather than the boundary too.', kept in the document as the reason orders.
 - passage: Carriers include a doctrine parity copy, the output style's register block, an agent charter, a test's assertion message, a memory record and a README's payload map, and that list is not the boundary.
 - flag: weak-reason
@@ -739,7 +807,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:73
 - provenance: ab3d766 2026-08-29, the four dispositions for a carrier on another surface.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The paragraph's rule over every carrier, which the dispositions instance; C075 is the closure for a carrier fitting none, not a duplicate.
 - passage: A carrier on another surface is not automatically yours to edit in place:
 
@@ -757,7 +827,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:73
 - provenance: ab3d766 2026-08-29, the first disposition.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A pointer with its residue ("the one-owner rule above"), which is the form line 22 licenses, and one of four dispositions that a fix round found incomplete at three; not a duplicate of C030.
 - passage: Where the one-owner rule applies, fix the owner rather than the nearest copy.
 
@@ -830,7 +902,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:79
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The owner of the confirm-before-trusting rule; C003 retires in its favour.
 - passage: An untested skill is a guess. Test it by watching an agent with and without the wording:
 
@@ -838,10 +912,11 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: RED: give a fresh subagent a realistic task that tempts the failure without the new guidance, watch it fail, and record the rationalization verbatim.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:81
-- provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Four short sentences each one idea; the compress finding was taste.
-- passage: **RED:** give a fresh subagent a realistic task that tempts the failure, without the new guidance. Watch it fail and record the rationalization verbatim.
+- passage: **RED:** give a fresh subagent a realistic task that tempts the failure, without the new wording. Watch it fail and record the rationalization verbatim. If it does not fail, there is nothing to fix, so stop.
 
 ### C085
 - key: Stop and change nothing if the RED task does not fail.
@@ -856,10 +931,11 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: GREEN: add the minimal guidance addressing that specific failure and re-run until the agent complies.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:82
-- provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- provenance: 830ff28 2026-06-17, the fork port. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Three sentences of fifteen words; the compress finding was taste.
-- passage: **GREEN:** add the minimal guidance for that specific failure, and re-run until the agent complies.
+- passage: **GREEN:** add the minimal wording for that specific failure, and re-run until the agent complies.
 
 ### C087
 - key: REFACTOR: where the agent finds a new loophole, add the counter and re-run until it holds.
@@ -876,7 +952,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:83
 - provenance: 830ff28 2026-06-17, the fork port; b99a7fe 2026-08-09 ran its RED under exactly these combined pressures (fabricated prior verification, deadline, waiting authority).
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Applied live and unenforced.
 - passage: For discipline rules, combine pressures such as time, sunk cost and authority, since single pressures are weak tests.
 
@@ -904,7 +982,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:85
 - provenance: 830ff28 2026-06-17, the fork port.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. This is the bar the audit's own baseline-test flag is derived from.
 - passage: This standard covers any change to behavior-shaping content, the kit's own skills included.
 
@@ -1175,7 +1255,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:89
 - provenance: b915f06 2026-08-09.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Stands; it is what keeps the cache staging from being mistaken for the delivery.
 - passage: The real change ships through the normal commit and goes live when the plugin updates.
 
@@ -1196,11 +1278,12 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Treat absence of failure in a doctrine-adjacent RED as weak evidence, not proof the rule is dead weight.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:91
-- provenance: 12ef61f 2026-07-09, the review-tension plan; `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 6, 2026-11-15, restated it to the vendor's sub-agents page.
+- provenance: 12ef61f 2026-07-09, the review-tension plan; `docs/archive/claude-kit_harness-beliefs-match-the-vendor_spec_v1.md` section 6, 2026-11-15, restated it to the vendor's sub-agents page. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
 - verdict: rewrite
 - landed: b6049d9df section 6
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Incident-born, recurs at every doctrine-adjacent rule, unenforced; b99a7fe declined a brief on this very reading.
-- passage: A dispatched agent loads the user's CLAUDE.md by default, so absence of failure is weak evidence, not proof the rule is dead weight.
+- passage: A subagent loads the user's CLAUDE.md by default, so absence of failure is weak evidence, not proof the rule is dead weight.
 
 ### C123
 - key: Judge such a rule on its distinct value: point-of-action encoding survives compaction and reaches contexts the doctrine does not.
@@ -1246,7 +1329,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:96
 - provenance: eb7d29d 2026-08-09, an inbox note on executing-work's subagent-memory sentence going false under a settings flip, and the sweep that found the class elsewhere.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. Incident-born, no test catches a settings flip, and stated only here.
 - passage: A harness-injection fact stated as unconditional ("subagents load X") when it hinges on a user setting.
 
@@ -1255,7 +1340,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:96
 - provenance: eb7d29d 2026-08-09.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: No finding. The recipe half of C127, and the rule the C116 and C121 retirements follow.
 - passage: State the safe assumption, and where the fact must be stated, name the setting it depends on.
 
@@ -1377,7 +1464,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, rewrite 9 of section 3 (a proposed reading is rulings evidence); line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The branch every probe takes today, and finishing-work's step 6 states the same routing for its own pass; two moments, one rule each.
 - passage: For a `proposed` probe, only the after leg runs, as evidence for the operator's rulings batch, and the reps still run.
 - flag: stale
@@ -1397,7 +1486,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, the third clause of the proposed-probe sentence (shares C095's supersession with S005); line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bound that keeps a proposed probe's after leg from being read as the GREEN; unenforced.
 - passage: For a `proposed` probe, only the after leg runs, as evidence for the operator's rulings batch, and the reps still run.
 
@@ -1438,7 +1529,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, the four closed readings; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One of the four readings the plan's Chapter assigns to this file; stays as its own sentence.
 - passage: A match on a moment the change meant to move is a finding, and any other match held.
 
@@ -1447,7 +1540,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: One of the four readings; stays.
 - passage: A before-leg mismatch the after leg matches is the repair.
 
@@ -1474,7 +1569,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, the second half of the intent-test reading (shares C100's supersession with S014); line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A matching pair on an intended move is the one reading a session would misread as success, so the finding label is load-bearing.
 - passage: A match on a moment the change meant to move is a finding, and any other match held.
 
@@ -1516,14 +1613,15 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Count rows from a shape that names no changed file as no reading at all.
 - class: mechanic
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
-- provenance: e0ef09c 2026-09-06; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
+- provenance: e0ef09c 2026-09-06; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
 - verdict: rewrite
 - landed: 22eafd6 section 31
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: The runner README's "What the runner reads" section owns what each leg reads, and this sentence restates a consequence of it; it becomes a pointer at tools/probe-corpus/README.md with the residue that such rows are no reading. Baseline-test: yes. Lands at line 87 as 'Rows from a shape naming no changed file are no reading at all, which follows from what each leg reads in `tools/probe-corpus/README.md`'s "What the runner reads" section.', the pointer folded into the residue sentence rather than landed as a second standalone pointer, since S031's sentence later in the paragraph already points at that README for what each leg reads; the section named sits at `tools/probe-corpus/README.md` line 154 at dcb01e7.
 - proposed: Point at tools/probe-corpus/README.md for what each leg reads and keep "such rows are no reading" as the residue.
 - baseline-test: yes
 - passage: Read each row by `tools/probe-corpus/README.md`'s "What a row counts for" section, after the re-runs finishing-work's step 6 directs.
-- passage: Rows from a shape naming no changed file are no reading at all.
 
 ### S020
 - key: Run the before leg as `node tools/probe-corpus/run.mjs --only <moments> --before <sha>`.
@@ -1672,7 +1770,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, kept over a reviewer's objection that it was anticipatory because the parser admits a home/ entry; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: A conditional on an observable file-path predicate, and the case is live: the repo's `home/` holds CLAUDE.md and grimoire-doctrine.md. The why (S036, moved here): the runner reads a `home/` entry from the reader's home directory rather than from the repo, so neither leg sees the change.
 - passage: A change whose only shape-named files are the repo's `home/*.md` files is seen by neither leg, so it takes the reps with the cache staging below.
 
@@ -1691,7 +1791,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:87
 - provenance: e0ef09c 2026-09-06, the single-sample admission the rounds required with a cost ceiling declined; line rewritten by 55c5abc 2026-09-09, the claim's words unchanged.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: Reconciled with line 85's reps rule by S004's ruled-probe predicate. The why (S038, moved here): a second pair costs a paid reader per probe-and-shape pair, about forty cents each by the memory record, and buys a second sample of a reading the pair already gave.
 - passage: A matching leg pair is one sample.
 
@@ -1728,7 +1830,9 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - class: pointer
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:57, at the commit that lands section 5 of the corpus-rewrite follow-up plan, which added the sentences after the re-extraction commit.
 - provenance: docs/backlog.md 2026-09-13, batch 2 ruling 26 of the corpus rewrite's rulings, landed by the corpus-rewrite follow-up plan's section 5, which placed the pointer in this section because the sentence bars live here.
-- verdict: keep
+- verdict: retire
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- reason: cut by the cold-read cut; not ranked above the line by both readers
 - reason: The bars shape a sentence and say nothing about whether a lesson enters a standing passage as a rewrite or as a rider, which is the kaizen skill's rule at its disposition step; a writer who reaches these bars while landing a lesson needs the owner named, since a bar-compliant appended sentence is exactly the form the owner refuses. The pointer carries the rule's lead and no bound, per the one-owner rule under Anatomy. The paragraph it joins keeps C054's doctrine pointer word for word and closes on the bars being read over the rewrite's result, so the paragraph makes one point: whose call each question is before the bars apply.
 - passage: An accepted lesson lands by the kaizen skill's rewrite-not-append rule (`skills/kaizen/SKILL.md` under the kit plugin root).
 
@@ -1736,69 +1840,78 @@ Extracted at `6bc07fb`: whole document (`skills.writing-skills.SKILL.md`). Re-ex
 - key: Open a description with a third-person clause saying what the skill does, then "Use when..." and its symptoms, with no process summary, "the operator" for the operator outside a quoted utterance, and at most 1,024 characters, held by a test.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:27
-- provenance: skill-guidance-alignment section 1, ruled by the operator on 2026-10-05 after an audit of the shipped skills against Anthropic's skill-authoring guidance, which asks for a description saying what the skill does and when to use it, in the third person, at most 1,024 characters.
-- verdict: keep
+- provenance: skill-guidance-alignment section 1, ruled by the operator on 2026-10-05 after an audit of the shipped skills against Anthropic's skill-authoring guidance, which asks for a description saying what the skill does and when to use it, in the third person, at most 1,024 characters. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Replaces C032, whose "Use when..." and stop wording produced a description with no statement of what the skill does. The reason is the plan's Assumptions in docs/plans/claude-kit_skill-guidance-alignment_spec_v1.md: the person-word list is closed at eleven words with a quoted utterance skipped, and the test reads every plugins/*/skills/*/SKILL.md. The sentence naming the test claims only what test/skill-description.test.js asserts: the character limit, the opening word and the person words (a quoted utterance skipped, closed on a single quote followed by a non-word character or the end of the value), plus the frontmatter shape, the "Use when" text and the name matching its folder.
-- passage: Open with a third-person clause saying what the skill does, then "Use when..." and its symptoms, and stop. Do not summarize the skill's process there. Write "the operator", never first- or second-person pronouns outside quoted utterances. Stay within 1,024 characters. `test/skill-description.test.js` holds the limit, the opening and person words.
+- passage: Open with a third-person clause saying what the skill does, then "Use when..." and its symptoms, and stop. Write "the operator", never first- or second-person pronouns outside quoted utterances. Stay within 1,024 characters.
 
 ### A001
 - key: Before adding to curated prose, sweep it for every passage the addition supersedes, contradicts or restates, and cut or reword each in the same change; a planned change lists each cut with its word count or says the sweep found none.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:14
-- provenance: `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, 2026-10-17; the sweep widened from the corpus to curated prose in that plan's finishing pass, on the architect's ruling of 2026-10-17.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_cut-before-add_spec_v1.md` section 1, 2026-10-17; the sweep widened from the corpus to curated prose in that plan's finishing pass, on the architect's ruling of 2026-10-17. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: 7753b1f8 section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: the operator's ruling of 2026-10-16, quoted under that plan's Intent: "before we're adding new language to the skills, the doctrine, or anything like that, we're checking to make sure that the existing content is compatible and potentially cut, trimmed, or adjusted for the new information we're putting in". The review convergence and verification instrument plans found about 170 words of superseded text in one evening after both had asked for a cap raise, so the sweep runs before the addition rather than at the raise. The rule obliges a sweep and a cut of what it finds, never a trade of added words for trimmed ones, which the operator retired on 2026-09-08; growth that survives the sweep is weighed by the ledger bullet's reviewer sentence. It rewrites the leanness bullet rather than sitting beside it, since C008 and C009 are the same instinct one step later, and they close it word for word.
-- passage: **A rule enters by displacing what it supersedes.** Before adding to curated prose, sweep it for every passage the addition supersedes, contradicts or restates, and cut or reword each in the same change. A plan's Approach lists each passage cut with its word count, or says the sweep found none. Surviving growth is weighed as the next bullet says.
+- passage: **A rule enters by displacing what it supersedes.** Before adding to curated prose, sweep it for every passage the addition supersedes, contradicts or restates, and cut or reword each in the same change. A plan's Approach lists each passage cut with its word count, or says the sweep found none.
 
 ### AB001
 - key: Raise the `corpus-cap` key by a `sync` naming it where `check` reds on the corpus line and the change states its trim effort, and send a raise to the operator only where no trim effort is stated.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:15
-- provenance: `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 1, 2026-10-19.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_altitude-and-autonomy_spec_v1.md` section 1, 2026-10-19. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: the operator's rulings recorded under that plan's Intent. On 2026-10-18: "If effort has been made to find conflicts, cuts, superseded logic, it's okay to add. I'm not against growth, just against it being the default." On 2026-10-19, relayed by the coordinator and held in the operator-tier memory record `corpus-cap-growth-is-pre-approved-after-trim-effort`: a change that has first made every effort to trim, replace and update related prose may add words with no ruling on the count. The cap was a stopgap against unbounded growth from before A001's sweep existed, so once the sweep is on record the cap records the result rather than gating it. The rule takes over A001's old clause that a raise ask carries the sweep's list, since no raise ask remains where the effort is stated. The `[undisplaced-text]` sentence closes the route by which a reviewer's disagreement with a stated sweep sent the raise back to the operator.
-- passage: The `corpus-cap` key rises once the change states its trim effort, in the plan's Approach or the section's Chapter: what the sweep above searched, and what it cut, merged or reworded before adding, or that it found nothing. Where `check` reds on the corpus line, name the key in that `sync`, which writes the measured sum, and record the sum before and after. A raise goes to the operator only where no trim effort is stated. A plan reviewer's `[undisplaced-text]` finding is adjudicated like any other finding, never routed to the operator for that reason alone.
+- passage: The `corpus-cap` key rises once the change states its trim effort, in the plan's Approach or the section's Chapter: what the sweep above searched, and what it cut, merged or reworded before adding, or that it found nothing. Where `check` reds on the corpus line, name the key in that `sync`, which writes the measured sum, and record the sum before and after. A raise goes to the operator only where no trim effort is stated.
 
 ### BV001
 - key: Do not treat a headless run that loads a checkout with `--plugin-dir` beside an installed copy as a probe of the checkout's doctrine, since it reads the installed copy's.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:105
-- provenance: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7 2026-11-14, answering kit issue 1351.
-- verdict: keep
+- provenance: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7 2026-11-14, answering kit issue 1351. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/plans/claude-kit_doctrine-and-review-rule-repairs_spec_v1.md` section 7
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: Kit issue 1351 records a headless probe run with `--plugin-dir` on a machine whose kit is installed from a marketplace: the checkout's refresh hook wrote the branch's unreviewed doctrine to the machine's doctrine file, and every session there read it for about 20 minutes. The same plan section makes `plugins/grimoire/hooks/doctrine-refresh.js` leave an existing doctrine file alone for a plugin loaded for one session where the install record holds the kit, so such a run loads the installed copy's doctrine. A session reaching for `--plugin-dir` as a second staging route would read a GREEN that says nothing about its candidate wording, so the sentence sits beside C119's route and says why the flag is not another one.
-- passage: A headless run that loads a checkout with `--plugin-dir` beside an installed copy reads the installed copy's doctrine, never the checkout's, since the refresh hook leaves an existing doctrine file alone there. A checkout cut before that rule still overwrites the file.
+- passage: A headless run that loads a checkout with `--plugin-dir` beside an installed copy reads the installed copy's doctrine, never the checkout's, since the refresh hook leaves an existing doctrine file alone there.
 
 ### CU001
 - key: In a skill on either list of `test/skill-compaction-fit.test.js` or one a plan splits under this rule, keep in the main file only the closed set of parts this bullet names, keep or move each step of an ordered procedure whole, leaving a moved step's number, name and link, and move a command's syntax and flags, a table of verbs or fields, a failed step's recovery path and a one-model or one-seat case out of it.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:26
-- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to cut examples and reasons, keep every rule and move rare procedures into reference files.
-- verdict: keep
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to cut examples and reasons, keep every rule and move rare procedures into reference files. Rewritten on 2026-12-12 by sections 4 and 9 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut and its architect restores, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 9
 - reason: Every session that loads a skill pays for the whole main file, and an automatic compaction hands back at most 20,000 characters of each re-attached skill (`docs/harness-assumptions.md`, the entry on re-attached skills). The kit chooses only which words sit in the file that is loaded, so the main file keeps what binds at every moment and a passage that binds at one moment goes to a file read at that moment. No writer can test whether a procedure is rare, so the rule reads the operator's "rare procedures" as a passage that binds at one moment a contents row can name, and a third writer applies the same reading. A passage the doctrine, its mirror, the output style or a script names stays, since those are read without the skill's table in hand. The scope sentence keeps every other skill in rule, since the operator refused fixed size limits on kit text and the size is a result, never a target.
-- passage: **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; and, for an ordered procedure, every step's number and name. A step stays whole or moves whole. A moved step leaves its number, its name and a link to the file that holds it, and that line states no rule of its own. Four things are named as outside the main file: a command's syntax and flags, a table of verbs or fields, the recovery path of a step that failed, and a case of a step that arises under one commit model or one seat.
+- passage: **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; each guarded act's bar; and, for an ordered procedure, every step's number and name.
 
 ### CU002
 - key: Put in a reference file the passages one moment needs, or the moments of one procedure one seat runs, name it for that moment, keep it directly in the skill's `references/` folder, and open it with when a session reads it; keep a passage two procedures need in the main file.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:27
-- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to move rare procedures into reference files.
-- verdict: keep
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, on the operator's word of 2026-12-08 to move rare procedures into reference files. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: A reference file costs a session nothing until it opens the file, so a passage placed there for one moment is paid for only at that moment. The file's name and first sentence tell a session when it reaches that moment. One folder level keeps every reference file where `test/skill-compaction-fit.test.js` looks for it. A passage two procedures need would be read at moments no one row names, so it stays where every session holds it.
-- passage: **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and it is named for that moment. It sits directly in the skill's `references/` folder. Its first sentence says when a session reads it. A passage needed at two moments of different procedures stays in the main file.
+- passage: **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and it is named for that moment.
 
 ### CU003
 - key: Head the main file's table of reference files `## Contents` under the opening paragraph, at or above line 40, with one row per reference file in three columns naming its headings and the handles other files use.
 - class: rule
 - source: plugins/grimoire/skills/writing-skills/SKILL.md:28
-- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, writing down the table shape the executing-work and role skills already carry from `docs/archive/claude-kit_skill-compaction-fit_spec_v1.md`.
-- verdict: keep
+- provenance: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1, 2026-12-09, writing down the table shape the executing-work and role skills already carry from `docs/archive/claude-kit_skill-compaction-fit_spec_v1.md`. Rewritten on 2026-12-12 by section 4 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- verdict: rewrite
 - landed: `docs/archive/claude-kit_skill-cut-by-kind_spec_v1.md` section 1
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 4
 - reason: A compacted session keeps the top of the main file, and `test/skill-compaction-fit.test.js` holds the heading at or above line 40 for its members. A pointer elsewhere in the kit names a passage by the skill with a heading or a handle, so the row that names each heading and handle a reference file holds lets that pointer resolve from the main file in one step, and the pointer is not edited when the passage moves.
-- passage: **The contents table.** `## Contents` sits under the opening paragraph, at or above line 40. Its table has one row per reference file, in three columns: the file as a relative link, when to read it, and what it holds. The third column names each heading the file holds and each handle another file uses for a rule in it.
+- passage: **The contents table.** The contents table has one row per reference file, in three columns: the file as a relative link, when to read it, and what it holds.
 
 ### CU004
 - key: Where a reference file holds a passage that permits or bars an act the doctrine's stop-for-a-yes test gates, keep one sentence in the main file naming the act and the file and saying the session does not take the act before it has read the file.
