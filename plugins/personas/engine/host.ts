@@ -178,7 +178,8 @@
 // value of any. Where the switch is off the host starts no relay and runs as
 // it does with no thread. Where it is on, the relay starts once the persona
 // tools pipe listens, and the adapter's start waits for the relay's answers
-// to initialize and tools/list for up to RELAY_WAIT_MS, or the test-only
+// to initialize and tools/list for up to RELAY_WAIT_MS, counted from the end
+// of the relay client's first dependency step, or the test-only
 // bound in its place; a relay that has not answered by then leaves the
 // engine to start without it, and the log says so. Each thread message the relay sends opens a turn through
 // openExternalTurn, with the class its notification's meta carries and the
@@ -264,7 +265,7 @@ import { createToolServer } from "../mcp/server.ts";
 import { adapterFactoryFor, type Adapter, type AdapterEvent, type CompleteCall, type EngineToolCall, type EngineToolResult, type ToolCallAnswer, type ToolCallDenySource, type ToolCallOptions } from "./adapter.ts";
 import { dispatchesSettled, ENGINE_ORIGIN, fire, handlersOf, HOOK_BUDGET, inToolCallScope, insideHook, insideToolCall, on, setHandle, stopClock, type Handler, type Origin, type Terminal } from "./events.ts";
 import { createHandle, notServed, TIMER_MAX_MS, type EngineHandle, type HandleDeps } from "./handle.ts";
-import { channelSwitchOf, preambleOf, RELAY_NOT_RUNNING, RELAY_REPLY_TOOL, REPLY_TOOL_NAME, RESTART_DELAY_MS, startRelayClient, type RelayClient } from "./relay-client.ts";
+import { channelSwitchOf, HELPER_LIMIT_MS, preambleOf, RELAY_NOT_RUNNING, RELAY_REPLY_TOOL, REPLY_TOOL_NAME, RESTART_DELAY_MS, startRelayClient, type RelayClient } from "./relay-client.ts";
 import { openRecord, RECORD_FOLDER, recordTail, type ConversationRecord } from "./record.ts";
 import { claudeLineToTurn, recordsFor, streamStateOf, type StreamEvent } from "./stream.ts";
 import { boundRefusal, type BoundRefusal } from "./tool-bounds.ts";
@@ -286,7 +287,7 @@ export interface HostArgs {
   // Whether run.mjs was given --channel, one part of the thread's switch.
   channel?: boolean;
   // Shorter timing bounds, from run.mjs's test-only arguments alone.
-  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number; relayWaitMs?: number; restartDelayMs?: number; primingWaitMs?: number };
+  bounds?: { startMs?: number; silenceMs?: number; interruptWaitMs?: number; heartbeatMs?: number; completeMs?: number; relayWaitMs?: number; restartDelayMs?: number; helperLimitMs?: number; primingWaitMs?: number };
 }
 
 // The four options the stand-in switches off whatever the roster sets: the
@@ -1181,6 +1182,7 @@ export async function createHost(args: HostArgs): Promise<void> {
     completeMs: args.bounds?.completeMs ?? COMPLETE_BOUND_MS,
     relayWaitMs: args.bounds?.relayWaitMs ?? RELAY_WAIT_MS,
     restartDelayMs: args.bounds?.restartDelayMs ?? RESTART_DELAY_MS,
+    helperLimitMs: args.bounds?.helperLimitMs ?? HELPER_LIMIT_MS,
     primingWaitMs: args.bounds?.primingWaitMs ?? PRIMING_WAIT_MS,
   };
   const startedAt = Date.now();
@@ -1660,6 +1662,7 @@ export async function createHost(args: HostArgs): Promise<void> {
         workdir: args.workdir,
         childDir: args.childDir,
         restartDelayMs: bounds.restartDelayMs,
+        helperLimitMs: bounds.helperLimitMs,
         log: (text) => log("relay", text),
         onThreadMessage: (message) => {
           openExternalTurn(message.body, message.senderClass, message.attributes);
@@ -1675,6 +1678,9 @@ export async function createHost(args: HostArgs): Promise<void> {
           process.exit(128 + number);
         });
       }
+      // The wait for the relay starts once its dependencies are restored, so
+      // an install does not spend it.
+      await relay.restored;
       let relayTimer: ReturnType<typeof setTimeout> | undefined;
       const answered = await Promise.race([
         relay.ready.then(() => true),

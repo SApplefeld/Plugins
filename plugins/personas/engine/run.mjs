@@ -21,9 +21,10 @@
 // restart delay so a suite can meet each rule in milliseconds:
 // --test-start-bound-ms, --test-silence-bound-ms, --test-interrupt-wait-ms,
 // --test-heartbeat-ms, --test-complete-bound-ms, --test-relay-wait-ms and
-// --test-restart-delay-ms. Each takes a whole
-// number of milliseconds from 1 to 2147483647 and is refused otherwise. One
-// more test-only argument, --test-priming-wait-ms, sets the host's wait for
+// --test-restart-delay-ms. One more, --test-helper-limit-ms, shortens the
+// relay client's limit on the relay's dependency helper. Each takes a whole
+// number of milliseconds from 1 to 2147483647 and is refused otherwise. A
+// last test-only argument, --test-priming-wait-ms, sets the host's wait for
 // the launcher's first line before the queue's other turns run, and takes 0
 // as well, which leaves no turn waiting on that line. No engine, model, tool
 // input or options file reaches any of them.
@@ -59,7 +60,7 @@ const OPTIONAL = ["options-file", "script"];
 // The arguments that take no value.
 const FLAGS = ["channel"];
 // The test-only bounds, by argument and the host's name for each.
-const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs", "test-relay-wait-ms": "relayWaitMs", "test-restart-delay-ms": "restartDelayMs", "test-priming-wait-ms": "primingWaitMs" };
+const TEST_BOUNDS = { "test-start-bound-ms": "startMs", "test-silence-bound-ms": "silenceMs", "test-interrupt-wait-ms": "interruptWaitMs", "test-heartbeat-ms": "heartbeatMs", "test-complete-bound-ms": "completeMs", "test-relay-wait-ms": "relayWaitMs", "test-restart-delay-ms": "restartDelayMs", "test-helper-limit-ms": "helperLimitMs", "test-priming-wait-ms": "primingWaitMs" };
 // The test-only bounds that take 0 as well.
 const ZERO_BOUNDS = new Set(["test-priming-wait-ms"]);
 const TIMER_MAX_MS = 2_147_483_647;

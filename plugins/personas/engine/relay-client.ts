@@ -19,11 +19,55 @@
 // the relay runs the command first read. The command, with white space
 // trimmed from its ends, and its args are taken and nothing else, an `env`
 // entry among what is ignored; the trimmed command is the one checked and the
-// one started. A command that is
-// not a non-empty string, names a .cmd or .bat file, which node will not
-// start without a shell, or args that are not a list of strings refuse the
-// registration with one sentence. Where the argument or the token is
-// missing, the file is not read at all.
+// one started. The file's own path is kept too, for the dependency step's
+// store. A command that is not a non-empty string, names a .cmd or .bat
+// file, which node will not start without a shell, or args that are not a
+// list of strings refuse the registration with one sentence. Where the
+// argument or the token is missing, the file is not read at all.
+//
+// The dependency step. Before each start of the relay, the first and every
+// restart, the client restores the relay's dependencies as the Channels
+// relay's launch shim does for a Claude Code session, since a plugin update
+// that re-clones the relay's folder leaves it with no node_modules. Where the
+// registration's first argument ends in relay/index.ts under either
+// separator, the checkout root is two folders up, resolved against the
+// working directory: the shim's own rule, so the two agree on which
+// registration is a checkout. Where <root>/install/ensure-dependencies.mjs
+// exists, it runs under the stand-in's own node with --root <root>, and with
+// --store <folder of the registration file>/dependencies where the root,
+// resolved through its links, has among its ancestors a folder named
+// marketplaces whose parent is named plugins, the names compared in lower
+// case on Windows, and the helper's own text, read at each start, names
+// --store. A root that cannot be resolved, or a helper whose text cannot be
+// read, takes no --store. The helper runs with no shell, a hidden window,
+// the working directory, and the relay's environment less the six names of
+// CHANNEL_ENVIRONMENT, so the token never reaches npm or a package's install
+// script. Its standard output and error go to relay.log, including any that
+// arrives after its exit has judged the start; a judgement at the limit
+// closes both pipes, and nothing after it is kept. The start waits on it without blocking
+// the event loop, and is judged once, by the first of three events: the
+// helper's exit, read from its exit code and not from the close of its
+// output pipes, which a process it started can hold open; an error that kept
+// it from starting; and HELPER_LIMIT_MS, or the test-only limit the caller
+// passes in its place, passing with no exit. Every later event is ignored. A
+// helper that exits 0 is followed by the relay's start. One that cannot
+// start, exits other than 0, or reaches the limit stops that start:
+// engine.log gains one line naming the helper's path and its exit code,
+// signal or the limit, and the start is tried again after the restart delay.
+// At the limit the helper is ended as stopNow ends the relay: its process
+// tree by taskkill on Windows, and the helper alone where taskkill cannot
+// run or fails, or elsewhere. Its output pipes are then closed, and the
+// start is judged at once, so neither a process the helper started nor a
+// helper that survives its ending holds the start, though either may run on.
+// Where a helper runs on after taskkill failed at the limit, the next start's
+// helper does not install beside it: the Channels helper holds its own lock
+// in the checkout while it installs, and a second run waits on that lock
+// while the process the lock names lives. An install left running by a
+// helper ended alone is not that process, so the next run can take the lock
+// as stale and install beside it.
+// Any other registration shape, or a root with no helper, starts the relay
+// at once with no line. `restored` settles once the first start's dependency
+// step is judged, so host.ts starts its wait for the relay after it.
 //
 // The relay's process. The command starts with no shell, in the working
 // directory, with an environment built new: each name on RELAY_ENVIRONMENT
@@ -64,7 +108,8 @@
 // Windows, waited on for at most TASKKILL_WAIT_MS, and a kill of the process
 // alone where taskkill cannot run or fails, or elsewhere. Closing the relay's
 // input does not end it, since the relay keeps running after its input
-// closes. No restart follows stopNow.
+// closes. stopNow ends the dependency helper of the current start the same
+// way, where it is still running. No restart follows stopNow.
 //
 // The broker posts. While the client runs, post sends one session event to
 // the Channels broker, as the relay adapter in hooks/relay-adapter.ts posts
@@ -89,9 +134,9 @@
 // loads on first use, since it loads only under the plugin's import rule,
 // which a process importing this file need not have.
 
-import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "node:child_process";
-import { appendFileSync, readFileSync, renameSync } from "node:fs";
-import { join } from "node:path";
+import { spawn, spawnSync, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { appendFileSync, existsSync, readFileSync, realpathSync, renameSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { PROTOCOL_VERSIONS } from "../mcp/server.ts";
 
 // The relay adapter module, loaded on first use.
@@ -140,6 +185,8 @@ export const RELAY_LOG_FILE = "relay.log";
 const LOG_ROTATE_BYTES = 5_000_000;
 export const RESTART_DELAY_MS = 5_000;
 const TASKKILL_WAIT_MS = 5_000;
+// The longest the dependency helper may run before one start of the relay.
+export const HELPER_LIMIT_MS = 180_000;
 // How long a reply call waits for the relay's answer.
 export const REPLY_WAIT_MS = 30_000;
 // The longest line the client keeps reading without a line end.
@@ -161,6 +208,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export interface Registration {
   command: string;
   args: string[];
+  // The registration file's path.
+  file: string;
 }
 
 // The registration read from the file, or why there is none: `absent` where
@@ -192,7 +241,77 @@ export function registrationOf(localAppData: string | undefined): RegistrationRe
   if (/\.(cmd|bat)$/i.test(command.replace(/[.\s]+$/, ""))) return { kind: "refused", sentence: `the relay registration at ${file} names a batch file, which cannot start without a shell` };
   const args = entry.args ?? [];
   if (!Array.isArray(args) || !args.every((arg) => typeof arg === "string")) return { kind: "refused", sentence: `the relay registration at ${file} gives args that are not a list of strings` };
-  return { kind: "found", registration: { command, args: [...args] } };
+  return { kind: "found", registration: { command, args: [...args], file } };
+}
+
+// A name as the platform compares it: in lower case on Windows, as given
+// elsewhere.
+const fold = (name: string): string => (WINDOWS ? name.toLowerCase() : name);
+
+// The checkout root a registration's args name, or undefined for any other
+// shape: the first argument ends in relay/index.ts under either separator,
+// the folder exactly `relay`, and the root is two folders up. The Channels
+// relay's launch shim reads the root by this rule.
+function checkoutRootOf(args: readonly string[]): string | undefined {
+  const first = args[0];
+  if (typeof first !== "string") return undefined;
+  const parts = first.split(/[\\/]/);
+  if (parts.length < 3 || fold(parts[parts.length - 1] ?? "") !== "index.ts" || fold(parts[parts.length - 2] ?? "") !== "relay") return undefined;
+  return dirname(dirname(first));
+}
+
+// Whether `root`, resolved through its links, has among its ancestors a
+// folder named marketplaces whose parent is named plugins. A root that
+// cannot be resolved has none.
+function underMarketplaces(root: string): boolean {
+  let parts: string[];
+  try {
+    parts = realpathSync.native(root).split(/[\\/]/).filter((part) => part !== "").map(fold);
+  } catch {
+    return false;
+  }
+  for (let at = 1; at < parts.length - 1; at++) if (parts[at] === "marketplaces" && parts[at - 1] === "plugins") return true;
+  return false;
+}
+
+// Whether the helper's own text names --store, so it takes that argument. A
+// helper that cannot be read takes none.
+function namesStore(helper: string): boolean {
+  try {
+    return readFileSync(helper, "utf8").includes("--store");
+  } catch {
+    return false;
+  }
+}
+
+// Runs `spawnIt` with `env` as the child's whole environment: on Windows the
+// names libuv adds from the stand-in's own environment where `env` lacks them
+// are unset for the one synchronous spawn call and set back after it.
+function withOwnEnvironment<T>(env: Record<string, string>, spawnIt: () => T): T {
+  const held = WINDOWS ? LIBUV_REQUIRED_ON_WINDOWS.filter((name) => !Object.keys(env).some((key) => key.toUpperCase() === name) && process.env[name] !== undefined).map((name) => [name, process.env[name] as string] as const) : [];
+  for (const [name] of held) delete process.env[name];
+  try {
+    return spawnIt();
+  } finally {
+    for (const [name, value] of held) process.env[name] = value;
+  }
+}
+
+// Ends `proc` and every process it started, synchronously: taskkill on
+// Windows, waited on for at most TASKKILL_WAIT_MS, and a kill of the process
+// alone where taskkill cannot run or fails, or elsewhere.
+function endTree(proc: ChildProcess): void {
+  if (proc.exitCode !== null || proc.signalCode !== null) return;
+  const root = process.env.SystemRoot;
+  try {
+    if (WINDOWS && proc.pid !== undefined && root !== undefined && root !== "") {
+      const killer = spawnSync(join(root, "System32", "taskkill.exe"), ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true, timeout: TASKKILL_WAIT_MS });
+      if (killer.status !== 0) proc.kill();
+    } else proc.kill("SIGKILL");
+  } catch {
+    // Nothing is left to report to: the stand-in is ending, or the process
+    // is already gone.
+  }
 }
 
 // The port the broker is on where `value` is a whole number from 1 to 65535,
@@ -334,6 +453,9 @@ export interface RelayClientOptions {
   // The wait before the relay starts again once it exits: RESTART_DELAY_MS,
   // or a shorter bound from run.mjs's test-only argument.
   restartDelayMs?: number;
+  // The longest the dependency helper may run before one start:
+  // HELPER_LIMIT_MS, or a shorter bound from run.mjs's test-only argument.
+  helperLimitMs?: number;
   // One line to engine.log.
   log: (text: string) => void;
   onThreadMessage: (message: ReturnType<typeof threadMessageOf>) => void;
@@ -342,6 +464,9 @@ export interface RelayClientOptions {
 }
 
 export interface RelayClient {
+  // Settles once the first start's dependency step is judged, at once where
+  // no helper runs, or at stopNow.
+  restored: Promise<void>;
   // Settles once the first relay has answered initialize and tools/list.
   ready: Promise<void>;
   // The reply tool's definition from the latest answer, or null.
@@ -358,8 +483,13 @@ export interface RelayClient {
 export function startRelayClient(options: RelayClientOptions): RelayClient {
   const { channel, log } = options;
   const restartDelayMs = options.restartDelayMs ?? RESTART_DELAY_MS;
+  const helperLimitMs = options.helperLimitMs ?? HELPER_LIMIT_MS;
   const logFile = join(options.childDir, RELAY_LOG_FILE);
   const env = relayEnvironmentOf(process.env, channel, options.sessionId, options.workdir);
+  // The dependency helper's environment: the relay's, less the six names.
+  const helperEnv = Object.fromEntries(Object.entries(env).filter(([name]) => !CHANNEL_ENVIRONMENT.includes(name)));
+  const rootOfArgs = checkoutRootOf(channel.registration.args);
+  const checkoutRoot = rootOfArgs === undefined ? undefined : resolve(options.workdir, rootOfArgs);
   let logBytes = 0;
   const rotate = () => {
     try {
@@ -388,6 +518,10 @@ export function startRelayClient(options: RelayClientOptions): RelayClient {
   let replyCall: ((args: Record<string, unknown>) => Promise<ReplyAnswer>) | null = null;
   let settleReady: () => void = () => {};
   const ready = new Promise<void>((done) => { settleReady = done; });
+  let settleRestored: () => void = () => {};
+  const restored = new Promise<void>((done) => { settleRestored = done; });
+  // The dependency helper while it runs, or null.
+  let helperChild: ChildProcess | null = null;
 
   // The broker post chain: each post starts once the one before settled.
   let posting: Promise<void> = Promise.resolve();
@@ -433,20 +567,84 @@ export function startRelayClient(options: RelayClientOptions): RelayClient {
     });
   };
 
+  // The dependency step, then the relay's start. Each restart comes back
+  // here.
   const start = () => {
     if (stopped) return;
+    const helper = checkoutRoot === undefined ? undefined : join(checkoutRoot, "install", "ensure-dependencies.mjs");
+    if (checkoutRoot === undefined || helper === undefined || !existsSync(helper)) {
+      settleRestored();
+      startRelay();
+      return;
+    }
+    // One line for a helper that stopped the start, then the next try.
+    const failed = (what: string) => {
+      settleRestored();
+      if (stopped) return;
+      log(`the dependency helper ${helper} ${what}, so the relay was not started, and the start is tried again in ${restartDelayMs} ms`);
+      restartTimer = setTimeout(start, restartDelayMs);
+    };
+    const helperArgs = [helper, "--root", checkoutRoot, ...(underMarketplaces(checkoutRoot) && namesStore(helper) ? ["--store", join(dirname(channel.registration.file), "dependencies")] : [])];
+    let proc: ChildProcess;
+    try {
+      proc = withOwnEnvironment(helperEnv, () => spawn(process.execPath, helperArgs, { cwd: options.workdir, env: helperEnv, stdio: ["ignore", "pipe", "pipe"], shell: false, windowsHide: true }));
+    } catch (err) {
+      failed(`could not be started (${(err as { code?: unknown } | null)?.code ?? "error"})`);
+      return;
+    }
+    helperChild = proc;
+    // The start is judged once, by the first of the helper's exit, its start
+    // error and the limit; every later event is ignored.
+    let judged = false;
+    const judge = (verdict: () => void) => {
+      if (judged) return;
+      judged = true;
+      clearTimeout(limit);
+      verdict();
+    };
+    const limit = setTimeout(() => {
+      judge(() => {
+        endTree(proc);
+        // A process the helper started can hold the output pipes past the
+        // helper's end; closing them here lets nothing of this run wait on it.
+        proc.stdout?.destroy();
+        proc.stderr?.destroy();
+        failed(`was still running at its limit of ${helperLimitMs} ms and was ended`);
+      });
+    }, helperLimitMs);
+    // Output that arrives after an exit judged the start still goes to
+    // relay.log; the limit closes the pipes.
+    proc.stdout?.on("data", (chunk: Buffer) => writeLog(chunk));
+    proc.stderr?.on("data", (chunk: Buffer) => writeLog(chunk));
+    proc.on("error", (err) => {
+      if (proc.pid === undefined) judge(() => failed(`could not be started (${String((err as { code?: unknown } | null)?.code ?? "error")})`));
+    });
+    // The verdict reads the exit, not the close, since the close waits for
+    // every holder of the output pipes, the helper's own children included.
+    proc.on("exit", (code, signal) => {
+      if (helperChild === proc) helperChild = null;
+      // A helper that never started is judged by its error.
+      if (proc.pid === undefined) return;
+      judge(() => {
+        if (code !== 0) failed(`exited (${code ?? signal ?? "no code"})`);
+        else {
+          settleRestored();
+          startRelay();
+        }
+      });
+    });
+  };
+
+  const startRelay = () => {
+    if (stopped) return;
     const { command, args } = channel.registration;
-    const held = WINDOWS ? LIBUV_REQUIRED_ON_WINDOWS.filter((name) => !Object.keys(env).some((key) => key.toUpperCase() === name) && process.env[name] !== undefined).map((name) => [name, process.env[name] as string] as const) : [];
-    for (const [name] of held) delete process.env[name];
     let proc: ChildProcessWithoutNullStreams;
     try {
-      proc = spawn(command, args, { cwd: options.workdir, env, stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true });
+      proc = withOwnEnvironment(env, () => spawn(command, args, { cwd: options.workdir, env, stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true }));
     } catch (err) {
       log(`the relay could not be started (${(err as { code?: unknown } | null)?.code ?? "error"}), so it is tried again in ${restartDelayMs} ms`);
       restartTimer = setTimeout(start, restartDelayMs);
       return;
-    } finally {
-      for (const [name, value] of held) process.env[name] = value;
     }
     child = proc;
     let initialized = false;
@@ -581,23 +779,14 @@ export function startRelayClient(options: RelayClientOptions): RelayClient {
     if (stopped) return;
     stopped = true;
     replyCall = null;
+    settleRestored();
     if (restartTimer !== null) clearTimeout(restartTimer);
-    const proc = child;
-    if (proc === null || proc.exitCode !== null || proc.signalCode !== null) return;
-    const root = process.env.SystemRoot;
-    try {
-      if (WINDOWS && proc.pid !== undefined && root !== undefined && root !== "") {
-        const killer = spawnSync(join(root, "System32", "taskkill.exe"), ["/PID", String(proc.pid), "/T", "/F"], { stdio: "ignore", shell: false, windowsHide: true, timeout: TASKKILL_WAIT_MS });
-        // A taskkill that cannot run or fails ends the relay's process alone.
-        if (killer.status !== 0) proc.kill();
-      } else proc.kill("SIGKILL");
-    } catch {
-      // The stand-in is ending; nothing is left to report to.
-    }
+    if (helperChild !== null) endTree(helperChild);
+    if (child !== null) endTree(child);
   };
 
   const callReply = async (args: Record<string, unknown>): Promise<ReplyAnswer> => replyCall === null ? { text: RELAY_NOT_RUNNING, isError: true } : await replyCall(args);
 
   start();
-  return { ready, replyTool: () => replyTool, callReply, stopNow, post };
+  return { restored, ready, replyTool: () => replyTool, callReply, stopNow, post };
 }
