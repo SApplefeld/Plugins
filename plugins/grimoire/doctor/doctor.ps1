@@ -15,10 +15,9 @@
 #
 # Every check reads the kit folder, ~\.claude below: the home's own .claude
 # folder, or the folder a .kit-claude-root pointer file in the home names, as
-# scripts\kit-claude-root.js decides. Where a pointer is followed, as from the
-# private home a persona on the agy engine runs under, the run checks only
-# whatever its flags: -Fix is not applied, and the Kit folder report that
-# leads the checks says so. A pointer file in the home that is not followed,
+# scripts\kit-claude-root.js decides. Where a pointer is followed, the run
+# checks only whatever its flags: -Fix is not applied, and the Kit folder
+# report that leads the checks says so. A pointer file in the home that is not followed,
 # because the resolver ignored it or its answer could not be used, makes the
 # run check-only the same way, short of a valid pointer naming the home's own
 # .claude folder where the resolver's run wrote no stderr text.
@@ -70,9 +69,8 @@ param([switch]$Fix, [switch]$Yes)
 # not be loaded"), taking Get-ExecutionPolicy down with it. Reset this process's
 # PSModulePath to the 5.1 default set; the change dies with the process.
 # [Environment]::GetFolderPath follows a OneDrive-redirected Documents folder,
-# and answers empty in a home with no Documents folder, such as the private
-# home an agy persona runs under. An entry whose base folder is empty is left
-# out, since Join-Path refuses an empty base and one refusal would fail the
+# and answers empty in a home with no Documents folder. An entry whose base
+# folder is empty is left out, since Join-Path refuses an empty base and one refusal would fail the
 # whole reset.
 if ($PSVersionTable.PSVersion.Major -le 5) {
     $moduleFolders = @()
@@ -163,10 +161,8 @@ if (-not (Test-Path (Join-Path $pluginRoot ".claude-plugin\plugin.json"))) {
 # --- Kit folder. Every check reads the kit's .claude folder from $claudeDir,
 # --- set here once. The rule has one owner, scripts\kit-claude-root.js under
 # --- this payload: the home's own .claude folder, or the folder a valid
-# --- .kit-claude-root pointer file in the home names, which is how a persona
-# --- whose engine gives it a private home reaches the machine's real one. The
-# --- doctor runs that module's kitClaudeRoot() under node and takes its answer
-# --- only where node exits 0 and the answer names an existing folder, through
+# --- .kit-claude-root pointer file in the home names. The doctor runs that
+# --- module's kitClaudeRoot() under node and takes its answer only where node exits 0 and the answer names an existing folder, through
 # --- GetFullPath. In every other case, a node that does not resolve or a
 # --- payload with no resolver among them, the folder is USERPROFILE joined
 # --- with .claude. The module path rides as argv, never inside the -e source,
@@ -1007,14 +1003,16 @@ else {
 # --- dot or a space, which Windows strips, never ends in one of those four, so
 # --- the kind the step reads is the kind Windows runs. No agy reads INFO,
 # --- since the machine then serves Claude Code alone, and nothing more runs.
-# --- Where agy is found, agy --version runs in an environment built new as the
-# --- adapter builds agy's: the system names agy needs with the doctor's own
-# --- value, PATH less any entry that is not an absolute folder, HOME,
-# --- USERPROFILE and APPDATA set to agy-home, a folder of agy's own under the
-# --- step's temp folder, AGY_CLI_DISABLE_AUTO_UPDATE=1 so agy never updates
-# --- itself here, and NoDefaultCurrentDirectoryInExePath=1, and nothing else.
-# --- So no token of the doctor's environment reaches agy. LOCALAPPDATA keeps
-# --- the doctor's own value, as the adapter's list keeps it. A version other
+# --- Where agy is found, agy --version runs in an environment built new: the
+# --- system names the adapter's list copies from the stand-in, with the
+# --- doctor's own value, PATH less any entry that is not an absolute folder,
+# --- as the adapter passes it, HOME, USERPROFILE and APPDATA set to a temp
+# --- home of the probe's own under the step's temp folder, so agy's own
+# --- settings and conversation files stay out of the operator's .gemini
+# --- folder, AGY_CLI_DISABLE_AUTO_UPDATE=1
+# --- so agy never updates itself here, and NoDefaultCurrentDirectoryInExePath=1,
+# --- and nothing else. So no token of the doctor's environment reaches agy.
+# --- LOCALAPPDATA keeps the doctor's own value, as the adapter's list keeps it. A version other
 # --- than $agyMeasuredVersion, or none, reads WARN: the part Hook Facts on
 # --- Windows of docs/engine-portability.md measured the kit's guards on that
 # --- version, and its part Beliefs About agy sends them back to be measured on
@@ -1061,7 +1059,8 @@ $agyNamedPattern = '^[A-Za-z]:[\\/]'
 # file, cannot match, so the kind the step reads is the kind Windows runs.
 $agyNamedKindPattern = '\.(com|exe|bat|cmd)\z'
 # The names agy's environment takes from the doctor's own, where set: the
-# adapter's ENVIRONMENT list less the names it sets itself. The list is a
+# adapter's ENVIRONMENT list less the names it sets itself and less HOME,
+# USERPROFILE and APPDATA, which the version probe sets to its temp home. The list is a
 # copy of ENVIRONMENT in plugins/personas/engine/adapters/agy.ts, and no
 # parity check ties the two.
 $agyStandInNames = @("SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "PATH", "TEMP", "TMP",
@@ -1109,9 +1108,10 @@ function Find-AgyEngineProgram {
     return $null
 }
 
-# agy's environment, as the adapter builds it: each of $agyStandInNames with
+# The version probe's environment for agy: each of $agyStandInNames with
 # this process's value where set, PATH less every entry that is not an
-# absolute folder, HOME, USERPROFILE and APPDATA set to $AgyHome, and
+# absolute folder, as the adapter passes it, HOME, USERPROFILE and APPDATA
+# set to $AgyHome, the probe's temp home in place of the adapter's real one, and
 # AGY_CLI_DISABLE_AUTO_UPDATE and NoDefaultCurrentDirectoryInExePath each 1.
 function Get-AgyEngineEnvironment {
     param([string]$AgyHome)

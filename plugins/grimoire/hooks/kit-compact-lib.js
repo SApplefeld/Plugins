@@ -72,8 +72,7 @@ function kitClaudeRoot() {
 // resolver serves every writer here. The persona module's compaction.ts
 // carries a port of it for its consent read that takes the home's own .claude
 // folder and follows no pointer, so a marker's writer and its reader agree
-// wherever no pointer exists. That is every home but an agy persona's private
-// one, and no compaction is held there.
+// wherever no pointer exists. No kit program writes a pointer now.
 function kitScratchDir(cwd) {
     const storeRoot = kitClaudeRoot();
     const rel = path.relative(storeRoot, path.resolve(cwd));

@@ -7,8 +7,8 @@
 //
 // Ordinarily the answer is the home's own .claude folder. A pointer file
 // named .kit-claude-root, directly under the folder os.homedir() returns, can
-// name another one. That is how a session whose engine gives it a private
-// home, with no kit folder in it, still reaches the machine's real one. The
+// name another one, so a home with no kit folder in it reaches the machine's
+// real one. No kit program writes such a file now. The
 // pointer holds one line, the absolute path of a folder, in UTF-8; a leading
 // byte-order mark and leading and trailing white space are removed before it
 // is judged, so a closing newline changes nothing.

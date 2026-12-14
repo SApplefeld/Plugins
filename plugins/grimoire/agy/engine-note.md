@@ -17,7 +17,7 @@ A tool the doctrine names is called on `agy` as this table gives.
 
 The kit's memory CLI is `memq`, run from the working directory.
 
-One line of `.kit-claude-root` in this session's home names the kit's `.claude` folder, holding the coordinator directory. The folder is outside the working directory, reached only by the shell. Under `CLAUDE_PLUGIN_ROOT`, the kit's root, `hooks/kit-registry-stamp.js enter` writes the registry entry.
+The kit's `.claude` folder, holding the coordinator directory, is under this session's own home. The folder is outside the working directory, reached only by the shell. Under `CLAUDE_PLUGIN_ROOT`, the kit's root, `hooks/kit-registry-stamp.js enter` writes the registry entry.
 
 The kit's charters are the files under `.agents/agents/`, one to a charter. A helper is started with one by `invoke_subagent`, its `TypeName` set to the charter's `name`.
 

@@ -1121,11 +1121,11 @@ function pinnedProjectSegment() {
 // The harness's own projects directory, the parent of the per-project
 // directories it files session transcripts under. The Claude harness writes
 // them under its own home's .claude folder, and this takes the kit's .claude
-// folder, which is that same folder wherever no pointer file exists. A pointer
-// exists only in an agy persona's private home, whose harness writes no Claude
-// transcripts and whose engine-<uuid> id matches no transcript folder. It
-// hangs off that folder rather than off memoryRoot because the harness knows
-// nothing of the store signals: KIT_MEMORY_ROOT moves where the
+// folder, which is that same folder wherever no pointer file exists. No kit
+// program writes a pointer file, so the two differ only in a home holding one
+// that an earlier agy start or a person left there. It hangs off that folder
+// rather than off memoryRoot because the harness knows nothing of the
+// store signals: KIT_MEMORY_ROOT moves where the
 // store's records live and moves no transcript, so the two roots are different
 // questions and only one of them has an answer about a session. This is the
 // kit's one spelling of that root: hooks/kit-plan-lib.js's transcript lookup and
