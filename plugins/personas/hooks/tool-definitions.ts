@@ -621,10 +621,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     name: "agentic_inbox",
     hold: "reader",
     description:
-      "Read replies from the owner session of a persona. Without persona, the target is this session's own persona: a reader session " +
-      "calls this to poll for replies to its messages. With persona, the target is that persona, under the rule agentic_say uses at send: " +
+      "Read replies from the owner session of a persona. A reader session's call without persona polls for replies to its messages. " +
+      "A session owning its persona, calling bare or naming that persona, gets what waits for it without text: {waiting: [{id, from, at, ageMs, urgent?, quiet?}], count, note}. " +
+      "Another persona named reads the records this session sent it, under the rule agentic_say uses at send: " +
       "the session holding the coordinator persona may read any persona, a session holding a reader claim on a persona may read it, " +
-      "a session owning a named persona may read any other persona, and a persona this session owns is refused. " +
+      "and a session owning a named persona may read any other persona. " +
       "Returns {inbox: [{id, from, at, text, kind, status, reply?, deferred?, turnRunningMs?, outcome?, note?, resolvedAt?, answersRecord?, answerRecords?: [{id, at, status, text}]}], asks: [{id, at, nodeId, question, status}], workdir?}: workdir is the target persona's live owner's launch directory, where its own store file sits. " +
       "A pending record carries deferred: true and turnRunningMs while the owner is inside a turn: one not quiet waits for that turn to end, or breaks into it once it has waited past the break-in bound, which a record labelled COORDINATOR, or WORKER under the architect persona, at delivery never does, and a quiet one is carried into that turn as a line on a tool result. " +
       "A record delivered on its wait alone is never replied to: it stays delivered until the owner resolves it. " +
@@ -639,7 +640,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       properties: {
         persona: {
           type: "string",
-          description: "Optional. persona names the inbox to read, defaulting to this session's own.",
+          description: "Optional. Omitted, a reader session polls for replies to its messages, and a session owning its persona gets what waits for that persona, as it does naming it. Another persona named returns the records this session sent it.",
         },
       },
       required: [],

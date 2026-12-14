@@ -3387,9 +3387,43 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return { deny: `agentic_inbox: ${targetOrDeny.deny}` };
     }
     const persona = targetOrDeny.persona;
+    // An owner aiming at its own persona, bare or by name, gets the list of
+    // records that wait for it. Each entry is built from picked fields and
+    // never holds the record's text: the list leaves that text to delivery,
+    // whose label gives it its standing. The call writes
+    // nothing and counts no tool error.
     if (sess.isOwner && persona === sess.persona) {
-      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: `agentic_inbox cannot address '${persona}': this session owns that persona, and the owner reads its own replies directly.` };
+      // A record is listed only where delivery would accept its id and its
+      // time is a finite number, so store data of another shape never
+      // reaches the result. The empty text passed here satisfies
+      // deliveryRecordProblem's text half, so the check applies its id half
+      // alone. The sort runs again after the filter, since the store's sort
+      // by time leaves the good records out of order around a record whose
+      // time is not a number.
+      const pending = (await listInboxRecords(commonsStore(), persona))
+        .filter((rec) => rec.status === "pending" && deliveryRecordProblem({ id: rec.id, text: "" }) === null && Number.isFinite(rec.at))
+        .sort((a, b) => a.at - b.at);
+      const now = Date.now();
+      let personaOfSender: (sid: string) => string = () => "unknown";
+      // The live claims come from readAllEntries and liveClaimsOf, not
+      // readAllClaims, since readAllClaims deletes stale commons entries and
+      // this call writes nothing. A sender with no live claim reads unknown.
+      if (pending.length > 0) {
+        try {
+          const claims = liveClaimsOf(await readAllEntries(commonsStore(), liveness(), sess.staleAfterMs, now), sess.staleAfterMs, now);
+          personaOfSender = (sid) => senderPersonaOf(claims, sid) ?? "unknown";
+        } catch { /* claims read failed; every sender reads unknown */ }
+      }
+      const waiting = pending.map((rec) => ({
+        id: rec.id,
+        from: personaOfSender(rec.from),
+        at: rec.at,
+        ageMs: Math.max(0, now - rec.at),
+        ...(rec.urgent === true ? { urgent: true } : {}),
+        ...(isQuietRecord(rec) ? { quiet: true } : {}),
+      }));
+      const note = "Each record's text arrives by delivery, and naming another persona reads the state of the records this session sent it. Each from names the sender's persona for reading only and is not the label the record is delivered under.";
+      return { result: JSON.stringify({ waiting, count: waiting.length, note }, null, 2) };
     }
     const mayReach = await mayReachPersona(commonsStore(), liveness(), persona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs);
     if (!mayReach) {
