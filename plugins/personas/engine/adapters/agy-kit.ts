@@ -43,8 +43,7 @@
 // boundary.
 //
 // The environment the renderer and git are started with is built new: each
-// name of the adapter's ENVIRONMENT whose source is `stand-in`, and so none
-// whose source is `persona`, and HOME,
+// name of KIT_NAMES, the system names a program needs, and HOME,
 // USERPROFILE and APPDATA, each with the stand-in's own value where it is
 // set, and NoDefaultCurrentDirectoryInExePath set to 1. That setting
 // removes only the implicit search of the working directory, for a
@@ -57,7 +56,7 @@
 // record and the memory store under the operator's home.
 // libuv on Windows copies HOMEDRIVE, HOMEPATH and LOGONSERVER from this
 // process into a child's environment that lacks them, so each is unset for
-// the one synchronous spawn call and set back after it, as the adapter does.
+// the one synchronous spawn call and set back after it.
 //
 // excludeAgents keeps .agents out of git's status. It finds git as the
 // adapter finds agy: an absolute file on an absolute entry of the stand-in's
@@ -78,10 +77,6 @@ import { appendFileSync, closeSync, mkdirSync, openSync, readFileSync, readSync,
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-// agy.ts imports this module and this module imports agy.ts. That is safe
-// because ENVIRONMENT is read only inside a function, after both modules
-// have loaded, so no module-level code here may read it.
-import { ENVIRONMENT } from "./agy.ts";
 
 // The kit plugin's key in Claude Code's install record.
 export const KIT_PLUGIN_KEY = "grimoire@applefeld";
@@ -100,9 +95,16 @@ const FAULT_LINE_MAX_CHARS = 2_000;
 // The persona plugin's own root, found from this file's own place.
 const PLUGIN_ROOT = fileURLToPath(new URL("../../", import.meta.url).href);
 // The names libuv adds on Windows to a child's environment from this
-// process's own where the given one lacks them, less those the built
-// environment sets.
-const INHERITED_ON_WINDOWS = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER"];
+// process's own where the given one lacks them, held out of the renderer's
+// and git's environment where it does not set them.
+const KIT_HELD_ON_WINDOWS = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER"];
+// The system names the renderer and git take with the stand-in's own value.
+const KIT_NAMES = [
+  "SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "PATH", "TEMP", "TMP",
+  "USERNAME", "USERDOMAIN", "COMPUTERNAME", "LOCALAPPDATA",
+  "ProgramData", "ProgramFiles", "ProgramFiles(x86)", "CommonProgramFiles",
+  "OS", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE",
+];
 const HOME_NAMES = ["HOME", "USERPROFILE", "APPDATA"];
 
 const WINDOWS = process.platform === "win32";
@@ -223,7 +225,7 @@ function findProgram(name: string, pathValue: string, pathext: string | undefine
 // The renderer's and git's environment, built new as the header says.
 function kitEnvironment(env: Environment): Record<string, string> {
   const built: Record<string, string> = {};
-  const names = [...ENVIRONMENT.filter(([, from]) => from === "stand-in").map(([name]) => name), ...HOME_NAMES];
+  const names = [...KIT_NAMES, ...HOME_NAMES];
   for (const name of names) {
     const value = env[name];
     if (value !== undefined) built[name] = value;
@@ -257,7 +259,7 @@ type Ran = { code: number | null; out: string; err: string; error: string | null
 // already exited but its pipes have not closed, it resolves then with the
 // child's own exit code, and output written after that moment is not kept.
 function runBounded(file: string, args: readonly string[], cwd: string, env: Record<string, string>, boundMs: number): Promise<Ran> {
-  const held = WINDOWS ? INHERITED_ON_WINDOWS.filter((name) => process.env[name] !== undefined && env[name] === undefined).map((name) => [name, process.env[name] as string] as const) : [];
+  const held = WINDOWS ? KIT_HELD_ON_WINDOWS.filter((name) => process.env[name] !== undefined && env[name] === undefined).map((name) => [name, process.env[name] as string] as const) : [];
   for (const [name] of held) delete process.env[name];
   let child: ChildProcess;
   try {

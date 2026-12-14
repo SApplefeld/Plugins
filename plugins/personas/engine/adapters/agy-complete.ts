@@ -157,12 +157,13 @@
 // file and --disable-slash-commands, since agy reads a prompt that opens
 // with a slash as one of its own commands before the model sees it. The
 // working folder is the one of the answerer's two folders it starts in.
-// The environment is the adapter's ENVIRONMENT less the pipe token and the
-// `persona` names CLAUDE_CODE_SESSION_ID and
-// CLAUDE_PLUGIN_ROOT, with PROOF_VALUE_NAME added for this process alone,
-// which agy.ts builds, so it holds no token or session id of the persona's,
-// its home is the stand-in's own, as the persona's session's is, and its
-// five git and gh names make a command with no sign-in fail at once. READY_LINE is the first user line on agy's standard
+// The environment is the stand-in's whole environment with the adapter's
+// ENVIRONMENT names set over it, less the pipe token and the `persona`
+// names CLAUDE_CODE_SESSION_ID and CLAUDE_PLUGIN_ROOT, with
+// PROOF_VALUE_NAME added for this process alone, which agy.ts builds, so it
+// holds no pipe token or session id of the persona's, its home is the
+// stand-in's own, as the persona's session's is, and its five git and gh
+// names make a command with no sign-in fail at once. READY_LINE is the first user line on agy's standard
 // input. The question, written as the ready turn says, is the request's
 // system, where it has one, a blank line and its prompt, as the second user
 // line, after which the input is closed. The answer is the response of the
@@ -355,8 +356,8 @@ export interface AnswererProcess {
 export interface AnswererDeps<P extends AnswererProcess> {
   childDir: string;
   // Starts agy with `args` in `cwd`, with the adapter's environment less the
-  // pipe token and with `extra`'s names added. Throws where agy cannot be
-  // started.
+  // pipe token, CLAUDE_CODE_SESSION_ID and CLAUDE_PLUGIN_ROOT, and with
+  // `extra`'s names added. Throws where agy cannot be started.
   start(args: readonly string[], cwd: string, extra: Readonly<Record<string, string>>): P;
   // Starts ending `proc`'s process tree.
   end(proc: P): unknown;

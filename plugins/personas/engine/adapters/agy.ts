@@ -132,13 +132,14 @@
 //     working directory as the one trusted folder (trustedWorkspaces);
 //   - <child-dir>/agy.log as agy's log file, renamed over the same name
 //     with `.1` added where it exists, so two exist at most;
-//   - an environment built new from ENVIRONMENT and nothing else: the
-//     system names agy needs with the stand-in's own value, HOME,
-//     USERPROFILE and APPDATA among them, so agy, and every program it
-//     starts, runs in the stand-in's own home and finds there the sign-in
-//     and configuration of agy, gh and git and the kit's .claude folder;
-//     PATH less any entry that is not an absolute folder; and names of the
-//     adapter's: AGY_CLI_DISABLE_AUTO_UPDATE
+//   - the stand-in's whole environment, every name with its own value,
+//     HOME, USERPROFILE and APPDATA among them, so agy, and every program
+//     it starts, runs in the stand-in's own home and finds there the
+//     sign-in and configuration of agy, gh and git and the kit's .claude
+//     folder; with PATH less any entry that is not an absolute folder; and
+//     ENVIRONMENT's names of the adapter's set over it, so the adapter's
+//     value wins where the stand-in holds the name too:
+//     AGY_CLI_DISABLE_AUTO_UPDATE
 //     and NoDefaultCurrentDirectoryInExePath each `1`; GIT_TERMINAL_PROMPT
 //     `0`, GCM_INTERACTIVE `never`, GIT_SSH_COMMAND `ssh -o BatchMode=yes`,
 //     GH_PROMPT_DISABLED `1` and GIT_ASKPASS set and empty, so a git or gh
@@ -148,19 +149,20 @@
 //     with the stand-in's session id and CLAUDE_PLUGIN_ROOT with the kit
 //     root, the names the kit's commands read for the calling session and
 //     the kit's place. The validator, the version run and the answerer are
-//     given neither the token nor either of those two.
+//     given neither the token nor either of those two, even where the
+//     stand-in's own environment holds a name of the three.
 //     So agy and every program it starts reach the operator's GitHub
 //     sign-in through his home: a command in the persona's shell can do on
 //     GitHub whatever his gh sign-in can do, printing his token among it.
 //     That reach is trusted, since the persona runs inside the sandbox, the
 //     perimeter, as his yes of 2026-12-05 and his word of 2026-12-14 give
-//     it. No other name of the stand-in's
-//     environment reaches agy or a program agy starts, so no token, key or
-//     password the stand-in holds in an environment name off the list does.
-//     The list bounds environment names alone: agy and every program it
-//     starts can read every file under the operator's home, his credential
-//     files among them, as a command in a Claude persona's shell can. The
-//     pipe token is never an argument or a file.
+//     it. Every token, key or password the stand-in holds in its
+//     environment reaches agy and every program agy starts, as the
+//     launcher's environment reaches a Claude persona's programs, by his
+//     word of 2026-12-14. agy and every program it starts can also read
+//     every file under the operator's home, his credential files among
+//     them, as a command in a Claude persona's shell can. The pipe token is
+//     never an argument or a file.
 // Once agy's process is started, and never again in the stand-in's life, it
 // runs `agy --version` in the child folder with the validator's environment
 // and writes one engine.log line holding the version text, folded to one
@@ -447,11 +449,10 @@ const VERSION_TEXT_MAX = 40;
 // agy's flags for a stream session; the model, settings and log file follow.
 export const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format", "stream-json"];
 
-// agy's environment, the whole list for the persona's session. `stand-in`
-// copies the stand-in's own value where it is set, HOME, USERPROFILE and
-// APPDATA among them, so agy runs in the stand-in's own home; `one` is "1";
-// `token` the pipe token; `fixed` the text the entry holds. HOMEDRIVE, HOMEPATH, LANG and TZ are not on it, since
-// agy signed in and answered without them. The five `fixed` names make git
+// The adapter's names in agy's environment, set over a copy of the
+// stand-in's whole environment, so each holds the adapter's value whatever
+// the stand-in holds under it. `one` is "1"; `token` the pipe token; `fixed`
+// the text the entry holds. The five `fixed` names make git
 // and gh fail at once where they find no sign-in, in place of waiting on a
 // prompt nobody can answer: git asks no user name or password on the
 // terminal, Git Credential Manager opens no sign-in window, ssh asks for no
@@ -463,18 +464,13 @@ export const LAUNCH_FLAGS = ["--input-format", "stream-json", "--output-format",
 // sessionId, which its stream names for the session, and CLAUDE_PLUGIN_ROOT
 // is the kit root prepareKit resolved, so the kit's commands in the persona's
 // shell know the calling session and where the kit is. The token and the
-// `persona` names are left out together, since each is
-// set only where the token is: the answerer's agy takes the list less both,
-// with AGY_ANSWERER_PROOF added for each process (agy-complete.ts),
-// and the validator and the version run take it less both. The
-// renderer and git (agy-kit.ts) take only the `stand-in` names.
-export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "one" | "token" | "persona"] | readonly [string, "fixed", string])[] = [
-  ["SystemRoot", "stand-in"], ["SystemDrive", "stand-in"], ["windir", "stand-in"], ["ComSpec", "stand-in"],
-  ["PATHEXT", "stand-in"], ["PATH", "stand-in"], ["TEMP", "stand-in"], ["TMP", "stand-in"],
-  ["USERNAME", "stand-in"], ["USERDOMAIN", "stand-in"], ["COMPUTERNAME", "stand-in"], ["LOCALAPPDATA", "stand-in"],
-  ["ProgramData", "stand-in"], ["ProgramFiles", "stand-in"], ["ProgramFiles(x86)", "stand-in"], ["CommonProgramFiles", "stand-in"],
-  ["OS", "stand-in"], ["NUMBER_OF_PROCESSORS", "stand-in"], ["PROCESSOR_ARCHITECTURE", "stand-in"],
-  ["HOME", "stand-in"], ["USERPROFILE", "stand-in"], ["APPDATA", "stand-in"],
+// `persona` names are set only where the token is, and otherwise removed
+// from the copy together with the token's name: the answerer's agy takes
+// the environment less all three, with AGY_ANSWERER_PROOF added for each
+// process (agy-complete.ts), and the validator and the version run take it
+// less all three. The renderer and git (agy-kit.ts) take a short
+// environment of their own.
+export const ENVIRONMENT: readonly (readonly [string, "one" | "token" | "persona"] | readonly [string, "fixed", string])[] = [
   ["AGY_CLI_DISABLE_AUTO_UPDATE", "one"], ["NoDefaultCurrentDirectoryInExePath", "one"],
   ["GIT_TERMINAL_PROMPT", "fixed", "0"], ["GCM_INTERACTIVE", "fixed", "never"],
   ["GIT_SSH_COMMAND", "fixed", "ssh -o BatchMode=yes"], ["GH_PROMPT_DISABLED", "fixed", "1"], ["GIT_ASKPASS", "fixed", ""],
@@ -482,11 +478,10 @@ export const ENVIRONMENT: readonly (readonly [string, "stand-in" | "one" | "toke
   ["CLAUDE_CODE_SESSION_ID", "persona"], ["CLAUDE_PLUGIN_ROOT", "persona"],
 ];
 
-// The names libuv adds on Windows to a child's environment from the
-// parent's where the given one lacks them, less those ENVIRONMENT sets.
-const INHERITED_ON_WINDOWS = ["HOMEDRIVE", "HOMEPATH", "LOGONSERVER"];
-
 const WINDOWS = process.platform === "win32";
+// Whether two environment names are one name: on Windows whatever their
+// letter case, as Windows reads names, and elsewhere exactly.
+const sameName = (a: string, b: string): boolean => (WINDOWS ? a.toUpperCase() === b.toUpperCase() : a === b);
 const DEFAULT_PATHEXT = ".COM;.EXE;.BAT;.CMD";
 const DIRECT_KINDS = [".com", ".exe"];
 const CMD_KINDS = [".bat", ".cmd"];
@@ -708,23 +703,32 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
   // kit root once start has it from prepareKit.
   const persona: Record<string, string> = { CLAUDE_CODE_SESSION_ID: ctx.sessionId };
 
-  // agy's environment; a null token leaves PERSONAS_PIPE_TOKEN and every
-  // `persona` name out, and `extra` adds its names last.
+  // agy's environment: a copy of the stand-in's own, each PATH spelling less any
+  // entry that is not an absolute folder, then ENVIRONMENT's names set over
+  // it, then `extra`'s names last. Setting a name first removes every name
+  // of the copy that sameName matches, so a name the stand-in holds in
+  // another letter case gives way rather than standing beside the name set
+  // here. A null token removes
+  // PERSONAS_PIPE_TOKEN and every `persona` name, whatever the stand-in's
+  // own environment holds under them, and so does a `persona` name with no
+  // value yet.
   const envOf = (token: string | null, extra: Readonly<Record<string, string>>): Record<string, string> => {
     const env: Record<string, string> = {};
+    for (const [name, value] of Object.entries(process.env)) if (value !== undefined) env[name] = value;
+    for (const name of Object.keys(env)) if (sameName(name, "PATH")) env[name] = absolutePath(env[name]);
+    const set = (name: string, value: string | null | undefined) => {
+      for (const held of Object.keys(env)) if (sameName(held, name)) delete env[held];
+      if (value !== null && value !== undefined) env[name] = value;
+    };
     for (const entry of ENVIRONMENT) {
       const [name, from] = entry;
-      if (entry[1] === "fixed") env[name] = entry[2];
-      else if (from === "stand-in") {
-        const value = process.env[name];
-        if (value !== undefined) env[name] = name === "PATH" ? absolutePath(value) : value;
-      } else if (from === "one") env[name] = "1";
-      else if (from === "persona") {
-        const value = persona[name];
-        if (token !== null && value !== undefined) env[name] = value;
-      } else if (token !== null) env[name] = token;
+      if (entry[1] === "fixed") set(name, entry[2]);
+      else if (from === "one") set(name, "1");
+      else if (from === "persona") set(name, token === null ? null : persona[name]);
+      else set(name, token);
     }
-    return { ...env, ...extra };
+    for (const [name, value] of Object.entries(extra)) set(name, value);
+    return env;
   };
 
   const emitFrom = (proc: Agy, event: AdapterEvent) => {
@@ -836,19 +840,7 @@ export function createAgyAdapter(ctx: AdapterContext, answerer: AnswererOptions 
   const startProcess = (args: readonly string[], cwd: string, token: string | null, extra: Readonly<Record<string, string>> = {}): Agy => {
     if (program === null) throw new Error("agy is on no PATH entry");
     const how = launchOf(program, args);
-    // libuv on Windows copies each of a fixed set of names a child's
-    // environment lacks from this process's own. Those not on ENVIRONMENT are
-    // unset here for the one synchronous spawn call and set back after it, so
-    // agy's environment is ENVIRONMENT's alone, with the answerer's
-    // AGY_ANSWERER_PROOF where `extra` holds it.
-    const held = INHERITED_ON_WINDOWS.filter((name) => process.env[name] !== undefined).map((name) => [name, process.env[name] as string] as const);
-    for (const [name] of held) delete process.env[name];
-    let child: ChildProcessWithoutNullStreams;
-    try {
-      child = spawn(how.file, how.args, { cwd, env: envOf(token, extra), stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true, windowsVerbatimArguments: how.verbatim });
-    } finally {
-      for (const [name, value] of held) process.env[name] = value;
-    }
+    const child = spawn(how.file, how.args, { cwd, env: envOf(token, extra), stdio: ["pipe", "pipe", "pipe"], shell: false, windowsHide: true, windowsVerbatimArguments: how.verbatim });
     let done: (code: number | null) => void = () => {};
     const proc: Agy = { child, reading: true, endedByAdapter: false, wrapped: how.verbatim, ending: false, closed: new Promise((resolve) => { done = resolve; }) };
     child.on("error", () => {

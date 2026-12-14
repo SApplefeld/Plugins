@@ -1004,7 +1004,7 @@ else {
 # --- the kind the step reads is the kind Windows runs. No agy reads INFO,
 # --- since the machine then serves Claude Code alone, and nothing more runs.
 # --- Where agy is found, agy --version runs in an environment built new: the
-# --- system names the adapter's list copies from the stand-in, with the
+# --- system names $agyStandInNames lists, with the
 # --- doctor's own value, PATH less any entry that is not an absolute folder,
 # --- as the adapter passes it, HOME, USERPROFILE and APPDATA set to a temp
 # --- home of the probe's own under the step's temp folder, so agy's own
@@ -1012,7 +1012,7 @@ else {
 # --- folder, AGY_CLI_DISABLE_AUTO_UPDATE=1
 # --- so agy never updates itself here, and NoDefaultCurrentDirectoryInExePath=1,
 # --- and nothing else. So no token of the doctor's environment reaches agy.
-# --- LOCALAPPDATA keeps the doctor's own value, as the adapter's list keeps it. A version other
+# --- LOCALAPPDATA keeps the doctor's own value, as the adapter keeps the stand-in's. A version other
 # --- than $agyMeasuredVersion, or none, reads WARN: the part Hook Facts on
 # --- Windows of docs/engine-portability.md measured the kit's guards on that
 # --- version, and its part Beliefs About agy sends them back to be measured on
@@ -1059,9 +1059,10 @@ $agyNamedPattern = '^[A-Za-z]:[\\/]'
 # file, cannot match, so the kind the step reads is the kind Windows runs.
 $agyNamedKindPattern = '\.(com|exe|bat|cmd)\z'
 # The names agy's environment takes from the doctor's own, where set: the
-# adapter's ENVIRONMENT list less the names it sets itself and less HOME,
-# USERPROFILE and APPDATA, which the version probe sets to its temp home. The list is a
-# copy of ENVIRONMENT in plugins/personas/engine/adapters/agy.ts, and no
+# system names a program needs, less HOME, USERPROFILE and APPDATA, which the
+# version probe sets to its temp home. The adapter gives the persona's agy the
+# stand-in's whole environment, so this list is the probe's own. It holds the
+# names KIT_NAMES holds in plugins/personas/engine/adapters/agy-kit.ts, and no
 # parity check ties the two.
 $agyStandInNames = @("SystemRoot", "SystemDrive", "windir", "ComSpec", "PATHEXT", "PATH", "TEMP", "TMP",
     "USERNAME", "USERDOMAIN", "COMPUTERNAME", "LOCALAPPDATA", "ProgramData", "ProgramFiles", "ProgramFiles(x86)",
