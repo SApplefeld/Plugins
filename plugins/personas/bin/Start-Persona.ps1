@@ -1111,6 +1111,14 @@ $statePath = Join-Path $runDir 'keeper.json'
 $outputPath = Join-Path $runDir 'supervisor.out'
 # The supervisor's own log, which the wrapper reads for its last write and never writes.
 $supervisorLogPath = Join-Path $runDir 'supervisor.log'
+# The restart request fleet_restart writes, which the wrapper reads during a wait and never writes or
+# removes. Its shape has one reader, bin/supervise-restart-request.mjs, which the wrapper runs under
+# node rather than parse the file itself.
+$restartRequestPath = Join-Path $runDir 'restart.request'
+$restartReaderArguments = @(
+    '--input-type=module', '-e',
+    "import { pathToFileURL } from 'node:url'; const { readRestartRequest } = await import(pathToFileURL(process.argv[1]).href); const at = readRestartRequest(process.argv[2], Date.now()); if (at !== null) process.stdout.write(String(Math.floor(at)));",
+    (Join-Path $PSScriptRoot 'supervise-restart-request.mjs'), $runDir)
 
 if ($Release) {
     # The hold marker first, then the park marker, then the boot marker, one RELEASE line for each
@@ -1366,7 +1374,69 @@ while ($true) {
         default {
             $delay = $decision.NextDelaySeconds
             $exit1Count = $decision.NextExit1Count
-            Start-Sleep -Milliseconds ([int][Math]::Round($decision.DelaySeconds * 1000 * $DelayScale))
+            # The wait is taken in steps of at most KeeperWaitStepSeconds, each scaled as the whole
+            # wait is, and runs the whole delay unless a restart is asked during it. After each step
+            # the request file's write time is read, and only a write time not yet met in this wait
+            # runs the request's reader under node, so a long wait over an unchanged file starts no
+            # node. A request dated after the wait began ends it, and the supervisor is launched at
+            # once on the ladder values set above. The reader gets no input, and a reader that has
+            # not exited inside KeeperRequestReaderBoundSeconds, real seconds, is killed and read as
+            # no request; it is not run again for the same write time. A missing file, an older
+            # request, a file the reader reads as no request, a reader that fails or is killed and a
+            # node that does not start each leave the wait to run on, and none of them stops the
+            # keeper.
+            $waitStartMs = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+            $waitMs = [Math]::Round($decision.DelaySeconds * 1000 * $DelayScale)
+            $stepMs = [Math]::Max(1, [Math]::Round($script:KeeperWaitStepSeconds * 1000 * $DelayScale))
+            $judgedWrite = $null
+            $waited = [System.Diagnostics.Stopwatch]::StartNew()
+            while ($waited.ElapsedMilliseconds -lt $waitMs) {
+                Start-Sleep -Milliseconds ([int][Math]::Max(0, [Math]::Min($stepMs, $waitMs - $waited.ElapsedMilliseconds)))
+                $requestAt = $null
+                try {
+                    if (-not [System.IO.File]::Exists($restartRequestPath)) { continue }
+                    $write = [System.IO.File]::GetLastWriteTimeUtc($restartRequestPath)
+                    if ($write -eq $judgedWrite) { continue }
+                    $judgedWrite = $write
+                    $node = (Get-Command -Name 'node' -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+                    # Each argument is quoted by ConvertTo-NativeArgument, the one quoting every
+                    # launch in this plugin uses, so a run directory with spaces reaches node whole.
+                    $info = New-Object System.Diagnostics.ProcessStartInfo
+                    $info.FileName = $node
+                    $info.Arguments = (@($restartReaderArguments | ForEach-Object { ConvertTo-NativeArgument $_ }) -join ' ')
+                    $info.UseShellExecute = $false
+                    $info.RedirectStandardInput = $true
+                    $info.RedirectStandardOutput = $true
+                    $info.CreateNoWindow = $true
+                    $reader = $null
+                    try {
+                        $reader = [System.Diagnostics.Process]::Start($info)
+                        # Its input is closed at once, so a reader that reads input gets end of input
+                        # rather than the keeper's own.
+                        try { $reader.StandardInput.Close() } catch { }
+                        $textTask = $reader.StandardOutput.ReadToEndAsync()
+                        if (-not $reader.WaitForExit($script:KeeperRequestReaderBoundSeconds * 1000)) {
+                            try { $reader.Kill() } catch { }
+                            try { [void]$reader.WaitForExit(2000) } catch { }
+                            # A killed reader is read as no request, so its output is dropped
+                            # whatever state its read is in.
+                            continue
+                        }
+                        try { [void]$textTask.Wait(2000) } catch { }
+                        if ($textTask.Status -ne 'RanToCompletion') { continue }
+                        $parsed = [long]0
+                        if ($reader.ExitCode -eq 0 -and [long]::TryParse($textTask.Result.Trim(), [ref]$parsed)) { $requestAt = $parsed }
+                    } finally {
+                        if ($null -ne $reader) { $reader.Dispose() }
+                    }
+                } catch {
+                    continue
+                }
+                if ($null -ne $requestAt -and $requestAt -gt $waitStartMs) {
+                    Write-KeeperLog "WAIT ended: a restart was asked during the wait, at=$requestAt, so the supervisor is launched again now"
+                    break
+                }
+            }
         }
     }
 }

@@ -36,11 +36,22 @@ $script:KeeperEnvAllowlist = @(
 # uptime, because a configuration error repeats at once while a launch-time fault a boot can hit
 # once does not. Exit 7, a requested restart, waits no delay and leaves the ladder as exit 0 does:
 # the keeper hands the persona to the fleet supervisor, or launches the supervisor again at once.
+# The wrapper takes a delay in steps of at most KeeperWaitStepSeconds, and after each step it looks
+# for a restart request in the run directory. A request dated after the wait began ends the wait,
+# and the supervisor is launched at once with the ladder as the decision left it. Any other request,
+# or none, leaves the wait to run its whole length.
 $script:KeeperBaseDelaySeconds = 300
 $script:KeeperMaxDelaySeconds = 14400
 $script:KeeperResetUptimeSeconds = 3600
 $script:KeeperExit1HoldCount = 3
 $script:KeeperExit1ShortUptimeSeconds = 60
+$script:KeeperWaitStepSeconds = 10
+# A restart request's reader under node that has not exited inside this many real seconds, which
+# -DelayScale does not scale, is killed and read as no request, and the wait runs on. The reader is
+# not run again for that write time, and fleet_restart refuses a second request for fifteen minutes,
+# so a request whose reader is killed waits out the rest of the delay; the bound is kept far above a
+# cold reader's start, which takes well under a second.
+$script:KeeperRequestReaderBoundSeconds = 10
 
 # How long a live supervisor's log may go without a write before the keeper ends the supervisor and
 # launches it again. The bound holds only while three settings the supervisor reads from its
