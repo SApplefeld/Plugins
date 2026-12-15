@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // landing-protection: whether the host protects a branch.
-// Its one caller is the ready's workflow read in the finishing pass, which
-// asks it about the trunk. The word picks no ending for a plan.
+// Its one command-line caller is the ready's workflow read in the finishing pass, which
+// asks it about the trunk. The word picks no ending for a plan. stranded-prs.js
+// imports the names module.exports lists.
 //
 //   node landing-protection.js --branch <name> [--remote <name>] [--repo <dir>]
 //
@@ -369,6 +370,8 @@ function protection(args) {
     if (at === null) return unknown('the address of the remote ' + args.remote + ' is not a GitHub or Azure DevOps address this script reads, or carries a name outside its allowlist');
     return at.host === 'github' ? github(at, branch, repoDir) : azure(at, branch, repoDir, args.remote);
 }
+
+module.exports = { parseAddress, resolveOnPath, azRunner, read, AZ_WORD, CMD_RUNNABLE_PATH, BRANCH_ALLOWLIST, READ_TIMEOUT_MS };
 
 if (require.main === module) {
     const args = parseArgs(process.argv.slice(2));

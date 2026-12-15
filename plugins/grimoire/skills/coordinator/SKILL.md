@@ -78,6 +78,8 @@ Each pass re-derives the board from durable state. Its sources are the `ListAgen
 
 The pass also runs each DevOps board item update the seat owes, and `board-item.js move --to landed` for each plan whose pull request reads MERGED, or CLOSED and landed by a push, and whose header names a board item on this machine's DevOps board, as `curating-docs/references/board.md` states.
 
+**The pass reads each placed repository for a stranded pull request.** In each repo the path screen has placed that holds a plan pull request the board or a plan doc names, on either host, the seat runs `node <plugin-root>/scripts/stranded-prs.js read` once. Exit 0 with no line is a clean repository, and the seat says nothing of it. On a line, or on any other exit, the seat reads `references/stranded-bases.md` before it acts.
+
 **On a fleet under the persona plugin, the pass reads every persona's stalled entries and open asks from one `fleet_status` call.** Before any steer that has a worker `repend` an entry, from this step or the queue shapes below, the seat reads the entry's `awaitingYes` and `pausedByOperatorLine` marks, and its whole reason, in that persona's store file, the `.agentic-personas.json` store file in that worker's working directory. It sends no such steer where either is set, save the `repend` the operator's yes calls for.
 
 - A paused stall naming no releaser the plugin can read: the seat has the worker `repend` it where it waits on nobody. Where it waits on someone, the seat has the worker `repend` it and pause it again in the same turn, naming that releaser and a reason that states what it waits on, since a `repend` clears the old reason. A steer sent again on a later pass counts toward the two-round bound below.
