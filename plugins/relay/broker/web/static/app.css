@@ -2506,7 +2506,8 @@ a.wk-row:hover {
   flex: 0 1 120px;
 }
 
-/* The detail's timeline, newest last: a mark on the rail at each line, filled where a step finished. */
+/* The detail's timeline, newest last: a mark on the rail at each line, filled where a step finished or a check passed,
+   red where a check failed, and hollow otherwise. */
 .wk-tl {
   list-style: none;
   margin: 0;
@@ -2535,6 +2536,11 @@ a.wk-row:hover {
 .wk-tl li.done::before {
   border-color: var(--accent);
   background: var(--accent);
+}
+
+.wk-tl li.bad::before {
+  border-color: var(--bad);
+  background: var(--bad);
 }
 
 .wk-when {

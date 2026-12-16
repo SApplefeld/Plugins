@@ -13,7 +13,7 @@
 // `held` so the page can say "no reading yet".
 import path from "node:path";
 import { eventPlanName, lastSegment, planName } from "../board/card.ts";
-import { MAX_TIMELINE_EVENTS_PER_SESSION, comparablePath, initialEventState } from "../board/events.ts";
+import { capTimeline, comparablePath, initialEventState } from "../board/events.ts";
 import type { EventReaderState, TimelineEvent, TimelineEventKind, TimelineReaderState } from "../board/events.ts";
 import { isReadmeStem, parsePlan, planStem } from "../board/plans.ts";
 import type { PlanReading } from "../board/plans.ts";
@@ -396,7 +396,9 @@ export type TimelineLine = { event: TimelineEventKind; ts: string; plan: string;
  * and is not done; its title and store fields
  * fill the row, each null where the queue holds no such entry or the store wrote none the reader
  * admits. `step` is the repo row's. `timeline` holds the newest lines of the persona's sessions,
- * ended ones included, oldest first and at most `MAX_TIMELINE_EVENTS_PER_SESSION` of them.
+ * ended ones included, oldest first, under the fold's three caps counted apart: at most
+ * `MAX_TIMELINE_EVENTS_PER_SESSION` lines of the first eleven, and at most
+ * `MAX_TIMELINE_EVENTS_PER_CHECK_KIND` `check-result` lines and as many `guard-refused` lines.
  */
 export type WorkerRow = {
   name: string;
@@ -1373,11 +1375,10 @@ export function workersView(readings: Readings): WorkersView {
       branch: entry?.branch ?? null,
       pausedReason: paused ? (entry.blockedReason ?? null) : null,
       storeRefused: repo.storeRefused,
-      // The row draws the newest lines alone, so a lineage of many sessions draws no more than one does.
+      // The row draws the newest lines alone under the fold's own caps, so a lineage of many sessions
+      // draws no more than one does, and its refusals push out no ready line and no check.
       // A line carries its plan's file name alone, so a path's folders, an account name among them, never reach the page.
-      timeline: lines
-        .slice(Math.max(0, lines.length - MAX_TIMELINE_EVENTS_PER_SESSION))
-        .map(({ event, ts, plan, detail }) => ({ event, ts, plan: lastSegment(plan), detail })),
+      timeline: capTimeline(lines).map(({ event, ts, plan, detail }) => ({ event, ts, plan: lastSegment(plan), detail })),
     };
   });
   rows.sort((left, right) => workerRank(left.state) - workerRank(right.state));

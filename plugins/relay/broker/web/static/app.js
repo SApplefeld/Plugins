@@ -4630,9 +4630,10 @@
   ];
 
   /**
-   * What a timeline line says, by its kind, the kit's closed list of eleven. The kit's detail follows
-   * as text: after a space for a closed section, whose detail reads "<n> of <m>", and after a colon
-   * for any other kind that carries one. A kind off the list is drawn as its own word.
+   * What a timeline line says, by its kind, for twelve of the kit's thirteen kinds. The kit's detail
+   * follows as text: after a space for a closed section, whose detail reads "<n> of <m>", and after a
+   * colon for any other kind that carries one. The thirteenth, `check-result`, is worded from its
+   * detail by `checkWords`, so it has no phrase here. A kind off the list is drawn as its own word.
    */
   const TIMELINE_WORDS = {
     "plan-queued": "Queued a plan",
@@ -4646,10 +4647,72 @@
     "pr-ready": "Pull request ready",
     paused: "Paused",
     resumed: "Resumed",
+    "guard-refused": "Guard refused",
   };
 
-  /** The timeline kinds whose mark is drawn filled: a step of the plan finished. */
+  /**
+   * The three of the kit's thirteen timeline kinds whose mark is drawn filled by kind alone: a step
+   * of the plan finished. A `check-result` line's mark follows its detail instead, as `timelineMark`
+   * reads it.
+   */
   const TIMELINE_DONE = ["section-closed", "goal-complete", "pr-ready"];
+
+  /**
+   * The shape of a `check-result` detail, "<name> exit <code> <commit word>": a name of 1 to 20
+   * characters of a-z, 0-9 and "-" opening with a letter or digit, an exit code from 0 to 999 with no
+   * leading zero, and seven hexadecimal characters, the same with a closing "+" where the worktree
+   * held uncommitted changes, or "none".
+   */
+  const CHECK_DETAIL = /^([a-z0-9][a-z0-9-]{0,19}) exit (0|[1-9][0-9]{0,2}) ([0-9a-f]{7}\+?|none)$/;
+
+  /**
+   * A `check-result` detail read against `CHECK_DETAIL`: its name, its exit code as written, whether
+   * it passed (the code is "0"), its commit's seven characters or null for "none", and whether the
+   * worktree held uncommitted changes. Null where the detail is off the shape. The words and the mark
+   * both read this one parse, so a line cannot read passed beside a red mark.
+   */
+  function checkParts(detail) {
+    const match = CHECK_DETAIL.exec(detail);
+    if (match === null) return null;
+    const commit = match[3];
+    return {
+      name: match[1],
+      code: match[2],
+      passed: match[2] === "0",
+      at: commit === "none" ? null : commit.slice(0, 7),
+      dirty: commit.charAt(commit.length - 1) === "+",
+    };
+  }
+
+  /**
+   * A `check-result` line's words from its detail: "Check <name> passed" or "Check <name> failed,
+   * exit <code>", then " at <commit>" for a pass or ", at <commit>" for a failure where the line
+   * names a commit, then " with uncommitted changes" where the worktree held them. A detail off the
+   * shape reads "Check result: <detail>", or "Check result" where it is blank.
+   */
+  function checkWords(detail) {
+    const check = checkParts(detail);
+    if (check === null) return detail === "" ? "Check result" : "Check result: " + detail;
+    let words = check.passed ? "Check " + check.name + " passed" : "Check " + check.name + " failed, exit " + check.code;
+    if (check.at !== null) words += (check.passed ? " at " : ", at ") + check.at;
+    if (check.dirty) words += " with uncommitted changes";
+    return words;
+  }
+
+  /**
+   * A timeline line's class on the rail: `done`, the filled mark, for a kind on `TIMELINE_DONE` and
+   * for a `check-result` line on the shape that passed; `bad`, the red mark, for one on the shape that
+   * failed; null, the hollow mark, for every other line, a `check-result` line off the shape and
+   * every `guard-refused` line among them.
+   */
+  function timelineMark(line) {
+    const kind = txt(line.event);
+    if (TIMELINE_DONE.indexOf(kind) >= 0) return "done";
+    if (kind !== "check-result") return null;
+    const check = checkParts(txt(line.detail));
+    if (check === null) return null;
+    return check.passed ? "done" : "bad";
+  }
 
   /**
    * What the Workers screen holds between polls: the persona whose Pause or Resume post is out, or
@@ -4692,9 +4755,14 @@
     return box;
   }
 
-  /** A timeline line's words: its kind's phrase, then the kit's detail as text where the line carries one. */
+  /**
+   * A timeline line's words, for all thirteen kinds: a `check-result` line as `checkWords` reads its
+   * detail, and any other line as its kind's phrase, then the kit's detail as text where the line
+   * carries one.
+   */
   function timelineWords(line) {
     const kind = txt(line.event);
+    if (kind === "check-result") return checkWords(txt(line.detail));
     const phrase = Object.prototype.hasOwnProperty.call(TIMELINE_WORDS, kind) ? TIMELINE_WORDS[kind] : kind;
     const detail = txt(line.detail);
     if (detail === "") return phrase;
@@ -4776,7 +4844,7 @@
       const base = JSON.stringify([txt(line.ts), txt(line.event), txt(line.detail), txt(line.plan)]);
       const count = seen.get(base) ?? 0;
       seen.set(base, count + 1);
-      const step = h("li", TIMELINE_DONE.indexOf(txt(line.event)) >= 0 ? "done" : null, null, count === 0 ? base : base + "#" + count);
+      const step = h("li", timelineMark(line), null, count === 0 ? base : base + "#" + count);
       const when = h("div", "wk-when");
       when.append(agoText(null, line.ts, now));
       const plan = txt(line.plan).split("/").pop();

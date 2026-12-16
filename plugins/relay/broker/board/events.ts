@@ -788,7 +788,10 @@ export function readSessionEvents(
 
 /**
  * The kinds the timeline fold keeps: the lines a worker's row on the Workers page draws, as the kit
- * writes them. A closed list, so a kind the kit adds reaches no page until a reader here admits it.
+ * writes them. A closed list of thirteen kinds, so a kind the kit adds reaches no page until a reader
+ * here admits it. The first eleven are the plan's own steps. The last two, `check-result` and
+ * `guard-refused`, are each counted under a cap of their own, so a session writing many of them
+ * pushes out no line of the first eleven, and refusals push out no check.
  */
 export const TIMELINE_KINDS = [
   "plan-queued",
@@ -802,6 +805,8 @@ export const TIMELINE_KINDS = [
   "pr-ready",
   "paused",
   "resumed",
+  "check-result",
+  "guard-refused",
 ] as const;
 
 export type TimelineEventKind = (typeof TIMELINE_KINDS)[number];
@@ -809,11 +814,48 @@ export type TimelineEventKind = (typeof TIMELINE_KINDS)[number];
 const TIMELINE_KIND_SET: ReadonlySet<TimelineEventKind> = new Set<TimelineEventKind>(TIMELINE_KINDS);
 
 /**
- * The most lines the timeline fold keeps per session, the oldest giving way. A row draws a short
- * recent history, and the file's writer decides how many lines a session gets, so the fold and not
- * the writer bounds what a row can hold.
+ * The most lines of the first eleven the timeline fold keeps per session, the oldest of them
+ * giving way. A row draws a short recent history, and the file's writer decides how many lines a
+ * session gets, so the fold and not the writer bounds what a row can hold. The `check-result` and
+ * `guard-refused` lines are counted apart, under `MAX_TIMELINE_EVENTS_PER_CHECK_KIND` each.
  */
 export const MAX_TIMELINE_EVENTS_PER_SESSION = 30;
+
+/**
+ * The most `check-result` lines, and apart from them the most `guard-refused` lines, the timeline
+ * fold keeps per session, the oldest of the kind giving way. The kit writes a refusal far more often
+ * than any kind of the first eleven, so each of the two takes its own room and none of another's.
+ */
+export const MAX_TIMELINE_EVENTS_PER_CHECK_KIND = 10;
+
+/** The group `kind` is counted in and that group's cap: each of the last two kinds alone, the first eleven together. */
+function timelineGroup(kind: TimelineEventKind): { group: string; cap: number } {
+  if (kind === "check-result" || kind === "guard-refused") return { group: kind, cap: MAX_TIMELINE_EVENTS_PER_CHECK_KIND };
+  return { group: "first-eleven", cap: MAX_TIMELINE_EVENTS_PER_SESSION };
+}
+
+/**
+ * The newest lines of `lines` under the timeline's three caps, in the order given: at most
+ * `MAX_TIMELINE_EVENTS_PER_SESSION` lines of the first eleven, at most
+ * `MAX_TIMELINE_EVENTS_PER_CHECK_KIND` `check-result` lines and as many `guard-refused` lines. A
+ * line past its group's cap is dropped, the earliest of that group first, and no line of another
+ * group gives way for it. The fold cuts a session's list with it and the Workers row cuts a
+ * persona's joined list, so the two hold one rule.
+ */
+export function capTimeline<T extends { event: TimelineEventKind }>(lines: readonly T[]): T[] {
+  const counts = new Map<string, number>();
+  const kept: T[] = [];
+  // Walked from the newest end, so each group keeps its newest lines; reversed once at the end.
+  for (let index = lines.length - 1; index >= 0; index -= 1) {
+    const line = lines[index] as T;
+    const { group, cap } = timelineGroup(line.event);
+    const count = counts.get(group) ?? 0;
+    if (count >= cap) continue;
+    counts.set(group, count + 1);
+    kept.push(line);
+  }
+  return kept.reverse();
+}
 
 /**
  * How old a kept timeline line may be, measured against the read's own clock: a line older than two
@@ -876,8 +918,11 @@ export type ReadTimelineEventsResult = {
  * clock dropped, none of them malformed. Two bounds are its own. A line whose instant is more than
  * `MAX_TIMELINE_AGE_MS` before the read's clock is dropped at intake, a line exactly that old kept,
  * and every kept list is pruned of lines that have aged past the bound on each read, a session whose
- * list empties dropped with them. A session's list holds at most `MAX_TIMELINE_EVENTS_PER_SESSION`
- * lines, the earliest in file order giving way. The map stops at `MAX_TRACKED_SESSIONS` sessions, the
+ * list empties dropped with them. A session's list counts three groups apart, by `capTimeline`: at
+ * most `MAX_TIMELINE_EVENTS_PER_SESSION` lines of the first eleven, and at most
+ * `MAX_TIMELINE_EVENTS_PER_CHECK_KIND` `check-result` lines and as many `guard-refused` lines. A new
+ * line past its group's cap removes the earliest line of that group alone, and the kept lines stay in
+ * file order, so a list holds at most 50 lines. The map stops at `MAX_TRACKED_SESSIONS` sessions, the
  * session with the oldest line evicted, as the session fold evicts.
  */
 export function readTimelineEvents(
@@ -948,8 +993,8 @@ export function readTimelineEvents(
       const evicted = kept.keys().next();
       if (evicted.done !== true) kept.delete(evicted.value);
     }
-    const list = held === undefined ? [] : held.slice(Math.max(0, held.length - MAX_TIMELINE_EVENTS_PER_SESSION + 1));
-    list.push({ event: parsed.event, ts: parsed.ts, tsMs, plan: parsed.plan, detail: parsed.detail });
+    // The held list is already under its caps, so the new line alone can put its own group one over.
+    const list = capTimeline([...(held ?? []), { event: parsed.event, ts: parsed.ts, tsMs, plan: parsed.plan, detail: parsed.detail }]);
     kept.set(session, list);
   }
 
