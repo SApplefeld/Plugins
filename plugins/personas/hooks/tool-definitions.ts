@@ -329,7 +329,8 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     description:
       "Change one node of the goal tree. drop marks a pending, paused or blocked node abandoned, so it is " +
       "never activated, and refuses any other status; a drop is for work that will not be done, and it does not reach the node's children. pause holds an active or pending node with a reason and a releasedBy naming who releases it, and is refused without one, and goal_resume " +
-      "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
+      "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. " +
+      "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
       "note sets the node's one note to reason, for a fact about the node that changed after it was written, such as a limit that was lifted. " +
       "The note is shown with the node on later prompts, a new note replaces the one before it, and an empty reason removes it. A complete or abandoned node takes no note. Owner only. " +
       "A drop of an entry awaiting the operator's yes is refused outside a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started, and a drop of a plan entry is refused in a turn that could not add the plan again.",
@@ -351,6 +352,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         releasedBy: {
           type: "string",
           description: "releasedBy is required for pause: the party whose act lets the entry move again, as operator, coordinator or a persona's name. A phrase, a number or a condition is refused.",
+        },
+        pullRequest: {
+          type: "string",
+          description: "pullRequest, for pause only, is the link of the pull request the entry waits on, in the form https://github.com/<owner>/<repository>/pull/<number>.",
         },
       },
       required: ["nodeId", "action"],

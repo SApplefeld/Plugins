@@ -1481,6 +1481,16 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: 'goal_edit requires a valid nodeId and action ("drop" | "pause" | "repend" | "reprioritize" | "note").' };
     }
+    // pullRequest names what a pause waits on, so any other action carrying
+    // it is refused with the tree as it stood. On those actions an empty or
+    // blank string counts as no argument; a pause still refuses it as off
+    // the link form.
+    const givenPullRequest = (e as any).pullRequest;
+    const blankPullRequest = typeof givenPullRequest === "string" && givenPullRequest.trim() === "";
+    if (givenPullRequest !== undefined && givenPullRequest !== null && !blankPullRequest && action !== "pause") {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `pullRequest is taken by pause alone, and ${action} was not applied.` };
+    }
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1574,7 +1584,25 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // echoed holds only the characters of the id form, and a status is
       // one of the ledger's fixed words.
       const link = askLinkOf(sess.state, reason);
-      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link);
+      // The pull request link the pause waits on, held to the queue record's
+      // link form before it is stored, since the idle tick hands the stored
+      // value to a spawned gh call. A refusal never echoes the value. A pause
+      // waits on one thing, so a reason the link rule ties to an ask refuses
+      // the argument.
+      let pullLink: string | null = null;
+      if (givenPullRequest !== undefined && givenPullRequest !== null) {
+        const candidate = typeof givenPullRequest === "string" ? givenPullRequest.trim() : "";
+        if (!QUEUE_PULL_REQUEST_LINK_FORM.test(candidate)) {
+          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+          return { deny: "pullRequest must be a pull request link of the form https://github.com/<owner>/<repository>/pull/<number>; the pause was not made." };
+        }
+        if (link !== null) {
+          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+          return { deny: `The reason names open ask ${link}, and a pause waits on one thing, so pullRequest is refused and the pause was not made. Pause on the ask or on the pull request.` };
+        }
+        pullLink = candidate;
+      }
+      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link, pullLink);
       sess.state.decisions.push({
         timestamp: now,
         loop: "goal",
@@ -1588,6 +1616,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         : closedNamed
           ? ` Ask ${closedNamed.id} closed as ${closedNamed.status}, so the pause is tied to no ask.`
           : "";
+      if (pullLink !== null) {
+        askNote += ` The pause waits on pull request ${pullLink}: the plugin returns ${nodeId} to pending when it reads merged or closed, or 24 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
+      }
     } else if (action === "repend") {
       // repend returns a paused entry to pending where it stands: it keeps
       // its sortKey, plan document, branch and pull request, starts nothing
@@ -1619,13 +1650,15 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // pausedAt and releasedBy stay, read only from a paused node. An
       // awaiting entry above the node keeps its flag and stays paused, so
       // the node below it is pending and still out of the walk's reach. A
-      // repend by hand ends any wait on an ask, so the node's link goes.
+      // repend by hand ends any wait on an ask or a pull request, so the
+      // node's links go.
       const admittedBy = awaitingAdmittedByText(awaitingAbove, currentTurnEntry(), currentTurnOriginKind(), architectPersona);
       returnPausedToPending(sess.state, node, now, (pausedReason, leadLifted) => ({
         action: "repend",
         detail: `${nodeId}: returned to pending (paused: ${pausedReason}${leadLifted ? "; blocked lead cleared" : ""}${admittedBy})`,
       }), "goal_edit repend");
       delete node.waitsOnAsk;
+      delete node.waitsOnPullRequest;
     } else if (action === "note") {
       // note sets the entry's one owner note, a fact about the entry that
       // changed after its text was written, or removes it where the reason

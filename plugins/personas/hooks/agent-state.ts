@@ -309,10 +309,13 @@ export interface GoalNode {
                       // set by the plan's own ready from the host's link.
                       // Load drops a value off QUEUE_PULL_REQUEST_LINK_FORM.
   pausedByOperatorLine?: true; // Set on each node an operator's [PAUSE] line
-                      // paused, the plan holder and its active leaf. A
-                      // [RESUME] line finds what it resumes by this flag,
+                      // paused, the plan holder and its active leaf, and on
+                      // each node it held while waiting on a pull request.
+                      // A [RESUME] line finds what it resumes by this flag,
                       // never by activeGoalId, and the resume clears it.
-                      // Load drops a value that is not true.
+                      // While any node carries it the controller releases
+                      // no node waiting on a pull request. Load drops a
+                      // value that is not true.
   pausedAt?: number; // The clock of the write that put the node in paused.
                       // Read only from a paused node, so no writer clears it
                       // and a value left on a node that has since resumed is
@@ -338,12 +341,27 @@ export interface GoalNode {
                       // (releaseAskWaiters) and the node keeps the id.
                       // goal_resume and goal_edit's repend delete it. Load
                       // drops a value that is not a non-empty string.
+  waitsOnPullRequest?: string; // The link of the one pull request a paused
+                      // node waits on, in QUEUE_PULL_REQUEST_LINK_FORM.
+                      // goal_edit's pause alone writes it, from its
+                      // pullRequest argument, and every other write of
+                      // paused deletes it. Read only from a paused node. The
+                      // controller's idle tick reads the pull request's
+                      // state from the host and returns the node to pending
+                      // once it reads merged or closed, or once the node has
+                      // been paused PULL_REQUEST_WAIT_FALLBACK_MS
+                      // (releasePullRequestWaiter), and that release deletes
+                      // it. goal_resume and goal_edit's repend delete it.
+                      // Load drops a value off the link form, and drops it
+                      // from a node that is not paused.
   ownerNote?: string; // The owning session's one note on an open entry, a
                       // fact about the entry that changed after its text
-                      // was written. goal_edit's note action alone writes
-                      // it, folded with oneLine and cut to OWNER_NOTE_MAX
-                      // code points, replacing any note before it, and
-                      // deletes it for a reason empty after the fold. It is
+                      // was written. Two writers set it, each replacing any
+                      // note before it. goal_edit's note action writes it,
+                      // folded with oneLine and cut to OWNER_NOTE_MAX code
+                      // points, and deletes it for a reason empty after the
+                      // fold. A pull request release (releasePullRequestWaiter)
+                      // writes what the read found, cut the same way. It is
                       // kept apart from notes, whose last item the planner
                       // reads as a completed plan's completion note. The
                       // field stays on an entry that completes or is
@@ -1695,6 +1713,24 @@ export function stallPartsText(node: GoalNode, now: number, asks: readonly AskEn
 // last request and the time from the hold's end to that request.
 export const LEAD_WAITING_HOLD_MS = 50 * 60_000;
 
+// How long the idle tick leaves between two reads of one paused entry's pull
+// request. Each read is one `gh` call against the host's API, so the interval
+// keeps a fleet of waiting personas far below the host's rate limit, while a
+// merge still wakes its entry well inside the waiting lead's hold above.
+export const PULL_REQUEST_READ_EVERY_MS = 10 * 60_000;
+
+// The most pull request reads one idle tick makes. Each read can run for
+// PLAN_CHECKOUT_TIMEOUT_MS in hooks/plan-route.ts, and the tick awaits each in
+// turn, so the bound caps how long one tick can wait on the host. An entry
+// past the bound waits for a later tick.
+export const PULL_REQUEST_READS_PER_TICK = 4;
+
+// How long a node paused on a pull request stays paused with no read that
+// releases it. Past it the idle tick returns the node to pending with no read,
+// so a read that keeps failing, or a pull request left open, cannot strand
+// the node, and the seat looks once a day.
+export const PULL_REQUEST_WAIT_FALLBACK_MS = 24 * 60 * 60_000;
+
 // The one reason the controller's idle branch must not nudge, or null. The
 // set is closed at three, read in this order with the first that holds
 // returned: an open blocking ask on the ledger, whatever opened it, since the
@@ -2723,6 +2759,11 @@ function enforceInvariants(state: AgentState): void {
     // pass, and nothing else reads it here.
     if (raw.ownerNote !== undefined && !(typeof raw.ownerNote === "string" && raw.ownerNote !== "")) delete g.ownerNote;
     if (raw.waitsOnAsk !== undefined && !(typeof raw.waitsOnAsk === "string" && raw.waitsOnAsk !== "")) delete g.waitsOnAsk;
+    // The pull request link is kept only in the link form and only on a
+    // paused node, since the release reads it from a paused node alone and
+    // the link reaches a spawned gh call as an argument.
+    const pullLink = (g as { waitsOnPullRequest?: unknown }).waitsOnPullRequest;
+    if (pullLink !== undefined && !(typeof pullLink === "string" && QUEUE_PULL_REQUEST_LINK_FORM.test(pullLink) && g.status === "paused")) delete g.waitsOnPullRequest;
     if (g.parentId === null || g.status !== "paused" || g.pausedByOperatorLine === true || g.waitsOnAsk !== undefined || typeof g.blockedReason !== "string") continue;
     const link = askLinkOf(state, g.blockedReason);
     if (link !== null) g.waitsOnAsk = link;
@@ -3247,8 +3288,9 @@ export function activateNext(state: AgentState, completedId?: string): string | 
 // node move again, so no caller pauses without naming one. Every pause sets
 // waitsOnAsk to the ask id given, or deletes it where none is given, so a
 // node paused again for another reason never carries an old link; the
-// operator's line gives none.
-export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string, now: number, releasedBy: string, waitsOnAsk: string | null): void {
+// operator's line gives none. waitsOnPullRequest takes the same rule from the
+// pull request link given, which the caller has held to its form.
+export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string, now: number, releasedBy: string, waitsOnAsk: string | null, waitsOnPullRequest: string | null): void {
   node.status = "paused";
   node.blockedReason = reason;
   node.pausedAt = now;
@@ -3257,6 +3299,8 @@ export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string,
   delete node.pausedByOperatorLine;
   if (waitsOnAsk === null) delete node.waitsOnAsk;
   else node.waitsOnAsk = waitsOnAsk;
+  if (waitsOnPullRequest === null) delete node.waitsOnPullRequest;
+  else node.waitsOnPullRequest = waitsOnPullRequest;
   if (state.activeGoalId === node.id) state.activeGoalId = null;
 }
 
@@ -3388,6 +3432,72 @@ export function releaseAskWaiters(state: AgentState, askId: string, now: number,
   return met;
 }
 
+// The three states the host's read of a pull request gives the release step.
+export type PullRequestState = "MERGED" | "CLOSED" | "OPEN";
+
+// The word a pull request release names for what it found: MERGED or CLOSED
+// as the host read the pull request, or "24 hours" where the fallback
+// released the node with no read.
+export type PullRequestReleaseWord = "MERGED" | "CLOSED" | "24 hours";
+
+// One node a pull request release returned to pending. `undo` puts back
+// every field of the node the release wrote, deleting each the node did not
+// hold, and takes the release's decisions out of the log, for a caller whose
+// save does not land, as an AskRelease's undo does.
+export interface PullRequestRelease {
+  node: GoalNode;
+  undo: () => void;
+}
+
+// The nodes waiting on a pull request: each node below the root whose status
+// is paused and that holds waitsOnPullRequest, oldest pausedAt first, and a
+// node with no stamp last. The idle tick's release step reads this one rule.
+export function pullRequestWaitersOf(state: AgentState): GoalNode[] {
+  const stamp = (node: GoalNode): number => node.pausedAt ?? Number.POSITIVE_INFINITY;
+  return state.goals
+    .filter((node) => node.parentId !== null && node.status === "paused" && node.waitsOnPullRequest !== undefined)
+    .sort((a, b) => stamp(a) - stamp(b) || 0);
+}
+
+// The release of one node waiting on a pull request, under the word that
+// released it. The node returns to pending through returnPausedToPending, the
+// change repend makes, and logs one pull_request_release decision naming the
+// node, the link and the word. A lifted blocked lead's lead_cleared names
+// `pull request <link> read <word>`. The link goes, so a later pause is never
+// released by this read. The node's owner note is set to that same text, cut
+// to OWNER_NOTE_MAX, replacing any note there, so the turn that starts on the
+// node sees why it woke. The caller has checked that the node is paused and
+// holds a link, and owns the turn budget's hold and the save.
+export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word: PullRequestReleaseWord, now: number): PullRequestRelease {
+  const found = `pull request ${node.waitsOnPullRequest ?? "none"} read ${word}`;
+  // Every field the release writes, each with its value before the release,
+  // or absent where the node did not hold it, so the undo deletes it again.
+  const written = ["status", "blockedReason", "awaitingYes", "pausedByOperatorLine", "lead", "updatedAt", "ownerNote", "waitsOnPullRequest"] as const;
+  const prior: Partial<GoalNode> = {};
+  const absent: (typeof written)[number][] = [];
+  for (const field of written) {
+    if (field in node) Object.assign(prior, { [field]: node[field] });
+    else absent.push(field);
+  }
+  const pushed = returnPausedToPending(state, node, now, (pausedReason, leadLifted) => ({
+    action: "pull_request_release",
+    detail: `${node.id}: returned to pending, ${found} (paused: ${pausedReason}${leadLifted ? "; blocked lead cleared" : ""})`,
+  }), found);
+  delete node.waitsOnPullRequest;
+  node.ownerNote = headPoints(found, OWNER_NOTE_MAX);
+  return {
+    node,
+    undo: () => {
+      Object.assign(node, prior);
+      for (const field of absent) delete (node as Partial<GoalNode>)[field];
+      for (const decision of pushed) {
+        const at = state.decisions.indexOf(decision);
+        if (at !== -1) state.decisions.splice(at, 1);
+      }
+    },
+  };
+}
+
 export interface ResumeGoalNodeOptions {
   now: number;
   // Appended to the resume decision's detail: the record or origin that
@@ -3471,8 +3581,10 @@ export function resumeGoalNode(state: AgentState, target: GoalNode, opts: Resume
   // Any resume lifts the operator line's pause on the node, so a later
   // [RESUME] line finds nothing of this node's left to resume.
   delete target.pausedByOperatorLine;
-  // A resume by hand ends any wait on an ask, so the node's link goes.
+  // A resume by hand ends any wait on an ask or a pull request, so the
+  // node's links go.
   delete target.waitsOnAsk;
+  delete target.waitsOnPullRequest;
   target.status = holdsActive ? "pending" : "active";
   // A released entry left at its maxRounds would re-block on its next
   // scored round, so its count restarts. Its scores stay.
@@ -3608,51 +3720,70 @@ function ancestorIdsOf(state: Pick<AgentState, "goals">, node: GoalNode): string
 // leaving the leaf as it is, and one with no flagged descendant left to
 // resume waits for the controller's walk to pick its next leaf. "unflag"
 // clears the flag on a node already out of paused and changes nothing else.
-type OperatorLineStep = { node: GoalNode; act: "pause" | "resume" | "release" | "unflag" };
+// "hold" flags a node waiting on a pull request and changes nothing else, so
+// its reason, link and releaser stay; "unhold" clears that flag on a node
+// still paused on its link, which goes on waiting.
+type OperatorLineStep = { node: GoalNode; act: "pause" | "hold" | "resume" | "release" | "unflag" | "unhold" };
 
 // The one targeting rule: what an operator line does to the tree, read
 // before it writes, or null where the line finds nothing to act on. A
 // [PAUSE] pauses the plan holder of the active entry and the active leaf,
 // so the next tick activates nothing under the holder; a task with no
 // holder, or one whose holder is neither active, pending nor paused, is
-// paused alone. A [RESUME] acts on every flagged entry, found by
-// the flag and never by activeGoalId, ancestors before descendants, so a
-// holder resumed first goes back to pending when its leaf resumes after it.
-// Each step is decided on the tree as it stands before the line: a flagged
-// node no longer paused is only unflagged, since a goal_resume or another
-// writer already moved it. applyOperatorLine is the one caller.
+// paused alone. A [PAUSE] also holds every node waiting on a pull request
+// (pullRequestWaitersOf), whether or not an active entry exists, since the
+// controller's release step releases nothing while any flag stands; a
+// holder that is itself such a node is held, not paused again. A [RESUME]
+// acts on every flagged entry, found by the flag and never by
+// activeGoalId, ancestors before descendants, so a holder resumed first
+// goes back to pending when its leaf resumes after it. A flagged node still
+// paused on a pull request is only unheld: it resumes nothing and the
+// release step decides it from the next tick. Each step is decided on the
+// tree as it stands before the line: a flagged node no longer paused is
+// only unflagged, since a goal_resume or another writer already moved it.
+// applyOperatorLine is the one caller.
 function operatorLineSteps(state: AgentState, line: OperatorLine): OperatorLineStep[] | null {
   const active = state.goals.find((g) => g.id === state.activeGoalId && g.status === "active");
   if (line.kind === "pause") {
-    if (!active) return null;
+    const waiters = pullRequestWaitersOf(state);
+    const holds: OperatorLineStep[] = waiters.map((node) => ({ node, act: "hold" }));
+    if (!active) return holds.length > 0 ? holds : null;
     const holder = planHolderOf(state, active);
     const holderPausable = holder !== undefined && holder !== active
       && (holder.status === "active" || holder.status === "pending" || holder.status === "paused");
-    return (holderPausable ? [holder, active] : [active]).map((node) => ({ node, act: "pause" }));
+    const pauses: OperatorLineStep[] = (holderPausable ? [holder, active] : [active])
+      .filter((node) => !waiters.includes(node))
+      .map((node) => ({ node, act: "pause" }));
+    return [...pauses, ...holds];
   }
   const flagged = state.goals.filter((g) => g.pausedByOperatorLine === true);
   if (flagged.length === 0) return null;
+  const waitsOnPullRequest = (node: GoalNode): boolean => node.status === "paused" && node.waitsOnPullRequest !== undefined;
   const activeAncestors = active ? ancestorIdsOf(state, active) : [];
   const ancestry = new Map(flagged.map((g) => [g.id, ancestorIdsOf(state, g)]));
   const resumesBelow = (node: GoalNode) =>
-    flagged.some((g) => g !== node && g.status === "paused" && ancestry.get(g.id)!.includes(node.id));
+    flagged.some((g) => g !== node && g.status === "paused" && !waitsOnPullRequest(g) && ancestry.get(g.id)!.includes(node.id));
   return flagged
     .slice()
     .sort((a, b) => ancestry.get(a.id)!.length - ancestry.get(b.id)!.length)
     .map((node) => ({
       node,
       act: node.status !== "paused" ? "unflag"
+        : waitsOnPullRequest(node) ? "unhold"
         : activeAncestors.includes(node.id) || (node.planPath && !resumesBelow(node)) ? "release"
         : "resume",
     }));
 }
 
 // Applies an operator line to the tree through operatorLineSteps, flagging
-// each node a [PAUSE] pauses and clearing the flag on each node a [RESUME]
-// reaches, so the holder ends pending and its leaf active. Returns the ids
-// changed, in order, the context sentence's subject, or null where the line
+// each node a [PAUSE] pauses or holds and clearing the flag on each node a
+// [RESUME] reaches, so the holder ends pending and its leaf active. Returns
+// the ids changed, in order, the context sentence's subject: for a [PAUSE]
+// each node paused or held, and for a [RESUME] each node resumed or
+// released, never one only unflagged or unheld. Returns null where the line
 // changed none; that absence is logged as a decision, and a [RESUME] whose
-// flags all sat on nodes already out of paused clears them. While the turn
+// flags all sat on nodes already out of paused, or still paused on a pull
+// request, clears them. While the turn
 // budget blocks the root a [RESUME] resumes nothing and keeps every flag,
 // since goal_resume refuses every entry then and the root's release is the
 // one way back; one operator_resume_budget_blocked decision says so, and
@@ -3665,14 +3796,14 @@ export function applyOperatorLine(state: AgentState, line: OperatorLine, now: nu
     return null;
   }
   const steps = operatorLineSteps(state, line) ?? [];
-  const changed = steps.filter((s) => s.act !== "unflag").map((s) => s.node.id);
+  const changed = steps.filter((s) => s.act !== "unflag" && s.act !== "unhold").map((s) => s.node.id);
   if (line.kind === "pause") {
     if (changed.length === 0) {
       state.decisions.push({ timestamp: now, loop: "goal", action: "operator_pause_none", detail: "[PAUSE] line with no active entry" });
       return null;
     }
-    for (const { node } of steps) {
-      pauseGoalNode(state, node, line.reason, now, "operator", null);
+    for (const { node, act } of steps) {
+      if (act === "pause") pauseGoalNode(state, node, line.reason, now, "operator", null, null);
       node.pausedByOperatorLine = true;
     }
     state.decisions.push({
@@ -3695,7 +3826,14 @@ export function applyOperatorLine(state: AgentState, line: OperatorLine, now: nu
     }
   }
   if (changed.length === 0) {
-    state.decisions.push({ timestamp: now, loop: "goal", action: "operator_resume_none", detail: "[RESUME] line with no entry the operator's line paused" });
+    const unheld = steps.filter((s) => s.act === "unhold").map((s) => s.node.id);
+    state.decisions.push({
+      timestamp: now,
+      loop: "goal",
+      action: "operator_resume_none",
+      detail: unheld.length === 0 ? "[RESUME] line with no entry the operator's line paused"
+        : `[RESUME] line resumed no entry; ${unheld.join(", ")} still ${unheld.length === 1 ? "waits" : "wait"} on a pull request, read again from the next tick`,
+    });
     return null;
   }
   state.updatedAt = now;

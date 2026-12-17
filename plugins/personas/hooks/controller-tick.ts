@@ -27,7 +27,7 @@
 // evaluates it once per process while it loads a fresh hooks/index.ts per
 // case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, recordPreviousSession, rootBudgetBlocked, shouldYield, switchToPlan, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, previousRoundBlocked, pullRequestWaitersOf, recordPreviousSession, releasePullRequestWaiter, rootBudgetBlocked, shouldYield, switchToPlan, PULL_REQUEST_READS_PER_TICK, PULL_REQUEST_READ_EVERY_MS, PULL_REQUEST_WAIT_FALLBACK_MS, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type PullRequestRelease, type PullRequestReleaseWord, type PullRequestState, type QuietHeld, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
@@ -67,6 +67,20 @@ const ROADMAP_ARCHIVED_SENTENCE = "This roadmap is archived as complete; plan on
 // context field over an ask-layer or drains wrapper carries that wrapper's
 // own parameter list.
 type AfterDeps<F> = F extends (deps: any, ...rest: infer R) => any ? R : never;
+
+// The pull request release step's memory, which hooks/index.ts holds for the
+// module's life and never stores, so a new session reads every waiting entry
+// at once. Each key is an entry's id and its pausedAt, so a new pause of the
+// same entry reads at once too. lastReadAt holds the clock of each key's last
+// read; readFailedLogged holds each key whose failed read has written its one
+// pull_request_read_failed decision; budgetHeldLogged holds each root block,
+// by the root's id and blockedAt, whose hold has written its one
+// pull_request_release decision.
+export interface PullRequestWaitMemory {
+  lastReadAt: Map<string, number>;
+  readFailedLogged: Set<string>;
+  budgetHeldLogged: Set<string>;
+}
 
 // The hold a running background agent puts on the idle branch, as
 // hooks/index.ts keeps it.
@@ -138,6 +152,11 @@ export interface TickContext extends SharedHandlerState {
   // of a bare name and does not depend on any host's own lookup of the name,
   // as guardHostOf in index.ts does for every guard's spawn.
   executable: (name: string) => Promise<string | null>;
+  // The host's state for a pull request link, as readPullRequestState in
+  // hooks/index.ts reads it, null for any read that failed; and the release
+  // step's memory, the one object hooks/index.ts keeps for the session.
+  readPullRequestState: (link: string) => Promise<PullRequestState | null>;
+  pullRequestWait: PullRequestWaitMemory;
   // The plugin's own directory, $.plugin.root, which the scripts under its
   // bin folder are run from.
   pluginRoot: string;
@@ -1662,6 +1681,184 @@ function livenessLackName(lack: LivenessLack, now: number): string {
   return `${safe(lack.sessionId)} ${who} last stamped ${age}`;
 }
 
+// The pull request release step: each paused entry below the root holding
+// waitsOnPullRequest (pullRequestWaitersOf), oldest pausedAt first, returns
+// to pending once its pull request reads MERGED or CLOSED, or once it has been
+// paused PULL_REQUEST_WAIT_FALLBACK_MS, through releasePullRequestWaiter. It
+// runs only in a session that owns its persona with no turn open, and it
+// makes no model call.
+//
+// While any entry in the tree carries pausedByOperatorLine, the operator's
+// [PAUSE] line holds every release: nothing is read and nothing is released,
+// the fallback included, and no decision is written, since the line's own
+// decision names the entries it holds. A read made at or before the latest
+// paused_by_operator_line decision does not count as an entry's last read,
+// so the first tick after his [RESUME] line clears the flags reads at once,
+// whether or not a tick ran while they stood; a tick that does run then also
+// forgets each waiting entry's last read. While the turn budget blocks the
+// root nothing is released and nothing is read, and one pull_request_release
+// decision says the budget holds the releases, once in this memory for one
+// block. Otherwise the
+// fallback comes first and needs no read. Then an entry is read where
+// PULL_REQUEST_READ_EVERY_MS has passed since its last read in this memory,
+// at most PULL_REQUEST_READS_PER_TICK reads a tick, and an entry not yet due
+// does not count toward the bound. OPEN changes nothing and writes no
+// decision. A failed read, null, changes nothing and writes one
+// pull_request_read_failed decision, once in this memory for one pause.
+//
+// The clock does not await the tick, so two ticks can overlap. Each read is
+// marked in this memory before its await, so an overlapping tick finds the
+// entry read and leaves it. After each read the step checks again that the
+// session owns the persona, holds the same state and has no turn open; where
+// any fails it forgets this tick's reads, writes nothing and ends the tick,
+// so the next idle tick reads again. A read whose entry is no longer the
+// paused entry it read, by status, link or pausedAt, is set aside the same
+// way and decides nothing.
+//
+// No release is applied while a read is out. The fallback and the reads each
+// decide a release, and every release is applied after the last read, each
+// to an entry still paused on the same link and pause, and only where no
+// [PAUSE] flag and no turn budget block rose meanwhile. The releases of one
+// tick are then saved by one write with no await before it, and a write
+// that does not land undoes each release in memory, so no undo runs over a
+// change made while a read was out. The save's own await is still a window,
+// as for every caller of persistOrRollBack: a [PAUSE] line applied during it
+// is not seen by the undo, which puts back every field the release wrote,
+// pausedByOperatorLine among them, whatever that line did to the entry
+// meanwhile. Returns true where the tick ends here: after a release, so the
+// walk starts the entry on the next tick, and after a check that failed.
+async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
+  const { sess, turnIsOpen, pullRequestWait: memory } = ctx;
+  if (!sess.isOwner || turnIsOpen()) return false;
+  const state = sess.state;
+  const waiters = pullRequestWaitersOf(state);
+  if (waiters.length === 0) return false;
+  const now = Date.now();
+  const keyOf = (node: GoalNode): string => `${node.id}@${node.pausedAt ?? "none"}`;
+  const operatorHolds = (): boolean => state.goals.some((g) => g.pausedByOperatorLine === true);
+
+  if (operatorHolds()) {
+    for (const node of waiters) memory.lastReadAt.delete(keyOf(node));
+    return false;
+  }
+
+  if (rootBudgetBlocked(state)) {
+    const root = state.goals.find((g) => g.parentId === null);
+    const blockKey = `${root?.id ?? "root"}@${root?.blockedAt ?? "none"}`;
+    if (memory.budgetHeldLogged.has(blockKey)) return false;
+    memory.budgetHeldLogged.add(blockKey);
+    state.decisions.push({
+      timestamp: now,
+      loop: "goal",
+      action: "pull_request_release",
+      detail: `none released: ${TURN_BUDGET_REASON} on root ${root?.id ?? "root"} holds the ${waiters.length} paused ${waiters.length === 1 ? "entry" : "entries"} waiting on a pull request, and no pull request is read while it stands`,
+    });
+    try { await ctx.persist(); } catch { /* the store refused; the decision waits in memory for the next save */ }
+    return false;
+  }
+
+  // An entry as this step found it: the node, its key and its link. A
+  // decision on it holds only while the node is still in the tree, paused,
+  // with the same link and the same pausedAt.
+  type Found = { node: GoalNode; key: string; link: string };
+  const stillWaits = ({ node, key, link }: Found): boolean =>
+    state.goals.includes(node) && node.status === "paused" && node.waitsOnPullRequest === link && keyOf(node) === key;
+  const due: (Found & { word: PullRequestReleaseWord })[] = [];
+  for (const node of waiters) {
+    if (node.pausedAt !== undefined && now - node.pausedAt >= PULL_REQUEST_WAIT_FALLBACK_MS) {
+      due.push({ node, key: keyOf(node), link: node.waitsOnPullRequest!, word: "24 hours" });
+    }
+  }
+
+  // Each read this tick made, with the last read it replaced, so a read
+  // set aside is forgotten and the entry is read again on the next tick.
+  const marked: { key: string; earlier: number | undefined }[] = [];
+  const forget = (marks: readonly { key: string; earlier: number | undefined }[]): void => {
+    for (const { key, earlier } of marks) {
+      if (earlier === undefined) memory.lastReadAt.delete(key);
+      else memory.lastReadAt.set(key, earlier);
+    }
+  };
+  // The time of the latest [PAUSE] line that paused or held anything, read
+  // from its own paused_by_operator_line decision. A read at or before it is
+  // spent, so the first tick after the flags clear reads again even where
+  // no idle tick ran while they stood to forget it. The rule rests on the
+  // decision log, which keeps only the last DECISIONS_MAX entries: where more
+  // than that land between the [PAUSE] and the first tick after the flags
+  // clear with no turn open, its decision is gone and the rule falls back to
+  // an older pause, so a change to the cap or its trim keeps this in view.
+  const lastPauseLineAt = state.decisions.reduce(
+    (at, d) => (d.action === "paused_by_operator_line" && d.timestamp > at ? d.timestamp : at),
+    Number.NEGATIVE_INFINITY,
+  );
+  let decided = false;
+  let reads = 0;
+  for (const node of waiters) {
+    if (reads >= PULL_REQUEST_READS_PER_TICK) break;
+    const link = node.waitsOnPullRequest;
+    if (node.status !== "paused" || link === undefined || due.some((d) => d.node === node)) continue;
+    const found: Found = { node, key: keyOf(node), link };
+    const lastRead = memory.lastReadAt.get(found.key);
+    if (lastRead !== undefined && lastRead > lastPauseLineAt && now - lastRead < PULL_REQUEST_READ_EVERY_MS) continue;
+    reads += 1;
+    const mark = { key: found.key, earlier: lastRead };
+    memory.lastReadAt.set(found.key, now);
+    marked.push(mark);
+    const read = await ctx.readPullRequestState(link);
+    // The read awaited the host, and the session can have yielded the
+    // persona, replaced its state or opened a turn meanwhile.
+    if (!sess.isOwner || sess.state !== state || turnIsOpen()) {
+      forget(marked);
+      return true;
+    }
+    // A turn that opened and closed, or an overlapping tick, can have moved
+    // or released the entry while the read was out.
+    if (!stillWaits(found)) {
+      forget([mark]);
+      continue;
+    }
+    if (read === "MERGED" || read === "CLOSED") {
+      due.push({ ...found, word: read });
+    } else if (read === null && !memory.readFailedLogged.has(found.key)) {
+      memory.readFailedLogged.add(found.key);
+      decided = true;
+      state.decisions.push({
+        timestamp: now,
+        loop: "goal",
+        action: "pull_request_read_failed",
+        detail: `${node.id}: the host's read of pull request ${link} gave no state; the entry stays paused and is read again after ${PULL_REQUEST_READ_EVERY_MS / 60_000} minutes`,
+      });
+    }
+  }
+
+  // The releases land here, after the last read, with no await before the
+  // save. A [PAUSE] flag or a turn budget block that rose while a read was
+  // out holds them all, and this tick's reads are forgotten so the first
+  // tick after the hold lifts reads again.
+  const released: PullRequestRelease[] = [];
+  if (operatorHolds() || rootBudgetBlocked(state)) forget(marked);
+  else {
+    for (const found of due) {
+      if (!stillWaits(found)) continue;
+      memory.lastReadAt.delete(found.key);
+      released.push(releasePullRequestWaiter(state, found.node, found.word, now));
+    }
+  }
+  const undoReleases = (): void => {
+    for (const done of [...released].reverse()) done.undo();
+  };
+  if (released.length > 0) {
+    try {
+      await ctx.persistOrRollBack(undoReleases);
+    } catch { /* the store refused the write; the rollback ran and each entry is paused again */ }
+    return true;
+  }
+  if (decided) {
+    try { await ctx.persist(); } catch { /* the store refused; the decision waits in memory for the next save */ }
+  }
+  return false;
+}
+
 // The idle part of the tick: everything that needs no turn open, run
 // after the always part where this session owns the persona and no turn
 // is open.
@@ -3092,6 +3289,14 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     if (unroutableLines.length > 0) await ctx.submitKaizen(expectedTurns, unroutableLines);
     if (turnOpenedUnderStep) return;
   }
+
+  // 2d. The pull request release (pullRequestReleaseStep). It runs before
+  // the active node is read below, since its reads await the host and a
+  // reading taken before them could be stale by the walk in step 4. A tick
+  // that released an entry ends here, and the walk starts it on the next.
+  // A waiting entry is a paused descendant of the root, so neither the
+  // finished-root step nor the planning gate below holds while one stands.
+  if (await pullRequestReleaseStep(ctx)) return;
 
   // Get the active node.
   const activeNode = sess.state.activeGoalId

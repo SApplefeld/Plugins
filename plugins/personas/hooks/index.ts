@@ -91,7 +91,7 @@ import {
 } from "./agent-state";
 import { PLAN_ARCHIVE_DIRS, readPlanRecord, resolvePlanDir } from "./plan-record";
 import type { PlanRecordReading } from "./plan-record";
-import type { AgentState, AskEntry, AutonomyLevel, GoalNode, LongTermGoal, NudgeBudget, EnvState, TaskItem } from "./agent-state";
+import type { AgentState, AskEntry, AutonomyLevel, GoalNode, LongTermGoal, NudgeBudget, EnvState, PullRequestState, TaskItem } from "./agent-state";
 import {
   claimResource,
   readAllClaims,
@@ -256,7 +256,7 @@ import { liveAsk as liveAskFromModule, openWorkerAsk as openWorkerAskFromModule,
 import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as closeTurnRecordAtTurnEndFromModule, holdMessageAsRecord as holdMessageAsRecordFromModule, promoteOpenRecord as promoteOpenRecordFromModule, promotePlanTouchingRecord as promotePlanTouchingRecordFromModule, settleExpiredDispositionStamps as settleExpiredDispositionStampsFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, type RecordsDeps } from "./records";
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps } from "./drains";
 import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type RecallDeps } from "./recall";
-import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type TickContext } from "./controller-tick";
+import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type PullRequestWaitMemory, type TickContext } from "./controller-tick";
 import { TOOL_STEP, addressedRecordOf, blankedRecordIds, noteRoutineWithheld, persistAnswering, rootBashRefusal, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
 import { serveTurnComplete, type TurnCompleteContext } from "./turn-complete";
 import { channelBodyOf, readMidTurnMessages, repromptText, noteRepromptQueued, noteRepromptRefused, noteRepromptNoLine, coverRepromptThroughTurnEnd, liftHeldAsksForReprompt, repromptIsOwed, closeRepromptWindow, type MidTurnMessage } from "./mid-turn-reprompt";
@@ -4514,6 +4514,38 @@ async function readPlanPullRequestDraft(dp: any, dir: string, pullRequest: numbe
   return state === "OPEN" && isDraft === true;
 }
 
+// The state the host reads for the pull request `link` names, by one
+// `gh pr view <link> --json state` whose working directory is the one
+// $.session.cwd() names: MERGED, CLOSED or OPEN where the run exits 0 and
+// prints a JSON object whose `state` is one of the three. null for every
+// other outcome: a cwd call that throws or answers no directory, a run that
+// rejects (a timeout or a failed start), an exit code other than 0, output
+// that is no JSON object, or any other `state`. gh reads the repository from
+// the link, so the directory need hold no checkout. The link is one argv
+// element and no shell runs. It is a stored value goal_edit's pause and the
+// store load each hold to QUEUE_PULL_REQUEST_LINK_FORM, so it opens with
+// `https://` and never reads as an option. Never throws.
+async function readPullRequestState(dp: any, link: string): Promise<PullRequestState | null> {
+  let res: any;
+  try {
+    const cwd = await dp.session.cwd();
+    if (typeof cwd !== "string" || cwd === "") return null;
+    res = await runChild(dp, ["gh", "pr", "view", link, "--json", "state"], { cwd, timeoutMs: PLAN_CHECKOUT_TIMEOUT_MS });
+  } catch {
+    return null;
+  }
+  if (!res || res.exitCode !== 0 || typeof res.stdout !== "string") return null;
+  let answer: unknown;
+  try {
+    answer = JSON.parse(res.stdout);
+  } catch {
+    return null;
+  }
+  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) return null;
+  const { state } = answer as { state?: unknown };
+  return state === "MERGED" || state === "CLOSED" || state === "OPEN" ? state : null;
+}
+
 // The open closing leaf under `plan`, or undefined where it has none, as
 // closingLeafOf in plan-route.ts defines it over this session's tree.
 function openClosingLeafOf(plan: GoalNode): GoalNode | undefined {
@@ -5303,6 +5335,9 @@ export const register: Register = async (on, options) => {
   // hooks/controller-tick.ts, the oldest evicted first, since a true strand
   // never completes and would otherwise hold its id for the session's life.
   const droppedTurns = new Map<string, number>();
+  // The pull request release step's memory (PullRequestWaitMemory in
+  // hooks/controller-tick.ts), kept for the module's life and never stored.
+  const pullRequestWait: PullRequestWaitMemory = { lastReadAt: new Map(), readFailedLogged: new Set(), budgetHeldLogged: new Set() };
   // Removes everything the reading holds under an id beside its openTurns
   // entry, so a turn.start under a reused id begins with none of it.
   const clearTurnReading = (turnId: string): void => {
@@ -6539,6 +6574,8 @@ export const register: Register = async (on, options) => {
       activate: (nextId, reason) => activate($, nextId, reason),
       runChild: (argv, init) => runChild($, argv, init),
       executable: (name) => executableOf($, name),
+      readPullRequestState: (link) => readPullRequestState($, link),
+      pullRequestWait,
       pluginRoot: $.plugin.root,
       runHealth: (forNodeId) => runHealth($, forNodeId),
       tickOpenAsk: (state, persona, askCfg, contextId, turns) => tickOpenAsk($, state, persona, askCfg, contextId, turns),
