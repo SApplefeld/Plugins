@@ -219,9 +219,9 @@ import { COMPACT_CUT_MARKER, COMPACT_REMINDER_INTERVAL_MS, COMPACT_VALVE_PERCENT
 // The seam the before-tool guards and the after-call hooks plug into, run
 // around next(e) in the tool.call handler.
 import { GuardError, commandVerdictOf, matchingBeforeGuards, runAfter, runBefore, type AfterHook, type BeforeGuard, type GuardCall, type GuardContext, type GuardHost, type GuardResult, type GuardVerdictRecord } from "./guards/runner";
-// The module's own after-call hooks: the C# formatter and the
-// memory-recognition nudge.
-import { formatterHook, prReadyHook, recognitionHook, resolveExecutable, type PrReadyFields } from "./guards/after-hooks";
+// The module's own after-call hooks: the C# formatter, the pull request
+// ready mark, the check mark and the memory-recognition nudge.
+import { checkResultHook, formatterHook, prReadyHook, recognitionHook, resolveExecutable, type PrReadyFields } from "./guards/after-hooks";
 import { childEnvOf, gitHooksPathOf } from "./spawn";
 import { newSpawnTypes, recordSpawnType, spawnLogLine, spawnTypeOf, type SpawnTypes } from "./spawn-types";
 // The eleven deny guards: the four the kit's command hooks held, ported, the
@@ -1137,11 +1137,49 @@ const guardPhaseCalls = new Map<string, string>();
 // turn.start handler recorded it, or undefined where the turn started on no
 // entry or on one under no plan, or where the session does not own the
 // persona: turn.start records the leaf for a reader too, and only the owner
-// writes the stream. The pr-ready after hook's entry.
+// writes the stream. The pr-ready and check-result after hooks' entry, and
+// the guard-refused event's.
 function turnPlanHolderOf(turnLeafId: string | null): GoalNode | undefined {
   if (!sess.isOwner) return undefined;
   const leaf = turnLeafId === null ? undefined : sess.state.goals.find((g) => g.id === turnLeafId);
   return leaf === undefined ? undefined : planHolderOf(sess.state, leaf);
+}
+
+// The guards a guard-refused event has named in this turn, so each guard is
+// written at most once a turn. Memory alone, cleared where turn.start records
+// the turn's entry.
+const guardsRefusedThisTurn = new Set<string>();
+
+/**
+ * Writes one guard-refused event for a live deny guardedNext returns from
+ * its guards' own verdicts, for the plan holder of the entry the turn
+ * started on: its detail the names of the guards whose verdict was deny and
+ * that no event has named this turn, joined with ", ", which the emit cuts
+ * at 40. A turn with no plan holder, and a deny whose guards were all
+ * written this turn, write nothing. The reason is never written, since it
+ * can quote the command. The wait on the emit ends at the signal, and a
+ * stopped step writes nothing. The names count as written this turn from
+ * before the wait on the emit, so a deny that overlaps it does not write
+ * them again, and stop counting where the signal ends the wait or the emit
+ * throws, so a deny later in the turn tries those names again. Never throws,
+ * so the deny the call returns is the same whether or not the event lands.
+ */
+async function emitGuardRefused(dp: any, verdicts: readonly GuardVerdictRecord[], turnLeaf: () => string | null, steps: ToolCallSteps): Promise<void> {
+  let added: readonly string[] = [];
+  try {
+    const holder = turnPlanHolderOf(turnLeaf());
+    if (holder === undefined || !holder.planPath) return;
+    const names = [...new Set(verdicts.filter((v) => v.verdict === "deny").map((v) => v.guard))].filter((name) => !guardsRefusedThisTurn.has(name));
+    if (names.length === 0 || !steps.begin("guards.refused")) return;
+    for (const name of names) guardsRefusedThisTurn.add(name);
+    added = names;
+    const emitted = await steps.orSignal(emitKitEvent(kitEventDepsOf(dp), kitEvents, "guard-refused", holder.planPath, names.join(", ")));
+    if (emitted === null) for (const name of names) guardsRefusedThisTurn.delete(name);
+  } catch {
+    // the stream is observability; the deny stands as the guards gave it,
+    // and a later deny in the turn tries the names this call added again
+    for (const name of added) guardsRefusedThisTurn.delete(name);
+  }
 }
 
 // The plan's own ready sets the entry's pull request number, link and branch
@@ -1178,8 +1216,8 @@ async function setPrReadyFields(dp: any, entryId: string, fields: PrReadyFields)
 }
 
 // The module's own after hooks for one call, built over the hook-bound `$`
-// for hostOf's reason: the C# formatter, the pull request ready mark and,
-// on a call the model made, the memory-recognition nudge. A call a plugin
+// for hostOf's reason: the C# formatter, the pull request ready mark, the
+// check mark and, on a call the model made, the memory-recognition nudge. A call a plugin
 // raised through $.tool.call reaches the handler too, and the engine drops
 // the context such a call's result carries, so a pointer claimed there
 // would be marked as pointed at and never seen; `modelMade` is next.origin
@@ -1187,7 +1225,7 @@ async function setPrReadyFields(dp: any, entryId: string, fields: PrReadyFields)
 // hooks runner.ts holds registered, in a runAfter pass of their own, their
 // contexts after those. `askRecognition` is the call's memory-recognition
 // ask, which the nudge settles before it claims. `turnLeaf` reads the entry
-// the turn started on, for the ready mark's plan holder. The ready mark asks
+// the turn started on, for the two marks' plan holder. The ready mark asks
 // GitHub through the guards' host, which spawns gh by its absolute path.
 function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Promise<void>) | undefined, turnLeaf: () => string | null): AfterHook[] {
   const hooks: AfterHook[] = [
@@ -1199,6 +1237,11 @@ function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Pr
       host: guardHostOf(dp),
       set: (entryId, fields) => setPrReadyFields(dp, entryId, fields),
       emit: (plan, detail) => emitKitEvent(kitEventDepsOf(dp), kitEvents, "pr-ready", plan, detail),
+    }),
+    checkResultHook({
+      command: (call) => shellCommandOf(call.tool, call),
+      holder: () => turnPlanHolderOf(turnLeaf()),
+      emit: (plan, detail) => emitKitEvent(kitEventDepsOf(dp), kitEvents, "check-result", plan, detail),
     }),
   ];
   if (modelMade) hooks.push(recognitionHook({ nudge: (call: GuardCall, r: GuardResult) => toolCallNudges(dp, call, r, askRecognition) }));
@@ -1392,7 +1435,8 @@ async function redactedSubmitNext(dp: any, e: PromptSubmitInput, next: Next<"pro
  * register call's map of started subagents to their types, for the guard
  * context. `askRecognition`, where the handler passes one, is handed to the
  * recognition nudge's after hook. `turnLeaf` reads the entry the turn
- * started on, for the pr-ready after hook. `steps` is the dispatch's step
+ * started on, for the pr-ready and check-result after hooks and the
+ * guard-refused event a live deny writes. `steps` is the dispatch's step
  * record, marked as each part of the region begins and read for its stop:
  * the guards run unless the signal has aborted, their journal lines and every
  * step after the tool's answer are skipped once the signal has aborted or
@@ -1472,7 +1516,10 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
       }
     }
     if (guardFailure === null && guardsOption === "live") {
-      if (typeof before.deny === "string") return { early: { deny: before.deny }, refused: true };
+      if (typeof before.deny === "string") {
+        await emitGuardRefused(dp, guardVerdicts, turnLeaf, steps);
+        return { early: { deny: before.deny }, refused: true };
+      }
       if (Array.isArray(before.context)) guardContext = before.context;
     }
   }
@@ -7519,8 +7566,10 @@ export const register: Register = async (on, options) => {
     // stamp through releaseResource, and only this handler pair clears it.
     // Nothing in the beat throws into the handler.
     await stampBeat(beatHostOf($), sess, at, beatFilesOf(supervisorHeartbeatPath));
-    // H2: record the active leaf at turn start for scoring.
+    // H2: record the active leaf at turn start for scoring. The turn starts
+    // with no guard named by a guard-refused event.
     turnLeafId = sess.state.activeGoalId;
+    guardsRefusedThisTurn.clear();
     // C4: reset tool error counter for this turn.
     toolErrorsThisTurn = 0;
     // Item 2 sub-bullet: reset the tool-call counter for this turn.

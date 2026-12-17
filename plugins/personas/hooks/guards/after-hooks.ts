@@ -1,9 +1,10 @@
-// after-hooks.ts: the three after-call hooks the tool.call handler runs on a
+// after-hooks.ts: the four after-call hooks the tool.call handler runs on a
 // call's result through runner.ts: the C# formatter, the memory-recognition
-// nudge and the pull request ready mark. Each attaches what it has to say as
-// context and nothing else, and each swallows its own failure, so a
-// formatter that will not start, a nudge that cannot read the store or a
-// mark whose emit failed attaches nothing and raises no GuardError.
+// nudge, the pull request ready mark and the check mark. Each attaches what
+// it has to say as context and nothing else, and each swallows its own
+// failure, so a formatter that will not start, a nudge that cannot read the
+// store or a mark whose emit failed attaches nothing and raises no
+// GuardError.
 //
 // Nothing here reads `$` (runner.ts says why). Each hook reaches what it
 // needs through deps hooks/index.ts builds over `$` and hands in: the
@@ -11,10 +12,12 @@
 // the resolver for its launchers, the nudge the session's recognition index,
 // the ready mark the call's shell line, the turn's plan holder, a host to
 // ask GitHub through, the set of the entry's pull request fields and the kit
-// event emit. None reads the shared GuardContext, so none fails where that
-// context cannot be built. The formatter and the ready mark pass over a call
-// whose result is an error, as the PostToolUse hook the formatter replaces
-// fired on a call that succeeded alone.
+// event emit, and the check mark the call's shell line, the turn's plan
+// holder and the kit event emit. None reads the shared GuardContext, so none
+// fails where that context cannot be built. The formatter and the ready mark
+// pass over a call whose result is an error, as the PostToolUse hook the
+// formatter replaces fired on a call that succeeded alone. The check mark
+// reads an error result too, since a failed check fails the shell call.
 
 import type { AfterHook, GuardCall, GuardHost, GuardResult } from "./runner";
 import { PUSH_HOST_TIMEOUT_MS, QUERY_ENV } from "./merged-pr-push";
@@ -508,6 +511,15 @@ export async function hostQuery(host: GuardHost, argv: readonly string[], cwd?: 
 // The number is one to nine digits with no leading zero.
 const GH_READY_LINE = /^(?:(?:!|[^\x00-\x7f\s]{1,3}) )?Pull request ([^\s#]+)#([1-9][0-9]{0,8}) is (?:marked as|already) "ready for review"$/u;
 
+// The texts a bash or powershell call's result carries, in the order the
+// ready mark and the check mark read them: its standard error, then its
+// standard output, the two streams core hands over under `result`, then its
+// `text`. A value that is no string is left out.
+function resultTextsOf(r: GuardResult): string[] {
+  const streams: { stdout?: unknown; stderr?: unknown } = typeof r.result === "object" && r.result !== null ? r.result : {};
+  return [streams.stderr, streams.stdout, r.text].filter((text): text is string => typeof text === "string");
+}
+
 /**
  * The repository and the pull request number gh's line for a ready names in
  * a bash or powershell call's result, or null where the result holds no such
@@ -523,9 +535,7 @@ const GH_READY_LINE = /^(?:(?:!|[^\x00-\x7f\s]{1,3}) )?Pull request ([^\s#]+)#([
  * query, where such a name would be a dot segment.
  */
 export function ghReadyLineOf(r: GuardResult): { repo: string; number: number } | null {
-  const streams: { stdout?: unknown; stderr?: unknown } = typeof r.result === "object" && r.result !== null ? r.result : {};
-  for (const text of [streams.stderr, streams.stdout, r.text]) {
-    if (typeof text !== "string") continue;
+  for (const text of resultTextsOf(r)) {
     for (const line of text.split("\n")) {
       const read = GH_READY_LINE.exec(line.endsWith("\r") ? line.slice(0, -1) : line);
       if (read !== null && REPOSITORY_FORM.test(read[1]) && !/\/\.\.?$/.test(read[1])) return { repo: read[1], number: Number(read[2]) };
@@ -654,6 +664,177 @@ export function prReadyHook(deps: PrReadyDeps): AfterHook {
       } catch {
         // the stream is observability; a failed read, emit or set leaves
         // what was written before it standing
+      }
+      return {};
+    },
+  };
+}
+
+// The recorder's one printed line, as the grimoire plugin's check-record.js
+// prints it: the check's name, its exit code and the commit word, seven hex
+// digits with `+` where the tree had changes, or `none`.
+const CHECK_RESULT_LINE = /^check-result ([a-z0-9][a-z0-9-]{0,19}) exit ([0-9]{1,3}) at ([0-9a-f]{7}\+?|none)$/;
+
+// The words that open or close a bash checked command whose status is not
+// one program's: a compound command, a coprocess and a timed pipeline. A
+// compound holds its own `;` or line break, so the checked command read back
+// to the nearest one opens on the compound's closing word, `fi`, `done` or
+// `esac`. A coprocess runs in the background and leaves status 0. A closed
+// list.
+const BASH_STATUS_WORDS: ReadonlySet<string> = new Set(["if", "while", "until", "for", "case", "time", "coproc", "fi", "done", "esac"]);
+
+// A PowerShell cmdlet's name: letters, one hyphen, letters. A cmdlet leaves
+// $LASTEXITCODE at an earlier program's code.
+const CMDLET_FORM = /^[A-Za-z]+-[A-Za-z]+$/;
+
+// The text a shell line may hold before the recorder: ASCII letters and
+// digits, spaces, tabs and `- _ . / = : , @ + %`, with commands joined by `;`,
+// `&&` or a line break, a line feed with or without a carriage return before
+// it. No character that quotes, comments, substitutes, redirects, pipes,
+// groups or continues a line is among them, so every `;` in the text ends a
+// command, and a line break does except after `&&` or, on PowerShell, after a
+// comma.
+const BEFORE_RECORDER = /^(?:[A-Za-z0-9 \t\-_./=:,@+%;\n]|\r\n|&&)*$/;
+
+// The recorder's path word: the characters BEFORE_RECORDER allows in a word,
+// and the backslash a Windows path holds.
+const RECORDER_PATH = /^[A-Za-z0-9\-_./=:,@+%\\]+$/;
+
+// A comma that ends a line, blanks after it allowed. It carries a PowerShell
+// statement onto the next line, so that line break joins no commands. Bash
+// gives a comma no such meaning.
+const COMMA_AT_LINE_END = /,[ \t]*\r?\n/;
+
+// A recorder word in one pair of surrounding quotes, read without them.
+const unquoted = (word: string): string => (/^(["']).*\1$/.test(word) ? word.slice(1, -1) : word);
+
+/**
+ * The recorder call that ends a shell line, read on a bash or powershell
+ * call, or null where the line ends in none. `tool` is the call's tool name.
+ * Answers the recorder's `--name` word where every rule below holds.
+ *
+ * The line, its trailing blanks and one trailing `;` dropped, is cut with
+ * SHELL_SEPARATOR as prReadySegmentOf cuts it, and its last command is the
+ * recorder: its first word `node` or `node.exe`, its second a path whose
+ * file name is `check-record.js` and whose every character RECORDER_PATH
+ * allows, so the path word runs nothing. The separator before it is `;` or a
+ * line break, since a recorder after `&&` would record passes alone and one after
+ * `||` or `|` reads no checked command's status. After the path its words
+ * are exactly `--name <name>` and `--code <code>`, in either order, each
+ * once, so a recorder handed an extra argument, which it refuses, is no
+ * recorder. The name word's form is not checked here. The code word is the
+ * shell's status word, `$?` on bash and `$LASTEXITCODE` in any letter case
+ * on powershell, so a code the session typed is no recorder. The name word
+ * is read without one pair of surrounding quotes.
+ *
+ * Every character before the recorder's `node` is one BEFORE_RECORDER
+ * allows. So no text before the recorder hides a command, a status or a
+ * join, and the recorder is never inside a quote, a comment or a
+ * here-document. On powershell, no comma ends a line there and no `&&`
+ * stands there, since a cmdlet that fails in an earlier `&&` part skips the
+ * checked command and leaves $LASTEXITCODE at an earlier program's code.
+ *
+ * The checked command is the text from the nearest earlier `;` or line
+ * break, or from the line's start, to the recorder's separator. The first
+ * word of its last `&&` part is not blank, so a `&&` that ends the line
+ * before the recorder joins nothing to it. That word is, on bash, not on
+ * BASH_STATUS_WORDS, and on powershell, not of CMDLET_FORM.
+ */
+export function checkRecorderOf(command: string, tool: string): { name: string } | null {
+  if (!command.includes("check-record.js")) return null;
+  const bash = /^bash$/i.test(tool);
+  if (!bash && !/^powershell$/i.test(tool)) return null;
+  const line = command.replace(/\s*;?\s*$/, "");
+  const separator = new RegExp(SHELL_SEPARATOR.source, "g");
+  let start = 0;
+  let before: string | null = null;
+  for (let cut = separator.exec(line); cut !== null; cut = separator.exec(line)) {
+    before = cut[0];
+    start = cut.index + cut[0].length;
+  }
+  if (before === null || (before !== ";" && !before.endsWith("\n"))) return null;
+  const segment = line.slice(start);
+  const words = segment.trim().split(/\s+/);
+  if ((words[0] !== "node" && words[0] !== "node.exe") || words[1]?.split(/[\\/]/).pop() !== "check-record.js") return null;
+  if (!RECORDER_PATH.test(words[1])) return null;
+  const preceding = line.slice(0, start + segment.length - segment.trimStart().length);
+  if (!BEFORE_RECORDER.test(preceding)) return null;
+  if (!bash && (preceding.includes("&&") || COMMA_AT_LINE_END.test(preceding))) return null;
+  if (words.length !== 6) return null;
+  const nameAt = words[2] === "--name" ? 3 : words[4] === "--name" ? 5 : -1;
+  const codeAt = words[2] === "--code" ? 3 : words[4] === "--code" ? 5 : -1;
+  if (nameAt < 0 || codeAt < 0) return null;
+  const code = words[codeAt];
+  if (bash ? code !== "$?" : !/^\$LASTEXITCODE$/i.test(code)) return null;
+  const name = unquoted(words[nameAt]);
+  const head = line.slice(0, start - before.length);
+  const checked = head.slice(Math.max(head.lastIndexOf(";"), head.lastIndexOf("\n")) + 1);
+  const parts = checked.split("&&");
+  const first = parts[parts.length - 1].trim().split(/\s+/)[0];
+  if (first === "") return null;
+  if (bash ? BASH_STATUS_WORDS.has(first) : CMDLET_FORM.test(first)) return null;
+  return { name };
+}
+
+/**
+ * The recorder's line in a bash or powershell call's result, or null where
+ * the result holds none. The result's texts are read in resultTextsOf's
+ * order, each line with a trailing carriage return dropped and held whole to
+ * CHECK_RESULT_LINE, and the last such line is the one read.
+ */
+export function checkResultLineOf(r: GuardResult): { name: string; code: number; commit: string } | null {
+  let found: { name: string; code: number; commit: string } | null = null;
+  for (const text of resultTextsOf(r)) {
+    for (const line of text.split("\n")) {
+      const read = CHECK_RESULT_LINE.exec(line.endsWith("\r") ? line.slice(0, -1) : line);
+      if (read !== null) found = { name: read[1], code: Number(read[2]), commit: read[3] };
+    }
+  }
+  return found;
+}
+
+// What the check mark reaches through hooks/index.ts: `command` reads the
+// call's shell line as the ready mark's does, `holder` is the plan holder of
+// the entry the turn started on, as the ready mark reads it, and `emit`
+// writes one check-result event for that holder's plan, awaited to the
+// stream's bound and never rejecting.
+export type CheckResultDeps = {
+  command(e: GuardCall): string;
+  holder(): { id: string; planPath?: string } | undefined;
+  emit(plan: string, detail: string): Promise<void>;
+};
+
+/**
+ * Writes check-result where a bash or powershell call's shell line ends in
+ * the recorder, as checkRecorderOf reads it, and its result holds the
+ * recorder's line, as checkResultLineOf reads it, naming the check the
+ * recorder's `--name` names. The result is read whether or not it is an
+ * error, since a failed check fails the shell call. The plan is the plan
+ * holder of the entry the turn started on, and a turn with no plan holder
+ * writes nothing. The detail is `<name> exit <code> <commit word>` from the
+ * line, at most 38 characters. A line the command itself prints, an echo
+ * among them, reads as the recorder's. Asks the host nothing, never blocks
+ * or edits the command and attaches nothing.
+ */
+export function checkResultHook(deps: CheckResultDeps): AfterHook {
+  const recordedOf = (e: GuardCall, r: GuardResult) => {
+    const recorder = checkRecorderOf(deps.command(e), e.tool);
+    if (recorder === null) return null;
+    const line = checkResultLineOf(r);
+    return line !== null && line.name === recorder.name ? line : null;
+  };
+  return {
+    name: "check-result",
+    readsContext: false,
+    matches: (e: GuardCall, r: GuardResult) => PR_READY_TOOLS.test(e.tool) && recordedOf(e, r) !== null,
+    apply: async (e: GuardCall, r: GuardResult) => {
+      try {
+        const line = recordedOf(e, r);
+        const holder = deps.holder();
+        if (line === null || holder === undefined || !holder.planPath) return {};
+        await deps.emit(holder.planPath, `${line.name} exit ${line.code} ${line.commit}`);
+      } catch {
+        // the stream is observability; a failed read or emit writes nothing
       }
       return {};
     },

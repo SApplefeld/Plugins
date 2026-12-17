@@ -35,16 +35,14 @@ The memory-system skill owns how a record is written.
 
 ## Turn Budget
 
-The goal context block shows the turns spent against the root's budget. Every completed turn spends one, a nudge and a record delivered as a prompt among them. So the seat's lever is ending each turn once its act is done. A record its sender marked quiet opens no turn at its receiver and spends none there. The `agentic_say` description says when to mark a record.
+The goal context block shows the turns spent against the root's budget. Every completed turn spends one, a nudge and a record delivered as a prompt among them. So the seat's lever is ending each turn once its act is done. A record its sender marked quiet opens no turn at its receiver and spends none there.
 
 ## Completing the Goal
 
-Complete the root only when every done statement holds, each with evidence a reader can check: a pull request that merged or landed by a push, a command a worker or the coordinator reported with its exit code, or a file at a path.
+Complete the root only when every done statement holds with checkable evidence: a pull request merged or landed by a push, a file at a path, or a command's exit code. A code read from a `check-result` line in `~/.claude/kit-events.jsonl` or `kit-events.jsonl.old` beside it is `recorded`. Read the newest line whose `plan` is the returned plan's `docs/plans/` path and whose `detail` opens with `<check> exit`, `<check>` named in the plan's `Verify:` line or the worker's report. Quote that `detail` alone. Other evidence is `judged`, a reported command among it.
 
-The root closes only in a turn the operator, the coordinator persona or the architect persona's `[QUEUE]` record opened. So once every statement holds, send the operator one line per statement naming its evidence, and call `goal_done` with the root's id in the turn the operator's answer opens.
+The root closes only in a turn the operator, the coordinator persona or the architect persona's `[QUEUE]` record opened. Once every statement holds, send the operator one line per statement naming its evidence, marked `recorded` or `judged`, and call `goal_done` on the root in the turn the operator's answer opens.
 
 ## Acts Refused
 
 The seat clones, edits, plans and runs nothing in a repository. It never calls `fleet_add` or `fleet_retire`, which are the coordinator's. It never replaces its root with `goal_create`, since the root is the roster's text and a replacement discards it. A record that queues a plan to the seat, from the coordinator or the architect, is declined through `agentic_resolve` and reported to the coordinator, since a worker runs every plan.
-
-The Worker seat's runbook is the Roles bullet of the peer-sessions skill, and the priming states what each delivery label carries.

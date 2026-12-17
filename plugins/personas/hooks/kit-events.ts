@@ -4,7 +4,7 @@
 // since the engine's file API has no append and a whole rewrite of a file six
 // personas share would lose lines. The record is
 // { ts, event, project, plan, session, detail }: ts the clock as ISO 8601
-// with its Z, event one of the eleven kinds, project the session's working
+// with its Z, event one of the thirteen kinds, project the session's working
 // directory at its start, plan the entry's planPath as stored, session the session's own
 // id, and detail only where the kind carries one. The script normalizes and
 // caps every field, so this side hands it every field as it is but the
@@ -30,11 +30,12 @@
 // or marks it unseeded where the session is no longer the owner, so a
 // promotion or a persona switch never replays the tree it took over.
 //
-// The stream is observability and never a decision input: no failure here
-// throws into a caller, changes a store write or alters a tool's answer. A
-// spawn that fails or overruns logs one kit_event_failed note naming the
-// kind, re-armed by the next emit that lands and by each change of
-// ownership, and the event is lost. The note goes through the deps' decide,
+// The stream is observability and never a decision input to plugin code: no failure here
+// throws into a caller, changes a store write or alters a tool's answer. No
+// plugin code reads the stream, and a goal persona's session reads its
+// check-result lines. A spawn that fails or overruns logs one
+// kit_event_failed note naming the kind, re-armed by the next emit that
+// lands and by each change of ownership, and the event is lost. The note goes through the deps' decide,
 // a decision on the session's state, except on persist's commons yield,
 // whose note goes to the yield log, since that state is already written and
 // handed over.
@@ -70,7 +71,8 @@ const KIT_EVENT_CUT_MARK = "...";
 
 export type KitEventKind =
   | "plan-queued" | "plan-started" | "section-closed" | "goal-complete" | "goal-blocked"
-  | "waiting" | "ask-opened" | "ask-closed" | "pr-ready" | "paused" | "resumed";
+  | "waiting" | "ask-opened" | "ask-closed" | "pr-ready" | "paused" | "resumed"
+  | "check-result" | "guard-refused";
 
 export type KitEventRecord = {
   ts: string;
