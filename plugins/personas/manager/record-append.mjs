@@ -4,17 +4,70 @@
 // loads for this file's name. Each
 // function takes its folder and the current time from its caller, and a caller
 // outside a test passes `new Date()`. Neither function throws to its caller on
-// any state of the file system: a failure is a returned value.
+// any state of the file system: a failure is a returned value. appendLine
+// passes each line's detail through the redactor's detector,
+// hooks/redactor-detect.ts, before it writes, since a detail can quote a token
+// a check's script read. The detector is the one module outside this folder
+// that the writer loads.
 
 import { appendFileSync, closeSync, existsSync, fstatSync, mkdirSync, openSync, readFileSync, readSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { problemOf, hashOf, fileNameOf, lastWholeLine, recordFilesIn } from './record.mjs';
+import { makeConfig, scrubSecrets } from '../hooks/redactor-detect.ts';
 
 const LOCK_NAME = 'record.lock';
 const LOCK_FRESH_MS = 30000;
 const ZERO_HASH = '0'.repeat(64);
+const SCAN_CHARS = 4000;
+const DETAIL_CHARS = 200;
+const WITHHELD = 'detail withheld: the secret scan failed';
 
 const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
+
+// The redactor's detector options, as DETECTOR_OPTIONS in hooks/redactor.ts
+// holds them, with restore and notices off: the writer restores nothing and
+// notifies no one. restoreTools takes makeConfig's default, since nothing here
+// restores. The writer keeps its own copy, so a change to the hook's options
+// does not reach it. A configuration that cannot be built is null, and every
+// detail is then withheld.
+let SCAN_CONFIG = null;
+try {
+    SCAN_CONFIG = makeConfig({
+        secrets: true,
+        pii: false,
+        restoreInToolInputs: false,
+        notify: false,
+        minEntropy: 3.6,
+        contextMinEntropy: 3.0,
+        minLength: 24,
+        allow: '',
+        allowEmails: '',
+        allowPrefixes: '',
+        denyPrefixes: ''
+    });
+} catch {
+    SCAN_CONFIG = null;
+}
+
+// The detail as written: its first 4,000 characters, which bound the scan,
+// with every character outside printable ASCII removed, then every value
+// shaped like a secret replaced by a placeholder, then those characters
+// removed again, then its first 200 characters. The strip runs before the scan
+// so that a token split by a tab or another removed character is scanned
+// whole. A placeholder the last cut shortens stays shortened. Where the scan
+// cannot run or throws, the detail is a fixed text and the unscanned text is
+// never written.
+function detailOf(text) {
+    let scanned;
+    try {
+        if (SCAN_CONFIG === null) return WITHHELD;
+        scanned = scrubSecrets(text.slice(0, SCAN_CHARS).replace(/[^\x20-\x7E]/g, ''), SCAN_CONFIG);
+        if (typeof scanned !== 'string') return WITHHELD;
+    } catch {
+        return WITHHELD;
+    }
+    return scanned.replace(/[^\x20-\x7E]/g, '').slice(0, DETAIL_CHARS);
+}
 
 // The month of a record file name, or of a Date, as one count of months.
 const monthOfName = (name) => Number(name.slice(7, 11)) * 12 + Number(name.slice(12, 14)) - 1;
@@ -104,7 +157,7 @@ function endsMidLine(file) {
 export function appendLine(dir, fields, now) {
     const problem = problemOf(fields);
     if (problem) return { ok: false, reason: 'refused: ' + problem };
-    const detail = fields.detail.replace(/[^\x20-\x7E]/g, '').slice(0, 200);
+    const detail = detailOf(fields.detail);
 
     const lock = takeLock(dir, now);
     if (lock === 'busy') return { ok: false, reason: 'busy' };

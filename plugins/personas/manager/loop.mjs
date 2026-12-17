@@ -1,0 +1,687 @@
+// The manager: one long-lived process that works in passes, runs a declared
+// check on a clean copy of committed work, and writes the verdict.
+//
+// Usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]
+//
+// `--dir` is the record's folder, by default recordDirOf of the home folder.
+// `--interval` is a whole number of seconds from 5 to 3600, by default 20.
+// A wrong argument prints the usage on standard error and exits 2, before any
+// file is read or written. A heartbeat under 180 seconds old naming another
+// live process exits 3. With `--once` the program runs one pass and exits 0;
+// without it, it runs a pass, sleeps for the interval and repeats for ever.
+//
+// Each pass reads its work from files in the folder and keeps nothing for the
+// next pass. Among the manager's modules this one alone imports the record's
+// writer. It starts git (through clean-copy.mjs), the check's script under
+// node and taskkill.exe at a limit (through run-check.mjs), and no other
+// process. It opens no network connection of its own and calls no model.
+//
+// `pass` never rejects: every file system call is guarded, and a failure is
+// a value the heartbeat carries.
+
+import { randomUUID } from 'node:crypto';
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
+import { appendLine, retireOld } from './record-append.mjs';
+import { declarationOf, reposOf, requestsOf } from './work.mjs';
+import { discard, dropUnlisted, prepare } from './clean-copy.mjs';
+import { runCheck } from './run-check.mjs';
+
+const SECOND_MS = 1000;
+const MINUTE_MS = 60 * SECOND_MS;
+const DAY_MS = 24 * 60 * MINUTE_MS;
+const UNREADABLE_GRACE_MS = 60 * SECOND_MS;
+const FETCH_GRACE_MS = 60 * MINUTE_MS;
+const OUTPUT_MOVE_MS = 14 * DAY_MS;
+const OUTPUT_DELETE_MS = 44 * DAY_MS;
+const RUN_FOLDER_MS = DAY_MS;
+const REQUEST_EXPIRE_MS = 7 * DAY_MS;
+const CHECK_IDLE_MS = 30 * DAY_MS;
+const CHECK_DELETE_MS = 395 * DAY_MS;
+const MAX_PROBLEMS = 10;
+const HEARTBEAT_FRESH_MS = 180 * SECOND_MS;
+const SLEEP_BEAT_MS = 30 * SECOND_MS;
+const DEFAULT_INTERVAL_SECONDS = 20;
+const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
+
+// The name forms of work.mjs. A name read from running.json is checked here
+// before it is joined to a path; a request's name is checked by requestsOf.
+const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
+const COMMIT_RE = /^[0-9a-f]{40}$/;
+const isCheckId = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 40 && NAME_RE.test(x);
+const isRepoName = (x) => isCheckId(x) && x !== 'request';
+const isRequestName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 60 && NAME_RE.test(x);
+const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
+const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
+
+// The instant as a record `ts`, and its UTC day. A clock that gives no valid
+// time reads as this process's own clock.
+function instantOf(now) {
+    let date;
+    try { date = now(); } catch { date = null; }
+    if (!(date instanceof Date) || Number.isNaN(date.getTime())) date = new Date();
+    return date;
+}
+const dayOf = (date) => date.toISOString().slice(0, 10);
+
+// The file's JSON value, `{ absent: true }`, or `{ error }`.
+function readJson(file) {
+    let text;
+    try {
+        text = readFileSync(file, 'utf8');
+    } catch (e) {
+        return e && e.code === 'ENOENT' ? { absent: true } : { error: codeOf(e) };
+    }
+    try {
+        return { value: JSON.parse(text) };
+    } catch {
+        return { error: 'not JSON' };
+    }
+}
+
+// Writes the value to a temporary file in `dir` and renames it over `name`, so
+// a reader never reads half a file. True where the rename was made.
+function writeWhole(dir, name, value) {
+    const temp = join(dir, name + '.' + process.pid + '.' + randomUUID() + '.tmp');
+    try {
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(temp, JSON.stringify(value) + '\n');
+        renameSync(temp, join(dir, name));
+        return true;
+    } catch {
+        try { unlinkSync(temp); } catch { /* the temporary file was never made */ }
+        return false;
+    }
+}
+
+// Deletes one file. True where it is gone.
+function removeFile(file) {
+    try {
+        unlinkSync(file);
+        return true;
+    } catch (e) {
+        return !!e && e.code === 'ENOENT';
+    }
+}
+
+// The modified time of a path in milliseconds, or null.
+function modifiedOf(file) {
+    try {
+        return statSync(file).mtimeMs;
+    } catch {
+        return null;
+    }
+}
+
+// True where the path does not exist. A path that cannot be read is not gone.
+function isGone(file) {
+    try {
+        statSync(file);
+        return false;
+    } catch (e) {
+        return !!e && e.code === 'ENOENT';
+    }
+}
+
+// The entries of a folder, `[]` where it is absent, or `null` on another fault.
+function entriesOf(folder) {
+    try {
+        return readdirSync(folder, { withFileTypes: true });
+    } catch (e) {
+        return e && e.code === 'ENOENT' ? [] : null;
+    }
+}
+
+const requestFile = (dir, name) => join(dir, 'requests', name + '.json');
+const answeredFile = (dir, name) => join(dir, 'answered', name + '.json');
+
+// Adds a text to the problems where the list does not hold it yet, since one
+// pass can try the same request's delete in more than one step.
+function noteOnce(problems, text) {
+    if (!problems.includes(text)) problems.push(text);
+}
+
+// Deletes a request file whose modified time is still `modified`, the time of
+// the request the pass took. 'gone' where the file is gone, 'other' where its
+// time differs, which makes it a request written again under the same name,
+// and 'stays' where the delete failed. A stat that fails for a reason other
+// than a missing file counts as a failed delete.
+function removeSame(dir, name, modified) {
+    const file = requestFile(dir, name);
+    let now;
+    try {
+        now = statSync(file).mtimeMs;
+    } catch (e) {
+        return e && e.code === 'ENOENT' ? 'gone' : 'stays';
+    }
+    if (now !== modified) return 'other';
+    return removeFile(file) ? 'gone' : 'stays';
+}
+
+// Deletes a request whose line is written, given the modified time of the
+// request the pass took. A file written again under the same name since then
+// is left for its own run. Where the file stays, the pass writes
+// `answered/<name>.json` with that time, so a later pass writes no second line
+// for it, and returns the text for `problems`, which also names a note it could
+// not write. Without a modified time the file is deleted by its name and no
+// note is written. Null where nothing stays.
+function removeAnswered(dir, name, modified) {
+    if (typeof modified !== 'number') {
+        return removeFile(requestFile(dir, name)) ? null : 'request ' + name + ' could not be deleted, and answered/' + name + '.json not written';
+    }
+    if (removeSame(dir, name, modified) !== 'stays') return null;
+    const noted = writeWhole(join(dir, 'answered'), name + '.json', { v: 1, modified });
+    return 'request ' + name + ' could not be deleted' + (noted ? '' : ', and answered/' + name + '.json not written');
+}
+
+// The rule for a request an `answered/` note may name. Where the note's
+// modified time equals the request's, its line is written: the delete is tried
+// again, the note goes once the request is gone or written again, and the
+// result is the text for `problems` where the request stays, or ''. A note that
+// exists and cannot be read leaves its request for a later pass, and the
+// result is its text. Where no note matches, a note is deleted and the result
+// is null, and the request goes on as usual.
+function answeredRule(dir, request) {
+    const note = answeredFile(dir, request.name);
+    let text;
+    try {
+        text = readFileSync(note, 'utf8');
+    } catch (e) {
+        return e && e.code === 'ENOENT' ? null : 'answered/' + request.name + '.json unreadable';
+    }
+    let value;
+    try { value = JSON.parse(text); } catch { value = null; }
+    if (!isObject(value) || value.modified !== request.modified) {
+        removeFile(note);
+        return null;
+    }
+    if (removeSame(dir, request.name, request.modified) === 'stays') return 'request ' + request.name + ' could not be deleted';
+    removeFile(note);
+    return '';
+}
+
+// The count of request files in `requests/`, by the name form requestsOf
+// accepts, whatever each file holds. No file is opened.
+function waitingOf(dir) {
+    const entries = entriesOf(join(dir, 'requests')) || [];
+    return entries.filter((e) => e.isFile() && e.name.endsWith('.json') && isRequestName(e.name.slice(0, -'.json'.length))).length;
+}
+
+// The seven fields of a verdict line. With a known repository and check, the
+// id is `<repository>/<check>`; otherwise it is `request/<request name>`, and
+// `check` and `commit` carry the request's values where each has its form.
+function knownFields(repo, check, commit, outcome, detail) {
+    return { type: 'check', id: repo + '/' + check, outcome, method: 'script', commit: isCommit(commit) ? commit : '', check, detail };
+}
+function requestFields(name, check, commit, outcome, detail) {
+    return {
+        type: 'check',
+        id: 'request/' + name,
+        outcome,
+        method: 'script',
+        commit: isCommit(commit) ? commit : '',
+        check: isCheckId(check) ? check : '',
+        detail
+    };
+}
+
+// The pairs of `<id> <commit>` that hold a `pass` line, read from the record
+// with every line a fault names left out. readRecord gives the lines in file
+// order and names a fault by file and text line, so each file is read again to
+// tie each whole line to its text line, by the rule readRecord parses with.
+// Where the two reads disagree, no pass counts.
+function passesOf(dir) {
+    const found = readRecord(dir);
+    const faulted = new Set(found.faults.map((f) => f.file + ':' + f.lineNumber));
+    const passes = new Set();
+    let k = 0;
+    for (const file of found.files) {
+        let text;
+        try {
+            text = readFileSync(join(dir, file), 'utf8');
+        } catch {
+            return new Set();
+        }
+        const rows = text.split('\n');
+        for (let i = 0; i < rows.length; i++) {
+            if (/^\s*$/.test(rows[i])) continue;
+            let value;
+            try { value = JSON.parse(rows[i]); } catch { continue; }
+            if (!isObject(value)) continue;
+            const line = found.lines[k++];
+            if (!line || line.hash !== value.hash) return new Set();
+            if (faulted.has(file + ':' + (i + 1))) continue;
+            if (line.type === 'check' && line.outcome === 'pass') passes.add(line.id + ' ' + line.commit);
+        }
+    }
+    return k === found.lines.length ? passes : new Set();
+}
+
+// The heartbeat's writer for one pass. `beat(state)` writes the heartbeat with
+// the pass's current values and returns the object written.
+function heartbeatOf(dir, now) {
+    const hb = { state: 'starting', running: '', record: 'ok', problems: [] };
+    hb.beat = (state) => {
+        if (state) hb.state = state;
+        const value = {
+            v: 1,
+            ts: instantOf(now).toISOString(),
+            pid: process.pid,
+            state: hb.state,
+            running: hb.running,
+            record: hb.record,
+            waiting: waitingOf(dir),
+            problems: hb.problems.slice(0, MAX_PROBLEMS)
+        };
+        writeWhole(dir, 'heartbeat.json', value);
+        return value;
+    };
+    return hb;
+}
+
+// Act 2 of the daily step for one folder: `move` takes each file older than
+// `moveMs` into `old/`, or `deleteMs` deletes each file older than it.
+function ageFiles(folder, at, act, ms, problems, label) {
+    const entries = entriesOf(folder);
+    if (entries === null) {
+        problems.push(label + ': the folder could not be read');
+        return;
+    }
+    for (const entry of entries) {
+        if (!entry.isFile()) continue;
+        const file = join(folder, entry.name);
+        const modified = modifiedOf(file);
+        if (modified === null || at - modified <= ms) continue;
+        try {
+            if (act === 'move') {
+                mkdirSync(join(folder, 'old'), { recursive: true });
+                renameSync(file, join(folder, 'old', entry.name));
+            } else {
+                unlinkSync(file);
+            }
+        } catch (e) {
+            problems.push(label + ': ' + entry.name + ' ' + codeOf(e));
+        }
+    }
+}
+
+// The daily step's six acts. None stops the others; each failure adds one
+// text to `problems`. `marker` is the request name running.json holds, or ''.
+// It returns the reason appendLine last refused in act 5, or null.
+function daily(dir, now, repos, marker, problems) {
+    // 1. Record files past their months move out.
+    const retired = retireOld(dir, instantOf(now));
+    if (retired.error) problems.push('retire failed: ' + retired.error);
+
+    // 2. Output files: out to output/old after 14 days, deleted after 44.
+    const output = join(dir, 'output');
+    ageFiles(output, instantOf(now).getTime(), 'move', OUTPUT_MOVE_MS, problems, 'output');
+    ageFiles(join(output, 'old'), instantOf(now).getTime(), 'delete', OUTPUT_DELETE_MS, problems, 'output/old');
+
+    // 3. Mirrors of names off repos.json. Skipped where reposOf returned
+    // `whole` as true, so a damaged repos.json deletes no mirror. A mirror
+    // folder off the list that dropUnlisted did not delete is named once.
+    if (!repos.whole) {
+        const listed = Object.keys(repos.repos);
+        const unlisted = (entriesOf(join(dir, 'mirrors')) || [])
+            .filter((e) => e.isDirectory())
+            .map((e) => (e.name.endsWith('.git') ? e.name.slice(0, -'.git'.length) : e.name))
+            .filter((name) => !listed.includes(name));
+        const dropped = dropUnlisted(dir, listed);
+        const left = unlisted.filter((name) => !dropped.includes(name));
+        if (left.length > 0) problems.push('mirrors: ' + left.join(', ') + ' could not be deleted');
+    }
+
+    // 4. Run folders a day old that the marker does not name.
+    const runs = join(dir, 'runs');
+    const runEntries = entriesOf(runs);
+    if (runEntries === null) problems.push('runs: the folder could not be read');
+    for (const entry of runEntries || []) {
+        if (!entry.isDirectory() || entry.name === marker) continue;
+        const folder = join(runs, entry.name);
+        const modified = modifiedOf(folder);
+        if (modified === null || instantOf(now).getTime() - modified <= RUN_FOLDER_MS) continue;
+        try {
+            rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+        } catch (e) {
+            problems.push('runs: ' + entry.name + ' ' + codeOf(e));
+        }
+    }
+
+    // 5. Requests 7 days old that the marker does not name expire. A request
+    // an `answered/` note names gets no line. A request that cannot be deleted
+    // is named once, and the act goes on. Then each `answered/` note whose
+    // request file is gone is deleted.
+    let refused = null;
+    for (const request of requestsOf(dir)) {
+        if (request.name === marker || instantOf(now).getTime() - request.modified <= REQUEST_EXPIRE_MS) continue;
+        const answered = answeredRule(dir, request);
+        if (answered !== null) {
+            if (answered) noteOnce(problems, answered);
+            continue;
+        }
+        const res = appendLine(dir, requestFields(request.name, request.check, request.commit, 'broken', 'request expired'), instantOf(now));
+        if (!res.ok) {
+            problems.push('request expired not written: ' + res.reason);
+            refused = res.reason;
+            break;
+        }
+        const left = removeAnswered(dir, request.name, request.modified);
+        if (left) noteOnce(problems, left);
+    }
+    for (const entry of entriesOf(join(dir, 'answered')) || []) {
+        const name = entry.name.endsWith('.json') ? entry.name.slice(0, -'.json'.length) : '';
+        if (!entry.isFile() || !isRequestName(name) || !isGone(requestFile(dir, name))) continue;
+        if (!removeFile(join(dir, 'answered', entry.name))) problems.push('answered: ' + entry.name + ' could not be deleted');
+    }
+
+    // 6. Declarations no line of the last 30 days names move to checks/old
+    // after 30 days, and are deleted there after 395.
+    const checks = join(dir, 'checks');
+    const at = instantOf(now).getTime();
+    const named = new Set();
+    for (const line of readRecord(dir).lines) {
+        const ts = Date.parse(line.ts);
+        if (!Number.isNaN(ts) && at - ts <= CHECK_IDLE_MS) named.add(line.check);
+    }
+    const checkEntries = entriesOf(checks);
+    if (checkEntries === null) problems.push('checks: the folder could not be read');
+    for (const entry of checkEntries || []) {
+        if (!entry.isFile() || !entry.name.endsWith('.json')) continue;
+        const check = entry.name.slice(0, -'.json'.length);
+        if (!isCheckId(check) || named.has(check)) continue;
+        const modified = modifiedOf(join(checks, entry.name));
+        if (modified === null || at - modified <= CHECK_IDLE_MS) continue;
+        try {
+            mkdirSync(join(checks, 'old'), { recursive: true });
+            renameSync(join(checks, entry.name), join(checks, 'old', entry.name));
+        } catch (e) {
+            problems.push('checks: ' + entry.name + ' ' + codeOf(e));
+        }
+    }
+    ageFiles(join(checks, 'old'), at, 'delete', CHECK_DELETE_MS, problems, 'checks/old');
+    return refused;
+}
+
+// One pass. Resolves the heartbeat object it last wrote, and never rejects.
+export async function pass(dir, now, options) {
+    const hb = heartbeatOf(dir, now);
+    try {
+        return await passSteps(dir, now, options, hb);
+    } catch (e) {
+        hb.running = '';
+        hb.problems.push('pass stopped: ' + (e && e.message ? e.message : String(e)));
+        return hb.beat('idle');
+    }
+}
+
+async function passSteps(dir, now, options, hb) {
+    const remoteOf = options && typeof options.remoteOf === 'function' ? options.remoteOf : (name, address) => address;
+
+    // Deletes a request by removeAnswered's rule. A file that stays is named
+    // in the heartbeat's problems, and the pass goes on.
+    const removeRequest = (name, modified) => {
+        const left = removeAnswered(dir, name, modified);
+        if (left) noteOnce(hb.problems, left);
+    };
+
+    // 1. Heartbeat.
+    hb.beat('starting');
+
+    // 2. The record's health. A check whose verdict could not be written never
+    // runs, and no file of a damaged record moves.
+    const last = lastWholeLine(dir);
+    if (last.error) hb.record = 'unreadable';
+    else if (last.line && hashOf(last.line) !== last.line.hash) hb.record = 'damaged';
+    if (hb.record !== 'ok') return hb.beat('idle');
+
+    const repos = reposOf(dir);
+    hb.problems.push(...repos.problems);
+
+    const markerRead = readJson(join(dir, 'running.json'));
+    const marker = isObject(markerRead.value) ? markerRead.value : null;
+    const markerName = marker && isRequestName(marker.request) ? marker.request : '';
+
+    // 3. The daily step, once each UTC day.
+    const today = dayOf(instantOf(now));
+    const day = readJson(join(dir, 'daily.json'));
+    if (!isObject(day.value) || day.value.day !== today) {
+        const refused = daily(dir, now, repos, markerName, hb.problems);
+        if (refused) hb.record = refused;
+        if (!writeWhole(dir, 'daily.json', { v: 1, day: today })) hb.problems.push('daily.json not written');
+        hb.beat();
+    }
+
+    // 4. A check the last process lost. Its process is never ended here, since
+    // an id read from a file may by then belong to another program.
+    if (!markerRead.absent) {
+        if (markerName === '') {
+            hb.problems.push('running.json unreadable');
+            removeFile(join(dir, 'running.json'));
+        } else {
+            const child = Number.isInteger(marker.pid) && marker.pid > 0 ? 'child ' + marker.pid : 'child not started';
+            const detail = 'manager stopped during the check, ' + child;
+            const fields = isRepoName(marker.repo) && isCheckId(marker.check)
+                ? knownFields(marker.repo, marker.check, marker.commit, 'broken', detail)
+                : requestFields(markerName, marker.check, marker.commit, 'broken', detail);
+            const res = appendLine(dir, fields, instantOf(now));
+            if (!res.ok) {
+                hb.record = res.reason;
+                return hb.beat('idle');
+            }
+            // The marker goes first, so a stop during the clean-up leaves none
+            // for a check whose line is written. The request is deleted only
+            // where its time is still the marker's `modified`; a marker without
+            // it takes the file's time now. The clean-up writes the heartbeat
+            // before each of its steps.
+            removeFile(join(dir, 'running.json'));
+            const modified = typeof marker.modified === 'number' ? marker.modified : modifiedOf(requestFile(dir, markerName));
+            removeRequest(markerName, modified);
+            discard(dir, marker.repo, markerName, () => hb.beat());
+        }
+    }
+
+    // 5 and 6. The requests, oldest first, until one check has run. A line
+    // written deletes its request, and a line refused stops the pass. A
+    // request an `answered/` note names takes no path and gets no line.
+    const written = (fields, request) => {
+        const res = appendLine(dir, fields, instantOf(now));
+        if (!res.ok) {
+            hb.record = res.reason;
+            return false;
+        }
+        removeRequest(request.name, request.modified);
+        return true;
+    };
+    const fetchFailed = new Set();
+    let passes = null;
+    for (const request of requestsOf(dir)) {
+        const age = instantOf(now).getTime() - request.modified;
+        const broken = (detail) => written(requestFields(request.name, request.check, request.commit, 'broken', detail), request);
+
+        const answered = answeredRule(dir, request);
+        if (answered !== null) {
+            if (answered) noteOnce(hb.problems, answered);
+            continue;
+        }
+
+        if (request.problem) {
+            if (age < UNREADABLE_GRACE_MS) continue;
+            if (!broken(request.problem)) break;
+            continue;
+        }
+        const { declaration, problem } = declarationOf(dir, request.check);
+        if (problem) {
+            if (!broken(problem)) break;
+            continue;
+        }
+        if (declaration.script === '') continue;
+        if (!Object.hasOwn(repos.repos, declaration.repo)) {
+            if (!broken('repository not listed')) break;
+            continue;
+        }
+
+        const { repo, check } = declaration;
+        if (passes === null) passes = passesOf(dir);
+        if (passes.has(repo + '/' + check + ' ' + request.commit)) {
+            removeRequest(request.name, request.modified);
+            continue;
+        }
+        const known = (outcome, detail) => written(knownFields(repo, check, request.commit, outcome, detail), request);
+
+        const fetchLost = () => (age < FETCH_GRACE_MS ? 'left' : known('broken', 'fetch failed') ? 'next' : 'stop');
+        if (fetchFailed.has(repo)) {
+            if (fetchLost() === 'stop') break;
+            continue;
+        }
+
+        // The check runs: the marker and the heartbeat first, so a manager
+        // that stops from here on leaves the marker step 4 reads. `modified`
+        // is the time of the request taken, which step 4's delete checks.
+        const markerValue = { v: 1, request: request.name, check, repo, commit: request.commit, modified: request.modified, started: instantOf(now).toISOString() };
+        if (!writeWhole(dir, 'running.json', markerValue)) hb.problems.push('running.json not written');
+        hb.running = request.name;
+        hb.beat('preparing');
+        let remote;
+        try { remote = remoteOf(repo, repos.repos[repo]); } catch { remote = undefined; }
+        const prep = prepare(dir, {
+            repo,
+            remote,
+            workCommit: request.commit,
+            authorCommit: declaration.commit,
+            script: declaration.script,
+            runName: request.name,
+            onStep: () => hb.beat('preparing')
+        });
+        if (!prep.ok) {
+            removeFile(join(dir, 'running.json'));
+            hb.running = '';
+            if (prep.reason === 'fetch failed') {
+                fetchFailed.add(repo);
+                if (fetchLost() === 'stop') break;
+                continue;
+            }
+            if (!known('broken', prep.reason)) break;
+            continue;
+        }
+
+        try { mkdirSync(join(dir, 'output'), { recursive: true }); } catch { /* runCheck keeps the outcome without its file */ }
+        let sliced = false;
+        const result = await runCheck({
+            scriptFile: prep.scriptFile,
+            workDir: prep.workDir,
+            commit: request.commit,
+            limitSeconds: declaration.limitSeconds,
+            outputFile: join(dir, 'output', request.name + '.txt'),
+            onSlice: (pid) => {
+                if (!sliced) {
+                    sliced = true;
+                    if (!writeWhole(dir, 'running.json', { ...markerValue, pid })) hb.problems.push('running.json not written');
+                }
+                hb.beat('checking');
+            }
+        });
+        // Whatever the line's fate, the marker goes first, so a stop during the
+        // clean-up never leaves one for a check that answered. The clean-up
+        // writes the heartbeat before each of its steps.
+        const res = appendLine(dir, knownFields(repo, check, request.commit, result.outcome, result.detail), instantOf(now));
+        removeFile(join(dir, 'running.json'));
+        if (res.ok) removeRequest(request.name, request.modified);
+        else hb.record = res.reason;
+        discard(dir, repo, request.name, () => hb.beat());
+        hb.running = '';
+        break;
+    }
+
+    // 7. Heartbeat.
+    hb.running = '';
+    return hb.beat('idle');
+}
+
+// The program's arguments, or null where one is wrong.
+function argsOf(argv) {
+    const out = { once: false, dir: null, interval: DEFAULT_INTERVAL_SECONDS };
+    const seen = new Set();
+    for (let i = 0; i < argv.length; i++) {
+        const arg = argv[i];
+        if (seen.has(arg)) return null;
+        seen.add(arg);
+        if (arg === '--once') {
+            out.once = true;
+        } else if (arg === '--dir') {
+            const value = argv[++i];
+            if (typeof value !== 'string' || value === '' || value.startsWith('--')) return null;
+            out.dir = value;
+        } else if (arg === '--interval') {
+            const value = argv[++i];
+            if (typeof value !== 'string' || !/^\d+$/.test(value)) return null;
+            const seconds = Number(value);
+            if (seconds < 5 || seconds > 3600) return null;
+            out.interval = seconds;
+        } else {
+            return null;
+        }
+    }
+    return out;
+}
+
+// True where a process with the id runs. A process this one may not signal
+// still runs.
+function isAlive(pid) {
+    try {
+        process.kill(pid, 0);
+        return true;
+    } catch (e) {
+        return !!e && e.code === 'EPERM';
+    }
+}
+
+const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main(argv) {
+    const args = argsOf(argv);
+    if (args === null) {
+        process.stderr.write(USAGE + '\n');
+        process.exitCode = 2;
+        return;
+    }
+    const dir = resolve(args.dir !== null ? args.dir : recordDirOf(homedir()));
+
+    const beat = readJson(join(dir, 'heartbeat.json'));
+    if (isObject(beat.value) && typeof beat.value.ts === 'string' && Number.isInteger(beat.value.pid)) {
+        const age = Date.now() - Date.parse(beat.value.ts);
+        const pid = beat.value.pid;
+        if (age < HEARTBEAT_FRESH_MS && pid > 0 && pid !== process.pid && isAlive(pid)) {
+            process.stderr.write('manager: another manager is running, pid ' + pid + '\n');
+            process.exitCode = 3;
+            return;
+        }
+    }
+
+    const now = () => new Date();
+    const options = { remoteOf: (name, address) => address };
+    for (;;) {
+        const last = await pass(dir, now, options);
+        if (args.once) {
+            process.exitCode = 0;
+            return;
+        }
+        // A sleep longer than 30 seconds writes the heartbeat every 30 seconds.
+        let left = args.interval * SECOND_MS;
+        while (left > 0) {
+            const step = Math.min(SLEEP_BEAT_MS, left);
+            await delay(step);
+            left -= step;
+            if (left > 0) writeWhole(dir, 'heartbeat.json', { ...last, ts: new Date().toISOString(), state: 'idle' });
+        }
+    }
+}
+
+const self = fileURLToPath(import.meta.url);
+const started = process.argv[1] ? resolve(process.argv[1]) : '';
+const isMain = process.platform === 'win32' ? self.toLowerCase() === started.toLowerCase() : self === started;
+if (isMain) await main(process.argv.slice(2));
