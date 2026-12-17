@@ -3,17 +3,21 @@
 //
 // `dir` is the record's folder, passed by the caller. Each repository has a
 // bare mirror at `mirrors/<repo>.git`, filled from the host alone. A check runs
-// in `runs/<runName>`: `work/` is a detached worktree of the mirror at the work
-// commit, and `check/` holds the script, read from the author's commit, so a
-// file of the work at the same path never stands in for it. This module
-// returns values and never touches the record.
+// in `runs/<runName>`: `work/` is a repository of its own, a shared clone of the
+// mirror with the host's branches and no remote, checked out detached at the
+// work commit, and `check/` holds the script, read from the author's commit, so
+// a file of the work at the same path never stands in for it. A git command a
+// check runs in `work/` that names no other repository writes the clone's own
+// config, attributes and refs, never the mirror's. This module returns values
+// and never touches the record.
 //
 // Every git call runs with this module's own folder as its working folder, so
 // no git.exe planted in a fetched tree runs in place of git, and every call but
-// the `init` that creates the mirror names the repository with --git-dir. Its
-// environment is the manager's less every GIT_* variable, with no prompt and a
-// few config pins, under a time limit of 120 seconds and with no window.
-// gitEnv below states each pin's reason.
+// the `init` that creates the mirror and the `clone` that creates a work folder
+// names the repository with --git-dir. Its environment is the manager's less
+// every GIT_* variable, with no prompt and a few config pins, under a time
+// limit of 120 seconds and with no window. gitEnv below states each pin's
+// reason.
 //
 // No function here throws to its caller on any state of the file system or of
 // git. A failure is a returned value, in the form each function states.
@@ -116,16 +120,14 @@ function removeFolder(folder) {
     return !existsSync(folder);
 }
 
-// Deletes the run folder, then drops the mirror's entry for any worktree whose
-// folder is gone. True where the run folder is gone. A given `onStep` runs
-// before the delete as well as before the git call, and its error is ignored.
-function removeRun(mirror, runDir, onStep) {
+// Deletes the run folder. Its work folder is a repository of its own, so the
+// mirror holds no entry for it. True where the run folder is gone. A given
+// `onStep` runs before the delete, and its error is ignored.
+function removeRun(runDir, onStep) {
     if (typeof onStep === 'function') {
         try { onStep(); } catch { /* the caller's step hook decides nothing here */ }
     }
-    const gone = removeFolder(runDir);
-    if (existsSync(mirror)) git(onStep, [gitDir(mirror), 'worktree', 'prune']);
-    return gone;
+    return removeFolder(runDir);
 }
 
 // Whether the mirror holds the commit: the probe's own result, whose `ran` is
@@ -161,7 +163,7 @@ function scriptEntry(onStep, mirror, authorCommit, script) {
 }
 
 // Fetches the remote's branches into the mirror, then makes the run folder:
-// the work commit's worktree and the author's script. Returns
+// the work commit's own repository and the author's script. Returns
 // `{ ok: true, workDir, scriptFile }` or `{ ok: false, reason }`.
 export function prepare(dir, input) {
     const { repo, remote, workCommit, authorCommit, script, runName, onStep } = input || {};
@@ -172,7 +174,7 @@ export function prepare(dir, input) {
     const mirror = mirrorOf(root, repo);
     const runDir = join(root, 'runs', runName);
     const fail = (reason) => {
-        removeRun(mirror, runDir, onStep);
+        removeRun(runDir, onStep);
         return { ok: false, reason };
     };
 
@@ -205,12 +207,30 @@ export function prepare(dir, input) {
         if (!second.ok) return { ok: false, reason };
     }
 
-    // 3. A fresh run folder, with the work commit as a detached worktree.
-    if (!removeRun(mirror, runDir, onStep)) return fail('copy failed');
+    // 3. A fresh run folder, whose work folder is a repository of its own. A
+    // shared clone reads the mirror's objects in place and copies none, so it
+    // reads any commit the mirror holds, and it has its own config, attributes
+    // and refs. The `-c` writes line-ending conversion off into the clone's own
+    // config, so the copy holds the committed bytes, and `--origin` fixes the
+    // remote's name whatever the machine's config says. The branch fetch comes
+    // after the detached checkout, since git refuses to fetch into a branch
+    // that is checked out, and gives the folder the host's branches under
+    // their own names. The remote is then removed, so a push or fetch a check
+    // runs there reaches the mirror by no name.
+    if (!removeRun(runDir, onStep)) return fail('copy failed');
     const workDir = join(runDir, 'work');
     const checkDir = join(runDir, 'check');
     try { mkdirSync(checkDir, { recursive: true }); } catch { return fail('copy failed'); }
-    if (!git(onStep, [gitDir(mirror), 'worktree', 'add', '-q', '--detach', workDir, workCommit]).ok) return fail('copy failed');
+    const workGit = gitDir(join(workDir, '.git'));
+    const copySteps = [
+        ['clone', '-q', '--shared', '--origin', 'origin', '--no-checkout', '--no-tags', '-c', 'core.autocrlf=false', mirror, workDir],
+        [workGit, '--work-tree=' + workDir, 'checkout', '-q', '--detach', workCommit],
+        [workGit, 'fetch', '-q', '--no-tags', mirror, '+refs/heads/*:refs/heads/*'],
+        [workGit, 'remote', 'remove', 'origin']
+    ];
+    for (const args of copySteps) {
+        if (!git(onStep, args).ok) return fail('copy failed');
+    }
 
     // 4. The script's bytes from the author's commit.
     const entry = scriptEntry(onStep, mirror, authorCommit, script);
@@ -223,13 +243,12 @@ export function prepare(dir, input) {
     return { ok: true, workDir, scriptFile };
 }
 
-// Deletes `runs/<runName>` and drops its worktree from the mirror's list. True
-// where the folder is gone; a folder a process still holds open is left. An
-// optional `onStep` runs before the delete and before the git call.
+// Deletes `runs/<runName>` and makes no git call. True where the folder is
+// gone; a folder a process still holds open is left. An optional `onStep` runs
+// before the delete. A `repo` off its form deletes nothing.
 export function discard(dir, repo, runName, onStep) {
     if (typeof dir !== 'string' || !isRepoName(repo) || !isRunName(runName)) return false;
-    const root = resolve(dir);
-    return removeRun(mirrorOf(root, repo), join(root, 'runs', runName), onStep);
+    return removeRun(join(resolve(dir), 'runs', runName), onStep);
 }
 
 // Deletes each folder in `mirrors/` whose name, less `.git`, is not in

@@ -1,13 +1,15 @@
-# The installed-plugin pieces the three launchers, the fleet supervisor and both registration
-# scripts share. Each of the six dot-sources this file from its own folder:
+# The installed-plugin pieces the four launchers, the fleet supervisor and the three registration
+# scripts share. Each of the eight dot-sources this file from its own folder:
 #
 #   . "$PSScriptRoot\installed-plugin-functions.ps1"
 #
-# bin/Register-PersonaTasks.ps1 and bin/Register-OrphanSweepTask.ps1 read it from the plugin's bin
-# folder, and with -LauncherRoot each copies it into the launcher root beside its launchers, where
-# bin/Start-InstalledFleet.ps1, bin/Start-InstalledPersona.ps1 and bin/Start-InstalledOrphanSweep.ps1
-# read it at every start. bin/Start-Fleet.ps1 reads the copy in its own snapshot's bin folder, and
-# only where the fleet launcher gave it the four values that turn its new-build check on. Once it
+# bin/Register-PersonaTasks.ps1, bin/Register-OrphanSweepTask.ps1 and bin/Register-ManagerTask.ps1
+# read it from the plugin's bin folder, and with -LauncherRoot, which the third always takes, each
+# copies it into the launcher root beside its launchers, where bin/Start-InstalledFleet.ps1,
+# bin/Start-InstalledPersona.ps1, bin/Start-InstalledOrphanSweep.ps1 and
+# bin/Start-InstalledManager.ps1 read it at every start. bin/Start-Fleet.ps1 reads the copy in its
+# own snapshot's bin folder, and only where the fleet launcher gave it the four values that turn
+# its new-build check on. Once it
 # has run a minute, the fleet supervisor also replaces the launcher root's copy where its bytes
 # differ from its own build's. The running fleet launcher reads the record through the copy it
 # loaded at the task's start, and the fleet supervisor reads it through its own build's copy, so a

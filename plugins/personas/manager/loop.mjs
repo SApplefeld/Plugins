@@ -8,7 +8,20 @@
 // A wrong argument prints the usage on standard error and exits 2, before any
 // file is read or written. A heartbeat under 180 seconds old naming another
 // live process exits 3. With `--once` the program runs one pass and exits 0;
-// without it, it runs a pass, sleeps for the interval and repeats for ever.
+// without it, it runs a pass, sleeps for the interval and repeats until asked
+// to stop.
+//
+// A file named `stop.json` in the folder asks the program to stop. Only its
+// existence is tested, before the guard against another manager, then each
+// time a sleep step ends, which is also before each later pass and before each
+// heartbeat a sleep writes. Where it exists the program writes no file, says
+// so on standard error and exits 0. A running check is never cut short, and the
+// program never deletes the file and handles no signal.
+//
+// A pass starts no check while the machine's free memory is under
+// MIN_FREE_BYTES. Memory is read only where a request would otherwise start a
+// check, and the heartbeat's problems then say so. A stop asked during a sleep
+// takes effect at the end of that sleep step, at most 30 seconds later.
 //
 // Each pass reads its work from files in the folder and keeps nothing for the
 // next pass. Among the manager's modules this one alone imports the record's
@@ -22,8 +35,8 @@
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
+import { freemem, homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
@@ -51,6 +64,10 @@ const DEFAULT_INTERVAL_SECONDS = 20;
 const GH_TIMEOUT_MS = 30 * SECOND_MS;
 const GH_OUTPUT_BYTES = 64 * 1024;
 const GH_CLOSE_GRACE_MS = 2 * SECOND_MS;
+const MIB = 1024 * 1024;
+// The free memory in bytes under which a pass starts no check, so a check does
+// not fail for want of memory beside another heavy process on the machine.
+export const MIN_FREE_BYTES = 2048 * MIB;
 const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
 
 // The name forms of work.mjs. A name read from running.json is checked here
@@ -442,6 +459,7 @@ export async function pass(dir, now, options) {
 
 async function passSteps(dir, now, options, hb) {
     const remoteOf = options && typeof options.remoteOf === 'function' ? options.remoteOf : (name, address) => address;
+    const freeMemory = options && typeof options.freeMemory === 'function' ? options.freeMemory : freemem;
 
     // A sweep ends the waits that have ended. A pass handed no host reader
     // takes null for each read and starts no gh. The problems of the sweep
@@ -572,6 +590,14 @@ async function passSteps(dir, now, options, hb) {
         if (fetchFailed.has(repo)) {
             if (fetchLost() === 'stop') break;
             continue;
+        }
+
+        // Under the memory floor no check starts and step 5 ends here, so this
+        // request and every later one stay for a later pass.
+        const free = freeMemory();
+        if (free < MIN_FREE_BYTES) {
+            hb.problems.push('low memory: ' + Math.floor(free / MIB) + ' MB free, no check started');
+            break;
         }
 
         // The check runs: the marker and the heartbeat first, so a manager
@@ -772,6 +798,13 @@ async function main(argv) {
         return;
     }
     const dir = resolve(args.dir !== null ? args.dir : recordDirOf(homedir()));
+    const stopAsked = () => {
+        if (!existsSync(join(dir, 'stop.json'))) return false;
+        process.stderr.write('manager: stop file found, ending\n');
+        process.exitCode = 0;
+        return true;
+    };
+    if (stopAsked()) return;
 
     const beat = readJson(join(dir, 'heartbeat.json'));
     if (isObject(beat.value) && typeof beat.value.ts === 'string' && Number.isInteger(beat.value.pid)) {
@@ -793,10 +826,13 @@ async function main(argv) {
             return;
         }
         // A sleep longer than 30 seconds writes the heartbeat every 30 seconds.
+        // The stop file is tested as each step ends, before the heartbeat it
+        // writes or the next pass.
         let left = args.interval * SECOND_MS;
         while (left > 0) {
             const step = Math.min(SLEEP_BEAT_MS, left);
             await delay(step);
+            if (stopAsked()) return;
             left -= step;
             if (left > 0) writeWhole(dir, 'heartbeat.json', { ...last, ts: new Date().toISOString(), state: 'idle' });
         }
