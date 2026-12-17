@@ -299,6 +299,41 @@ export async function readRecordLines(deps: RecordReadDeps, dir: string, last: r
   }
 }
 
+// What the record holds of the judge for one record id and commit, the rule
+// the manager's judgeStateOf in judge.mjs states: `starts` counts the check
+// lines of the method `judge` for that id and commit, and `ruling` is the
+// outcome of the oldest of them that is `pass` or `fail`, or null. `lines`
+// are oldest first.
+export function judgeStateFor(lines: readonly RecordLine[], id: string, commit: string): { ruling: "pass" | "fail" | null; starts: number } {
+  let ruling: "pass" | "fail" | null = null;
+  let starts = 0;
+  for (const line of lines) {
+    if (!isObject(line)) continue;
+    if (line.type !== "check" || line.method !== "judge" || line.id !== id || line.commit !== commit) continue;
+    starts += 1;
+    if (ruling === null && (line.outcome === "pass" || line.outcome === "fail")) ruling = line.outcome;
+  }
+  return { ruling, starts };
+}
+
+// judgeStateFor over every record file in `dir`, oldest file first, and not
+// only the two newest readRecordLines reads, so a claim sees each ruling the
+// manager's readRecord sees. A folder with no record file, or no folder, is an
+// empty record. Null where a list or read rejects.
+export async function judgeStateIn(deps: Pick<RecordReadDeps, "exists" | "list" | "read" | "sha256">, dir: string, id: string, commit: string): Promise<{ ruling: "pass" | "fail" | null; starts: number } | null> {
+  try {
+    if ((await deps.exists(dir)) !== true) return judgeStateFor([], id, commit);
+    const listed = await deps.list(dir);
+    const lines: RecordLine[] = [];
+    for (const name of recordFileNames(listed.map((entry) => entry.name))) {
+      for (const line of parseRecord(String(await deps.read(`${dir}/${name}`)), deps.sha256)) lines.push(line);
+    }
+    return judgeStateFor(lines, id, commit);
+  } catch {
+    return null;
+  }
+}
+
 export type WaitStartDeps = RecordReadDeps & {
   // The home folder host.getHome() returned, or undefined.
   home: string | undefined;

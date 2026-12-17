@@ -10,12 +10,17 @@
 // is `broken`. This module returns a value and never touches the record.
 //
 // runCheck's promise never rejects: every failure is a returned outcome.
+//
+// judge.mjs starts its session under the same rules, so this module also
+// exports the parts both runs share: the child's environment, the tree kill,
+// the output kept to a file, the slice period and the last-line reader.
 
 import { spawn, spawnSync } from 'node:child_process';
 import { closeSync, openSync, writeFileSync, writeSync } from 'node:fs';
 import { dirname, win32 } from 'node:path';
 
-const SLICE_MS = 10000;
+// How often a run calls its caller's onSlice with the child's id.
+export const SLICE_MS = 10000;
 const KEEP_BYTES = 256 * 1024;
 const TREE_KILL_TIMEOUT_MS = 30000;
 const MAX_LIMIT_SECONDS = 1800;
@@ -23,14 +28,14 @@ const MAX_LIMIT_SECONDS = 1800;
 // close. A process the script left running can hold them open for ever. On
 // Windows, once the child has exited, taskkill /T no longer finds the tree
 // under it, so a process still holding the pipes is reported, not ended.
-const CLOSE_GRACE_MS = 2000;
+export const CLOSE_GRACE_MS = 2000;
 const STILL_RUNS = 'a process the check started still runs';
 
 // The manager's environment less every GIT_* variable and the model key, in
 // any letter case, with no terminal prompt for git and no executable lookup in
 // the working folder of anything the script starts through a shell. The same
 // strip as tools/trunk-gate/run.mjs's childEnv.
-function childEnv() {
+export function childEnv() {
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
         if (/^GIT_/i.test(key) || /^ANTHROPIC_API_KEY$/i.test(key)) delete env[key];
@@ -45,8 +50,8 @@ function childEnv() {
 // PATH runs in its place, as tools/trunk-gate/run.mjs's treeKillCommand builds
 // it. Elsewhere the child leads its own process group, and the group is
 // killed. The child is then killed by its own handle, so the run settles even
-// where the tree kill failed.
-function killTree(child) {
+// where the tree kill failed. A child that has already ended is left alone.
+export function endTree(child) {
     if (child.exitCode !== null || child.signalCode !== null) return;
     try {
         if (process.platform === 'win32') {
@@ -63,8 +68,8 @@ function killTree(child) {
     try { child.kill('SIGKILL'); } catch { /* already gone */ }
 }
 
-// The last line of the output holding a character other than white space, or ''.
-function lastLine(text) {
+// The last line of the text holding a character other than white space, or ''.
+export function lastLine(text) {
     const lines = text.split(/\r\n|\r|\n/);
     for (let i = lines.length - 1; i >= 0; i--) {
         if (/\S/.test(lines[i])) return lines[i];
@@ -72,12 +77,67 @@ function lastLine(text) {
     return '';
 }
 
+// A child's output, written to `outputFile` as it arrives. `take(chunk)`
+// adds one piece, in the order received. `close()` closes the file and
+// returns the last KEEP_BYTES of the output; where the output was longer, or
+// the file missed a piece, the file is written again with that tail alone. A
+// file that cannot be opened or written leaves the output kept in memory.
+export function keepOutput(outputFile) {
+    const chunks = [];
+    let kept = 0;
+    let received = 0;
+    let fd = null;
+    let fileWhole = false;
+    if (typeof outputFile === 'string') {
+        try {
+            fd = openSync(outputFile, 'w');
+            fileWhole = true;
+        } catch { /* the outcome stands without its output file */ }
+    }
+
+    const take = (chunk) => {
+        received += chunk.length;
+        chunks.push(chunk);
+        kept += chunk.length;
+        while (kept - chunks[0].length >= KEEP_BYTES) kept -= chunks.shift().length;
+        if (fd === null) return;
+        try {
+            writeSync(fd, chunk);
+        } catch {
+            fileWhole = false;
+            try { closeSync(fd); } catch { /* already closed */ }
+            fd = null;
+        }
+    };
+
+    const close = () => {
+        let output = Buffer.concat(chunks);
+        if (output.length > KEEP_BYTES) output = output.subarray(output.length - KEEP_BYTES);
+        if (fd !== null) {
+            try { closeSync(fd); } catch { fileWhole = false; }
+            fd = null;
+        }
+        if (typeof outputFile === 'string' && !(fileWhole && received <= KEEP_BYTES)) {
+            try { writeFileSync(outputFile, output); } catch { /* the outcome stands without its output file */ }
+        }
+        return output;
+    };
+
+    return { take, close };
+}
+
+// True where `limitSeconds` is a whole number of seconds from 1 to 1800, the
+// only limit a run starts under.
+export function isLimit(limitSeconds) {
+    return Number.isInteger(limitSeconds) && limitSeconds >= 1 && limitSeconds <= MAX_LIMIT_SECONDS;
+}
+
 // Runs the script and resolves `{ outcome, detail, pid }`, where `pid` is the
-// child's process id or null where none started. A limit that is not a whole
-// number of seconds from 1 to 1800 starts nothing.
+// child's process id or null where none started. A limit isLimit refuses
+// starts nothing.
 export function runCheck(input) {
     const { scriptFile, workDir, commit, limitSeconds, outputFile, onSlice } = input || {};
-    if (!Number.isInteger(limitSeconds) || limitSeconds < 1 || limitSeconds > MAX_LIMIT_SECONDS) {
+    if (!isLimit(limitSeconds)) {
         return Promise.resolve({ outcome: 'broken', detail: 'bad limit', pid: null });
     }
     return new Promise((resolvePromise) => {
@@ -86,52 +146,14 @@ export function runCheck(input) {
         let started = false;
         let timedOut = false;
         let exit = null;
-        let chunks = [];
-        let kept = 0;
-        let received = 0;
         let limitTimer = null;
         let sliceTimer = null;
         let graceTimer = null;
-        let fd = null;
-        let fileWhole = false;
-        if (typeof outputFile === 'string') {
-            try {
-                fd = openSync(outputFile, 'w');
-                fileWhole = true;
-            } catch { /* the outcome stands without its output file */ }
-        }
+        const { take, close } = keepOutput(outputFile);
 
         const slice = (pid) => {
             if (typeof onSlice !== 'function') return;
             try { onSlice(pid); } catch { /* the caller's slice hook decides nothing here */ }
-        };
-
-        // Writes each piece of output to the file as it arrives, and keeps the
-        // last KEEP_BYTES of it in the order received.
-        const take = (chunk) => {
-            received += chunk.length;
-            chunks.push(chunk);
-            kept += chunk.length;
-            while (kept - chunks[0].length >= KEEP_BYTES) kept -= chunks.shift().length;
-            if (fd === null) return;
-            try {
-                writeSync(fd, chunk);
-            } catch {
-                fileWhole = false;
-                try { closeSync(fd); } catch { /* already closed */ }
-                fd = null;
-            }
-        };
-
-        // Closes the file, and where it holds more than its last KEEP_BYTES, or
-        // missed a piece, writes it again with that tail alone.
-        const closeOutput = (output) => {
-            if (fd !== null) {
-                try { closeSync(fd); } catch { fileWhole = false; }
-                fd = null;
-            }
-            if (typeof outputFile !== 'string' || (fileWhole && received <= KEEP_BYTES)) return;
-            try { writeFileSync(outputFile, output); } catch { /* the outcome stands without its output file */ }
         };
 
         const finish = (result) => {
@@ -140,9 +162,7 @@ export function runCheck(input) {
             clearTimeout(limitTimer);
             clearInterval(sliceTimer);
             clearTimeout(graceTimer);
-            let output = Buffer.concat(chunks);
-            if (output.length > KEEP_BYTES) output = output.subarray(output.length - KEEP_BYTES);
-            closeOutput(output);
+            const output = close();
             if (child) {
                 try { child.stdout.destroy(); child.stderr.destroy(); } catch { /* already closed */ }
             }
@@ -184,7 +204,7 @@ export function runCheck(input) {
             sliceTimer = setInterval(() => slice(child.pid), SLICE_MS);
             limitTimer = setTimeout(() => {
                 timedOut = true;
-                killTree(child);
+                endTree(child);
             }, limitSeconds * 1000);
         });
         child.stdout.on('data', take);

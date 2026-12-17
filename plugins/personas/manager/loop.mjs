@@ -15,8 +15,13 @@
 // existence is tested, before the guard against another manager, then each
 // time a sleep step ends, which is also before each later pass and before each
 // heartbeat a sleep writes. Where it exists the program writes no file, says
-// so on standard error and exits 0. A running check is never cut short, and the
-// program never deletes the file and handles no signal.
+// so on standard error and exits 0. A running check or judge is never cut
+// short, and the program never deletes the file and handles no signal.
+//
+// A check with no script goes to the judge (judge.mjs): one session of the
+// program at judgeProgramOf's fixed path under the home folder, which the
+// program hands each pass. A pass handed no judge, or one whose program names
+// no file, has none, and the heartbeat's `judge` says so.
 //
 // A pass starts no check while the machine's free memory is under
 // MIN_FREE_BYTES. Memory is read only where a request would otherwise start a
@@ -25,10 +30,12 @@
 //
 // Each pass reads its work from files in the folder and keeps nothing for the
 // next pass. Among the manager's modules this one alone imports the record's
-// writer. It starts four kinds of process: git (through clean-copy.mjs), the
+// writer. It starts five kinds of process: git (through clean-copy.mjs), the
 // check's script under node and taskkill.exe at a limit (through
-// run-check.mjs), and gh for one read of a pull request's state. It opens no
-// network connection of its own and calls no model.
+// run-check.mjs), the judge's program (through judge.mjs), and gh for one read
+// of a pull request's state. It opens no network connection of its own and
+// calls no model: the judge is a child process, started only for a waiting
+// request of a check with no script.
 //
 // `pass` never rejects: every file system call is guarded, and a failure is
 // a value the heartbeat carries.
@@ -44,6 +51,7 @@ import { appendLine, retireOld } from './record-append.mjs';
 import { declarationOf, reposOf, requestsOf } from './work.mjs';
 import { discard, dropUnlisted, prepare } from './clean-copy.mjs';
 import { runCheck } from './run-check.mjs';
+import { JUDGE_MAX_STARTS, judgeProgramOf, judgeStateOf, runJudge } from './judge.mjs';
 import { sweep } from './waits.mjs';
 
 const SECOND_MS = 1000;
@@ -68,6 +76,7 @@ const MIB = 1024 * 1024;
 // The free memory in bytes under which a pass starts no check, so a check does
 // not fail for want of memory beside another heavy process on the machine.
 export const MIN_FREE_BYTES = 2048 * MIB;
+const NO_JUDGE = 'no judge program on this machine';
 const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
 
 // The name forms of work.mjs. A name read from running.json is checked here
@@ -250,8 +259,11 @@ function waitsCountOf(dir) {
 // The seven fields of a verdict line. With a known repository and check, the
 // id is `<repository>/<check>`; otherwise it is `request/<request name>`, and
 // `check` and `commit` carry the request's values where each has its form.
-function knownFields(repo, check, commit, outcome, detail) {
-    return { type: 'check', id: repo + '/' + check, outcome, method: 'script', commit: isCommit(commit) ? commit : '', check, detail };
+// A line written from what runJudge returned, or from a lost judge's marker,
+// carries the method `judge`; a line the loop writes before it calls runJudge
+// carries `script`.
+function knownFields(repo, check, commit, outcome, detail, method = 'script') {
+    return { type: 'check', id: repo + '/' + check, outcome, method, commit: isCommit(commit) ? commit : '', check, detail };
 }
 function requestFields(name, check, commit, outcome, detail) {
     return {
@@ -265,22 +277,22 @@ function requestFields(name, check, commit, outcome, detail) {
     };
 }
 
-// The pairs of `<id> <commit>` that hold a `pass` line, read from the record
-// with every line a fault names left out. readRecord gives the lines in file
-// order and names a fault by file and text line, so each file is read again to
-// tie each whole line to its text line, by the rule readRecord parses with.
-// Where the two reads disagree, no pass counts.
-function passesOf(dir) {
+// The record's lines with every line a fault names left out, in file order,
+// or null where the two reads below disagree. readRecord gives the lines in
+// file order and names a fault by file and text line, so each file is read
+// again to tie each whole line to its text line, by the rule readRecord parses
+// with.
+function soundLinesOf(dir) {
     const found = readRecord(dir);
     const faulted = new Set(found.faults.map((f) => f.file + ':' + f.lineNumber));
-    const passes = new Set();
+    const sound = [];
     let k = 0;
     for (const file of found.files) {
         let text;
         try {
             text = readFileSync(join(dir, file), 'utf8');
         } catch {
-            return new Set();
+            return null;
         }
         const rows = text.split('\n');
         for (let i = 0; i < rows.length; i++) {
@@ -289,19 +301,35 @@ function passesOf(dir) {
             try { value = JSON.parse(rows[i]); } catch { continue; }
             if (!isObject(value)) continue;
             const line = found.lines[k++];
-            if (!line || line.hash !== value.hash) return new Set();
-            if (faulted.has(file + ':' + (i + 1))) continue;
-            if (line.type === 'check' && line.outcome === 'pass') passes.add(line.id + ' ' + line.commit);
+            if (!line || line.hash !== value.hash) return null;
+            if (!faulted.has(file + ':' + (i + 1))) sound.push(line);
         }
     }
-    return k === found.lines.length ? passes : new Set();
+    return k === found.lines.length ? sound : null;
+}
+
+// The pairs of `<id> <commit>` that hold a `pass` line among the sound lines.
+// Where the record's two reads disagree, `sound` is null and no pass counts.
+function passesOf(sound) {
+    return new Set((sound || []).filter((l) => l.type === 'check' && l.outcome === 'pass').map((l) => l.id + ' ' + l.commit));
+}
+
+// True where `program` names a file.
+function isFileAt(program) {
+    if (typeof program !== 'string' || program === '') return false;
+    try {
+        return statSync(program).isFile();
+    } catch {
+        return false;
+    }
 }
 
 // The heartbeat's writer for one pass. `beat(state)` writes the heartbeat with
 // the pass's current values and returns the object written. `swept` holds the
 // problems of the last sweep that finished, which follow the pass's own.
+// `judge` is the pass's judge value.
 function heartbeatOf(dir, now) {
-    const hb = { state: 'starting', running: '', record: 'ok', problems: [], swept: [] };
+    const hb = { state: 'starting', running: '', record: 'ok', judge: false, problems: [], swept: [] };
     hb.beat = (state) => {
         if (state) hb.state = state;
         const value = {
@@ -311,6 +339,7 @@ function heartbeatOf(dir, now) {
             state: hb.state,
             running: hb.running,
             record: hb.record,
+            judge: hb.judge,
             waiting: waitingOf(dir),
             waits: waitsCountOf(dir),
             problems: hb.problems.concat(hb.swept).slice(0, MAX_PROBLEMS)
@@ -460,6 +489,10 @@ export async function pass(dir, now, options) {
 async function passSteps(dir, now, options, hb) {
     const remoteOf = options && typeof options.remoteOf === 'function' ? options.remoteOf : (name, address) => address;
     const freeMemory = options && typeof options.freeMemory === 'function' ? options.freeMemory : freemem;
+    // The judge the caller hands, `{ program, leadArgs }`, tested once a pass.
+    // A pass handed none, or one whose program names no file, has no judge.
+    const judge = options && isObject(options.judge) ? options.judge : null;
+    hb.judge = judge !== null && isFileAt(judge.program);
 
     // A sweep ends the waits that have ended. A pass handed no host reader
     // takes null for each read and starts no gh. The problems of the sweep
@@ -515,8 +548,16 @@ async function passSteps(dir, now, options, hb) {
         } else {
             const child = Number.isInteger(marker.pid) && marker.pid > 0 ? 'child ' + marker.pid : 'child not started';
             const detail = 'manager stopped during the check, ' + child;
+            // A lost judge's line carries the method `judge`, so it counts as
+            // one of its check and commit's starts. A marker with no `method`
+            // is a script's.
+            const method = marker.method === 'judge' ? 'judge' : 'script';
+            // A judge whose line the record refused left its ruling in the
+            // marker, and that ruling is the line written, so the same commit
+            // is not judged a second time.
+            const ruled = method === 'judge' && ['pass', 'fail', 'broken'].includes(marker.outcome) && typeof marker.detail === 'string';
             const fields = isRepoName(marker.repo) && isCheckId(marker.check)
-                ? knownFields(marker.repo, marker.check, marker.commit, 'broken', detail)
+                ? knownFields(marker.repo, marker.check, marker.commit, ruled ? marker.outcome : 'broken', ruled ? marker.detail : detail, method)
                 : requestFields(markerName, marker.check, marker.commit, 'broken', detail);
             const res = appendLine(dir, fields, instantOf(now));
             if (!res.ok) {
@@ -551,6 +592,15 @@ async function passSteps(dir, now, options, hb) {
         return true;
     };
     const fetchFailed = new Set();
+    // The record's sound lines, read once a pass where a request needs them.
+    // Every line step 5 writes before its one check is `broken` with the
+    // method `script`, so the passes and the judge's starts this one read
+    // gives hold for the whole step.
+    let sound;
+    const soundOnce = () => {
+        if (sound === undefined) sound = soundLinesOf(dir);
+        return sound;
+    };
     let passes = null;
     for (const request of requestsOf(dir)) {
         const age = instantOf(now).getTime() - request.modified;
@@ -572,19 +622,44 @@ async function passSteps(dir, now, options, hb) {
             if (!broken(problem)) break;
             continue;
         }
-        if (declaration.script === '') continue;
         if (!Object.hasOwn(repos.repos, declaration.repo)) {
             if (!broken('repository not listed')) break;
             continue;
         }
 
         const { repo, check } = declaration;
-        if (passes === null) passes = passesOf(dir);
-        if (passes.has(repo + '/' + check + ' ' + request.commit)) {
-            removeRequest(request.name, request.modified);
-            continue;
-        }
         const known = (outcome, detail) => written(knownFields(repo, check, request.commit, outcome, detail), request);
+        // A check with no script goes to the judge. A ruling is final for its
+        // check and commit, and a commit whose judge has started
+        // JUDGE_MAX_STARTS times is not judged again: the request goes with no
+        // line, since the record already holds the answer. Where the record's
+        // two reads disagree, the starts cannot be counted, the request stays
+        // for a later pass and the heartbeat's problems say so. A line this
+        // pass writes before it calls runJudge, or for a judge that runJudge
+        // reports with no process, carries the method `script`, so it is not
+        // counted as a start.
+        const judged = declaration.script === '';
+        if (judged) {
+            if (soundOnce() === null) {
+                noteOnce(hb.problems, 'record reads disagree');
+                continue;
+            }
+            const state = judgeStateOf(soundOnce(), repo + '/' + check, request.commit);
+            if (state.ruling !== null || state.starts >= JUDGE_MAX_STARTS) {
+                removeRequest(request.name, request.modified);
+                continue;
+            }
+            if (!hb.judge) {
+                if (!known('broken', NO_JUDGE)) break;
+                continue;
+            }
+        } else {
+            if (passes === null) passes = passesOf(soundOnce());
+            if (passes.has(repo + '/' + check + ' ' + request.commit)) {
+                removeRequest(request.name, request.modified);
+                continue;
+            }
+        }
 
         const fetchLost = () => (age < FETCH_GRACE_MS ? 'left' : known('broken', 'fetch failed') ? 'next' : 'stop');
         if (fetchFailed.has(repo)) {
@@ -603,8 +678,19 @@ async function passSteps(dir, now, options, hb) {
         // The check runs: the marker and the heartbeat first, so a manager
         // that stops from here on leaves the marker step 4 reads. `modified`
         // is the time of the request taken, which step 4's delete checks.
-        const markerValue = { v: 1, request: request.name, check, repo, commit: request.commit, modified: request.modified, started: instantOf(now).toISOString() };
-        if (!writeWhole(dir, 'running.json', markerValue)) hb.problems.push('running.json not written');
+        // `method` is `judge` for a check with no script, so a judge lost from
+        // here on counts as a start, whether or not its session had started.
+        const markerValue = {
+            v: 1, request: request.name, check, repo, commit: request.commit, method: judged ? 'judge' : 'script',
+            modified: request.modified, started: instantOf(now).toISOString()
+        };
+        // A judge starts only where its marker stands, so its start is counted
+        // even where the record later refuses its line. Where the marker is not
+        // written, the request stays and step 5 ends for this pass.
+        if (!writeWhole(dir, 'running.json', markerValue)) {
+            hb.problems.push('running.json not written');
+            if (judged) break;
+        }
         hb.running = request.name;
         hb.beat('preparing');
         let remote;
@@ -631,32 +717,61 @@ async function passSteps(dir, now, options, hb) {
         }
 
         try { mkdirSync(join(dir, 'output'), { recursive: true }); } catch { /* runCheck keeps the outcome without its file */ }
-        // While the check runs, each slice starts a sweep where none is in
-        // flight. The sweep in flight is awaited before the verdict line, so
-        // two appends never meet at the record's lock.
+        // While the check or the judge runs, each slice starts a sweep where
+        // none is in flight. The sweep in flight is awaited before the verdict
+        // line, so two appends never meet at the record's lock.
         let sliced = false;
         let inFlight = null;
-        const result = await runCheck({
-            scriptFile: prep.scriptFile,
-            workDir: prep.workDir,
-            commit: request.commit,
-            limitSeconds: declaration.limitSeconds,
-            outputFile: join(dir, 'output', request.name + '.txt'),
-            onSlice: (pid) => {
-                if (!sliced) {
-                    sliced = true;
-                    if (!writeWhole(dir, 'running.json', { ...markerValue, pid })) hb.problems.push('running.json not written');
-                }
-                hb.beat('checking');
-                if (inFlight === null) inFlight = sweepOnce().then(() => { inFlight = null; });
+        const outputFile = join(dir, 'output', request.name + '.txt');
+        const onSlice = (pid) => {
+            if (!sliced) {
+                sliced = true;
+                if (!writeWhole(dir, 'running.json', { ...markerValue, pid })) hb.problems.push('running.json not written');
             }
-        });
+            hb.beat(judged ? 'judging' : 'checking');
+            if (inFlight === null) inFlight = sweepOnce().then(() => { inFlight = null; });
+        };
+        const result = judged
+            ? await runJudge({
+                program: judge.program,
+                leadArgs: judge.leadArgs,
+                workDir: prep.workDir,
+                repo,
+                commit: request.commit,
+                statement: declaration.statement,
+                limitSeconds: declaration.limitSeconds,
+                outputFile,
+                onSlice
+            })
+            : await runCheck({
+                scriptFile: prep.scriptFile,
+                workDir: prep.workDir,
+                commit: request.commit,
+                limitSeconds: declaration.limitSeconds,
+                outputFile,
+                onSlice
+            });
         if (inFlight !== null) await inFlight;
-        // Whatever the line's fate, the marker goes first, so a stop during the
-        // clean-up never leaves one for a check that answered. The clean-up
+        // The marker goes before the clean-up, so a stop during the clean-up
+        // never leaves one for a check that answered. A judge that started, or
+        // may have started, has a process id, and only its line carries the
+        // method `judge`. A judge with no process id started no session, so
+        // its line carries the method `script` and is not counted as a
+        // start, as a line written before runJudge is not. A started judge
+        // whose line the record refused keeps its marker, rewritten to hold
+        // the ruling's outcome and detail: step 4 of a later pass writes that
+        // ruling with the method `judge`, or ends that pass while the record
+        // still refuses, before any judge starts again. Where the rewrite
+        // fails, the marker as it stood still counts the start. The clean-up
         // writes the heartbeat before each of its steps.
-        const res = appendLine(dir, knownFields(repo, check, request.commit, result.outcome, result.detail), instantOf(now));
-        removeFile(join(dir, 'running.json'));
+        const startedJudge = judged && result.pid !== null;
+        // A judge with no process drops its marker before the line is written,
+        // so a stop between the two never leaves step 4 a marker to count.
+        if (judged && !startedJudge) removeFile(join(dir, 'running.json'));
+        const fields = knownFields(repo, check, request.commit, result.outcome, result.detail, startedJudge ? 'judge' : 'script');
+        const res = appendLine(dir, fields, instantOf(now));
+        if (res.ok || !startedJudge) removeFile(join(dir, 'running.json'));
+        else if (!writeWhole(dir, 'running.json', { ...markerValue, outcome: result.outcome, detail: result.detail })) hb.problems.push('running.json not written');
         if (res.ok) removeRequest(request.name, request.modified);
         else hb.record = res.reason;
         discard(dir, repo, request.name, () => hb.beat());
@@ -818,7 +933,11 @@ async function main(argv) {
     }
 
     const now = () => new Date();
-    const options = { remoteOf: (name, address) => address, readPullRequest: hostReaderOf(dir) };
+    const options = {
+        remoteOf: (name, address) => address,
+        readPullRequest: hostReaderOf(dir),
+        judge: { program: judgeProgramOf(homedir(), process.platform), leadArgs: [] }
+    };
     for (;;) {
         const last = await pass(dir, now, options);
         if (args.once) {

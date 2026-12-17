@@ -89,6 +89,19 @@ export type ProvenDoneDeps = {
   now: Date;
 };
 
+// What the record holds of the judge for one record id and commit: the
+// oldest pass or fail ruling, or null, and the count of the judge's lines.
+export type JudgeState = { ruling: "pass" | "fail" | null; starts: number };
+
+export type ClaimDoneDeps = ProvenDoneDeps & {
+  // The judge's state for a record id and commit over every record file in
+  // the folder, or null where the record cannot be read. The caller builds it
+  // with judgeStateIn in hooks/proven-record.ts, which states judgeStateFor.
+  // That module imports this one, so the call is handed in and no import
+  // cycle forms.
+  judgeState: (dir: string, id: string, commit: string) => Promise<JudgeState | null>;
+};
+
 export type ProvenDoneOutcome<T> = { ok: true; result: T } | { ok: false; reason: string };
 
 export type DeclareResult = { check: string; file: string; by: string; script: boolean };
@@ -102,6 +115,8 @@ const LIMIT_REASON = "limitSeconds must be a whole number from 1 to 1800";
 const STATEMENT_REASON = "statement must be the done statement this check proves, in 1 to 500 characters";
 const HOME_REASON = "the home folder is not known";
 const HEARTBEAT_REASON = "the manager's heartbeat is absent or more than 180 seconds old, so nothing would run the check now";
+const RECORD_REASON = "the verdict record could not be read, so the judge's earlier rulings are not known";
+const JUDGE_MAX_STARTS = 3;
 
 const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
@@ -213,9 +228,9 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
   return { ok: true, result: { check, file, by: deps.persona, script: typeof script === "string" && script !== "" } };
 }
 
-// Asks the manager to run a declared check: steps 1 to 9 of done_claim, in
+// Asks the manager to run a declared check: the steps of done_claim, in
 // order, stopping at the first that fails.
-export async function claimDone(deps: ProvenDoneDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<ClaimResult>> {
+export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<ClaimResult>> {
   const { check, commit } = isObject(input) ? input : ({} as Record<string, unknown>);
   if (!isCheckId(check)) return refused(CHECK_REASON);
   if (!isCommit(commit)) return refused(COMMIT_REASON);
@@ -241,15 +256,35 @@ export async function claimDone(deps: ProvenDoneDeps, input: Record<string, unkn
   if (declaration.by.toLowerCase() === deps.persona.toLowerCase()) {
     return refused(`you declared check '${check}', and the author of a check never claims it`);
   }
-  if (typeof declaration.script !== "string" || declaration.script === "") {
-    return refused(`check '${check}' has no script and waits for a judge, which this machine does not have`);
-  }
 
   // An old heartbeat says only that the manager stopped writing it, so the
   // reason does not say the manager is gone.
   const heartbeat = await objectAt(deps, `${dir}/heartbeat.json`);
   const beatAt = heartbeat !== null && typeof heartbeat.ts === "string" ? Date.parse(heartbeat.ts) : NaN;
-  if (Number.isNaN(beatAt) || Math.abs(deps.now.getTime() - beatAt) > HEARTBEAT_FRESH_MS) return refused(HEARTBEAT_REASON);
+  if (heartbeat === null || Number.isNaN(beatAt) || Math.abs(deps.now.getTime() - beatAt) > HEARTBEAT_FRESH_MS) return refused(HEARTBEAT_REASON);
+
+  // A check with no script is ruled by the manager's judge. A ruling is final
+  // for its check and commit, and the judge starts at most three times for
+  // one, so a claim the manager would only delete is refused here. A
+  // declaration with a script passes unread, so a heartbeat with no judge key
+  // refuses only a check with no script.
+  if (typeof declaration.script !== "string" || declaration.script === "") {
+    if (heartbeat.judge !== true) return refused(`check '${check}' has no script, and the manager on this machine has no judge`);
+    let judged: JudgeState | null;
+    try {
+      judged = await deps.judgeState(dir, `${declaration.repo}/${check}`, commit);
+    } catch {
+      judged = null;
+    }
+    if (judged === null) return refused(RECORD_REASON);
+    if (judged.ruling === "fail") {
+      return refused(`the judge ruled fail on check '${check}' at this commit, and a ruling is final for a commit; change the work and claim the new commit`);
+    }
+    if (judged.ruling === "pass") return refused(`the judge ruled pass on check '${check}' at this commit`);
+    if (judged.starts >= JUDGE_MAX_STARTS) {
+      return refused(`the judge was started 3 times on check '${check}' at this commit and gave no ruling; read the last start's output in the record's folder, and claim a new commit`);
+    }
+  }
 
   const request = requestNameOf(check, commit);
   const requestFile = `requests/${request}.json`;

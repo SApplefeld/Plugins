@@ -50,7 +50,7 @@ import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
 import { claimDone, declareCheck } from "./proven-done";
-import { WAIT_LIMIT_SECONDS, waitIdOf, waitStartOf, waitText } from "./proven-record";
+import { WAIT_LIMIT_SECONDS, judgeStateIn, waitIdOf, waitStartOf, waitText } from "./proven-record";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
@@ -2582,7 +2582,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // the request under <home>/.claude/proven-done/requests. The persona that
   // declared the check is refused there. The same three refusals as
   // check_declare's come first, and the block writes nothing to the persona's
-  // store and sends no record.
+  // store and sends no record. For a check with no script, claimDone reads
+  // the judge's earlier lines from every record file through judgeStateIn,
+  // over the same list call and hash the pause's record read takes.
   if ((e as any).tool === "mcp__personas__done_claim") {
     if (inSubagent) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -2602,7 +2604,11 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     } catch {
       home = undefined;
     }
-    const claimed = await claimDone({ home, exists: fsExists, read: fsRead, write: fsWrite, persona: sess.persona, now: new Date(Date.now()) }, e as unknown as Record<string, unknown>);
+    const files = host();
+    const claimed = await claimDone({
+      home, exists: fsExists, read: fsRead, write: fsWrite, persona: sess.persona, now: new Date(Date.now()),
+      judgeState: (dir, id, commit) => judgeStateIn({ exists: fsExists, read: fsRead, list: (path) => files.listDir(path), sha256: nudgeSha256Hex }, dir, id, commit),
+    }, e as unknown as Record<string, unknown>);
     if (!claimed.ok) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `done_claim: refused, ${claimed.reason}.` };

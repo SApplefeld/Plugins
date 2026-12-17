@@ -112,8 +112,15 @@ export function isScriptPath(x) {
     return parts[parts.length - 1].endsWith('.mjs');
 }
 
-// `checks/<check>.json`. Five keys are read and every other key is ignored. An
-// absent or empty `script` is kept as '': that statement waits for the judge.
+// A statement the judge rules on: one line of 1 to 500 characters, counted
+// by code point as the claim tool counts them.
+const isStatement = (x) => typeof x === 'string' && [...x].length >= 1 && [...x].length <= 500 && !/[\r\n]/.test(x);
+
+// `checks/<check>.json`. Six keys are read and every other key is ignored. An
+// absent or empty `script` is kept as '': the judge rules on that declaration's
+// `statement`, which must then be one line of 1 to 500 characters. A
+// declaration with a script is read whatever its `statement` holds. The
+// returned `statement` is the key's value, or '' where the key is absent.
 export function declarationOf(dir, check) {
     const none = { declaration: null, problem: 'no declaration' };
     const unreadable = { declaration: null, problem: 'declaration unreadable' };
@@ -127,7 +134,9 @@ export function declarationOf(dir, check) {
     if (script !== '' && !isScriptPath(script)) return unreadable;
     const limitSeconds = Object.hasOwn(doc, 'limitSeconds') ? doc.limitSeconds : DEFAULT_LIMIT_SECONDS;
     if (!Number.isInteger(limitSeconds) || limitSeconds < 1 || limitSeconds > 1800) return unreadable;
-    return { declaration: { check, repo: doc.repo, commit: doc.commit, script, limitSeconds }, problem: null };
+    const statement = Object.hasOwn(doc, 'statement') ? doc.statement : '';
+    if (script === '' && !isStatement(statement)) return unreadable;
+    return { declaration: { check, repo: doc.repo, commit: doc.commit, script, limitSeconds, statement }, problem: null };
 }
 
 // Every `requests/<name>.json` whose name is a request name, oldest first by

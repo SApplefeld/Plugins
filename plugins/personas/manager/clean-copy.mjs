@@ -6,7 +6,8 @@
 // in `runs/<runName>`: `work/` is a repository of its own, a shared clone of the
 // mirror with the host's branches and no remote, checked out detached at the
 // work commit, and `check/` holds the script, read from the author's commit, so
-// a file of the work at the same path never stands in for it. A git command a
+// a file of the work at the same path never stands in for it. A check the
+// judge rules on has no script, and its `check/` stays empty. A git command a
 // check runs in `work/` that names no other repository writes the clone's own
 // config, attributes and refs, never the mirror's. This module returns values
 // and never touches the record.
@@ -164,10 +165,13 @@ function scriptEntry(onStep, mirror, authorCommit, script) {
 
 // Fetches the remote's branches into the mirror, then makes the run folder:
 // the work commit's own repository and the author's script. Returns
-// `{ ok: true, workDir, scriptFile }` or `{ ok: false, reason }`.
+// `{ ok: true, workDir, scriptFile }` or `{ ok: false, reason }`. A `script`
+// that is the empty string is a check the judge rules on: no author commit is
+// looked for, no script is copied, and `scriptFile` is null.
 export function prepare(dir, input) {
     const { repo, remote, workCommit, authorCommit, script, runName, onStep } = input || {};
-    if (typeof dir !== 'string' || !isRepoName(repo) || !isRunName(runName) || !isScriptPath(script)) {
+    const judged = script === '';
+    if (typeof dir !== 'string' || !isRepoName(repo) || !isRunName(runName) || (!judged && !isScriptPath(script))) {
         return { ok: false, reason: 'copy failed' };
     }
     const root = resolve(dir);
@@ -195,8 +199,10 @@ export function prepare(dir, input) {
 
     // 2. Each commit, asked for by id once where the branches did not bring it.
     // A commit is absent only where git ran and said so; a call that gave no
-    // answer is a failed copy.
-    for (const [commit, reason] of [[workCommit, 'commit not on the host'], [authorCommit, 'author commit not on the host']]) {
+    // answer is a failed copy. A judged check has no author commit to find.
+    const wanted = [[workCommit, 'commit not on the host']];
+    if (!judged) wanted.push([authorCommit, 'author commit not on the host']);
+    for (const [commit, reason] of wanted) {
         if (!isCommit(commit)) return { ok: false, reason };
         const first = hasCommit(onStep, mirror, commit);
         if (!first.ran) return fail('copy failed');
@@ -232,7 +238,8 @@ export function prepare(dir, input) {
         if (!git(onStep, args).ok) return fail('copy failed');
     }
 
-    // 4. The script's bytes from the author's commit.
+    // 4. The script's bytes from the author's commit, for a check with a script.
+    if (judged) return { ok: true, workDir, scriptFile: null };
     const entry = scriptEntry(onStep, mirror, authorCommit, script);
     if (!entry.answered) return fail('copy failed');
     if (!entry.oid) return fail('script not in the author commit');

@@ -224,12 +224,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     name: "check_declare",
     hold: "owner",
     description:
-      "Declare the check that proves a done statement: a repository, a commit of yours, and the path of a script in that commit. " +
-      "The check id names the declaration, the statement is the done statement it proves, and limitSeconds bounds the script's run. " +
-      "A declaration is written once and never changed, so a changed check takes a new id. " +
-      "The author of a done statement calls this, and the worker whose work the check judges never does: a claim from the persona that declared a check is refused. " +
+      "Declare the check that proves a done statement: a repository, a commit of yours, and the path of a script in that commit, or no script. " +
+      "The check id names the declaration, and limitSeconds bounds the run. " +
+      "A declaration is written once, so a changed check takes a new id. " +
+      "The persona that declares a check can never claim it. " +
       "The script is one .mjs file that node runs from a clean copy of the work. It exits 0 for pass and 20 for fail, and prints its reason as its last line. " +
-      "The commit must be pushed to the repository's host. A call is refused where the repository is not listed on this machine. " +
+      "With no script, a fresh session rules on the statement from the committed files alone. It cannot run anything, and it rules fail where the files do not show the statement true. " +
+      "The commit must be pushed to the repository's host, and the repository listed on this machine. " +
       "The result is JSON: the check id, the declaration's file, the declaring persona and whether a script was given. Owner only.",
     inputSchema: {
       type: "object",
@@ -244,11 +245,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         commit: {
           type: "string",
-          description: "commit is the 40-character id, in lower case, of your pushed commit that holds the script.",
+          description: "commit is the 40-character id, in lower case, of your pushed commit that holds the script, where one is given.",
         },
         script: {
           type: "string",
-          description: "script is optional: the script's path in that commit, with forward slashes, ending in .mjs. Without it the statement waits for a judge, and a claim of the check is refused.",
+          description: "script is optional: the script's path in that commit, with forward slashes, ending in .mjs. Without it a judge rules on the statement.",
         },
         statement: {
           type: "string",
@@ -256,7 +257,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         limitSeconds: {
           type: "number",
-          description: "limitSeconds is optional: the whole seconds the script may run, from 1 to 1800, and 600 where left out.",
+          description: "limitSeconds is optional: the whole seconds the script or the judge may run, from 1 to 1800, and 600 where left out.",
         },
       },
       required: ["check", "repo", "commit", "statement"],
@@ -270,6 +271,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "The persona that declared the check cannot claim it. " +
       "A call is refused where the manager's heartbeat is absent or more than 180 seconds old, since nothing would run the check. " +
       "The manager writes the verdict to the verdict record as pass, fail or broken. " +
+      "A judge's ruling on a check with no script is final for a commit, so change the work and claim the new commit. " +
       "A second claim of the same check and commit writes nothing and answers already waiting. " +
       "The result is JSON: the request's name, the check id, the commit and the state, waiting or already waiting. Owner only. " +
       "To wait for the verdict without spending a turn, pause the entry with goal_edit, giving the check and the commit.",
