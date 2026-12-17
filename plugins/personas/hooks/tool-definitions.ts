@@ -221,6 +221,73 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     },
   },
   {
+    name: "check_declare",
+    hold: "owner",
+    description:
+      "Declare the check that proves a done statement: a repository, a commit of yours, and the path of a script in that commit. " +
+      "The check id names the declaration, the statement is the done statement it proves, and limitSeconds bounds the script's run. " +
+      "A declaration is written once and never changed, so a changed check takes a new id. " +
+      "The author of a done statement calls this, and the worker whose work the check judges never does: a claim from the persona that declared a check is refused. " +
+      "The script is one .mjs file that node runs from a clean copy of the work. It exits 0 for pass and 20 for fail, and prints its reason as its last line. " +
+      "The commit must be pushed to the repository's host. A call is refused where the repository is not listed on this machine. " +
+      "The result is JSON: the check id, the declaration's file, the declaring persona and whether a script was given. Owner only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        check: {
+          type: "string",
+          description: "check is the check's id, 1 to 40 characters of a to z, 0 to 9 and the hyphen, opening with no hyphen. An id once declared stays taken.",
+        },
+        repo: {
+          type: "string",
+          description: "repo is the short name of the repository, as this machine lists it.",
+        },
+        commit: {
+          type: "string",
+          description: "commit is the 40-character id, in lower case, of your pushed commit that holds the script.",
+        },
+        script: {
+          type: "string",
+          description: "script is optional: the script's path in that commit, with forward slashes, ending in .mjs. Without it the statement waits for a judge, and a claim of the check is refused.",
+        },
+        statement: {
+          type: "string",
+          description: "statement is the done statement this check proves, 1 to 500 characters. Line breaks fold to spaces.",
+        },
+        limitSeconds: {
+          type: "number",
+          description: "limitSeconds is optional: the whole seconds the script may run, from 1 to 1800, and 600 where left out.",
+        },
+      },
+      required: ["check", "repo", "commit", "statement"],
+    },
+  },
+  {
+    name: "done_claim",
+    hold: "owner",
+    description:
+      "Ask the manager to run a declared check on a pushed commit of your work. " +
+      "The persona that declared the check cannot claim it. " +
+      "A call is refused where the manager's heartbeat is absent or more than 180 seconds old, since nothing would run the check. " +
+      "The manager writes the verdict to the verdict record as pass, fail or broken. " +
+      "A second claim of the same check and commit writes nothing and answers already waiting. " +
+      "The result is JSON: the request's name, the check id, the commit and the state, waiting or already waiting. Owner only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        check: {
+          type: "string",
+          description: "check is the id of a declared check.",
+        },
+        commit: {
+          type: "string",
+          description: "commit is the 40-character id, in lower case, of your pushed commit to run the check on.",
+        },
+      },
+      required: ["check", "commit"],
+    },
+  },
+  {
     name: "goal_status",
     hold: "owner",
     description:

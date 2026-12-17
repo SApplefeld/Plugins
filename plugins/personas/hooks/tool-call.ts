@@ -49,6 +49,7 @@ import { putBackText, shownRecordOf } from "./record-bodies";
 import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
+import { claimDone, declareCheck } from "./proven-done";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
@@ -2474,6 +2475,72 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       }
     } catch { /* non-fatal: the owner start mirrors the closed entry onto the record */ }
     return { result: JSON.stringify({ closed: entry.id, outcome, open: openAskEntries(sess.state).map((a) => a.id), ...(releasedItems.length > 0 ? { released: releasedItems } : {}) }, null, 2) };
+  }
+
+  // Serve check_declare: the owner writes the declaration of the check that
+  // proves a done statement, once, under <home>/.claude/proven-done/checks,
+  // by declareCheck in hooks/proven-done.ts. A subagent's call, a store that
+  // did not load and a reader session are refused first, as ask_open refuses
+  // them. The block writes nothing to the persona's store and sends no
+  // record, and every refusal counts as a tool error.
+  if ((e as any).tool === "mcp__personas__check_declare") {
+    if (inSubagent) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `check_declare: refused, only the main loop calls this tool; a subagent's call writes nothing.` };
+    }
+    if (sess.stateNotLoaded !== null) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: stateNotLoadedText(sess.stateNotLoaded) };
+    }
+    if (!sess.isOwner) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `persona '${sess.persona}' is held by a live session; this write was not saved.` };
+    }
+    let home: string | undefined;
+    try {
+      home = await host().getHome();
+    } catch {
+      home = undefined;
+    }
+    const declared = await declareCheck({ home, exists: fsExists, read: fsRead, write: fsWrite, persona: sess.persona, now: new Date(Date.now()) }, e as unknown as Record<string, unknown>);
+    if (!declared.ok) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `check_declare: refused, ${declared.reason}.` };
+    }
+    return { result: JSON.stringify(declared.result, null, 2) };
+  }
+
+  // Serve done_claim: the owner asks the manager to run a declared check on a
+  // commit of its work, by claimDone in hooks/proven-done.ts, which writes
+  // the request under <home>/.claude/proven-done/requests. The persona that
+  // declared the check is refused there. The same three refusals as
+  // check_declare's come first, and the block writes nothing to the persona's
+  // store and sends no record.
+  if ((e as any).tool === "mcp__personas__done_claim") {
+    if (inSubagent) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `done_claim: refused, only the main loop calls this tool; a subagent's call writes nothing.` };
+    }
+    if (sess.stateNotLoaded !== null) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: stateNotLoadedText(sess.stateNotLoaded) };
+    }
+    if (!sess.isOwner) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `persona '${sess.persona}' is held by a live session; this write was not saved.` };
+    }
+    let home: string | undefined;
+    try {
+      home = await host().getHome();
+    } catch {
+      home = undefined;
+    }
+    const claimed = await claimDone({ home, exists: fsExists, read: fsRead, write: fsWrite, persona: sess.persona, now: new Date(Date.now()) }, e as unknown as Record<string, unknown>);
+    if (!claimed.ok) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `done_claim: refused, ${claimed.reason}.` };
+    }
+    return { result: JSON.stringify(claimed.result, null, 2) };
   }
 
   // Serve task_add, task_done and task_clear: the per-goal working list.
