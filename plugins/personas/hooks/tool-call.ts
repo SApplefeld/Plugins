@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -50,10 +50,11 @@ import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
 import { claimDone, declareCheck } from "./proven-done";
+import { WAIT_LIMIT_SECONDS, waitIdOf, waitStartOf, waitText } from "./proven-record";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
-import { shellCommandOf } from "./recognition";
+import { nudgeSha256Hex, shellCommandOf } from "./recognition";
 import { BLOCK_WITHHELD, scrubText, vaultReading } from "./redactor";
 import { ROUTINE_WEEKDAYS, localTimeText, newRoutineId, routineListText, routineNextDueAt, sameSchedule, scheduleWords, type Routine, type RoutineSchedule } from "./routines";
 import { runLineRefusalOf } from "./run-lines";
@@ -1492,6 +1493,16 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `pullRequest is taken by pause alone, and ${action} was not applied.` };
     }
+    // check and commit name the check a pause waits on, under the same rule:
+    // on any other action either one is refused, and an empty or blank
+    // string there counts as no argument.
+    const givenCheck = (e as any).check;
+    const givenCommit = (e as any).commit;
+    const argumentGiven = (x: unknown): boolean => x !== undefined && x !== null && !(action !== "pause" && typeof x === "string" && x.trim() === "");
+    if (action !== "pause" && (argumentGiven(givenCheck) || argumentGiven(givenCommit))) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `The ${action} was refused: check and commit are given together, and only on a pause.` };
+    }
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1603,7 +1614,59 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         }
         pullLink = candidate;
       }
-      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link, pullLink);
+      // The check and commit the pause waits on for a verdict, through the
+      // steps waitStartOf in hooks/proven-record.ts states, and then the wait
+      // file the manager ends the wait by. Each refusal pauses nothing. The
+      // steps await file reads, so the session must still hold the persona,
+      // the same state and the entry as a pausable one after them, before
+      // the wait file is written and again before the pause. A wait file
+      // left by a pause that is then refused, or whose save does not land,
+      // is ended by the manager at its limit.
+      let recordLink: RecordWaitLink | null = null;
+      if (argumentGiven(givenCheck) || argumentGiven(givenCommit)) {
+        const refused = (why: string): { deny: string } => {
+          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+          return { deny: `The pause was refused: ${why}; the entry was not paused.` };
+        };
+        if (!argumentGiven(givenCheck) || !argumentGiven(givenCommit)) return refused("check and commit are given together, and only on a pause");
+        if (pullLink !== null || link !== null) return refused("an entry waits on one thing: a check, a pull request or an ask");
+        const stateAtStart = sess.state;
+        const stillPausable = (): { deny: string } | null => {
+          if (!sess.isOwner) return refused(`persona '${sess.persona}' is held by a live session`);
+          if (sess.state !== stateAtStart || !stateAtStart.goals.includes(node) || (node.status !== "active" && node.status !== "pending")) {
+            return refused(`${nodeId} changed while the pause read the record`);
+          }
+          return null;
+        };
+        let home: string | undefined;
+        try {
+          home = await host().getHome();
+        } catch {
+          home = undefined;
+        }
+        const files = host();
+        const start = await waitStartOf({
+          home, now, sha256: nudgeSha256Hex, exists: fsExists, read: fsRead,
+          list: (path) => files.listDir(path), stat: (path) => files.statFile(path),
+        }, givenCheck, givenCommit);
+        if (!start.ok) return refused(start.reason);
+        const wait = waitIdOf(sess.persona, node.id, now);
+        if (wait === null) return refused("this entry cannot wait on the record: its wait id is off the form");
+        const beforeWrite = stillPausable();
+        if (beforeWrite !== null) return beforeWrite;
+        const commit = givenCommit as string;
+        try {
+          await fsWrite(`${start.dir}/waits/${wait}.json`, waitText({
+            wait, type: "check", id: start.id, commit, after: start.after, limitSeconds: WAIT_LIMIT_SECONDS, by: sess.persona, at: new Date(now).toISOString(),
+          }));
+        } catch (err) {
+          return refused(`the wait was not written: ${headPoints(oneLine(safeErrorText(err)), 100)}`);
+        }
+        const afterWrite = stillPausable();
+        if (afterWrite !== null) return afterWrite;
+        recordLink = { id: start.id, commit, after: start.after, wait };
+      }
+      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link, pullLink, recordLink);
       sess.state.decisions.push({
         timestamp: now,
         loop: "goal",
@@ -1619,6 +1682,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           : "";
       if (pullLink !== null) {
         askNote += ` The pause waits on pull request ${pullLink}: the plugin returns ${nodeId} to pending when it reads merged or closed, or 24 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
+      }
+      if (recordLink !== null) {
+        askNote += ` The pause waits on check ${recordLink.id} at commit ${recordLink.commit.slice(0, 12)}: the plugin returns ${nodeId} to pending when the verdict record holds its verdict or the wait's end, when the manager has stopped, or 25 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
       }
     } else if (action === "repend") {
       // repend returns a paused entry to pending where it stands: it keeps
@@ -1651,8 +1717,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // pausedAt and releasedBy stay, read only from a paused node. An
       // awaiting entry above the node keeps its flag and stays paused, so
       // the node below it is pending and still out of the walk's reach. A
-      // repend by hand ends any wait on an ask or a pull request, so the
-      // node's links go.
+      // repend by hand ends any wait on an ask, a pull request or a check, so
+      // the node's links go.
       const admittedBy = awaitingAdmittedByText(awaitingAbove, currentTurnEntry(), currentTurnOriginKind(), architectPersona);
       returnPausedToPending(sess.state, node, now, (pausedReason, leadLifted) => ({
         action: "repend",
@@ -1660,6 +1726,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       }), "goal_edit repend");
       delete node.waitsOnAsk;
       delete node.waitsOnPullRequest;
+      delete node.waitsOnRecord;
     } else if (action === "note") {
       // note sets the entry's one owner note, a fact about the entry that
       // changed after its text was written, or removes it where the reason

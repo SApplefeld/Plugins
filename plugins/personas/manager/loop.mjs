@@ -12,13 +12,15 @@
 //
 // Each pass reads its work from files in the folder and keeps nothing for the
 // next pass. Among the manager's modules this one alone imports the record's
-// writer. It starts git (through clean-copy.mjs), the check's script under
-// node and taskkill.exe at a limit (through run-check.mjs), and no other
-// process. It opens no network connection of its own and calls no model.
+// writer. It starts four kinds of process: git (through clean-copy.mjs), the
+// check's script under node and taskkill.exe at a limit (through
+// run-check.mjs), and gh for one read of a pull request's state. It opens no
+// network connection of its own and calls no model.
 //
 // `pass` never rejects: every file system call is guarded, and a failure is
 // a value the heartbeat carries.
 
+import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -29,6 +31,7 @@ import { appendLine, retireOld } from './record-append.mjs';
 import { declarationOf, reposOf, requestsOf } from './work.mjs';
 import { discard, dropUnlisted, prepare } from './clean-copy.mjs';
 import { runCheck } from './run-check.mjs';
+import { sweep } from './waits.mjs';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -45,6 +48,9 @@ const MAX_PROBLEMS = 10;
 const HEARTBEAT_FRESH_MS = 180 * SECOND_MS;
 const SLEEP_BEAT_MS = 30 * SECOND_MS;
 const DEFAULT_INTERVAL_SECONDS = 20;
+const GH_TIMEOUT_MS = 30 * SECOND_MS;
+const GH_OUTPUT_BYTES = 64 * 1024;
+const GH_CLOSE_GRACE_MS = 2 * SECOND_MS;
 const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
 
 // The name forms of work.mjs. A name read from running.json is checked here
@@ -56,6 +62,12 @@ const isRepoName = (x) => isCheckId(x) && x !== 'request';
 const isRequestName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 60 && NAME_RE.test(x);
 const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
+// The wait id form of work.mjs, by which the heartbeat counts wait files, and
+// the parts of a pull request's record id, `<owner>/<repository>#<number>`.
+const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+const isWaitName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 120 && WAIT_RE.test(x);
+const OWNER_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+const REPOSITORY_RE = /^[A-Za-z0-9_.-]+$/;
 const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
 
 // The instant as a record `ts`, and its UTC day. A clock that gives no valid
@@ -211,6 +223,13 @@ function waitingOf(dir) {
     return entries.filter((e) => e.isFile() && e.name.endsWith('.json') && isRequestName(e.name.slice(0, -'.json'.length))).length;
 }
 
+// The count of wait files in `waits/`, by the name form waitsOf accepts,
+// whatever each file holds. No file is opened.
+function waitsCountOf(dir) {
+    const entries = entriesOf(join(dir, 'waits')) || [];
+    return entries.filter((e) => e.isFile() && e.name.endsWith('.json') && isWaitName(e.name.slice(0, -'.json'.length))).length;
+}
+
 // The seven fields of a verdict line. With a known repository and check, the
 // id is `<repository>/<check>`; otherwise it is `request/<request name>`, and
 // `check` and `commit` carry the request's values where each has its form.
@@ -262,9 +281,10 @@ function passesOf(dir) {
 }
 
 // The heartbeat's writer for one pass. `beat(state)` writes the heartbeat with
-// the pass's current values and returns the object written.
+// the pass's current values and returns the object written. `swept` holds the
+// problems of the last sweep that finished, which follow the pass's own.
 function heartbeatOf(dir, now) {
-    const hb = { state: 'starting', running: '', record: 'ok', problems: [] };
+    const hb = { state: 'starting', running: '', record: 'ok', problems: [], swept: [] };
     hb.beat = (state) => {
         if (state) hb.state = state;
         const value = {
@@ -275,7 +295,8 @@ function heartbeatOf(dir, now) {
             running: hb.running,
             record: hb.record,
             waiting: waitingOf(dir),
-            problems: hb.problems.slice(0, MAX_PROBLEMS)
+            waits: waitsCountOf(dir),
+            problems: hb.problems.concat(hb.swept).slice(0, MAX_PROBLEMS)
         };
         writeWhole(dir, 'heartbeat.json', value);
         return value;
@@ -422,6 +443,17 @@ export async function pass(dir, now, options) {
 async function passSteps(dir, now, options, hb) {
     const remoteOf = options && typeof options.remoteOf === 'function' ? options.remoteOf : (name, address) => address;
 
+    // A sweep ends the waits that have ended. A pass handed no host reader
+    // takes null for each read and starts no gh. The problems of the sweep
+    // that finished last are the heartbeat's.
+    const sweepOptions = {
+        append: (fields) => appendLine(dir, fields, instantOf(now)),
+        readPullRequest: options && typeof options.readPullRequest === 'function' ? options.readPullRequest : async () => null
+    };
+    const sweepOnce = () => sweep(dir, now, sweepOptions).then((res) => {
+        hb.swept = res.problems;
+    });
+
     // Deletes a request by removeAnswered's rule. A file that stays is named
     // in the heartbeat's problems, and the pass goes on.
     const removeRequest = (name, modified) => {
@@ -484,6 +516,9 @@ async function passSteps(dir, now, options, hb) {
             discard(dir, marker.repo, markerName, () => hb.beat());
         }
     }
+
+    // The waits that have ended, before any request runs.
+    await sweepOnce();
 
     // 5 and 6. The requests, oldest first, until one check has run. A line
     // written deletes its request, and a line refused stops the pass. A
@@ -570,7 +605,11 @@ async function passSteps(dir, now, options, hb) {
         }
 
         try { mkdirSync(join(dir, 'output'), { recursive: true }); } catch { /* runCheck keeps the outcome without its file */ }
+        // While the check runs, each slice starts a sweep where none is in
+        // flight. The sweep in flight is awaited before the verdict line, so
+        // two appends never meet at the record's lock.
         let sliced = false;
+        let inFlight = null;
         const result = await runCheck({
             scriptFile: prep.scriptFile,
             workDir: prep.workDir,
@@ -583,8 +622,10 @@ async function passSteps(dir, now, options, hb) {
                     if (!writeWhole(dir, 'running.json', { ...markerValue, pid })) hb.problems.push('running.json not written');
                 }
                 hb.beat('checking');
+                if (inFlight === null) inFlight = sweepOnce().then(() => { inFlight = null; });
             }
         });
+        if (inFlight !== null) await inFlight;
         // Whatever the line's fate, the marker goes first, so a stop during the
         // clean-up never leaves one for a check that answered. The clean-up
         // writes the heartbeat before each of its steps.
@@ -642,6 +683,87 @@ function isAlive(pid) {
 
 const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// The manager's environment less every GIT_* variable and the model key, in
+// any letter case, with no terminal prompt for git, and with no executable
+// lookup in the working folder for the programs gh itself starts. The manager's
+// own lookup of gh still searches the working folder, since that variable does
+// not reach it. The same strip as run-check.mjs's childEnv.
+function ghEnv() {
+    const env = { ...process.env };
+    for (const key of Object.keys(env)) {
+        if (/^GIT_/i.test(key) || /^ANTHROPIC_API_KEY$/i.test(key)) delete env[key];
+    }
+    env.GIT_TERMINAL_PROMPT = '0';
+    env.NoDefaultCurrentDirectoryInExePath = '1';
+    return env;
+}
+
+// The host's reader of one pull request's state, for the sweep. It starts
+// `gh pr view <link> --json state` in `dir`, with no shell, no standard input
+// and no window, and ends it at 30 seconds. The link is built only from parts
+// of a pull request's record id form and is passed as one argument. It
+// resolves `MERGED`, `CLOSED` or `OPEN` where gh printed that state and exited
+// 0, and null in every other case, a gh that is not installed among them.
+function hostReaderOf(dir) {
+    return (owner, repository, number) => new Promise((resolvePromise) => {
+        const formed = typeof owner === 'string' && OWNER_RE.test(owner)
+            && typeof repository === 'string' && REPOSITORY_RE.test(repository)
+            && Number.isInteger(number) && number >= 1 && number <= 999999999
+            && (owner + '/' + repository + '#' + number).length <= 160;
+        if (!formed) {
+            resolvePromise(null);
+            return;
+        }
+        const link = 'https://github.com/' + owner + '/' + repository + '/pull/' + number;
+        let child;
+        try {
+            child = spawn('gh', ['pr', 'view', link, '--json', 'state'], {
+                cwd: dir,
+                env: ghEnv(),
+                stdio: ['ignore', 'pipe', 'ignore'],
+                windowsHide: true,
+                shell: false,
+                timeout: GH_TIMEOUT_MS,
+                killSignal: 'SIGKILL'
+            });
+        } catch {
+            resolvePromise(null);
+            return;
+        }
+        const chunks = [];
+        let size = 0;
+        let graceTimer = null;
+        let done = false;
+        const finish = (state) => {
+            if (done) return;
+            done = true;
+            clearTimeout(graceTimer);
+            // The pipe is closed here, so a process gh left holding it keeps
+            // no handle of this one open.
+            try { child.stdout.destroy(); } catch { /* already closed */ }
+            resolvePromise(state);
+        };
+        const stateOf = (code) => {
+            if (code !== 0 || size > GH_OUTPUT_BYTES) return null;
+            let value;
+            try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { value = null; }
+            const state = isObject(value) ? value.state : null;
+            return state === 'MERGED' || state === 'CLOSED' || state === 'OPEN' ? state : null;
+        };
+        child.stdout.on('data', (chunk) => {
+            size += chunk.length;
+            if (size <= GH_OUTPUT_BYTES) chunks.push(chunk);
+        });
+        child.on('error', () => finish(null));
+        // A process gh started can hold its output open after gh exits, so the
+        // read ends a short grace after the exit on what gh printed by then.
+        child.on('exit', (code) => {
+            if (!done) graceTimer = setTimeout(() => finish(stateOf(code)), GH_CLOSE_GRACE_MS);
+        });
+        child.on('close', (code) => finish(stateOf(code)));
+    });
+}
+
 async function main(argv) {
     const args = argsOf(argv);
     if (args === null) {
@@ -663,7 +785,7 @@ async function main(argv) {
     }
 
     const now = () => new Date();
-    const options = { remoteOf: (name, address) => address };
+    const options = { remoteOf: (name, address) => address, readPullRequest: hostReaderOf(dir) };
     for (;;) {
         const last = await pass(dir, now, options);
         if (args.once) {

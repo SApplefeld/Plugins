@@ -5384,7 +5384,7 @@ export const register: Register = async (on, options) => {
   const droppedTurns = new Map<string, number>();
   // The pull request release step's memory (PullRequestWaitMemory in
   // hooks/controller-tick.ts), kept for the module's life and never stored.
-  const pullRequestWait: PullRequestWaitMemory = { lastReadAt: new Map(), readFailedLogged: new Set(), budgetHeldLogged: new Set() };
+  const pullRequestWait: PullRequestWaitMemory = { lastReadAt: new Map(), readFailedLogged: new Set(), budgetHeldLogged: new Set(), recordFiles: [] };
   // Removes everything the reading holds under an id beside its openTurns
   // entry, so a turn.start under a reused id begins with none of it.
   const clearTurnReading = (turnId: string): void => {

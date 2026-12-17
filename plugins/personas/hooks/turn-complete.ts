@@ -2090,10 +2090,11 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
           g.pausedAt = budgetNow;
           g.releasedBy = "operator";
           g.updatedAt = budgetNow;
-          // This pause waits on no ask and no pull request, so a link an
-          // earlier pause left goes.
+          // This pause waits on no ask, no pull request and no check, so a
+          // link an earlier pause left goes.
           delete g.waitsOnAsk;
           delete g.waitsOnPullRequest;
+          delete g.waitsOnRecord;
         }
         sess.state.activeGoalId = null;
         sess.state.decisions.push({

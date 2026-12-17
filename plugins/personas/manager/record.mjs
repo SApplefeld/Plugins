@@ -34,7 +34,7 @@ const FIELD_KEYS = ['type', 'id', 'outcome', 'method', 'commit', 'check', 'detai
 const LINE_KEYS = ['v', 'seq', 'ts', 'type', 'id', 'outcome', 'method', 'commit', 'check', 'detail', 'prev', 'hash'];
 const HASHED_KEYS = LINE_KEYS.slice(0, 11);
 
-const ID_RE = /^[A-Za-z0-9][A-Za-z0-9._/#-]*$/;
+const ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_./#-]*$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const CHECK_RE = /^[a-z0-9][a-z0-9-]*$/;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;

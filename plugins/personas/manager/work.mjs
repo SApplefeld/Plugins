@@ -1,5 +1,5 @@
-// The manager's three inputs: the list of repositories, a check's declaration
-// and the requests waiting in the folder.
+// The manager's four inputs: the list of repositories, a check's declaration,
+// the requests waiting in the folder and the waits a session's plugin wrote.
 //
 // `dir` is the record's folder, passed by the caller. This module only reads:
 // it writes, moves and deletes no file, so a file it cannot use stays where it
@@ -15,12 +15,18 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const SCRIPT_PART_RE = /^[A-Za-z0-9._-]+$/;
 const DEFAULT_LIMIT_SECONDS = 600;
+const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
+// A pull request's record id, `<owner>/<repository>#<number>`. The owner opens
+// with a character the record's id form allows at its start.
+const PULL_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+#[1-9][0-9]{0,8}$/;
+const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 
 const nameOfLength = (x, max) => typeof x === 'string' && x.length >= 1 && x.length <= max && NAME_RE.test(x);
 const isCheckId = (x) => nameOfLength(x, 40);
 const isRepoName = (x) => nameOfLength(x, 40) && x !== 'request';
 const isRequestName = (x) => nameOfLength(x, 60);
 const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
+const isWaitName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 120 && WAIT_RE.test(x);
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
 
@@ -159,4 +165,69 @@ export function requestsOf(dir) {
     }
     requests.sort((a, b) => a.modified - b.modified || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     return requests;
+}
+
+// The record id a wait of `type` names: `<repository>/<check>` for a check,
+// `<owner>/<repository>#<number>` for a pull request, each within the record's
+// 160 characters.
+function isWaitedId(type, id) {
+    if (typeof id !== 'string' || id.length > 160) return false;
+    if (type === 'pull-request') return PULL_RE.test(id);
+    const parts = id.split('/');
+    return parts.length === 2 && isRepoName(parts[0]) && isCheckId(parts[1]);
+}
+
+// The wait's fields, or null where one is off its form. Nine keys are read
+// and every other key is ignored. `at` must be a real instant, written in the
+// form toISOString gives.
+function waitFieldsOf(doc, name) {
+    if (!isObject(doc) || doc.v !== 1 || doc.wait !== name) return null;
+    const { type, id, commit, after, limitSeconds, at } = doc;
+    if (type !== 'check' && type !== 'pull-request') return null;
+    if (!isWaitedId(type, id)) return null;
+    if (type === 'check' ? !isCommit(commit) : commit !== '') return null;
+    if (!Number.isSafeInteger(after) || after < 0 || (type === 'pull-request' && after !== 0)) return null;
+    if (!Number.isInteger(limitSeconds) || limitSeconds < 60 || limitSeconds > 604800) return null;
+    if (typeof at !== 'string' || !TS_RE.test(at)) return null;
+    const date = new Date(at);
+    if (Number.isNaN(date.getTime()) || date.toISOString() !== at) return null;
+    return { wait: name, type, id, commit, after, limitSeconds, at: date };
+}
+
+// Every `waits/<wait id>.json`, oldest first by modified time (milliseconds
+// since the epoch) and then by name. A file of another name is not a wait and
+// is not returned. A wait off its form keeps its name and time, with `problem`
+// set to 'wait unreadable' and its other fields empty.
+export function waitsOf(dir) {
+    const folder = join(dir, 'waits');
+    let names;
+    try {
+        names = readdirSync(folder);
+    } catch {
+        return [];
+    }
+    const waits = [];
+    for (const file of names) {
+        if (!file.endsWith('.json')) continue;
+        const name = file.slice(0, -'.json'.length);
+        if (!isWaitName(name)) continue;
+        let modified;
+        try {
+            const stat = statSync(join(folder, file));
+            if (!stat.isFile()) continue;
+            modified = stat.mtimeMs;
+        } catch {
+            continue;
+        }
+        const read = readJson(join(folder, file));
+        if (read.absent) continue;
+        const fields = read.error ? null : waitFieldsOf(read.value, name);
+        if (fields) {
+            waits.push({ name, modified, ...fields, problem: null });
+        } else {
+            waits.push({ name, modified, wait: '', type: '', id: '', commit: '', after: 0, limitSeconds: 0, at: null, problem: 'wait unreadable' });
+        }
+    }
+    waits.sort((a, b) => a.modified - b.modified || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    return waits;
 }

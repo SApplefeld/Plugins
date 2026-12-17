@@ -271,7 +271,8 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "A call is refused where the manager's heartbeat is absent or more than 180 seconds old, since nothing would run the check. " +
       "The manager writes the verdict to the verdict record as pass, fail or broken. " +
       "A second claim of the same check and commit writes nothing and answers already waiting. " +
-      "The result is JSON: the request's name, the check id, the commit and the state, waiting or already waiting. Owner only.",
+      "The result is JSON: the request's name, the check id, the commit and the state, waiting or already waiting. Owner only. " +
+      "To wait for the verdict without spending a turn, pause the entry with goal_edit, giving the check and the commit.",
     inputSchema: {
       type: "object",
       properties: {
@@ -397,7 +398,9 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "Change one node of the goal tree. drop marks a pending, paused or blocked node abandoned, so it is " +
       "never activated, and refuses any other status; a drop is for work that will not be done, and it does not reach the node's children. pause holds an active or pending node with a reason and a releasedBy naming who releases it, and is refused without one, and goal_resume " +
       "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. " +
-      "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
+      "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. " +
+      "A pause given check and commit, after a done_claim of that check on that commit, waits on its verdict with no turn spent: the manager must be running, and the pause is refused where the record already holds the verdict, beside pullRequest or an ask, or with no claim waiting. " +
+      "The plugin returns the node to pending with a note once the verdict record holds the verdict or the wait's end, once the manager has stopped, or 25 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
       "note sets the node's one note to reason, for a fact about the node that changed after it was written, such as a limit that was lifted. " +
       "The note is shown with the node on later prompts, a new note replaces the one before it, and an empty reason removes it. A complete or abandoned node takes no note. Owner only. " +
       "A drop of an entry awaiting the operator's yes is refused outside a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started, and a drop of a plan entry is refused in a turn that could not add the plan again.",
@@ -423,6 +426,14 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         pullRequest: {
           type: "string",
           description: "pullRequest, for pause only, is the link of the pull request the entry waits on, in the form https://github.com/<owner>/<repository>/pull/<number>.",
+        },
+        check: {
+          type: "string",
+          description: "check, for pause only and given with commit, is the id of the declared check whose verdict the entry waits on.",
+        },
+        commit: {
+          type: "string",
+          description: "commit, for pause only and given with check, is the 40-character id, in lower case, of the commit you claimed done on.",
         },
       },
       required: ["nodeId", "action"],

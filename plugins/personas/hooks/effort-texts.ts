@@ -104,11 +104,11 @@ export const AWAITING_YES_DONE_REFUSED_TEXT =
 
 // The one sentence a turn carries after the operator's [PAUSE] line paused
 // the plan holder and its leaf, or held an entry already paused on a pull
-// request, and the one after a [RESUME] line resumed them. The hook fills
-// {entries} with the ids it changed, in order. A held entry is never resumed:
-// a [RESUME] only clears its hold, and the pull request release returns it
-// to pending.
-export const OPERATOR_LINE_PAUSED_TEXT = "The [PAUSE] line this turn opens with has paused or held {entries}; a paused entry starts no step until resumed, except one waiting on a pull request, which a [RESUME] line does not resume: it keeps waiting, and after the [RESUME] its pull request's merge or close, or its 24-hour wait, returns it to pending.";
+// request or a check, and the one after a [RESUME] line resumed them. The
+// hook fills {entries} with the ids it changed, in order. A held entry is
+// never resumed: a [RESUME] only clears its hold, and the release step
+// returns it to pending.
+export const OPERATOR_LINE_PAUSED_TEXT = "The [PAUSE] line this turn opens with has paused or held {entries}; a paused entry starts no step until resumed, except one waiting on a pull request or a check, which a [RESUME] line does not resume: it keeps waiting, and after the [RESUME] its pull request's merge or close, its check's verdict, or the end of its wait returns it to pending.";
 export const OPERATOR_LINE_RESUMED_TEXT = "The [RESUME] line this turn opens with has resumed {entries}; the leaf is active again and its work continues from where the pause left it.";
 
 // The record goal_add sends the coordinator persona for a plan the autonomy
