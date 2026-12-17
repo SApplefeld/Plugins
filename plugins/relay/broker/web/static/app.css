@@ -1405,6 +1405,30 @@ a.plan-row:hover {
   gap: 6px;
 }
 
+/* The proven-done card: the kit manager's state, its record's health and the newest outcomes. */
+.proven {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.proven-line,
+.proven-row {
+  font-size: var(--t-md);
+  overflow-wrap: anywhere;
+}
+
+/* One outcome: its age in a narrow column, then its words. */
+.proven-row {
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr);
+  gap: 2px 10px;
+}
+
+.proven-bad {
+  color: var(--bad);
+}
+
 .windows {
   display: grid;
   grid-template-columns: 48px 40px minmax(0, 1fr);

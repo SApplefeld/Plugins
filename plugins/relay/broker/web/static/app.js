@@ -1637,6 +1637,8 @@
     box.append(card);
     const kit = kitCard(view, nowOf(view));
     if (kit) box.append(kit);
+    const proven = provenCard(view, nowOf(view));
+    if (proven) box.append(proven);
     return box;
   }
 
@@ -1767,6 +1769,114 @@
     if (kit.sha) line.append(" ", h("span", "muted mono", txt(kit.sha)));
     card.append(line);
     if (behind.length > 0) card.append(h("div", "meta", "Restart to take it: " + behind.map((session) => txt(session.name)).join(", ")));
+    return card;
+  }
+
+  /** The kit manager's state in words, by the view's `manager`. */
+  const PROVEN_MANAGER_WORDS = { running: "Manager running", stopped: "Manager stopped", off: "Switched off" };
+
+  /** The heartbeat's state in words on a running manager's first line; preparing is the first step of a check. */
+  const PROVEN_STATE_WORDS = { starting: "starting", preparing: "checking", checking: "checking", idle: "idle" };
+
+  /** The record's health as the manager reports it. */
+  const PROVEN_RECORD_WORDS = { ok: "ok", unreadable: "unreadable", damaged: "damaged", trouble: "trouble" };
+
+  /** A record line's words, by type and outcome, around its id. */
+  const PROVEN_ROW_WORDS = {
+    check: { pass: ["Passed: ", ""], fail: ["Failed: ", ""], broken: ["Could not run: ", ""] },
+    "pull-request": { merged: ["Pull request ", " merged"], closed: ["Pull request ", " closed"] },
+    plan: { landed: ["Plan ", " landed"], abandoned: ["Plan ", " abandoned"] },
+    "goal-entry": { complete: ["Goal entry ", " complete"], abandoned: ["Goal entry ", " abandoned"] },
+    ask: { answered: ["Ask ", " answered"], withdrawn: ["Ask ", " withdrawn"] },
+    wait: { "timed-out": ["Wait on ", " ran out of time"] },
+  };
+
+  /** Whether `key` is a text naming one of `table`'s own entries, so a value off the list never reaches a prototype member. */
+  function ownKey(table, key) {
+    return typeof key === "string" && Object.prototype.hasOwnProperty.call(table, key);
+  }
+
+  /**
+   * The proven-done card's texts and red marks at `now`, drawing nothing: the head word, the first
+   * line as its words around the last-seen age, the record word and the counts after it, one row for
+   * each line with its key, age, words and commit, or one placeholder row where there are no lines,
+   * and the dropped row's text or null. A manager word the page does not know reads as stopped and a
+   * record word as trouble, so an unknown value shows red.
+   */
+  function provenWords(proven, now) {
+    const manager = ownKey(PROVEN_MANAGER_WORDS, proven.manager) ? proven.manager : "stopped";
+    const seenAt = parse(proven.seenAt);
+    const state = ownKey(PROVEN_STATE_WORDS, proven.state) && manager === "running" ? ", " + PROVEN_STATE_WORDS[proven.state] : "";
+    const record = ownKey(PROVEN_RECORD_WORDS, proven.record) ? proven.record : "trouble";
+    const waiting = num(proven.waiting);
+    const problems = num(proven.problems) ?? 0;
+    const dropped = num(proven.dropped) ?? 0;
+    const lines = objects(proven.lines);
+    // How many rows so far carry each identity, so two identical lines still take two keys.
+    const keys = new Map();
+    const rows = lines.map((line) => {
+      const at = parse(line.at);
+      const type = txt(line.type);
+      const outcome = txt(line.outcome);
+      const id = txt(line.id);
+      const words = ownKey(PROVEN_ROW_WORDS, type) && ownKey(PROVEN_ROW_WORDS[type], outcome) ? PROVEN_ROW_WORDS[type][outcome] : ["", " " + outcome];
+      // The line's identity, so a new line at the top moves the rows below it instead of rewriting each one.
+      const identity = "outcome:" + JSON.stringify([txt(line.at), type, outcome, id]);
+      const repeat = keys.get(identity) ?? 0;
+      keys.set(identity, repeat + 1);
+      return {
+        key: repeat === 0 ? identity : identity + "#" + String(repeat),
+        placeholder: false,
+        age: at === null ? null : span(now - at),
+        words: words[0] + id + words[1] + (type === "check" && line.method === "judge" ? ", by the judge" : ""),
+        commit: txt(line.commit),
+        red: type === "check" && (outcome === "fail" || outcome === "broken"),
+      };
+    });
+    return {
+      head: PROVEN_MANAGER_WORDS[manager],
+      headRed: manager === "stopped",
+      seen: seenAt === null ? { lead: "Never seen", age: null, tail: "" } : { lead: "Last seen ", age: span(now - seenAt), tail: " ago" + state },
+      record: "Record " + PROVEN_RECORD_WORDS[record],
+      recordRed: record !== "ok",
+      counts: (waiting === null ? "" : " · " + waiting + " waiting") + (problems > 0 ? " · " + plural(problems, "problem", "problems") : ""),
+      rows: rows.length > 0 ? rows : [{ key: "outcomes-none", placeholder: true, age: null, words: "No outcomes yet.", commit: "", red: false }],
+      dropped: dropped > 0 ? plural(dropped, "line", "lines") + " not shown" : null,
+    };
+  }
+
+  /**
+   * The kit manager's card: its state, when it was last seen, its record's health and the newest
+   * outcomes on the record. Every text is set as text; a view without a proven object draws nothing.
+   */
+  function provenCard(view, now) {
+    const proven = view.proven;
+    if (!isObject(proven)) return null;
+    const words = provenWords(proven, now);
+    const card = h("div", "card pad proven", null, "proven");
+    const head = h("div", "section-head");
+    head.append(h("h3", "label muted", "Proven done"), h("div", words.headRed ? "proven-bad" : null, words.head));
+    card.append(head);
+    const seen = h("div", "proven-line", words.seen.lead);
+    if (words.seen.age !== null) seen.append(clockText("span", null, words.seen.age), words.seen.tail);
+    card.append(seen);
+    const health = h("div", "proven-line");
+    health.append(h("span", words.recordRed ? "proven-bad" : null, words.record));
+    if (words.counts) health.append(words.counts);
+    card.append(health);
+    for (const row of words.rows) {
+      if (row.placeholder) {
+        card.append(h("div", "proven-line muted", row.words, row.key));
+        continue;
+      }
+      const line = h("div", row.red ? "proven-row proven-bad" : "proven-row", null, row.key);
+      const what = h("span", null, row.words);
+      if (row.commit) what.append(" at ", h("span", "muted mono", row.commit));
+      line.append(clockText("span", "muted", row.age ?? ""), what);
+      card.append(line);
+    }
+    if (words.dropped !== null) card.append(h("div", "proven-line muted", words.dropped, "outcomes-dropped"));
+    card.append(sources(view, ["proven"]));
     return card;
   }
 
@@ -6087,14 +6197,16 @@
     enter(at);
   }
 
-  // The patch, the router, the version check, the act words and the Today line's builder are the
-  // members the script exposes, so a node test drives each on its own, as `markdown.js` exposes its
-  // renderer; the page itself reads nothing off them.
+  // The patch, the router, the version check, the act words, the Today line's builder, and the
+  // proven-done card and its words are the members the script exposes, so a node test drives each on its
+  // own, as `markdown.js` exposes its renderer; the page itself reads nothing off them.
   window.patch = patch;
   window.route = routeOf;
   window.heardPageVersion = heardPageVersion;
   window.actWords = actWords;
   window.todayLede = todayLede;
+  window.provenWords = provenWords;
+  window.provenCard = provenCard;
 
   start();
 })();

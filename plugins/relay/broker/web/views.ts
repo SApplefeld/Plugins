@@ -41,12 +41,16 @@ import type { ChangelogKind, ChangelogRecord } from "./changelog.ts";
 import { headingOf } from "./direction.ts";
 import type { DirectionReading, Heading } from "./direction.ts";
 import type { InstalledRelease } from "./plugins.ts";
+import type { BeatState, ProvenReading, RecordHealth } from "./proven.ts";
 import { SHARED_ROW_CAP, planBranchFault } from "./rollout.ts";
 import { EMPTY_MARKS, blockedHandledKey, blockedHides, handledHides, handledKey, planMarkKey, reviewEntryHandledKey, reviewHandledKey } from "./watermarks.ts";
 import type { BlockedReasons, HandledHow, Marks } from "./watermarks.ts";
 
-/** The sources a view draws from, in the order `asOf` and `held` list them. */
-export const SOURCES = ["registry", "roster", "queues", "plans", "ledger", "events", "usage", "rollout", "plugins", "direction"] as const;
+/**
+ * The sources a view draws from, in the order `asOf` and `held` list them: eleven, of which the pass
+ * reads ten, since the registry is read at each request.
+ */
+export const SOURCES = ["registry", "roster", "queues", "plans", "ledger", "events", "usage", "rollout", "plugins", "direction", "proven"] as const;
 export type SourceName = (typeof SOURCES)[number];
 
 /** One source's last good value and when it was read; both null until a read has succeeded. */
@@ -188,6 +192,8 @@ export type Readings = {
   rollout: Reading<RolloutReading>;
   plugins: Reading<InstalledRelease>;
   direction: Reading<DirectionReading>;
+  /** The kit manager's folder: its heartbeat, whether its stop file is there, and its newest record lines. */
+  proven: Reading<ProvenReading>;
   /** The sources whose latest read failed, in `SOURCES` order. */
   held: readonly SourceName[];
 };
@@ -575,12 +581,34 @@ export type Kit = {
   total: number;
 };
 
+/** One record line of the kit manager's, as the Health screen's card draws it; `at` is an ISO text. */
+export type ProvenLineView = { at: string; type: string; id: string; outcome: string; method: string; commit: string };
+
+/**
+ * The kit manager as its own files describe it. `manager` is `running` where the heartbeat is within
+ * `PROVEN_FRESH_MS` of the source's read time, before or after; otherwise `off` where the stop file is
+ * there and `stopped` where it is not. With no heartbeat, `seenAt` is null and `state`, `record`,
+ * `waiting` and `problems` read `unknown`, `trouble`, null and 0. `lines` is newest first.
+ */
+export type Proven = {
+  manager: "running" | "stopped" | "off";
+  seenAt: string | null;
+  state: BeatState;
+  record: RecordHealth;
+  waiting: number | null;
+  problems: number;
+  lines: ProvenLineView[];
+  dropped: number;
+};
+
 export type HealthView = {
   expected: number | null;
   reporting: number | null;
   holes: Hole[];
   sessions: SessionLine[];
   kit: Kit | null;
+  /** The kit manager's card, or null where its folder is absent or the source is held or has never read. */
+  proven: Proven | null;
   capacity: AccountLine[];
   verdict: Verdict;
   hands: Item[];
@@ -628,6 +656,12 @@ export type ChangelogView = {
   asOf: AsOf;
   held: readonly SourceName[];
 };
+
+/**
+ * How far the kit manager's heartbeat may sit from the read time, either way, for the manager to read
+ * as running: the age past which the kit's own tools read a manager as stopped.
+ */
+export const PROVEN_FRESH_MS = 180_000;
 
 /** A persona whose heartbeat is older than this, or absent, and which has nothing queued is dormant. */
 export const DORMANT_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -685,6 +719,7 @@ export function asOf(readings: Readings): AsOf {
     rollout: iso(readings.rollout.at),
     plugins: iso(readings.plugins.at),
     direction: iso(readings.direction.at),
+    proven: iso(readings.proven.at),
   };
 }
 
@@ -1514,6 +1549,37 @@ function kitOf(readings: Readings, records: readonly SessionRecord[], lines: rea
   };
 }
 
+/**
+ * The kit manager's card, or null while the source is held, before it has read, or where the folder is
+ * absent. A held source draws no card, since its last good reading would show a manager that may have
+ * stopped since as the present one. The heartbeat is judged against the source's own read time, not
+ * the request's, so the card says what the pass saw.
+ */
+function provenOf(readings: Readings): Proven | null {
+  const reading = readings.proven.value;
+  const readAt = readings.proven.at;
+  if (reading === null || readAt === null || readings.held.includes("proven") || !reading.present) return null;
+  const beat = reading.beat;
+  const fresh = beat !== null && Math.abs(readAt - beat.at) <= PROVEN_FRESH_MS;
+  return {
+    manager: fresh ? "running" : reading.stop ? "off" : "stopped",
+    seenAt: beat === null ? null : iso(beat.at),
+    state: beat === null ? "unknown" : beat.state,
+    record: beat === null ? "trouble" : beat.record,
+    waiting: beat === null ? null : beat.waiting,
+    problems: beat === null ? 0 : beat.problems,
+    lines: reading.lines.map((line) => ({
+      at: iso(line.at) ?? "",
+      type: line.type,
+      id: line.id,
+      outcome: line.outcome,
+      method: line.method,
+      commit: line.commit,
+    })),
+    dropped: reading.dropped,
+  };
+}
+
 function oneDecimal(value: number): number {
   return Math.round(value * 10) / 10;
 }
@@ -2175,6 +2241,7 @@ export function healthView(readings: Readings): HealthView {
     holes: holesOf(readings, repos),
     sessions,
     kit: kitOf(readings, records, sessions),
+    proven: provenOf(readings),
     capacity: (readings.usage.value ?? []).map((account) => accountLine(account, readings.now)),
     verdict: verdictOver(readings, repos),
     hands: handsItems(readings, repos),

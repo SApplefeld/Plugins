@@ -50,6 +50,8 @@ import { readDirection } from "./direction.ts";
 import type { DirectionReading } from "./direction.ts";
 import { installedPluginsPath, readInstalledPlugins } from "./plugins.ts";
 import type { InstalledRelease } from "./plugins.ts";
+import { provenDirOf, readProven } from "./proven.ts";
+import type { ProvenReading } from "./proven.ts";
 import { createRolloutReader } from "./rollout.ts";
 import type { RolloutReader, RolloutState } from "./rollout.ts";
 import { SOURCES, blockedKeys, planIndex } from "./views.ts";
@@ -58,7 +60,10 @@ import type { PlansReading, QueueReading, Reading, Readings, RolloutReading, Sou
 /** What a read returns when it got no usable reading and threw nothing, so the source is held. */
 export const UNREADABLE = Symbol("unreadable");
 
-/** The reads one pass makes. Each is a seam a test replaces; `webPassSources` is production's. */
+/**
+ * The reads one pass makes, ten of the eleven `SOURCES`, since the registry is read at each request.
+ * Each is a seam a test replaces; `webPassSources` is production's.
+ */
 export type PassSources = {
   roster: () => readonly RosterPersona[];
   queues: (personas: readonly RosterPersona[]) => readonly PersonaQueue[];
@@ -82,6 +87,11 @@ export type PassSources = {
    * file is a reading with no items, not a failure.
    */
   direction: () => DirectionReading | typeof UNREADABLE;
+  /**
+   * The kit manager's folder, or `UNREADABLE` where it exists and cannot be listed. An absent folder
+   * is a reading that says so, not a failure.
+   */
+  proven: () => ProvenReading | typeof UNREADABLE;
   /** Modification time of a persona's heartbeat file, null where there is none. */
   heartbeatAt: (workdir: string) => number | null;
   /**
@@ -273,6 +283,7 @@ export function webPassSources(
     logins,
     plugins: () => readInstalledPlugins(installedPluginsPath()),
     direction: () => readDirection(config.directionLedgerPath, config.boardProjects) ?? UNREADABLE,
+    proven: () => readProven(provenDirOf()),
     heartbeatAt: (workdir) => statPlanFile(path.join(workdir, HEARTBEAT_FILE_NAME), true)?.mtimeMs ?? null,
     // The bare repositories the reader fetches into live under the state root, beside the state file.
     rollout: createRolloutReader({ log, stateRoot: path.dirname(config.stateFile) }),
@@ -349,6 +360,7 @@ export function createWebPass(options: WebPassOptions): WebPass {
   const plugins: Reading<InstalledRelease> = { value: null, at: null };
   const rollout: Reading<RolloutReading> = { value: null, at: null };
   const direction: Reading<DirectionReading> = { value: null, at: null };
+  const proven: Reading<ProvenReading> = { value: null, at: null };
   // Every source is held until it first reads well. The registry is read in-process at each request
   // and is never held.
   const held = new Set<SourceName>(SOURCES.filter((name) => name !== "registry"));
@@ -525,6 +537,7 @@ export function createWebPass(options: WebPassOptions): WebPass {
       usage.value = accountsWithLogins(usage.value, sources.logins());
     }
     attempt("plugins", plugins, at, () => sources.plugins());
+    attempt("proven", proven, at, () => sources.proven());
     attempt("direction", direction, at, () => sources.direction());
     // Also the one run of the status rule over the queues: the views read its result for this reading.
     const blocked = new Set(blockedKeys(queues.value ?? [], events.value, at));
@@ -564,6 +577,7 @@ export function createWebPass(options: WebPassOptions): WebPass {
         plugins: { ...plugins },
         rollout: { ...rollout },
         direction: { ...direction },
+        proven: { ...proven },
         held: SOURCES.filter((name) => held.has(name)),
       };
     },
