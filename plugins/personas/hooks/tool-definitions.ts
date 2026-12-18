@@ -228,7 +228,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "Declare the check that proves a done statement: a repository, a commit of yours, and the path of a script in that commit, or no script. " +
       "The check id names the declaration, and limitSeconds bounds the run. " +
       "A declaration is written once, so a changed check takes a new id. " +
-      "The persona that declares a check can never claim it. " +
+      "The persona that declares a check can never claim it. A tied plan waits on a pass. " +
       "The script is one .mjs file that node runs from a clean copy of the work. It exits 0 for pass and 20 for fail, and prints its reason as its last line. " +
       "With no script, a fresh session rules on the statement from the committed files alone. It cannot run anything, and it rules fail where the files do not show the statement true. " +
       "The commit must be pushed to the repository's host, and the repository listed on this machine. " +
@@ -255,6 +255,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         statement: {
           type: "string",
           description: "statement is the done statement this check proves, 1 to 500 characters. Line breaks fold to spaces.",
+        },
+        plan: {
+          type: "string",
+          description: "plan is optional: a plan document's file name less .md, in lower case. That plan's entry stays open until this check's newest verdict is a pass.",
         },
         limitSeconds: {
           type: "number",
@@ -403,7 +407,9 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. " +
       "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. " +
       "A pause given check and commit, after a done_claim of that check on that commit, waits on its verdict with no turn spent: the manager must be running, and the pause is refused where the record already holds the verdict, beside pullRequest or an ask, or with no claim waiting. " +
-      "The plugin returns the node to pending with a note once the verdict record holds the verdict or the wait's end, once the manager has stopped, or 25 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
+      "The plugin returns the node to pending with a note once the verdict record holds the verdict or the wait's end, once the manager has stopped, or 25 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it. " +
+      "A pause given waitFor and waitId waits on the end of a plan, or of another persona's ask or goal entry directly under its root: the manager must be running, and the pause is refused where the record holds the end, for a repository repos.json does not list, or beside check, pullRequest or an ask. " +
+      "The plugin returns the node to pending with a note on that end or the wait's end, a stopped manager, or 169 hours; a wait on a deeper entry ends at once, as it leaves the store when its plan completes. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +
       "note sets the node's one note to reason, for a fact about the node that changed after it was written, such as a limit that was lifted. " +
       "The note is shown with the node on later prompts, a new note replaces the one before it, and an empty reason removes it. A complete or abandoned node takes no note. Owner only. " +
       "A drop of an entry awaiting the operator's yes is refused outside a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started, and a drop of a plan entry is refused in a turn that could not add the plan again.",
@@ -437,6 +443,14 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         commit: {
           type: "string",
           description: "commit, for pause only and given with check, is the 40-character id, in lower case, of the commit you claimed done on.",
+        },
+        waitFor: {
+          type: "string",
+          description: 'waitFor, for pause only and given with waitId, is "plan", "goal-entry" or "ask".',
+        },
+        waitId: {
+          type: "string",
+          description: "waitId, for pause only and given with waitFor, is <repository>/<plan file name less .md> for a plan, and <persona>/<id> for a goal entry or an ask.",
         },
       },
       required: ["nodeId", "action"],

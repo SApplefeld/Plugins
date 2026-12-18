@@ -20,7 +20,7 @@
 // writes only `checks/<check>.json` and `requests/<name>.json`, and deletes
 // and renames nothing.
 
-import { bracketSafeText, headPoints, oneLine } from "./agent-state";
+import { bracketSafeText, headPoints, isPlanStem, oneLine } from "./agent-state";
 import { safeErrorText, stripBom } from "./text";
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -113,9 +113,12 @@ const COMMIT_REASON = "commit must be the 40 characters of a commit id, in lower
 const SCRIPT_REASON = "script must be a path with forward slashes that ends in .mjs";
 const LIMIT_REASON = "limitSeconds must be a whole number from 1 to 1800";
 const STATEMENT_REASON = "statement must be the done statement this check proves, in 1 to 500 characters";
+const PLAN_REASON = "plan must be the plan document's file name less .md, in lower case";
 const HOME_REASON = "the home folder is not known";
 const HEARTBEAT_REASON = "the manager's heartbeat is absent or more than 180 seconds old, so nothing would run the check now";
-const RECORD_REASON = "the verdict record could not be read, so the judge's earlier rulings are not known";
+// The reason a read of the verdict record that failed gives, here and in
+// hooks/proven-record.ts.
+export const RECORD_REASON = "the verdict record could not be read, so the judge's earlier rulings are not known";
 const JUDGE_MAX_STARTS = 3;
 
 const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
@@ -164,10 +167,10 @@ function timeOf(now: Date): string {
   return now.toISOString();
 }
 
-// Declares a check: steps 1 to 11 of check_declare, in order, stopping at the
+// Declares a check: the steps of check_declare, in order, stopping at the
 // first that fails.
 export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<DeclareResult>> {
-  const { check, repo, commit, script, limitSeconds, statement } = isObject(input) ? input : ({} as Record<string, unknown>);
+  const { check, repo, commit, script, limitSeconds, statement, plan } = isObject(input) ? input : ({} as Record<string, unknown>);
   if (!isCheckId(check)) return refused(CHECK_REASON);
   if (!isRepoName(repo)) return refused(REPO_REASON);
   if (!isCommit(commit)) return refused(COMMIT_REASON);
@@ -179,6 +182,10 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
   const folded = typeof statement === "string" ? oneLine(statement).trim() : "";
   const statementPoints = [...folded].length;
   if (statementPoints < 1 || statementPoints > STATEMENT_MAX) return refused(STATEMENT_REASON);
+  // A plan ties the check to the plan document of that stem: its entry stays
+  // open until the check's newest verdict is a pass (provenHoldOf in
+  // hooks/proven-record.ts). The manager's reader ignores the key.
+  if (plan !== undefined && !isPlanStem(plan)) return refused(PLAN_REASON);
   const home = homeOf(deps.home);
   if (home === null) return refused(HOME_REASON);
   const dir = provenDoneDirOf(home);
@@ -210,6 +217,7 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
     script: typeof script === "string" ? script : "",
     ...(limitGiven ? { limitSeconds } : {}),
     statement: folded,
+    ...(plan !== undefined ? { plan } : {}),
     by: deps.persona,
     at: timeOf(deps.now),
   });

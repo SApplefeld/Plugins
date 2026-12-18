@@ -30,12 +30,14 @@
 //
 // Each pass reads its work from files in the folder and keeps nothing for the
 // next pass. Among the manager's modules this one alone imports the record's
-// writer. It starts five kinds of process: git (through clean-copy.mjs), the
-// check's script under node and taskkill.exe at a limit (through
-// run-check.mjs), the judge's program (through judge.mjs), and gh for one read
-// of a pull request's state. It opens no network connection of its own and
-// calls no model: the judge is a child process, started only for a waiting
-// request of a check with no script.
+// writer. It starts five kinds of process: git (through clean-copy.mjs, for a
+// check's copy and for a waited plan's read on the trunk), the check's script
+// under node and taskkill.exe at a limit (through run-check.mjs), the judge's
+// program (through judge.mjs), and gh for one read of a pull request's state.
+// For a waited goal entry or ask it reads the fleet's roster and that
+// persona's store file (through work.mjs). It opens no network connection of
+// its own and calls no model: the judge is a child process, started only for a
+// waiting request of a check with no script.
 //
 // `pass` never rejects: every file system call is guarded, and a failure is
 // a value the heartbeat carries.
@@ -48,11 +50,11 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
 import { appendLine, retireOld } from './record-append.mjs';
-import { declarationOf, reposOf, requestsOf } from './work.mjs';
-import { discard, dropUnlisted, prepare } from './clean-copy.mjs';
+import { declarationOf, reposOf, requestsOf, rosterOf, storeFileOf, storeStateOf } from './work.mjs';
+import { discard, dropUnlisted, planTextOf, prepare, trunkOf } from './clean-copy.mjs';
 import { runCheck } from './run-check.mjs';
 import { JUDGE_MAX_STARTS, judgeProgramOf, judgeStateOf, runJudge } from './judge.mjs';
-import { sweep } from './waits.mjs';
+import { planStatusOf, sweep } from './waits.mjs';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -494,14 +496,22 @@ async function passSteps(dir, now, options, hb) {
     const judge = options && isObject(options.judge) ? options.judge : null;
     hb.judge = judge !== null && isFileAt(judge.program);
 
-    // A sweep ends the waits that have ended. A pass handed no host reader
-    // takes null for each read and starts no gh. The problems of the sweep
-    // that finished last are the heartbeat's.
+    // A sweep ends the waits that have ended. A pass handed no reader takes a
+    // failed read for each read of that kind, and starts no gh and no git for
+    // it. A plan reader is handed a step hook that writes the heartbeat before
+    // each of its git calls. The problems of the sweep that finished last are
+    // the heartbeat's.
+    const readPlan = options && typeof options.readPlan === 'function' ? options.readPlan : null;
     const sweepOptions = {
         append: (fields) => appendLine(dir, fields, instantOf(now)),
-        readPullRequest: options && typeof options.readPullRequest === 'function' ? options.readPullRequest : async () => null
+        readPullRequest: options && typeof options.readPullRequest === 'function' ? options.readPullRequest : async () => null,
+        readPlan: readPlan ? (repo, stem) => readPlan(repo, stem, () => hb.beat()) : async () => ({ outcome: null, reason: 'fetch failed' }),
+        readStore: options && typeof options.readStore === 'function' ? options.readStore : async () => ({ problem: 'store unreadable' })
     };
-    const sweepOnce = () => sweep(dir, now, sweepOptions).then((res) => {
+    // A sweep beside a running check or judge passes `plans` false: the plan
+    // reader's git calls block the event loop that holds the check's time
+    // limit, so only the sweep between checks reads a plan.
+    const sweepOnce = (plans) => sweep(dir, now, { ...sweepOptions, plans }).then((res) => {
         hb.swept = res.problems;
     });
 
@@ -577,7 +587,7 @@ async function passSteps(dir, now, options, hb) {
     }
 
     // The waits that have ended, before any request runs.
-    await sweepOnce();
+    await sweepOnce(true);
 
     // 5 and 6. The requests, oldest first, until one check has run. A line
     // written deletes its request, and a line refused stops the pass. A
@@ -729,7 +739,7 @@ async function passSteps(dir, now, options, hb) {
                 if (!writeWhole(dir, 'running.json', { ...markerValue, pid })) hb.problems.push('running.json not written');
             }
             hb.beat(judged ? 'judging' : 'checking');
-            if (inFlight === null) inFlight = sweepOnce().then(() => { inFlight = null; });
+            if (inFlight === null) inFlight = sweepOnce(false).then(() => { inFlight = null; });
         };
         const result = judged
             ? await runJudge({
@@ -905,6 +915,42 @@ function hostReaderOf(dir) {
     });
 }
 
+// The trunk's reader of one plan's state, for the sweep. A repos.json that
+// will not read as a whole names no repository yet, and a later read may name
+// it, so it is `fetch failed`. A repository a whole repos.json does not list
+// is `not listed`. Otherwise the default branch's tip is fetched into the
+// mirror and the plan document read there: a document on neither of its two
+// paths is `open`, since a plan in a draft pull request is not on the trunk
+// yet, and a read git gave no answer to is `fetch failed`. Each git call is
+// preceded by `onStep`.
+function planReaderOf(dir) {
+    return async (repo, stem, onStep) => {
+        const repos = reposOf(dir);
+        if (repos.whole) return { outcome: null, reason: 'fetch failed' };
+        if (!Object.hasOwn(repos.repos, repo)) return { outcome: null, reason: 'not listed' };
+        const trunk = trunkOf(dir, repo, repos.repos[repo], onStep);
+        if (!trunk.ok) return { outcome: null, reason: 'fetch failed' };
+        const text = planTextOf(dir, repo, trunk.commit, stem, onStep);
+        if (text === false) return { outcome: null, reason: 'fetch failed' };
+        return { outcome: text === null ? 'open' : planStatusOf(text), commit: trunk.commit };
+    };
+}
+
+// The store's reader of one persona's goal entries and asks, for the sweep:
+// the roster's path from repos.json, the persona's store from the roster, and
+// the statuses from the store, or the first problem met. A store that will not
+// read is `store unreadable`.
+function storeReaderOf(dir) {
+    return async (persona) => {
+        const roster = rosterOf(dir);
+        if (roster.problem) return { problem: roster.problem };
+        const store = storeFileOf(roster.roster, persona);
+        if (store.problem) return { problem: store.problem };
+        const state = storeStateOf(store.file, persona);
+        return state === null ? { problem: 'store unreadable' } : state;
+    };
+}
+
 async function main(argv) {
     const args = argsOf(argv);
     if (args === null) {
@@ -936,6 +982,8 @@ async function main(argv) {
     const options = {
         remoteOf: (name, address) => address,
         readPullRequest: hostReaderOf(dir),
+        readPlan: planReaderOf(dir),
+        readStore: storeReaderOf(dir),
         judge: { program: judgeProgramOf(homedir(), process.platform), leadArgs: [] }
     };
     for (;;) {

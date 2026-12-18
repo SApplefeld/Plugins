@@ -47,7 +47,7 @@ import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_
 import { BODY_REMOVE_MAX_NAMES, bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, handOverBodyFiles, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { provenDoneDirOf } from "./proven-done";
-import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, WAIT_LIMIT_SECONDS, endingFor, failsInARow, heartbeatOf, noteFor, pullRequestIdOf, readRecordLines, verdictFor, waitIdOf, waitText, type RecordFileRead, type RecordLine, type RecordReleaseWord } from "./proven-record";
+import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, THING_WAIT_FALLBACK_MS, WAIT_LIMIT_SECONDS, endOf, endingFor, failsInARow, heartbeatOf, noteFor, pullRequestIdOf, readRecordLines, thingNoteFor, verdictFor, waitIdOf, waitText, type RecordFileRead, type RecordLine, type RecordReleaseWord, type ThingEndWord, type ThingReleaseWord } from "./proven-record";
 import { lookupQuote } from "./quote-lookup";
 import { nudgeSha256Hex } from "./recognition";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
@@ -1709,6 +1709,15 @@ function livenessLackName(lack: LivenessLack, now: number): string {
 // and the declaration's `by` are read for that note; `by` only where the note
 // names the check's author.
 //
+// An entry whose link carries a `type` waits on a plan, a goal entry or an
+// ask, and the record is then read from every file, not the two newest, with
+// the same memory of names and sizes. It returns to pending, in this order:
+// on the newest line of its type and id whose outcome ends the thing (endOf),
+// with that outcome as the word; on a timed-out line for its wait id, as
+// `timed out` with that line's detail; on a stopped heartbeat, as `manager
+// down`; and once paused THING_WAIT_FALLBACK_MS, as `no outcome in 7 days`,
+// through releaseRecordWaiter with the note thingNoteFor builds.
+//
 // An entry waiting on a pull request returns to pending once it has been
 // paused PULL_REQUEST_WAIT_FALLBACK_MS, with no read. Otherwise, where the
 // heartbeat is fresh and the link gives a record id (pullRequestIdOf) and the
@@ -1787,7 +1796,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       timestamp: now,
       loop: "goal",
       action: "pull_request_release",
-      detail: `none released: ${TURN_BUDGET_REASON} on root ${root?.id ?? "root"} holds the ${waiters.length} paused ${waiters.length === 1 ? "entry" : "entries"} waiting on a pull request or a check, and nothing is read for them while it stands`,
+      detail: `none released: ${TURN_BUDGET_REASON} on root ${root?.id ?? "root"} holds the ${waiters.length} paused ${waiters.length === 1 ? "entry" : "entries"} waiting on a pull request or on the record, and nothing is read for them while it stands`,
     });
     try { await ctx.persist(); } catch { /* the store refused; the decision waits in memory for the next save */ }
     return false;
@@ -1800,7 +1809,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
   const stillWaits = ({ node, key, link }: Found): boolean =>
     state.goals.includes(node) && node.status === "paused" && keyOf(node) === key &&
     (typeof link === "string" ? node.waitsOnPullRequest === link : node.waitsOnRecord === link);
-  type Due = Found & ({ kind: "pull request"; word: PullRequestReleaseWord } | { kind: "record"; word: RecordReleaseWord; note: string });
+  type Due = Found & ({ kind: "pull request"; word: PullRequestReleaseWord } | { kind: "record"; word: RecordReleaseWord | ThingReleaseWord; note: string });
   const due: Due[] = [];
   for (const node of waiters) {
     if (node.waitsOnPullRequest !== undefined && node.pausedAt !== undefined && now - node.pausedAt >= PULL_REQUEST_WAIT_FALLBACK_MS) {
@@ -1854,21 +1863,58 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       if (prId !== null && wait !== null) recordIds.set(node, { prId, wait });
     }
   }
+  // `lines` are the two newest files' lines, which a check or pull request
+  // waiter is judged by; `wholeLines` are every file's, read only where an
+  // entry waits on a plan, a goal entry or an ask. Where that read of every
+  // file fails, the two newest are read on their own, and `wholeLines` is
+  // those lines too: a waiter on a plan, a goal entry or an ask is then judged
+  // by the two newest files' lines only, which can miss an older end but never
+  // make one up, and the heartbeat and seven-day ends still apply to it. A
+  // fault in an older file costs the check and pull request waiters nothing.
   let lines: RecordLine[] = [];
+  let wholeLines: RecordLine[] = [];
   if (dir !== null && (waiters.some((node) => node.waitsOnRecord !== undefined) || recordIds.size > 0)) {
-    const read = await readRecordLines({ exists: ctx.fsExists, read: ctx.fsRead, list: (path) => files.listDir(path), stat: (path) => files.statFile(path), sha256: nudgeSha256Hex }, dir, memory.recordFiles);
+    const deps = { exists: ctx.fsExists, read: ctx.fsRead, list: (path: string) => files.listDir(path), stat: (path: string) => files.statFile(path), sha256: nudgeSha256Hex };
+    const every = waiters.some((node) => node.waitsOnRecord?.type !== undefined);
+    const read = await readRecordLines(deps, dir, memory.recordFiles, every);
     if (lost()) return true;
     if (read.ok) {
       memory.recordFiles = read.files;
-      lines = read.lines;
+      lines = read.files.slice(-2).flatMap((file) => file.lines);
+      wholeLines = read.lines;
+    } else if (every) {
+      const newest = await readRecordLines(deps, dir, memory.recordFiles);
+      if (lost()) return true;
+      if (newest.ok) {
+        memory.recordFiles = newest.files;
+        lines = newest.lines;
+        wholeLines = newest.lines;
+      }
     }
   }
 
-  // The entries waiting on a check, each judged on the words in order.
+  // The entries waiting on the record, each judged on the words in order.
   for (const node of waiters) {
     const link = node.waitsOnRecord;
     if (link === undefined) continue;
     const found: Found = { node, key: keyOf(node), link };
+    if (link.type !== undefined) {
+      const end = endOf(wholeLines, link.type, link.id);
+      const timedOut = end === null ? endingFor(wholeLines, "wait", link.wait, 0) : null;
+      // endOf returns only a line whose outcome is one of THING_ENDS, so the
+      // outcome is a ThingEndWord.
+      const [word, detail]: [ThingReleaseWord | null, unknown] = end !== null
+        ? [end.outcome as ThingEndWord, end.detail]
+        : timedOut !== null
+          ? ["timed out", timedOut.detail]
+          : beat === "stopped"
+            ? ["manager down", ""]
+            : node.pausedAt !== undefined && now - node.pausedAt >= THING_WAIT_FALLBACK_MS
+              ? ["no outcome in 7 days", ""]
+              : [null, ""];
+      if (word !== null) due.push({ ...found, kind: "record", word, note: thingNoteFor(link.type, link.id, word, detail) });
+      continue;
+    }
     const verdict = verdictFor(lines, link.id, link.commit, link.after);
     const outcome = verdict === null ? null : RECORD_VERDICT_WORDS.find((word) => word === verdict.outcome) ?? null;
     if (verdict !== null && outcome !== null) {

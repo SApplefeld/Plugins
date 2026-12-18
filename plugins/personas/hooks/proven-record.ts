@@ -22,8 +22,8 @@
 // The module makes no engine call: each read takes its file calls from its
 // caller. No exported function throws to its caller.
 
-import { OWNER_NOTE_MAX, PERSONA_NAME_RE, QUEUE_PULL_REQUEST_LINK_FORM, bracketSafeText, headPoints, oneLine } from "./agent-state";
-import { isCheckId, isCommit, isRepoName, provenDoneDirOf, requestNameOf } from "./proven-done";
+import { OWNER_NOTE_MAX, PERSONA_NAME_RE, QUEUE_PULL_REQUEST_LINK_FORM, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type RecordThingType } from "./agent-state";
+import { RECORD_REASON, isCheckId, isCommit, isRepoName, provenDoneDirOf, requestNameOf } from "./proven-done";
 
 const LINE_KEYS = ["v", "seq", "ts", "type", "id", "outcome", "method", "commit", "check", "detail", "prev", "hash"] as const;
 const HASHED_KEYS = LINE_KEYS.slice(0, 11);
@@ -47,11 +47,30 @@ export const WAIT_LIMIT_SECONDS = 86_400;
 // How long an entry waits on a check with no line that ends the wait before
 // the release step returns it to pending by itself.
 export const RECORD_WAIT_FALLBACK_MS = 25 * 60 * 60_000;
+// The limit of a wait file on a plan, a goal entry or an ask: seven days, the
+// manager's ceiling.
+export const THING_WAIT_LIMIT_SECONDS = 604_800;
+// How long an entry waits on a plan, a goal entry or an ask with no line that
+// ends the wait before the release step returns it to pending by itself: an
+// hour past the wait file's limit, so the manager's timed-out line comes first.
+export const THING_WAIT_FALLBACK_MS = 169 * 60 * 60_000;
 
 export const RECORD_VERDICT_WORDS = ["pass", "fail", "broken"] as const;
 export type RecordVerdictWord = (typeof RECORD_VERDICT_WORDS)[number];
-// The six words a record waiter wakes with.
+// The six words a waiter on a check wakes with.
 export type RecordReleaseWord = RecordVerdictWord | "timed out" | "manager down" | "no verdict in 25 hours";
+
+// The outcomes that end a plan, a goal entry and an ask, as the manager's
+// record.mjs table marks them.
+const THING_ENDS = {
+  "plan": ["landed", "abandoned"],
+  "goal-entry": ["complete", "abandoned"],
+  "ask": ["answered", "withdrawn"],
+} as const satisfies Record<RecordThingType, readonly string[]>;
+// An outcome that ends a plan, a goal entry or an ask.
+export type ThingEndWord = (typeof THING_ENDS)[RecordThingType][number];
+// The words a waiter on a plan, a goal entry or an ask wakes with.
+export type ThingReleaseWord = ThingEndWord | "timed out" | "manager down" | "no outcome in 7 days";
 
 // A kept line. Only its keys, hash and prev were judged, so each value is
 // read with a test of its type where it is used.
@@ -60,7 +79,7 @@ export type RecordLine = { [K in (typeof LINE_KEYS)[number]]: unknown };
 // The nine keys of a wait file, in their order. `v` is always 1.
 export type WaitFields = {
   wait: string;
-  type: "check" | "pull-request";
+  type: "check" | "pull-request" | RecordThingType;
   id: string;
   commit: string;
   after: number;
@@ -168,6 +187,18 @@ export function endingFor(lines: readonly RecordLine[], type: "wait" | "pull-req
   return null;
 }
 
+// The newest kept line of the type and id whose outcome ends that plan, goal
+// entry or ask, or null. A line of another type never counts, whatever its id.
+export function endOf(lines: readonly RecordLine[], type: RecordThingType, id: string): RecordLine | null {
+  const ends: readonly string[] | undefined = THING_ENDS[type];
+  if (ends === undefined) return null;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (line.type === type && line.id === id && typeof line.outcome === "string" && ends.includes(line.outcome)) return line;
+  }
+  return null;
+}
+
 // The wait id of one pause: the persona, the entry's id and the pause's time
 // in whole milliseconds, joined by dots, or null where that is no wait id.
 // The time makes each pause of an entry its own wait.
@@ -246,6 +277,16 @@ export function noteFor(word: RecordReleaseWord, id: string, commit: string, det
   return `${opened}${headPoints(said, room)}"${tail}`;
 }
 
+// The note a release of a plan, goal entry or ask waiter leaves on the entry:
+// `<type> <id>: <word>`, then `: <detail>` where the line's detail is not
+// empty, cut to OWNER_NOTE_MAX. The detail is text from a folder any process
+// of the account writes, so it is made one line with its controls removed,
+// its double quotes single and its record brackets harmless.
+export function thingNoteFor(type: RecordThingType, id: string, word: ThingReleaseWord, detail: unknown): string {
+  const said = bracketSafeText(dataText(detail));
+  return headPoints(`${type} ${id}: ${word}${said === "" ? "" : `: ${said}`}`, OWNER_NOTE_MAX);
+}
+
 // The reading of `heartbeat.json`'s text, null where the file is absent:
 // fresh within HEARTBEAT_FRESH_MS of now either side; stopped where the text
 // is no JSON object whose ts Date.parse reads, or its ts is more than
@@ -276,16 +317,20 @@ export type RecordReadDeps = {
   sha256: (text: string) => string;
 };
 
-// The record's kept lines, from the two newest record files in `dir`, the
-// older file's lines first. The manager's sweep judges a wait by the same two
-// files, so a line in an older file ends no wait on either side. A file whose
-// name and size by stat match one in `last` is not read again. An absent
-// folder reads as no lines. `ok` is false where a list, stat or read rejects.
-export async function readRecordLines(deps: RecordReadDeps, dir: string, last: readonly RecordFileRead[]): Promise<{ ok: true; files: RecordFileRead[]; lines: RecordLine[] } | { ok: false }> {
+// The record's kept lines, from the two newest record files in `dir`, or
+// from every record file where `every` is true, the older file's lines
+// first. The manager's sweep judges a wait on a check or a pull request by
+// the same two files, so a line in an older file ends no such wait on either
+// side. A wait on a plan, a goal entry or an ask reads every file, since the
+// thing's end can be older than the two newest. A file whose name and size by
+// stat match one in `last` is not read again. An absent folder reads as no
+// lines. `ok` is false where a list, stat or read rejects.
+export async function readRecordLines(deps: RecordReadDeps, dir: string, last: readonly RecordFileRead[], every = false): Promise<{ ok: true; files: RecordFileRead[]; lines: RecordLine[] } | { ok: false }> {
   try {
     if ((await deps.exists(dir)) !== true) return { ok: true, files: [], lines: [] };
     const listed = await deps.list(dir);
-    const names = recordFileNames(listed.map((entry) => entry.name)).slice(-2);
+    const all = recordFileNames(listed.map((entry) => entry.name));
+    const names = every ? all : all.slice(-2);
     const files: RecordFileRead[] = [];
     for (const name of names) {
       const path = `${dir}/${name}`;
@@ -435,4 +480,255 @@ export async function waitStartOf(deps: WaitStartDeps, check: unknown, commit: u
   const verdict = verdictFor(again.lines, id, commit, 0);
   if (verdict !== null) return alreadyWritten(verdict);
   return { ok: false, reason: `no claim is waiting for check '${check}' on that commit, so call done_claim first` };
+}
+
+const WAIT_FOR_REASON = "waitFor must be plan, goal-entry or ask";
+const WAIT_ID_REASON = "waitId must be <repository>/<plan file name less .md> for a plan, and <persona>/<id> for a goal entry or an ask";
+const OWN_PERSONA_REASON = "an entry does not wait on its own persona's entry, and waits on its own ask by naming the ask in the pause's reason";
+
+// Steps 3 to 8 of goal_edit's pause on a plan, a goal entry or an ask, in
+// order, stopping at the first that fails: the type and the id's form, a
+// persona other than the session's own, the home folder, the repository in
+// repos.json for a plan, the manager's heartbeat, and the record. The record
+// is read from every record file, so an end older than the two newest files
+// still refuses the pause. Where every step holds, the wait may begin.
+export async function thingWaitStartOf(deps: WaitStartDeps, waitFor: unknown, waitId: unknown, persona: string): Promise<{ ok: true; dir: string; type: RecordThingType; id: string } | { ok: false; reason: string }> {
+  const type = RECORD_THING_TYPES.find((t) => t === waitFor);
+  if (type === undefined) return { ok: false, reason: WAIT_FOR_REASON };
+  if (typeof waitId !== "string" || !isRecordThingId(type, waitId)) return { ok: false, reason: WAIT_ID_REASON };
+  const id = waitId;
+  const [head] = id.split("/");
+  if (type !== "plan" && head.toLowerCase() === String(persona).toLowerCase()) return { ok: false, reason: OWN_PERSONA_REASON };
+  const home = typeof deps.home === "string" && deps.home.trim() !== "" ? deps.home.trim() : null;
+  if (home === null) return { ok: false, reason: "the home folder is not known" };
+  const dir = provenDoneDirOf(home);
+
+  if (type === "plan") {
+    // The manager's reposOf drops one leading byte order mark, since a
+    // person's editor may write one; this read does the same.
+    let repos: unknown;
+    try {
+      repos = isWholeObject(String(await deps.read(`${dir}/repos.json`)).replace(/^\uFEFF/, ""))?.repos;
+    } catch {
+      repos = undefined;
+    }
+    if (!isObject(repos) || !Object.hasOwn(repos, head)) {
+      return { ok: false, reason: `repository '${head}' is not in repos.json, so nothing would read the plan` };
+    }
+  }
+
+  let beat: string | null = null;
+  try {
+    beat = String(await deps.read(`${dir}/heartbeat.json`));
+  } catch {
+    beat = null;
+  }
+  if (heartbeatOf(beat, deps.now) !== "fresh") {
+    return { ok: false, reason: "the manager's heartbeat is absent or more than 180 seconds old, so nothing would end the wait" };
+  }
+
+  const read = await readRecordLines(deps, dir, [], true);
+  if (!read.ok) return { ok: false, reason: RECORD_REASON };
+  const ended = endOf(read.lines, type, id);
+  if (ended !== null) return { ok: false, reason: `${type} ${id} has already ended: ${fileText(ended.outcome)}. Nothing is left to wait for` };
+  return { ok: true, dir, type, id };
+}
+
+// A plan's pass hold. An author ties a check to a plan by the `plan` key of
+// the check's declaration, the plan document's file name less `.md` in lower
+// case, and the plan's entry stays open until that check's newest verdict on
+// the record is a pass. Each place an entry could complete asks
+// readProvenHold first, and the entry carries the hold's text as provenHold
+// while it stands.
+
+// The skip words: the manager's heartbeat is stopped, or the declarations or
+// the record could not be read. A skipped hold holds nothing.
+export const PROVEN_HOLD_MANAGER_DOWN = "manager down";
+export const PROVEN_HOLD_UNREAD = "the record could not be read";
+// The most names the read takes over the listings of checks/ and checks/old/.
+const DECLARATION_NAMES_MAX = 2000;
+
+// What the hold rule returns: at most one of the two is a text.
+export type ProvenHold = { hold: string | null; skipped: string | null };
+const NO_HOLD: ProvenHold = { hold: null, skipped: null };
+
+// The plan stem of a planPath: its file name less `.md`, in lower case, since
+// goal_add admits a path in any case and Windows reads one document under
+// each. Null where that is off isPlanStem's form, so such a plan has no tied
+// check.
+export function planStemOf(planPath: unknown): string | null {
+  if (typeof planPath !== "string") return null;
+  const name = planPath.slice(Math.max(planPath.lastIndexOf("/"), planPath.lastIndexOf("\\")) + 1);
+  if (!/\.md$/i.test(name)) return null;
+  const stem = name.slice(0, -3).toLowerCase();
+  return isPlanStem(stem) ? stem : null;
+}
+
+// The check tied to the plan of `stem`: the newest declaration by its `at`
+// among those whose `plan` equals the stem, whose `check` and `repo` have
+// their forms, and whose `by` is a name other than `persona`, compared
+// without regard to case. A worker's own declaration therefore never stands
+// in for its author's. An `at` Date.parse cannot read counts as the oldest.
+// Null where none qualifies.
+export function tiedCheckOf(declarations: readonly unknown[], stem: string, persona: string): { check: string; repo: string } | null {
+  const own = String(persona).toLowerCase();
+  let tied: { check: string; repo: string } | null = null;
+  let tiedAt = -Infinity;
+  for (const d of declarations) {
+    if (!isObject(d) || d.plan !== stem || !isCheckId(d.check) || !isRepoName(d.repo)) continue;
+    if (typeof d.by !== "string" || d.by === "" || d.by.toLowerCase() === own) continue;
+    const parsed = typeof d.at === "string" ? Date.parse(d.at) : NaN;
+    const at = Number.isNaN(parsed) ? -Infinity : parsed;
+    if (tied === null || at > tiedAt) {
+      tied = { check: d.check, repo: d.repo };
+      tiedAt = at;
+    }
+  }
+  return tied;
+}
+
+// The hold rule, pure. With no tied check, nothing. With a stopped
+// heartbeat, the skip `manager down`. Where the newest kept check line of the
+// tied check's record id is a pass, nothing. Otherwise the hold
+// `needs a pass from check '<check>'`. A pass followed by a later fail holds
+// again, so a pass on an early commit covers no later claimed work.
+export function provenHoldOf(input: { stem: string; persona: string; declarations: readonly unknown[]; lines: readonly RecordLine[]; heartbeat: "fresh" | "stopped" | "neither" }): ProvenHold {
+  const tied = tiedCheckOf(input.declarations, input.stem, input.persona);
+  if (tied === null) return NO_HOLD;
+  if (input.heartbeat === "stopped") return { hold: null, skipped: PROVEN_HOLD_MANAGER_DOWN };
+  const id = `${tied.repo}/${tied.check}`;
+  let newest: RecordLine | null = null;
+  for (let i = input.lines.length - 1; i >= 0 && newest === null; i--) {
+    if (input.lines[i].type === "check" && input.lines[i].id === id) newest = input.lines[i];
+  }
+  if (newest !== null && newest.outcome === "pass") return NO_HOLD;
+  return { hold: `needs a pass from check '${tied.check}'`, skipped: null };
+}
+
+// One declaration file as last read: its path, its size by stat and its
+// value, null where it is not one JSON object.
+export type DeclarationRead = { path: string; size: number; value: Record<string, unknown> | null };
+// The session's memory of its last read: a file whose path, or name,
+// and size by stat match one here is not read again.
+export type ProvenHoldMemory = { declarations: DeclarationRead[]; recordFiles: RecordFileRead[] };
+
+// The hold of the plan of `stem` for the session's `persona`, read through
+// the caller's file calls. Where the home folder is not known or checks/ is
+// absent it reads nothing more and holds nothing. It lists checks/ and
+// checks/old/, the folder the manager's daily step moves an unused
+// declaration to, and reads each file whose name is a check id with `.json`;
+// a file that reads and is not one JSON object is no declaration.
+// With a tied check, a plan whose document `abandoned` reads as abandoned
+// holds nothing, since its check can never pass; the heartbeat is read as
+// the release step reads it; and the record is read from every record file,
+// as the judge claim reads it. A declaration whose stat rejects or gives no
+// size counts as one whose read rejects, so it fails that file alone. More
+// than 2,000 names over the two listings, a listing that rejects, or a record file that
+// does not read while a tied check exists, gives the skip PROVEN_HOLD_UNREAD.
+// A failed declaration read gives that skip too where no tied check is found
+// among the files that read, or where the tied check found has a pass, since
+// the unread file could be a newer declaration for the plan. A failed read
+// leaves in place the hold of a tied check with no pass, the nothing of an
+// abandoned plan and the skip `manager down`. With `memory`, a file whose
+// size matches its last read is not read again, and the memory takes this
+// read, less any declaration that did not read, so the next pass reads it
+// again. Never throws.
+export async function readProvenHold(deps: WaitStartDeps, stem: string | null, persona: string, abandoned: () => Promise<boolean>, memory?: ProvenHoldMemory): Promise<ProvenHold> {
+  if (stem === null) return NO_HOLD;
+  const home = typeof deps.home === "string" && deps.home.trim() !== "" ? deps.home.trim() : null;
+  if (home === null) return NO_HOLD;
+  const dir = provenDoneDirOf(home);
+  const checks = `${dir}/checks`;
+  const unread: ProvenHold = { hold: null, skipped: PROVEN_HOLD_UNREAD };
+  // Undefined where the read rejects, which is not a file that holds no
+  // declaration: it marks the read failed and keeps the file out of the
+  // memory.
+  let readFailed = false;
+  const readObject = async (path: string): Promise<Record<string, unknown> | null | undefined> => {
+    try {
+      return isWholeObject(await deps.read(path));
+    } catch {
+      readFailed = true;
+      return undefined;
+    }
+  };
+
+  let declarations: Record<string, unknown>[];
+  try {
+    if ((await deps.exists(checks)) !== true) return NO_HOLD;
+    // Every name the two listings return counts toward the cap, and only a
+    // declaration's name is read.
+    const paths: string[] = [];
+    let names = 0;
+    for (const folder of [checks, `${checks}/old`]) {
+      if (folder !== checks && (await deps.exists(folder)) !== true) continue;
+      const listed = await deps.list(folder);
+      names += listed.length;
+      for (const entry of listed) {
+        const name = entry?.name;
+        if (typeof name === "string" && name.endsWith(".json") && isCheckId(name.slice(0, -".json".length))) paths.push(`${folder}/${name}`);
+      }
+    }
+    if (names > DECLARATION_NAMES_MAX) return unread;
+    const kept: DeclarationRead[] = [];
+    for (const path of paths) {
+      // A stat that rejects, as it does for a file moved between the listing
+      // and the stat, or that gives no size, is a failed read of that file.
+      let size = -1;
+      if (memory !== undefined) {
+        let stated: unknown;
+        try {
+          stated = (await deps.stat(path))?.size;
+        } catch {
+          stated = undefined;
+        }
+        if (typeof stated !== "number" || !Number.isFinite(stated)) {
+          readFailed = true;
+          continue;
+        }
+        size = stated;
+      }
+      const known = memory?.declarations.find((d) => d.path === path && d.size === size);
+      if (known !== undefined) {
+        kept.push(known);
+        continue;
+      }
+      const value = await readObject(path);
+      if (value !== undefined) kept.push({ path, size, value });
+    }
+    if (memory !== undefined) memory.declarations = kept;
+    declarations = kept.flatMap((d) => (d.value === null ? [] : [d.value]));
+  } catch {
+    return unread;
+  }
+  if (tiedCheckOf(declarations, stem, persona) === null) return readFailed ? unread : NO_HOLD;
+  let isAbandoned = false;
+  try {
+    isAbandoned = (await abandoned()) === true;
+  } catch {
+    isAbandoned = false;
+  }
+  if (isAbandoned) return NO_HOLD;
+
+  // The heartbeat as the release step reads it: an absent file is stopped,
+  // and a file that exists and will not read is neither fresh nor stopped.
+  const beatPath = `${dir}/heartbeat.json`;
+  let present = false;
+  try { present = (await deps.exists(beatPath)) === true; } catch { present = false; }
+  let text: string | null = null;
+  let beatUnread = false;
+  if (present) {
+    try { text = String(await deps.read(beatPath)); } catch { beatUnread = true; }
+  }
+  const heartbeat = beatUnread ? "neither" : heartbeatOf(text, deps.now);
+  if (heartbeat === "stopped") return provenHoldOf({ stem, persona, declarations, lines: [], heartbeat });
+
+  const read = await readRecordLines(deps, dir, memory?.recordFiles ?? [], true);
+  if (!read.ok) return unread;
+  if (memory !== undefined) memory.recordFiles = read.files;
+  const held = provenHoldOf({ stem, persona, declarations, lines: read.lines, heartbeat });
+  // A pass on the tied check found closes nothing while a declaration failed
+  // to read, since the unread file could be a newer declaration for the plan.
+  if (readFailed && held.hold === null && held.skipped === null) return unread;
+  return held;
 }

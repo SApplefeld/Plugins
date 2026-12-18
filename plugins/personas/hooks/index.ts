@@ -90,7 +90,8 @@ import {
   QUEUE_BRANCH_FORM,
   QUEUE_PULL_REQUEST_LINK_FORM,
 } from "./agent-state";
-import { PLAN_ARCHIVE_DIRS, readPlanRecord, resolvePlanDir } from "./plan-record";
+import { PLAN_ARCHIVE_DIRS, PLAN_RECORD_MAX_BYTES, parsePlanRecord, readPlanRecord, resolvePlanDir } from "./plan-record";
+import { planStemOf, readProvenHold, type ProvenHold, type ProvenHoldMemory } from "./proven-record";
 import type { PlanRecordReading } from "./plan-record";
 import type { AgentState, AskEntry, AutonomyLevel, GoalNode, LongTermGoal, NudgeBudget, EnvState, PullRequestState, TaskItem } from "./agent-state";
 import {
@@ -197,7 +198,7 @@ import { segment, writeEvent, type JournalWrite } from "./decision-journal";
 // The in-process recognition index the memory-recognition ask matches, the
 // gate its answer sets, and the memory-recognition nudge's index, match,
 // claim and text.
-import { RECOGNITION_OPS_MAX, nudgeClaim, nudgeCollectHits, nudgeDedupKey, nudgeElisionsOf, nudgeEventDetail, nudgeHitsWithheld, nudgeMarkerKeys, nudgeMarkerOf, nudgeStrictSeat, nudgeSubjectsOf, nudgeText, shellCommandOf, type NudgeBoundary, type NudgeMarker, type NudgePayload } from "./recognition";
+import { RECOGNITION_OPS_MAX, nudgeClaim, nudgeCollectHits, nudgeDedupKey, nudgeElisionsOf, nudgeEventDetail, nudgeHitsWithheld, nudgeMarkerKeys, nudgeMarkerOf, nudgeSha256Hex, nudgeStrictSeat, nudgeSubjectsOf, nudgeText, shellCommandOf, type NudgeBoundary, type NudgeMarker, type NudgePayload } from "./recognition";
 // The one builder of a prompt's context blocks, for a typed prompt and for a
 // delivered inbox record.
 import { assembleContext, deliveryWithContext, type ContextSources } from "./context-assembly";
@@ -4663,12 +4664,83 @@ function openClosingLeafOf(plan: GoalNode): GoalNode | undefined {
   return closingLeafOf(sess.state, plan);
 }
 
+// The memory of the declaration files and record files the last pass-hold
+// read of the turn-end pass, goal_done or the walk up took, so a file whose size is
+// unchanged is not read again at each turn end or call.
+const provenHoldMemory: ProvenHoldMemory = { declarations: [], recordFiles: [] };
+
+// The pass hold of plan holder `plan`, as readProvenHold in
+// hooks/proven-record.ts reads it for this session's persona under the home
+// folder. A plan whose document, at planPath or at its archived place, reads
+// a Status opening with Abandoned holds nothing. `memory` is
+// provenHoldMemory. Never throws.
+async function provenHold(dp: any, plan: GoalNode, memory?: ProvenHoldMemory): Promise<ProvenHold> {
+  const planPath = plan.planPath;
+  if (typeof planPath !== "string") return { hold: null, skipped: null };
+  const host = hostOf(dp);
+  let home: string | undefined;
+  try {
+    const read = await host.getHome();
+    home = typeof read === "string" ? read : undefined;
+  } catch {
+    home = undefined;
+  }
+  const abandoned = async (): Promise<boolean> => {
+    const { reading, planDir } = await readPlanDocument(dp, planPath);
+    let status: string | null = null;
+    if (reading.kind === "read") status = reading.status;
+    if (reading.kind === "archived" && planDir !== null) {
+      const text = String(await dp.fs.read(`${planDir.replace(/[/\\]+$/, "")}/${reading.at}`));
+      if (new TextEncoder().encode(text).length <= PLAN_RECORD_MAX_BYTES) status = parsePlanRecord(text).status;
+    }
+    return status !== null && /^abandoned/i.test(status.trim());
+  };
+  return readProvenHold({
+    home, now: Date.now(), sha256: nudgeSha256Hex,
+    exists: (path: string) => dp.fs.exists(path), read: (path: string) => dp.fs.read(path),
+    list: (path: string) => host.listDir(path), stat: (path: string) => host.statFile(path),
+  }, planStemOf(planPath), sess.persona, abandoned, memory);
+}
+
+// Puts plan holder `plan` to a pass-hold reading. Where a hold stands the
+// entry carries it as provenHold, and one proven_hold decision names the
+// plan's stem and the hold where the field was absent. Otherwise the field
+// is deleted. Where the read was skipped and `completing` is true, the plan
+// completes as it would with no hold, and one proven_hold_skipped decision
+// names the stem and the skip words. The stem and the check id are text any
+// session can write under the manager's folder, held to their forms by the
+// read, and still reach the decisions folded and bracket-safe.
+function applyProvenHold(plan: GoalNode, held: ProvenHold, completing: boolean): void {
+  const stem = bracketSafeText(oneLine(headPoints(planStemOf(plan.planPath) ?? "", 100)));
+  if (held.hold !== null) {
+    if (plan.provenHold === undefined) {
+      sess.state.decisions.push({ timestamp: Date.now(), loop: "goal", action: "proven_hold", detail: `${plan.id}: ${stem} ${bracketSafeText(oneLine(headPoints(held.hold, 120)))}` });
+    }
+    plan.provenHold = held.hold;
+    return;
+  }
+  delete plan.provenHold;
+  if (held.skipped !== null && completing) {
+    sess.state.decisions.push({ timestamp: Date.now(), loop: "goal", action: "proven_hold_skipped", detail: `${plan.id}: ${stem} completes with its pass hold skipped: ${bracketSafeText(oneLine(headPoints(held.skipped, 80)))}` });
+  }
+}
+
+// Reads plan holder `plan`'s pass hold, puts the plan to it through
+// applyProvenHold, and returns the reading: the step each place a plan could
+// complete takes first. Never throws.
+async function putProvenHold(dp: any, plan: GoalNode, completing: boolean, memory?: ProvenHoldMemory): Promise<ProvenHold> {
+  const held = await provenHold(dp, plan, memory);
+  applyProvenHold(plan, held, completing);
+  return held;
+}
+
 // Adds the closing leaf under `plan`, held open while its document reads
-// Status: `status`, and returns it: a pending task in goal_add's node shape,
-// its objective and title closingLeafObjective's text, with a note naming the
-// walk-up and the one add decision goal_add writes. The caller has checked
-// that the plan has a planPath and no open closing leaf.
-function addClosingLeaf(plan: GoalNode, status: string): GoalNode {
+// Status: `status`, or while its provenHold stands where `status` is null,
+// and returns it: a pending task in goal_add's node shape, its objective and
+// title closingLeafObjective's text, with a note naming the walk-up and the
+// one add decision goal_add writes. The caller has checked that the plan has
+// a planPath and no open closing leaf.
+function addClosingLeaf(plan: GoalNode, status: string | null): GoalNode {
   const now = Date.now();
   const objective = closingLeafObjective(plan.planPath!);
   const leaf: GoalNode = {
@@ -4686,7 +4758,9 @@ function addClosingLeaf(plan: GoalNode, status: string): GoalNode {
     maxRounds: 10,
     completedRounds: 0,
     scores: [],
-    notes: [`Added by the controller's walk-up when ${plan.planPath} read Status: ${status}. It closes itself once the document reads Complete.`],
+    notes: [status !== null
+      ? `Added by the controller's walk-up when ${plan.planPath} read Status: ${status}. It closes itself once the document reads Complete.`
+      : `Added by the controller's walk-up when the plan ${plan.provenHold ?? ""}. It closes once that check's newest verdict is a pass.`],
     createdAt: now,
     updatedAt: now,
   };
@@ -4714,9 +4788,13 @@ function addClosingLeaf(plan: GoalNode, status: string): GoalNode {
 // first parent whose document holds it open, since the walk stops there too.
 // A document that does not read, reads as archived or has no Status: line
 // holds nothing, so that parent completes as it did before the document rule.
-// `leftOpen`, where the caller passes one, receives each parent held open with
-// the Status value its document read and its closing leaf, so the caller can
-// say so.
+// A parent the document rule does not hold is put to its pass hold through
+// provenHold and applyProvenHold: where the hold stands the parent is held
+// open as by its document, and where the read was skipped it completes, and
+// the skip is logged once completeLeaf has completed it, so a parent a
+// sibling blocked during the reads logs none. `leftOpen`, where the caller passes one, receives each
+// parent held open with the Status value its document read, or null where
+// its pass hold holds it, and its closing leaf, so the caller can say so.
 //
 // A parent held open gains one closing leaf, a pending task whose objective
 // is closingLeafObjective's text, built in goal_add's node shape and logged
@@ -4725,10 +4803,13 @@ function addClosingLeaf(plan: GoalNode, status: string): GoalNode {
 // entry after this call through activateNext, which takes the leaf first as a
 // pending sibling of the node just completed. The walk never reaches a plan
 // whose closing leaf is still open, since that leaf is an unsettled sibling,
-// so a plan carries one at a time. The leaf completes when the plan's document
-// reads Complete, with the plan, and goal_done refuses it before then.
-async function completeLeafReturningClosed(dp: any, id: string, note: string, leftOpen?: Map<string, { status: string; leaf: GoalNode }>): Promise<string[]> {
+// so a plan carries one at a time. The leaf completes with the plan once the
+// plan's document reads Complete and no pass hold stands, and goal_done
+// refuses it before then.
+async function completeLeafReturningClosed(dp: any, id: string, note: string, leftOpen?: Map<string, { status: string | null; leaf: GoalNode }>): Promise<string[]> {
   const openPlans = new Map<string, string>();
+  const openStatus = new Map<string, string | null>();
+  const skippedHolds: [GoalNode, ProvenHold][] = [];
   let current = sess.state.goals.find((g) => g.id === id);
   let steps = sess.state.goals.length;
   while (current && current.parentId && steps-- > 0) {
@@ -4741,15 +4822,27 @@ async function completeLeafReturningClosed(dp: any, id: string, note: string, le
     if (parent.planPath) {
       const { reading } = await readPlanDocument(dp, parent.planPath);
       if (reading.kind === "read" && reading.status !== null && !reading.complete) {
-        openPlans.set(parent.id, planStatusText(reading.status));
+        const status = planStatusText(reading.status);
+        openPlans.set(parent.id, `reads Status: ${status}`);
+        openStatus.set(parent.id, status);
         break;
       }
+      const held = await putProvenHold(dp, parent, false, provenHoldMemory);
+      if (held.hold !== null) {
+        openPlans.set(parent.id, held.hold);
+        openStatus.set(parent.id, null);
+        break;
+      }
+      if (held.skipped !== null) skippedHolds.push([parent, held]);
     }
     current = parent;
   }
   const statusBefore = new Map(sess.state.goals.map((g) => [g.id, g.status]));
   completeLeaf(sess.state, id, note, openPlans);
-  for (const [planId, status] of openPlans) {
+  for (const [plan, held] of skippedHolds) {
+    if (plan.status === "complete") applyProvenHold(plan, held, true);
+  }
+  for (const [planId, status] of openStatus) {
     const plan = sess.state.goals.find((g) => g.id === planId);
     if (!plan || !plan.planPath) continue;
     const leaf = openClosingLeafOf(plan) ?? addClosingLeaf(plan, status);
@@ -6879,19 +6972,20 @@ export const register: Register = async (on, options) => {
         // while the plan document reads a Status short of Complete; a
         // plan holder, an entry carrying its own planPath, reads the
         // sentence saying it is the whole plan, since goal_done on it
-        // completes the plan; every other entry reads the arm's own
+        // completes the plan; each of the two names the plan's
+        // provenHold where it stands; every other entry reads the arm's own
         // goal_done sentence. Declared here, above
         // architectLine, for the reason planLine is.
         const leafPlan = sess.state.goals.find((p) => p.id === g.parentId);
         const idleGapCloseLine = leafPlan?.planPath && isClosingLeaf(sess.state, g)
-          ? `${closingLeafLine(leafPlan.planPath)}\n`
+          ? `${closingLeafLine(leafPlan.planPath, leafPlan.provenHold)}\n`
           : g.planPath
-            ? `${planHolderLine(g.planPath)}\n`
+            ? `${planHolderLine(g.planPath, g.provenHold)}\n`
             : `Otherwise take the next concrete step and mark it finished with goal_done.\n`;
         const idleTimeoutCloseLine = leafPlan?.planPath && isClosingLeaf(sess.state, g)
-          ? `${closingLeafLine(leafPlan.planPath)}\n`
+          ? `${closingLeafLine(leafPlan.planPath, leafPlan.provenHold)}\n`
           : g.planPath
-            ? `${planHolderLine(g.planPath)}\n`
+            ? `${planHolderLine(g.planPath, g.provenHold)}\n`
             : `Re-read the objective and take the next concrete step toward it, then report that step done with goal_done.\n`;
         // R8: nudge text appends goal_done instruction, and both arms
         // close with NUDGE_STATUS_LINE_TEXT, the status line the
@@ -8121,6 +8215,7 @@ export const register: Register = async (on, options) => {
           writeClaimDirect: () => writeClaimDirect($),
           migrateLegacyMemories: () => migrateLegacyMemories($),
           completeLeafReturningClosed: (id, note, leftOpen) => completeLeafReturningClosed($, id, note, leftOpen),
+          provenHold: (plan, completing) => putProvenHold($, plan, completing, provenHoldMemory),
           drainPairDraftOwed: (turnOpen) => drainPairDraftOwed($, turnOpen),
           guardedNext: (askRecognition) => guardedNext($, e, next, guardsOption, spawnTypes, askRecognition, () => turnLeafId, watch.steps),
           originIsEngine: () => next.origin?.plugin === "engine",
@@ -8933,6 +9028,7 @@ export const register: Register = async (on, options) => {
         activate: (nextId, reason) => activate($, nextId, reason),
         runHealth: (forNodeId) => runHealth($, forNodeId),
         completeLeafReturningClosed: (id, note) => completeLeafReturningClosed($, id, note),
+        provenHold: (plan, completing) => putProvenHold($, plan, completing, provenHoldMemory),
         queueMemoryCheck: (expectedTurns, goalId, title, goalIds) => queueMemoryCheck($, expectedTurns, goalId, title, goalIds),
         memoryCheckWouldAsk: (goalIds) => sess.isOwner && shownNamesUnder(goalIds).length > 0,
         queueBlockedTurnBack: (expectedTurns, entryId) => queueBlockedTurnBack($, expectedTurns, entryId),

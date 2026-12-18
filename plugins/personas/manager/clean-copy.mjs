@@ -1,5 +1,5 @@
-// The manager's own copy of each listed repository, and the folder a check
-// runs in.
+// The manager's own copy of each listed repository, the folder a check runs
+// in, and the read of a plan document on the default branch's tip.
 //
 // `dir` is the record's folder, passed by the caller. Each repository has a
 // bare mirror at `mirrors/<repo>.git`, filled from the host alone. A check runs
@@ -42,6 +42,10 @@ const COMMIT_RE = /^[0-9a-f]{40}$/;
 const isRepoName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 40 && NAME_RE.test(x) && x !== 'request';
 const isRunName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 60 && NAME_RE.test(x);
 const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
+// A plan stem, the plan document's file name less `.md`, as work.mjs reads it
+// from a wait. It forms a path inside a commit, so it is checked here again.
+const isStem = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 100 && /^[a-z0-9][a-z0-9_.-]*$/.test(x);
+const PLAN_MAX_BYTES = 1048576;
 
 // A path nothing creates, so git finds no hooks to run.
 const NO_HOOKS = join(tmpdir(), 'proven-done-no-hooks-' + randomUUID());
@@ -151,6 +155,24 @@ function initMirror(onStep, mirror) {
         && git(onStep, [gitDir(mirror), 'config', 'core.autocrlf', 'false']).ok;
 }
 
+// The mirror, created where absent, and removed and created again once where
+// its folder is not a usable bare repository. True where it is usable.
+function readyMirror(onStep, mirror) {
+    if (existsSync(mirror)) {
+        const state = mirrorState(onStep, mirror);
+        if (!state.ran) return false;
+        if (!state.usable && !removeFolder(mirror)) return false;
+    }
+    return existsSync(mirror) || initMirror(onStep, mirror);
+}
+
+// The remote's branches fetched into the mirror. A branch the remote no longer
+// has is pruned, so a new branch whose name a deleted one's folder held can
+// still be stored. True where git exited 0.
+function fetchBranches(onStep, mirror, remote) {
+    return git(onStep, [gitDir(mirror), 'fetch', '-q', '--no-tags', '--prune', '--end-of-options', remote, '+refs/heads/*:refs/heads/*']).ok;
+}
+
 // The one entry of the author's commit at `script`, read with ls-tree:
 // `{ answered, oid }`, where `answered` is false unless git ran and exited 0,
 // and `oid` is null unless the entry is a plain file. A link or a folder at
@@ -182,20 +204,11 @@ export function prepare(dir, input) {
         return { ok: false, reason };
     };
 
-    // 1. The mirror, created where absent, and removed and created again once
-    // where its folder is not a usable bare repository. It takes the remote's
-    // branches, and a branch the remote no longer has is pruned, so a new
-    // branch whose name a deleted one's folder held can still be stored.
-    if (existsSync(mirror)) {
-        const state = mirrorState(onStep, mirror);
-        if (!state.ran) return fail('copy failed');
-        if (!state.usable && !removeFolder(mirror)) return fail('copy failed');
-    }
-    if (!existsSync(mirror) && !initMirror(onStep, mirror)) return fail('copy failed');
+    // 1. The mirror, made usable, takes the remote's branches.
+    if (!readyMirror(onStep, mirror)) return fail('copy failed');
     if (typeof remote !== 'string' || remote === '') return { ok: false, reason: 'fetch failed' };
     const fetchArgs = [gitDir(mirror), 'fetch', '-q', '--no-tags'];
-    const branches = fetchArgs.concat('--prune', '--end-of-options', remote, '+refs/heads/*:refs/heads/*');
-    if (!git(onStep, branches).ok) return { ok: false, reason: 'fetch failed' };
+    if (!fetchBranches(onStep, mirror, remote)) return { ok: false, reason: 'fetch failed' };
 
     // 2. Each commit, asked for by id once where the branches did not bring it.
     // A commit is absent only where git ran and said so; a call that gave no
@@ -248,6 +261,59 @@ export function prepare(dir, input) {
     const scriptFile = join(checkDir, script.split('/').pop());
     try { writeFileSync(scriptFile, blob.stdout); } catch { return fail('copy failed'); }
     return { ok: true, workDir, scriptFile };
+}
+
+// The commit at the tip of the remote's default branch, held in the mirror:
+// `{ ok: true, commit }`, or `{ ok: false, reason: 'fetch failed' }` for any
+// failure. The mirror is made usable as prepare's step 1 makes it. The default
+// branch is the one the `ref:` line of `ls-remote --symref` names, and the
+// commit is the one that line's HEAD names. The remote's branches are fetched
+// only where the mirror does not hold that commit yet.
+export function trunkOf(dir, repo, remote, onStep) {
+    const failed = { ok: false, reason: 'fetch failed' };
+    if (typeof dir !== 'string' || !isRepoName(repo) || typeof remote !== 'string' || remote === '') return failed;
+    const mirror = mirrorOf(resolve(dir), repo);
+    if (!readyMirror(onStep, mirror)) return failed;
+    const listed = git(onStep, [gitDir(mirror), 'ls-remote', '--symref', '--end-of-options', remote, 'HEAD']);
+    if (!listed.ok) return failed;
+    const rows = listed.stdout.toString('utf8').split(/\r?\n/);
+    const named = rows.some((r) => /^ref: refs\/heads\/\S+\tHEAD$/.test(r));
+    const tips = rows.map((r) => /^([0-9a-f]{40})\tHEAD$/.exec(r)).filter((m) => m !== null);
+    if (!named || tips.length !== 1) return failed;
+    const commit = tips[0][1];
+    const held = hasCommit(onStep, mirror, commit);
+    if (!held.ran) return failed;
+    if (held.ok) return { ok: true, commit };
+    if (!fetchBranches(onStep, mirror, remote)) return failed;
+    const fetched = hasCommit(onStep, mirror, commit);
+    return fetched.ok ? { ok: true, commit } : failed;
+}
+
+// The plan document's text at `commit` in the mirror: `docs/plans/<stem>.md`,
+// or `docs/archive/<stem>.md` where git says that path is absent, as the
+// committed bytes. Each path is first listed with ls-tree, which exits 0 and
+// prints nothing for an absent path, so an absent path is told apart from a
+// call that failed. Null where neither is a file there, where the file is past
+// PLAN_MAX_BYTES, or where an argument is off its form. False where a git
+// call failed or gave no answer, such as a missing commit or a time-out, so
+// the caller can read again later. An optional `onStep` runs before each git
+// call, as in the module's other functions.
+export function planTextOf(dir, repo, commit, stem, onStep) {
+    if (typeof dir !== 'string' || !isRepoName(repo) || !isCommit(commit) || !isStem(stem)) return null;
+    const mirror = mirrorOf(resolve(dir), repo);
+    for (const folder of ['docs/plans/', 'docs/archive/']) {
+        const path = folder + stem + '.md';
+        const listed = git(onStep, [gitDir(mirror), 'ls-tree', '-z', '-l', commit, '--', path]);
+        if (!listed.ok) return false;
+        const entries = listed.stdout.toString('utf8').split('\0').filter((e) => e !== '');
+        const match = entries.length === 1 && /^(100644|100755) blob ([0-9a-f]{40,64}) +(\d+)\t(.*)$/.exec(entries[0]);
+        if (!match || match[4] !== path) continue;
+        if (Number(match[3]) > PLAN_MAX_BYTES) return null;
+        const blob = git(onStep, [gitDir(mirror), 'cat-file', 'blob', match[2]]);
+        if (!blob.ok) return false;
+        return blob.stdout.length > PLAN_MAX_BYTES ? null : blob.stdout.toString('utf8');
+    }
+    return null;
 }
 
 // Deletes `runs/<runName>` and makes no git call. True where the folder is

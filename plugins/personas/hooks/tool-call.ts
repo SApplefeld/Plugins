@@ -50,7 +50,7 @@ import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
 import { claimDone, declareCheck } from "./proven-done";
-import { WAIT_LIMIT_SECONDS, judgeStateIn, waitIdOf, waitStartOf, waitText } from "./proven-record";
+import { THING_WAIT_LIMIT_SECONDS, WAIT_LIMIT_SECONDS, judgeStateIn, thingWaitStartOf, waitIdOf, waitStartOf, waitText } from "./proven-record";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
@@ -293,7 +293,11 @@ export interface ToolCallContext extends SharedHandlerState {
   queueMemoryCheck: (expectedTurns: ExpectedTurn[], goalId: string, title: string, goalIds: string[]) => void;
   writeClaimDirect: () => Promise<void>;
   migrateLegacyMemories: () => Promise<void>;
-  completeLeafReturningClosed: (id: string, note: string, leftOpen?: Map<string, { status: string; leaf: GoalNode }>) => Promise<string[]>;
+  completeLeafReturningClosed: (id: string, note: string, leftOpen?: Map<string, { status: string | null; leaf: GoalNode }>) => Promise<string[]>;
+  // Reads plan holder `plan`'s pass hold and puts the plan to it: provenHold
+  // set where the hold stands and deleted otherwise, and a skip logged where
+  // `completing` is true. putProvenHold in hooks/index.ts.
+  provenHold: (plan: GoalNode, completing: boolean) => Promise<{ hold: string | null; skipped: string | null }>;
   drainPairDraftOwed: (...args: AfterDeps<typeof drainPairDraftOwedFromModule>) => ReturnType<typeof drainPairDraftOwedFromModule>;
   guardedNext: (askRecognition?: () => Promise<void>) => Promise<{ early: ToolCallResult; refused: boolean } | { r: ToolCallResult }>;
   originIsEngine: () => boolean;
@@ -647,7 +651,7 @@ export function blankedRecordIds(text: string, ids: ReadonlySet<string>): string
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
 export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Promise<ToolCallResult> {
-  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendToGoalHistory, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
+  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, provenHold, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendToGoalHistory, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
   // An "off" session runs the guard and after-hook region around next(e)
   // and the compaction pass's rerun watch, and nothing else: no call
   // counting, no persona tool, no constraint. The watch counts a call
@@ -1508,6 +1512,14 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `The ${action} was refused: check and commit are given together, and only on a pause.` };
     }
+    // waitFor and waitId name the plan, goal entry or ask a pause waits on,
+    // under the same rule.
+    const givenWaitFor = (e as any).waitFor;
+    const givenWaitId = (e as any).waitId;
+    if (action !== "pause" && (argumentGiven(givenWaitFor) || argumentGiven(givenWaitId))) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `The ${action} was refused: waitFor and waitId are given together, and only on a pause.` };
+    }
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1619,36 +1631,67 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         }
         pullLink = candidate;
       }
-      // The check and commit the pause waits on for a verdict, through the
-      // steps waitStartOf in hooks/proven-record.ts states, and then the wait
-      // file the manager ends the wait by. Each refusal pauses nothing. The
+      // The check and commit the pause waits on for a verdict, or the plan,
+      // goal entry or ask, through the steps waitStartOf or thingWaitStartOf
+      // in hooks/proven-record.ts states, and then the wait file the manager
+      // ends the wait by. Each refusal pauses nothing. The
       // steps await file reads, so the session must still hold the persona,
       // the same state and the entry as a pausable one after them, before
       // the wait file is written and again before the pause. A wait file
       // left by a pause that is then refused, or whose save does not land,
       // is ended by the manager at its limit.
       let recordLink: RecordWaitLink | null = null;
-      if (argumentGiven(givenCheck) || argumentGiven(givenCommit)) {
-        const refused = (why: string): { deny: string } => {
-          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: `The pause was refused: ${why}; the entry was not paused.` };
-        };
+      const refused = (why: string): { deny: string } => {
+        setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+        return { deny: `The pause was refused: ${why}; the entry was not paused.` };
+      };
+      const stateAtStart = sess.state;
+      const stillPausable = (): { deny: string } | null => {
+        if (!sess.isOwner) return refused(`persona '${sess.persona}' is held by a live session`);
+        if (sess.state !== stateAtStart || !stateAtStart.goals.includes(node) || (node.status !== "active" && node.status !== "pending")) {
+          return refused(`${nodeId} changed while the pause read the record`);
+        }
+        return null;
+      };
+      const homeOf = async (): Promise<string | undefined> => {
+        try {
+          return await host().getHome();
+        } catch {
+          return undefined;
+        }
+      };
+      // The plan, goal entry or ask the pause waits on: its two pair steps
+      // run before the check's block, so a pause carrying both pairs writes
+      // nothing; then the steps thingWaitStartOf in hooks/proven-record.ts
+      // states, and the wait file, under the same holds as the check's.
+      if (argumentGiven(givenWaitFor) || argumentGiven(givenWaitId)) {
+        if (!argumentGiven(givenWaitFor) || !argumentGiven(givenWaitId)) return refused("waitFor and waitId are given together, and only on a pause");
+        if (argumentGiven(givenCheck) || argumentGiven(givenCommit) || pullLink !== null || link !== null) return refused("an entry waits on one thing");
+        const home = await homeOf();
+        const files = host();
+        const start = await thingWaitStartOf({
+          home, now, sha256: nudgeSha256Hex, exists: fsExists, read: fsRead,
+          list: (path) => files.listDir(path), stat: (path) => files.statFile(path),
+        }, givenWaitFor, givenWaitId, sess.persona);
+        if (!start.ok) return refused(start.reason);
+        const wait = waitIdOf(sess.persona, node.id, now);
+        if (wait === null) return refused("this entry cannot wait on the record: its wait id is off the form");
+        const beforeWrite = stillPausable();
+        if (beforeWrite !== null) return beforeWrite;
+        try {
+          await fsWrite(`${start.dir}/waits/${wait}.json`, waitText({
+            wait, type: start.type, id: start.id, commit: "", after: 0, limitSeconds: THING_WAIT_LIMIT_SECONDS, by: sess.persona, at: new Date(now).toISOString(),
+          }));
+        } catch (err) {
+          return refused(`the wait was not written: ${headPoints(oneLine(safeErrorText(err)), 100)}`);
+        }
+        const afterWrite = stillPausable();
+        if (afterWrite !== null) return afterWrite;
+        recordLink = { type: start.type, id: start.id, commit: "", after: 0, wait };
+      } else if (argumentGiven(givenCheck) || argumentGiven(givenCommit)) {
         if (!argumentGiven(givenCheck) || !argumentGiven(givenCommit)) return refused("check and commit are given together, and only on a pause");
         if (pullLink !== null || link !== null) return refused("an entry waits on one thing: a check, a pull request or an ask");
-        const stateAtStart = sess.state;
-        const stillPausable = (): { deny: string } | null => {
-          if (!sess.isOwner) return refused(`persona '${sess.persona}' is held by a live session`);
-          if (sess.state !== stateAtStart || !stateAtStart.goals.includes(node) || (node.status !== "active" && node.status !== "pending")) {
-            return refused(`${nodeId} changed while the pause read the record`);
-          }
-          return null;
-        };
-        let home: string | undefined;
-        try {
-          home = await host().getHome();
-        } catch {
-          home = undefined;
-        }
+        const home = await homeOf();
         const files = host();
         const start = await waitStartOf({
           home, now, sha256: nudgeSha256Hex, exists: fsExists, read: fsRead,
@@ -1688,7 +1731,9 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       if (pullLink !== null) {
         askNote += ` The pause waits on pull request ${pullLink}: the plugin returns ${nodeId} to pending when it reads merged or closed, or 24 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
       }
-      if (recordLink !== null) {
+      if (recordLink?.type !== undefined) {
+        askNote += ` The pause waits on ${recordLink.type} ${recordLink.id}: the plugin returns ${nodeId} to pending when the verdict record holds its end or the wait's end, when the manager has stopped, or 169 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
+      } else if (recordLink !== null) {
         askNote += ` The pause waits on check ${recordLink.id} at commit ${recordLink.commit.slice(0, 12)}: the plugin returns ${nodeId} to pending when the verdict record holds its verdict or the wait's end, when the manager has stopped, or 25 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
       }
     } else if (action === "repend") {
@@ -1968,13 +2013,30 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // finish-the-document sentence the walk up gives, so the leaf stays
     // the entry the controller nudges on. A document that does not read or
     // has no Status: line holds nothing here, as it holds nothing in the
-    // walk up. Both branches below ask this before they change anything.
+    // walk up. Past the document, the plan's pass hold refuses the leaf the
+    // same way: provenHold reads it, and while it stands the leaf answers
+    // with holdRefusalText. The walk up reads the hold again and logs a
+    // skipped read, so this read logs none. Both branches below ask this
+    // before they change anything.
+    const holdRefusalText = (hold: string): string =>
+      `Not complete: this plan ${hold}. Call done_claim with that check and your pushed commit, pause this entry with goal_edit giving check and commit, and close it after the pass.`;
     const closingLeafRefusal = async (node: GoalNode): Promise<string | null> => {
       const plan = node.parentId ? sess.state.goals.find((g) => g.id === node.parentId) : undefined;
       if (!plan || !plan.planPath || openClosingLeafOf(plan) !== node) return null;
       const { reading } = await readPlanDocument(plan.planPath);
-      if (reading.kind !== "read" || reading.status === null || reading.complete) return null;
-      return `Not complete: "${node.title}" closes itself once the plan document reads Complete.${planLeftOpenText(plan, planStatusText(reading.status))}`;
+      if (reading.kind === "read" && reading.status !== null && !reading.complete) {
+        return `Not complete: "${node.title}" closes itself once the plan document reads Complete.${planLeftOpenText(plan, planStatusText(reading.status))}`;
+      }
+      const held = await provenHold(plan, false);
+      return held.hold !== null ? holdRefusalText(held.hold) : null;
+    };
+    // goal_done on a plan holder completes the whole plan, so it is refused
+    // while the plan's pass hold stands. The walk up starts above the
+    // holder, so this read is the one that logs a skipped read.
+    const planHolderRefusal = async (node: GoalNode): Promise<string | null> => {
+      if (!node.planPath) return null;
+      const held = await provenHold(node, true);
+      return held.hold !== null ? holdRefusalText(held.hold) : null;
     };
     let target: GoalNode;
     if (byNameId) {
@@ -2062,7 +2124,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // that word on the entry, as an allowed resume is: its flag goes, and
       // its awaiting reason with it, and it stays paused. A named entry
       // that is itself awaiting is settled by completeLeaf.
-      const namedRefusal = await closingLeafRefusal(named);
+      const namedRefusal = (await closingLeafRefusal(named)) ?? (await planHolderRefusal(named));
       if (namedRefusal !== null) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
         return { deny: namedRefusal };
@@ -2078,7 +2140,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
         return { deny: "No active goal leaf to complete." };
       }
-      const activeRefusal = await closingLeafRefusal(active);
+      const activeRefusal = (await closingLeafRefusal(active)) ?? (await planHolderRefusal(active));
       if (activeRefusal !== null) {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
         return { deny: activeRefusal };
@@ -2096,7 +2158,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const completedId = target.id;
     const completedTitle = target.title;
     const statusBefore = new Map(sess.state.goals.map((g) => [g.id, g.status]));
-    const leftOpen = new Map<string, { status: string; leaf: GoalNode }>();
+    const leftOpen = new Map<string, { status: string | null; leaf: GoalNode }>();
     const closedIds = await completeLeafReturningClosed(completedId, note || "goal_done", leftOpen);
     for (const id of closedIds) goalDoneClosedThisTurn().set(id, nudgeCountWorkThisTurn());
     if (byNameId) {
@@ -2186,7 +2248,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         healthText = ` Health: ${health.command.join(" ")} exit ${health.exitCode} (${firstLine}).`;
       }
       // A plan the walk up left open is named with the status its document
-      // read and the closing leaf added under it, in every result below,
+      // read, or its pass hold, and the closing leaf added under it, in every result below,
       // and the no-pending sentence gives way to it, since an open plan is
       // pending work and holds the planner.
       const leftOpenText = [...leftOpen].map(([planId, { status, leaf }]) => {

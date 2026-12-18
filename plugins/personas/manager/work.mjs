@@ -1,5 +1,7 @@
-// The manager's four inputs: the list of repositories, a check's declaration,
-// the requests waiting in the folder and the waits a session's plugin wrote.
+// The manager's inputs: the list of repositories, a check's declaration, the
+// requests waiting in the folder, the waits a session's plugin wrote, and,
+// for a wait on a goal entry or an ask, the fleet's roster and one persona's
+// store.
 //
 // `dir` is the record's folder, passed by the caller. This module only reads:
 // it writes, moves and deletes no file, so a file it cannot use stays where it
@@ -8,7 +10,7 @@
 // No function here throws to its caller on any state of the file system. A
 // failure is a returned value, in the form each function states.
 
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { closeSync, fstatSync, openSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
@@ -20,6 +22,18 @@ const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // with a character the record's id form allows at its start.
 const PULL_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+#[1-9][0-9]{0,8}$/;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+// A plan stem, the plan document's file name less `.md`, and a persona, a goal
+// entry id or an ask id: the two parts of a plan's, an entry's or an ask's
+// record id after the repository name or the persona.
+const STEM_RE = /^[a-z0-9][a-z0-9_.-]*$/;
+const PERSONA_PART_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
+// The record's id form, which every whole id a wait names also holds.
+const RECORD_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_./#-]*$/;
+const ROSTER_PATH_RE = /^([A-Za-z]:|\/)/;
+// The persona store's file name, in the working folder the roster gives.
+const STORE_FILENAME = '.agentic-personas.json';
+const ROSTER_MAX_BYTES = 4194304;
+const STORE_MAX_BYTES = 67108864;
 
 const nameOfLength = (x, max) => typeof x === 'string' && x.length >= 1 && x.length <= max && NAME_RE.test(x);
 const isCheckId = (x) => nameOfLength(x, 40);
@@ -29,14 +43,32 @@ const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
 const isWaitName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 120 && WAIT_RE.test(x);
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
+const isStem = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 100 && STEM_RE.test(x);
+const isPersonaPart = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 60 && PERSONA_PART_RE.test(x);
+const sameText = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+
+// The file's text, read only where it holds at most `max` bytes. A file past
+// the size throws, as a read that fails does.
+function readCapped(file, max) {
+    const fd = openSync(file, 'r');
+    try {
+        if (fstatSync(fd).size > max) throw new Error('past ' + max + ' bytes');
+        const bytes = readFileSync(fd);
+        if (bytes.length > max) throw new Error('past ' + max + ' bytes');
+        return bytes.toString('utf8');
+    } finally {
+        closeSync(fd);
+    }
+}
 
 // The file's text parsed as JSON, `{ absent: true }` where it does not exist,
 // or `{ error }` for any other fault. With `bom` set, one leading byte order
-// mark is dropped first, since a person's editor may write one.
-function readJson(file, bom) {
+// mark is dropped first, since a person's editor may write one. With `max`
+// set, a file of more bytes than that is a fault.
+function readJson(file, bom, max) {
     let text;
     try {
-        text = readFileSync(file, 'utf8');
+        text = typeof max === 'number' ? readCapped(file, max) : readFileSync(file, 'utf8');
     } catch (err) {
         return err && err.code === 'ENOENT' ? { absent: true } : { error: 'read failed: ' + codeOf(err) };
     }
@@ -98,6 +130,76 @@ export function reposOf(dir) {
         repos[name] = new URL(address).href;
     }
     return { repos, problems, whole: false };
+}
+
+// The fleet roster's path, the `roster` key of `repos.json`:
+// `{ roster, problem }`. The path is 1 to 260 characters and opens with a drive
+// letter and a colon or with `/`. An absent file or key is `no roster`. A file
+// that will not read or parse, such as one an editor is saving, may read on
+// the next try, so it is `roster unreadable`, a problem a later read can mend.
+// A file that will not read or parses to anything but one object of the
+// version is `roster unreadable`, as reposOf calls such a file whole, since a
+// later read of the mended file may name the roster. A roster value off the
+// form is `roster path unreadable`. reposOf ignores the key.
+export function rosterOf(dir) {
+    const read = readJson(join(dir, 'repos.json'), true);
+    if (read.absent) return { roster: null, problem: 'no roster' };
+    const doc = read.value;
+    if (read.error || !isObject(doc) || doc.v !== 1) return { roster: null, problem: 'roster unreadable' };
+    if (!Object.hasOwn(doc, 'roster')) return { roster: null, problem: 'no roster' };
+    const roster = doc.roster;
+    if (typeof roster !== 'string' || roster.length < 1 || roster.length > 260 || !ROSTER_PATH_RE.test(roster)) {
+        return { roster: null, problem: 'roster path unreadable' };
+    }
+    return { roster, problem: null };
+}
+
+// The path of `persona`'s store: `{ file, problem }`. The roster is one JSON
+// array of at most ROSTER_MAX_BYTES, whose entries carry `name` and `workdir`.
+// Exactly one entry must hold a text `name` equal to `persona` without regard
+// to case and a text `workdir`, so two entries whose names differ in case
+// alone name no store. The plugin's own fleet reader trims `workdir` and drops
+// its trailing `/` or `\`, and the same is done here, so both find one store
+// path. A `workdir` that is empty once trimmed names no folder.
+export function storeFileOf(rosterFile, persona) {
+    if (typeof rosterFile !== 'string' || rosterFile === '') return { file: null, problem: 'roster unreadable' };
+    const read = readJson(rosterFile, true, ROSTER_MAX_BYTES);
+    if (read.absent || read.error || !Array.isArray(read.value)) return { file: null, problem: 'roster unreadable' };
+    const workDirOf = (e) => (typeof e.workdir === 'string' ? e.workdir.trim() : '');
+    const matches = read.value.filter((e) => isObject(e) && sameText(e.name, persona) && workDirOf(e) !== '');
+    if (matches.length !== 1) return { file: null, problem: 'not in the roster' };
+    // The path is `<workdir>/<file>`, as the fleet reader forms it, so a root
+    // folder such as `/` or `C:\` stays absolute once its separator is gone.
+    const workdir = workDirOf(matches[0]).replace(/[/\\]+$/, '');
+    return { file: join(workdir + '/', STORE_FILENAME), problem: null };
+}
+
+// The statuses in `persona`'s state in the store `file`, one JSON object of at
+// most STORE_MAX_BYTES keyed by persona name: `{ goals, asks }`. `asks` maps
+// each ask's id to its status, and `goals` maps each goal's id to
+// `{ status, top }`, where `top` is true for a goal directly under the one goal
+// whose `parentId` is null. Null where the file is absent, past the size or
+// off that shape, or where no key or more than one equals `persona` without
+// regard to case. A session rewrites the store while it works, so null is an
+// ordinary answer, never an end.
+export function storeStateOf(file, persona) {
+    if (typeof file !== 'string' || file === '') return null;
+    const read = readJson(file, false, STORE_MAX_BYTES);
+    if (read.absent || read.error || !isObject(read.value)) return null;
+    const keys = Object.keys(read.value).filter((k) => sameText(k, persona));
+    if (keys.length !== 1) return null;
+    const state = read.value[keys[0]];
+    if (!isObject(state) || !Array.isArray(state.goals) || !Array.isArray(state.asks)) return null;
+    const goals = state.goals.filter((g) => isObject(g) && typeof g.id === 'string' && typeof g.status === 'string');
+    const roots = state.goals.filter((g) => isObject(g) && g.parentId === null);
+    const rootId = roots.length === 1 && typeof roots[0].id === 'string' ? roots[0].id : null;
+    // fromEntries makes each id an own key, `__proto__` among them.
+    return {
+        goals: Object.fromEntries(goals.map((g) => [g.id, { status: g.status, top: rootId !== null && g.parentId === rootId }])),
+        asks: Object.fromEntries(state.asks
+            .filter((a) => isObject(a) && typeof a.id === 'string' && typeof a.status === 'string')
+            .map((a) => [a.id, a.status]))
+    };
 }
 
 // A script path of 1 to 200 characters, forward slashes only, each part of
@@ -176,26 +278,34 @@ export function requestsOf(dir) {
     return requests;
 }
 
+// The closed list of things a wait names.
+const WAIT_TYPES = ['check', 'pull-request', 'plan', 'goal-entry', 'ask'];
+
 // The record id a wait of `type` names: `<repository>/<check>` for a check,
-// `<owner>/<repository>#<number>` for a pull request, each within the record's
-// 160 characters.
+// `<owner>/<repository>#<number>` for a pull request, `<repository>/<plan
+// stem>` for a plan, and `<persona>/<entry id>` or `<persona>/<ask id>` for a
+// goal entry or an ask, each within the record's id form and 160 characters.
 function isWaitedId(type, id) {
-    if (typeof id !== 'string' || id.length > 160) return false;
+    if (typeof id !== 'string' || id.length > 160 || !RECORD_ID_RE.test(id)) return false;
     if (type === 'pull-request') return PULL_RE.test(id);
     const parts = id.split('/');
-    return parts.length === 2 && isRepoName(parts[0]) && isCheckId(parts[1]);
+    if (parts.length !== 2) return false;
+    if (type === 'check') return isRepoName(parts[0]) && isCheckId(parts[1]);
+    if (type === 'plan') return isRepoName(parts[0]) && isStem(parts[1]);
+    return isPersonaPart(parts[0]) && isPersonaPart(parts[1]);
 }
 
 // The wait's fields, or null where one is off its form. Nine keys are read
-// and every other key is ignored. `at` must be a real instant, written in the
-// form toISOString gives.
+// and every other key is ignored. Only a check's wait carries a commit and a
+// sequence number to wait after; every other type's are '' and 0. `at` must
+// be a real instant, written in the form toISOString gives.
 function waitFieldsOf(doc, name) {
     if (!isObject(doc) || doc.v !== 1 || doc.wait !== name) return null;
     const { type, id, commit, after, limitSeconds, at } = doc;
-    if (type !== 'check' && type !== 'pull-request') return null;
+    if (!WAIT_TYPES.includes(type)) return null;
     if (!isWaitedId(type, id)) return null;
     if (type === 'check' ? !isCommit(commit) : commit !== '') return null;
-    if (!Number.isSafeInteger(after) || after < 0 || (type === 'pull-request' && after !== 0)) return null;
+    if (!Number.isSafeInteger(after) || after < 0 || (type !== 'check' && after !== 0)) return null;
     if (!Number.isInteger(limitSeconds) || limitSeconds < 60 || limitSeconds > 604800) return null;
     if (typeof at !== 'string' || !TS_RE.test(at)) return null;
     const date = new Date(at);

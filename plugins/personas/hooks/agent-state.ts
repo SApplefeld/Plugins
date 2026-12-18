@@ -354,20 +354,37 @@ export interface GoalNode {
                       // it. goal_resume and goal_edit's repend delete it.
                       // Load drops a value off the link form, and drops it
                       // from a node that is not paused.
-  waitsOnRecord?: RecordWaitLink; // The check and commit a paused node waits
-                      // on for a verdict, and the wait file that ends the
-                      // wait: `id` the check's record id
-                      // `<repository>/<check>`, `commit` the work's 40
+  provenHold?: string; // Plan holder only: why the plan may not complete
+                      // yet, `needs a pass from check '<check>'`, while the
+                      // check tied to the plan by its declaration's `plan`
+                      // key has no pass as its newest verdict on the record.
+                      // Set and deleted by provenHold's callers in
+                      // hooks/index.ts, hooks/tool-call.ts and
+                      // hooks/turn-complete.ts wherever the plan could
+                      // complete and at each turn end that visits it; the
+                      // closing sentences in hooks/plan-route.ts read it.
+                      // Load drops a value that is not a non-empty string,
+                      // and drops it from an entry with no planPath.
+  waitsOnRecord?: RecordWaitLink; // What a paused node waits on through the
+                      // verdict record, a check's verdict or the end of a
+                      // plan, a goal entry or an ask, and the wait file that
+                      // ends the wait. With no `type`: `id` the check's
+                      // record id `<repository>/<check>`, `commit` the work's 40
                       // lower-case hexadecimal characters, `after` the seq of
                       // the record's newest line at the pause, a whole number,
-                      // and `wait` the wait id. goal_edit's pause alone writes
-                      // it, from its check and commit arguments, and every
-                      // other write of paused deletes it. Read only from a
+                      // and `wait` the wait id. With a `type`, the link names
+                      // a plan, a goal entry or an ask by its record id
+                      // instead (isRecordThingId), with `commit` empty and
+                      // `after` 0. goal_edit's pause alone writes it, from
+                      // its check and commit arguments or its waitFor and
+                      // waitId, and every other write of paused deletes
+                      // it. Read only from a
                       // paused node. The controller's idle tick reads the
                       // verdict record and returns the node to pending on a
                       // verdict for the commit with a seq above `after`, on
                       // the wait's timed-out line, on a stopped manager, or
-                      // once the node has been paused 25 hours
+                      // once the node has been paused 25 hours; a typed link
+                      // on the thing's end, on those two, or after 169 hours
                       // (releaseRecordWaiter), and that release deletes it.
                       // goal_resume and goal_edit's repend delete it. Load
                       // drops a value with a member absent or off its form,
@@ -399,29 +416,68 @@ export interface GoalNode {
                       // while closedAt is absent.
 }
 
-// The link of a node waiting on a check's verdict (GoalNode.waitsOnRecord).
+// The things other than a check a node can wait on through the record.
+export const RECORD_THING_TYPES = ["plan", "goal-entry", "ask"] as const;
+export type RecordThingType = (typeof RECORD_THING_TYPES)[number];
+
+// The link of a node waiting on the verdict record (GoalNode.waitsOnRecord).
+// With no `type` it waits on a check's verdict. With a `type` it waits on
+// that thing's end, `commit` is the empty string and `after` is 0.
 export interface RecordWaitLink {
+  type?: RecordThingType;
   id: string;
   commit: string;
   after: number;
   wait: string;
 }
 
-// Whether a stored value is a RecordWaitLink in its forms: a check's record
-// id of two names of 1 to 40 characters of a to z, 0 to 9 and the hyphen,
-// the repository never `request`; a commit of 40 lower-case hexadecimal
-// characters; a whole `after`; and a wait id of 1 to 120 characters. These
-// are the forms hooks/proven-done.ts and hooks/proven-record.ts hold, stated
-// here because this module imports nothing.
+const isRecordRepoName = (x: string): boolean => x.length >= 1 && x.length <= 40 && /^[a-z0-9][a-z0-9-]*$/.test(x) && x !== "request";
+
+// Whether `x` is a plan stem, a plan document's file name less `.md`: 1 to
+// 100 characters of a to z, 0 to 9, the underscore, the dot and the hyphen,
+// opening with a letter or a digit.
+export function isPlanStem(x: unknown): x is string {
+  return typeof x === "string" && x.length >= 1 && x.length <= 100 && /^[a-z0-9][a-z0-9_.-]*$/.test(x);
+}
+
+// Whether `id` is the record id of a thing of `type`: `<repository>/<plan
+// stem>` for a plan, the stem in isPlanStem's form; and
+// `<persona>/<entry id>` or `<persona>/<ask id>` for a goal entry or an ask,
+// each part 1 to 60 characters of letters, digits, the underscore and the
+// hyphen that opens with no hyphen. The whole is at most 160 characters of
+// the record's id form. These are the forms the manager's work.mjs holds,
+// stated here because this module imports nothing.
+export function isRecordThingId(type: unknown, id: unknown): boolean {
+  if (typeof id !== "string" || id.length > 160 || !/^[A-Za-z0-9_][A-Za-z0-9_./#-]*$/.test(id)) return false;
+  const parts = id.split("/");
+  if (parts.length !== 2) return false;
+  if (type === "plan") return isRecordRepoName(parts[0]) && isPlanStem(parts[1]);
+  const personaPart = (x: string): boolean => x.length >= 1 && x.length <= 60 && /^[A-Za-z0-9_][A-Za-z0-9_-]*$/.test(x);
+  return (type === "goal-entry" || type === "ask") && personaPart(parts[0]) && personaPart(parts[1]);
+}
+
+// Whether a stored value is a RecordWaitLink in its forms: a wait id of 1 to
+// 120 characters; and with no `type`, a check's record id of two names of 1
+// to 40 characters of a to z, 0 to 9 and the hyphen, the repository never
+// `request`, a commit of 40 lower-case hexadecimal characters and a whole
+// `after`; or with a `type` of RECORD_THING_TYPES, that thing's record id
+// (isRecordThingId), an empty commit and an `after` of 0. A `type` of any
+// other value is off the form. These are the forms hooks/proven-done.ts and
+// hooks/proven-record.ts hold, stated here because this module imports
+// nothing.
 export function isRecordWaitLink(value: unknown): value is RecordWaitLink {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
-  const { id, commit, after, wait } = value as Record<string, unknown>;
+  const { type, id, commit, after, wait } = value as Record<string, unknown>;
+  const waitOk = typeof wait === "string" && wait.length >= 1 && wait.length <= 120 && /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(wait);
+  if (type !== undefined) {
+    return RECORD_THING_TYPES.some((t) => t === type) && isRecordThingId(type, id) && commit === "" && after === 0 && waitOk;
+  }
   const name = (x: string): boolean => x.length >= 1 && x.length <= 40 && /^[a-z0-9][a-z0-9-]*$/.test(x);
   const parts = typeof id === "string" ? id.split("/") : [];
-  return parts.length === 2 && name(parts[0]) && parts[0] !== "request" && name(parts[1])
+  return parts.length === 2 && isRecordRepoName(parts[0]) && name(parts[1])
     && typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit)
     && Number.isSafeInteger(after) && (after as number) >= 0
-    && typeof wait === "string" && wait.length >= 1 && wait.length <= 120 && /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(wait);
+    && waitOk;
 }
 
 // The longest an owner note runs, in code points.
@@ -2767,6 +2823,13 @@ function enforceInvariants(state: AgentState): void {
     if (pullRequest !== undefined && !(Number.isInteger(pullRequest) && (pullRequest as number) > 0)) delete g.pullRequest;
   }
 
+  // The pass hold is kept only as a non-empty string on an entry that
+  // carries its own planPath, since only a plan holder is held.
+  for (const g of state.goals) {
+    const hold = (g as { provenHold?: unknown }).provenHold;
+    if (hold !== undefined && !(typeof hold === "string" && hold !== "" && typeof g.planPath === "string")) delete g.provenHold;
+  }
+
   // The queue record's two text fields and the operator line's flag, each
   // kept only in its shape, the same rule: a branch off QUEUE_BRANCH_FORM,
   // holding "..", or ending in "/" names none, a link off
@@ -2939,14 +3002,16 @@ export function reapTurnRecords(state: AgentState, now: number): void {
 // through isRootFinished or the planner, and goal_done with the root's own id
 // completes a finished root on the operator's or the coordinator's word.
 //
-// openPlans names the plan parents whose document was read and whose first
-// Status: line holds a value other than Complete, each with that value, as the
-// caller read it before this call. The walk leaves such a parent open, at the
-// status it holds, logs one plan_parent_left_open decision naming it and the
-// value, and goes no higher. A parent absent from the map completes as above,
-// so a plan with no document, or one whose document did not read or has no
-// Status: line, keeps this rule. The map only ever holds a parent back: a
-// blocked child blocks its parent whatever the map says.
+// openPlans names the plan parents the caller found held before this call,
+// each with why, as one phrase: `reads Status: <value>` where the document's
+// first Status: line holds a value other than Complete, or the plan's pass
+// hold, `needs a pass from check '<check>'`. The walk leaves such a parent
+// open, at the status it holds, logs one plan_parent_left_open decision
+// naming it and that phrase, and goes no higher. A parent absent from the map
+// completes as above, so a plan with no document, or one whose document did
+// not read or has no Status: line and no hold, keeps this rule. The map only
+// ever holds a parent back: a blocked child blocks its parent whatever the
+// map says.
 export function completeLeaf(state: AgentState, id: string, note: string, openPlans?: ReadonlyMap<string, string>): void {
   const node = state.goals.find((g) => g.id === id);
   if (!node) return;
@@ -2981,7 +3046,7 @@ export function completeLeaf(state: AgentState, id: string, note: string, openPl
         timestamp: Date.now(),
         loop: "goal",
         action: "plan_parent_left_open",
-        detail: `${parent.id}: ${headPoints(parent.planPath ?? "", 150)} reads Status: ${openPlans.get(parent.id)}`,
+        detail: `${parent.id}: ${headPoints(parent.planPath ?? "", 150)} ${openPlans.get(parent.id)}`,
       });
       break;
     } else if (allDone && parent.status !== "complete") {
@@ -3572,14 +3637,17 @@ function undoableRelease(state: AgentState, node: GoalNode, prior: Partial<GoalN
 // released it and with the note the caller built. The node returns to
 // pending through returnPausedToPending and logs one record_release decision
 // naming the node, the check's record id, the first 12 characters of the
-// commit and the word. A lifted blocked lead's lead_cleared names the same.
+// commit and the word, or for a typed link the type, the thing's record id
+// and the word. A lifted blocked lead's lead_cleared names the same.
 // The link goes, so a later pause is never released by this line, and the
 // node's owner note is set to `note`, cut to OWNER_NOTE_MAX. The caller has
 // checked that the node is paused and holds a link, and owns the turn
 // budget's hold and the save.
 export function releaseRecordWaiter(state: AgentState, node: GoalNode, word: string, note: string, now: number): PullRequestRelease {
   const link = node.waitsOnRecord;
-  const found = `check ${link?.id ?? "none"} at ${link?.commit.slice(0, 12) ?? "none"} read ${word}`;
+  const found = link?.type !== undefined
+    ? `${link.type} ${link.id} read ${word}`
+    : `check ${link?.id ?? "none"} at ${link?.commit.slice(0, 12) ?? "none"} read ${word}`;
   const written = ["status", "blockedReason", "awaitingYes", "pausedByOperatorLine", "lead", "updatedAt", "ownerNote", "waitsOnRecord"] as const;
   const prior: Partial<GoalNode> = {};
   const absent: (typeof written)[number][] = [];
@@ -3930,7 +3998,7 @@ export function applyOperatorLine(state: AgentState, line: OperatorLine, now: nu
       loop: "goal",
       action: "operator_resume_none",
       detail: unheld.length === 0 ? "[RESUME] line with no entry the operator's line paused"
-        : `[RESUME] line resumed no entry; ${unheld.join(", ")} still ${unheld.length === 1 ? "waits" : "wait"} on a pull request or a check, read again from the next tick`,
+        : `[RESUME] line resumed no entry; ${unheld.join(", ")} still ${unheld.length === 1 ? "waits" : "wait"} on a pull request or on the record, read again from the next tick`,
     });
     return null;
   }

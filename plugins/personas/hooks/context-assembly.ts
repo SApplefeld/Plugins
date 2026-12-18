@@ -266,9 +266,9 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
     // plan, since goal_done on it completes the plan; every other entry reads
     // the goal_done one.
     const closeLine = parent?.planPath && isClosingLeaf(state, activeNode)
-      ? closingLeafLine(parent.planPath)
+      ? closingLeafLine(parent.planPath, parent.provenHold)
       : activeNode.planPath
-        ? planHolderLine(activeNode.planPath)
+        ? planHolderLine(activeNode.planPath, activeNode.provenHold)
         : `Close this step with goal_done, whose description says what the call does next.`;
     const goalBlock =
       `[GOAL TREE]\n` +

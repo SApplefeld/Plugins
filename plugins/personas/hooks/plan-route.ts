@@ -162,7 +162,8 @@ export const PLAN_CHECKOUT_TIMEOUT_MS = 5_000;
 // planPath. The walk up adds one such leaf under a plan it holds open, so the
 // entry the controller activates and nudges is one goal_done refuses to
 // complete until the document reads Complete, a refusal the plan entry itself
-// never gets. This text alone tells the leaf apart from any other child.
+// never gets, and while the plan's pass hold stands, as it refuses the plan
+// entry. This text alone tells the leaf apart from any other child.
 export function closingLeafObjective(planPath: string): string {
   return `Set ${planPath} Status to Complete`;
 }
@@ -187,12 +188,24 @@ export function isClosingLeaf(state: Pick<AgentState, "goals">, node: GoalNode):
   return parent !== undefined && !!parent.planPath && closingLeafOf(state, parent)?.id === node.id;
 }
 
+// A plan's provenHold as a closing sentence quotes it: stored text, so one
+// line, its brackets neutralized, cut to 120 characters.
+function holdText(provenHold: string): string {
+  return headPoints(bracketSafeText(oneLine(provenHold)), 120);
+}
+
 // The closing sentence a plan's closing leaf reads in place of the one that
 // asks for goal_done, in the [GOAL TREE] block and in both idle nudges, since
 // goal_done on the leaf is refused while the document reads a Status short of
-// Complete. The path is store text reaching the model inside a line the plugin
-// composes, so it is folded onto one line and its brackets are neutralized.
-export function closingLeafLine(planPath: string): string {
+// Complete, or while the plan's provenHold stands. Under the hold the sentence
+// names the hold, then the document step as a condition, since the callers
+// hold only the store and a closing leaf stands open both while its document
+// reads short and while it reads Complete and waits for the pass, then the
+// claim and the pause. The path is store text reaching the
+// model inside a line the plugin composes, so it is folded onto one line and
+// its brackets are neutralized.
+export function closingLeafLine(planPath: string, provenHold?: string): string {
+  if (provenHold !== undefined) return `This entry is a plan's closing leaf, and its plan ${bracketSafeText(oneLine(planPath))} ${holdText(provenHold)}, so goal_done on the leaf is refused until that check's newest verdict on the record is a pass. First, if that plan document does not yet read Status: Complete, carry it to Complete; if it already does, go straight to the claim. Then claim the check with done_claim on your last pushed commit, pause this leaf with goal_edit giving the check and that commit, and call goal_done once the note that wakes it reads pass.`;
   return `This entry is a plan's closing leaf, which closes itself once the plan document ${bracketSafeText(oneLine(planPath))} reads Complete and its checkout is clean and pushed and its pull request is no longer a draft: goal_done on it is refused while that document reads a Status short of Complete and closes the leaf once the document reads Complete, so the step is to carry that document to Complete.`;
 }
 
@@ -203,8 +216,12 @@ export function closingLeafLine(planPath: string): string {
 // plan holder completes the whole plan, and no goal tool reopens a complete
 // entry, so the sentence tells the worker the entry is the plan and not a
 // step. The path reaches the model as closingLeafLine's does: on one line,
-// its brackets neutralized.
-export function planHolderLine(planPath: string): string {
+// its brackets neutralized. While the plan's provenHold stands, goal_done on
+// the entry is refused, and the sentence names the hold and the plan's next
+// step, then the claim and the pause the worker makes once the plan is
+// finished, in place of the finish-the-document words.
+export function planHolderLine(planPath: string, provenHold?: string): string {
+  if (provenHold !== undefined) return `This entry is the whole plan ${bracketSafeText(oneLine(planPath))}, not one step of it, and the plan ${holdText(provenHold)}: goal_done on this entry is refused while that check's newest verdict is anything but a pass. Take the plan's next step until the plan is finished. Then, with its finishing gate green and its last commit pushed, call done_claim with the check and that commit, pause this entry with goal_edit naming that check and commit, and close the plan after the wake note reads pass.`;
   return `This entry is the whole plan ${bracketSafeText(oneLine(planPath))}, not one step of it, and it completes by itself once that document reads Complete with its checkout clean and pushed and its pull request no longer a draft. Take the plan's next step and close no step with goal_done here: goal_done on this entry marks the whole plan finished, which nothing undoes, so call it only once the plan is finished, handed off or abandoned.`;
 }
 
@@ -217,7 +234,14 @@ export function planStatusText(status: string): string {
 
 // The finish-the-document sentence goal_done's answer carries for a plan held
 // open, both where the walk up holds it and where goal_done refuses the plan's
-// closing leaf.
-export function planLeftOpenText(plan: GoalNode, status: string): string {
+// closing leaf. `status` is the document's Status value where the document
+// holds the plan open, or null where only the pass hold does. Where the
+// plan's provenHold stands and the document holds too, the sentence names
+// both steps in order: carry the document to Complete, then the claim and
+// the pause. Where only the hold stands, it names the hold, the claim and
+// the pause in place of the document's Status.
+export function planLeftOpenText(plan: GoalNode, status: string | null): string {
+  if (plan.provenHold !== undefined && status !== null) return ` ${plan.id} "${plan.title}" stays open: its plan document reads Status: ${status}, and the plan ${holdText(plan.provenHold)}. Carry the document to Complete first. Then call done_claim with that check and your pushed commit, pause its closing entry with goal_edit giving check and commit, and the plan completes after the pass.`;
+  if (plan.provenHold !== undefined) return ` ${plan.id} "${plan.title}" stays open: the plan ${holdText(plan.provenHold)}. Call done_claim with that check and your pushed commit, pause its closing entry with goal_edit giving check and commit, and the plan completes after the pass.`;
   return ` ${plan.id} "${plan.title}" stays open: its plan document reads Status: ${status}, and it completes once the document reads Complete.`;
 }
