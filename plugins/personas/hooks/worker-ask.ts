@@ -1,6 +1,6 @@
 // worker-ask.ts: worker ask text: the ASK marker lines a worker closes a turn with, the status
-// line a closing text states, and the checks that decide whether an ask is
-// opened, suppressed or left standing.
+// line a closing text states, the operator's answer lines that name an ask, and
+// the checks that decide whether an ask is opened, suppressed or left standing.
 //
 // No import of the engine handle and no state of its own: every function takes what it
 // reads as arguments, so the tick harness, which loads a fresh hooks/index.ts per
@@ -12,8 +12,11 @@ import { type AgentState, type AskEntry, type AskOpener, type AskOpenRefusal, ty
 // <choice>` anywhere in an answer, in any case. turn.complete opens an ask
 // record from it, and the step watch notes the first step whose answer
 // carries one, so the two read one rule. No `g` flag, so neither `match` nor
-// `test` keeps state between calls.
-export const ASK_MARKER_LINE = /^ASK:\s*(.+?\?\s*Recommend:\s*.+)$/im;
+// `test` keeps state between calls. The question opens on its first
+// character that is not white space, so a line of "ASK:" and a long run of
+// spaces fails in time linear in its length, and a question with no words
+// before its question mark does not match.
+export const ASK_MARKER_LINE = /^ASK:\s*(\S.*?\?\s*Recommend:\s*.+)$/im;
 
 // The line breaks a closing text is cut at before each line is matched
 // against ASK_MARKER_LINE: the four terminators its `m` flag reads as line
@@ -22,8 +25,38 @@ export const ASK_MARKER_LINE = /^ASK:\s*(.+?\?\s*Recommend:\s*.+)$/im;
 // that carry a question quote as a continuation line.
 export const ASK_MARKER_LINE_BREAK = /\r\n|[\n\r\u2028\u2029]/u;
 
-// The most asks one turn opens, its ask_open calls and its closing text's
-// ASK: lines together. Lines past it are refused under one ask_cap_refused
+// The questions of `text`'s ASK: lines, in the order the lines stand: each the
+// matched question with its recommendation, trimmed. A turn's closing text
+// and each reply-tool message the model posted are read through this one rule.
+export function askMarkerQuestionsOf(text: string): string[] {
+  return text.split(ASK_MARKER_LINE_BREAK).map((line) => line.match(ASK_MARKER_LINE)).filter((m): m is RegExpMatchArray => m !== null).map((m) => m[1].trim());
+}
+
+// The form in which two of one turn's questions are compared: trimmed, with
+// each run of white space made one space, so a question restated with other
+// spacing reads as the same question.
+export function askQuestionKey(question: string): string {
+  return question.trim().replace(/\s+/g, " ");
+}
+
+// The four lines the Channels broker sends when the operator acts on an ask
+// on the page or the portal: an agreement with the recommendation, an answer
+// in words, a correction and a dismissal. Each opens with its fixed words and
+// names the ask by its id between the first pair of double quotes, which
+// follow the fixed words directly. Nothing later in the line is read. Only
+// the dismissal fills the first group.
+const ASK_ANSWER_LINE = /^(?:(Dismiss: ask)|Agree: proceed on your recommendation on ask|Answer on ask|Correction on ask) "([^"]+)"/;
+
+// The ask an answer line names and the outcome its close takes: withdrawn for
+// a dismissal, answered for the other three. Null where `line` is none of the
+// four.
+export function askAnswerLineOf(line: string): { id: string; outcome: "answered" | "withdrawn" } | null {
+  const m = ASK_ANSWER_LINE.exec(line);
+  return m === null ? null : { id: m[2], outcome: m[1] === undefined ? "answered" : "withdrawn" };
+}
+
+// The most asks one turn opens, its ask_open calls and the ASK: lines of its
+// posted replies and its closing text together. Lines past it are refused under one ask_cap_refused
 // decision naming their count, and a call past it under its own.
 export const ASK_TURN_MAX = 4;
 

@@ -355,8 +355,10 @@ export interface ToolCallContext extends SharedHandlerState {
   // the call is known refused: a refused call takes its own share of the
   // answer, the line and the time back, and any other keeps it. The first
   // call of the settle decides, and the handler in hooks/index.ts settles a
-  // call this body left unsettled as a line when the body exits.
-  noteModelReplyCall: (at: number, noted: boolean) => (refused: boolean) => void;
+  // call this body left unsettled as a line when the body exits. `message`
+  // is the call's message where the turn's end reads its ASK: lines, which it
+  // does for a line call settled as not refused, and null where it does not.
+  noteModelReplyCall: (at: number, noted: boolean, message: string | null) => (refused: boolean, resultRead?: boolean) => void;
   pendingCompactionBank: () => { turnKind: string } | null;
   setPendingCompactionBank: (value: { turnKind: string } | null) => void;
   currentTurnOriginKind: () => string;
@@ -792,10 +794,13 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // calls, nor their time. The note runs whatever the signal or the budget
   // reads: a reply call is sent by the tool's run here or by the dispatch
   // going on without the hook, and a reply left unnoted would have the
-  // backstop post a second one.
+  // backstop post a second one. The message's ASK: lines are read only for
+  // the owner's main-loop call: a dispatched agent's message is not the
+  // persona's ask, and a reader opens no entry.
   steps.mark("reply.note");
+  const replyMessage = (e as { message?: unknown }).message;
   const settleReplyCall = isReplyTool && !pluginReply
-    ? noteModelReplyCall(Date.now(), (e as { noted?: unknown }).noted === true)
+    ? noteModelReplyCall(Date.now(), (e as { noted?: unknown }).noted === true, !inSubagent && sess.isOwner && typeof replyMessage === "string" ? replyMessage : null)
     : null;
 
   // The compaction boundary the persona's last own turn owed, taken at the
@@ -4579,14 +4584,16 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // A model's reply call is settled here, the two places this handler
   // learns its kind: an early answer a guard's refusal gave, or a result
   // read as refused, is known refused, and the budget's early answer and
-  // any other result stand.
+  // any other result stand. Only a result read here keeps the call's ASK:
+  // lines: the budget's early answer reads none, the engine sending the
+  // call without the hook.
   const guarded = await guardedNext(askRecognition);
   if ("early" in guarded) {
     settleReplyCall?.(guarded.refused);
     return guarded.early;
   }
   let r = guarded.r;
-  settleReplyCall?.(runLineRefusalOf(r) !== null);
+  settleReplyCall?.(runLineRefusalOf(r) !== null, true);
   if (!pluginReply && (r as { isError?: boolean }).isError === true) setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
 
   // The recognition ask on the after side of a main-loop call that ran:

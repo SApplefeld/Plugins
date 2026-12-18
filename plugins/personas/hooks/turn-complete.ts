@@ -38,7 +38,7 @@ import { KAIZEN_LONG_TURN_MS } from "./self-review";
 import { skillPickSettle } from "./skill-pick";
 import { safeErrorText } from "./text";
 import { stepWatchOf, turnScoreToolsOf, turnToolActivityText, type TurnToolFlags } from "./turn-state-text";
-import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, ASK_TURN_MAX, askRecommendOf, ownAskStands, readStatusLine } from "./worker-ask";
+import { ASK_TURN_MAX, askMarkerQuestionsOf, askQuestionKey, askRecommendOf, ownAskStands, readStatusLine } from "./worker-ask";
 import type { TurnCompleteInput } from "claude-code";
 
 // The parameters of a module function after its deps argument, so a
@@ -145,6 +145,18 @@ export interface TurnCompleteContext extends SharedHandlerState {
   // does.
   replyCallsThisTurn: () => number;
   lastReplyCallAt: () => number | null;
+  // The turn's asked questions, taken and cleared: those of the ASK: lines of
+  // the reply calls the model posted, in the order sent, and those of the
+  // entries the turn's ask_open calls opened that still stand on the ledger.
+  takeTurnAskLines: () => { replyQuestions: string[]; askOpenQuestions: string[] };
+  // The asks the operator's page and portal answer lines named, each with its
+  // line and the outcome the line closes it as: the take that removes every
+  // note from the list and hands them to the turn end, and the close that
+  // closes those of the given notes still open, answered or withdrawn, by
+  // ask_close's steps. Nothing taken is put back, so a turn end that throws,
+  // or whose save throws or is refused, leaves the ask open.
+  takePageAnswers: () => readonly { id: string; outcome: "answered" | "withdrawn"; line: string }[];
+  closePageAnswers: (answers: readonly { id: string; outcome: "answered" | "withdrawn"; line: string }[]) => Promise<void>;
   // The ids of the holders whose hour line or stall line a site is sending
   // now, each with the time its mark was set and the kind of that send,
   // shared with the controller's tick, so no two sends for one holder
@@ -226,7 +238,7 @@ function memoryCheckHeldDecision(goalId: string): AgentState["decisions"][number
 // before its `next(e)`, from the delete of the turn's open entry to the
 // completion drain it fires after itself.
 export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnCompleteInput): Promise<void> {
-  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
+  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, takeTurnAskLines, takePageAnswers, closePageAnswers, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
   // The answer with its secrets hidden, scanned once here and read by
   // these copies this handler sends or stores: the reply backstop's
   // direct reply and its fallback re-prompt, the memory queue's answer head
@@ -322,6 +334,20 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // reason, since the next turn.start resets the count: the closing
   // text's ASK: lines count their opens from it against ASK_TURN_MAX.
   const asksOpenedAtDelete = sess.asksOpenedThisTurn;
+  // The questions the turn asked by its posted replies' ASK: lines and its
+  // ask_open calls, taken here for the same reason. Every end of the main
+  // loop takes them, so none outlives its turn, and a subagent's completion
+  // takes none and leaves the turn's own.
+  const turnAskLinesAtDelete: ReturnType<typeof takeTurnAskLines> = completesSubagentLoop ? { replyQuestions: [], askOpenQuestions: [] } : takeTurnAskLines();
+  // The asks the operator's page and portal answer lines named, taken here
+  // for the same reason, before the first await: the whole list leaves the
+  // shared list and this turn end owns it, so a line a turn started during
+  // the awaits below notes makes a new note for that turn's end and cannot
+  // change what this one closes. A subagent's completion takes none and
+  // leaves the list. Nothing taken is put back: a throw before the close
+  // below, or a save the close makes that throws or is refused, leaves the
+  // ask open.
+  const pageAnswersAtDelete = sess.isOwner && !completesSubagentLoop ? takePageAnswers() : [];
   // The compaction boundary step's goal_done facts, read here for the same
   // reason, since the next turn.start resets the record and the count: the
   // turn-start entry's plan holder where it reads complete now and a
@@ -781,6 +807,13 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     sess.untrackedWorkCount = count;
   }
 
+  // An ask the operator answered or dismissed by a page or portal line that
+  // this turn read is closed here, where the session left it open, so the
+  // session's own close with a note in its own words stands where it made
+  // one. Runs whatever the turn's answer, since the operator's answer
+  // stands whether or not the turn ended cleanly.
+  if (pageAnswersAtDelete.length > 0) await closePageAnswers(pageAnswersAtDelete);
+
   // Item 8.2: an ask record opens only when the worker's own completed
   // turn states a real fork as a literal marker line, never from the
   // classifier's idle-gap reading, which the controller answers with the
@@ -802,20 +835,28 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // record close and the compaction boundary below both take: on a lead the
   // open record is in flight and the turn end is not durable.
   const endedOnLead = statusLine !== null && statusLine.state !== "working";
-  // Every ASK: line of the closing text opens its own ledger entry
-  // through openWorkerAsk, the path the ask_open tool takes too, so each
-  // line meets the same guards and counts from asksOpenedAtDelete, the
-  // opens of the turn's ask_open calls, against the same ASK_TURN_MAX.
-  // The entries block where the same
+  // Every ASK: line of the turn opens its own ledger entry through
+  // openWorkerAsk, the path the ask_open tool takes too, so each line meets
+  // the same guards and counts from asksOpenedAtDelete, the opens of the
+  // turn's ask_open calls, against the same ASK_TURN_MAX. The lines are the
+  // posted replies', in the order sent, then the closing text's. A line whose
+  // question, read by askQuestionKey, is an earlier line's or that of an
+  // entry the turn's ask_open calls opened is left out, so one question asked
+  // by two routes opens one entry. The entries block where the closing
   // text's first line reads BLOCKED:, and are open questions the work
   // proceeds past under any other lead or none. A line past the turn cap,
   // or one the ledger's open cap refuses, is counted into one
-  // ask_cap_refused decision for the turn.
-  if (!skipped && sess.isOwner && !completesSubagentLoop) {
-    const askMarkerMatches = e.answer.split(ASK_MARKER_LINE_BREAK).map((line) => line.match(ASK_MARKER_LINE)).filter((m) => m !== null);
-    if (askMarkerMatches.length > 0) {
+  // ask_cap_refused decision for the turn. A posted reply's lines are read
+  // on every end of the owner's main loop, since the operator saw the reply
+  // whether the turn then closed with text, with none, or aborted, errored
+  // or was refused. The closing text's lines, and the BLOCKED: lead that
+  // makes the entries block, are read only where `skipped` is false.
+  if (sess.isOwner && !completesSubagentLoop) {
+    const askMarkerQuestions = skipped ? turnAskLinesAtDelete.replyQuestions : [...turnAskLinesAtDelete.replyQuestions, ...askMarkerQuestionsOf(e.answer)];
+    if (askMarkerQuestions.length > 0) {
       // The outcome joiner for the ask marker. The first marker matched
-      // after a controller call writes one outcome against that call and
+      // after a controller call, by whichever route it came, writes one
+      // outcome against that call and
       // clears this half of the hold, so a second marker writes none. The
       // value is not the matched text and need not be: what matched is a
       // line the worker wrote, and the journal writes a fixed token for
@@ -828,12 +869,15 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       // Where no entry holds the turn, the id names the persona that asked.
       const nodeId = turnLeafIdAtDelete || sess.state.activeGoalId || sess.persona;
       const askReaskSuppressMs = typeof cfg.askReaskSuppressMs === "number" ? (cfg.askReaskSuppressMs as number) : 10 * 60_000;
-      const askBlocking = statusLine !== null && statusLine.state === "blocked";
+      const askBlocking = !skipped && statusLine !== null && statusLine.state === "blocked";
       let refusedByTurnCap = 0;
       let refusedByOpenCap = 0;
       const lineTurn = { asksOpenedThisTurn: asksOpenedAtDelete, endedAt: turnEndedAtDelete };
-      for (const askMarkerMatch of askMarkerMatches) {
-        const question = askMarkerMatch[1].trim();
+      const askedKeys = new Set(turnAskLinesAtDelete.askOpenQuestions.map(askQuestionKey));
+      for (const question of askMarkerQuestions) {
+        const askedKey = askQuestionKey(question);
+        if (askedKeys.has(askedKey)) continue;
+        askedKeys.add(askedKey);
         const opened = await openWorkerAsk("line", lineTurn, nodeId, "", question, question, askRecommendOf(question), askBlocking, askReaskSuppressMs);
         if (opened === "turn-cap") refusedByTurnCap += 1;
         else if (opened === "cap") refusedByOpenCap += 1;

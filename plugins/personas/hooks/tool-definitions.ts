@@ -155,6 +155,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "The ask rises from the entry this turn started on. " +
       "A call with no title, or with a title longer than 60 characters, is refused. " +
       "One turn opens at most 4 asks, and at most 16 stand open at once. A blocking ask, or one with awaitsReport, is admitted past that open bound, up to 20 open. A question still carrying an angle-bracket placeholder, a question already open on the entry, or one closed on the entry recently is refused. " +
+      "An ASK: line in a reply you post, other than a noted close, opens an ask the same way when the turn ends and counts toward those bounds, and an ASK: line whose question this turn already asked by ask_open or by an earlier line opens no second one, so file each question once. " +
       "After the turn ends, a brief drafted from the transcript reaches the operator on the fleet decisions card, so write the question and the recommendation and keep your reasoning in the turn. " +
       "Set awaitsReport true for one case alone: the entry cannot go on until an event outside the fleet has happened, only the operator can report it, and no choice is his to make, such as a step done at a customer site. " +
       "Leave out recommend and blocking, write the question as what to report, and then pause the entry with goal_edit, naming the returned id in the reason and the operator as releasedBy; no brief is drafted. " +
@@ -199,8 +200,8 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     description:
       "Close one of your open asks to the operator by its id, as the Open asks: part of the [GOAL TREE] block or the [ASKS] block lists it. " +
       "Close an ask once the operator's word answers it, once the choice you proceeded on held and the question no longer matters, or once you no longer need the answer. " +
-      "An operator's reply closes no ask by itself: it lifts the hold on blocking asks, and the ask it answered is yours to close here. " +
-      "The result lists the ids still open and a released list of the paused entries tied to the ask. An answered close here or by a coordinator's answer returns each to pending unless the operator's own hold, their [PAUSE] line or an awaited yes, keeps it. Owner only. An id that is not open is refused.",
+      "A page or portal answer that names the ask closes it as answered at the end of your turn where you have not closed it here, and a page dismissal closes it the same way as withdrawn, releasing nothing. A reply in the thread that names no ask closes none: it lifts the hold on blocking asks, and the ask it answered is yours to close here. " +
+      "The result lists the ids still open and a released list of the paused entries tied to the ask. An answered close here, by a coordinator's answer or by a page or portal answer returns each to pending unless the operator's own hold, their [PAUSE] line or an awaited yes, keeps it. Owner only. An id that is not open is refused.",
     inputSchema: {
       type: "object",
       properties: {

@@ -188,6 +188,64 @@ export function channelSenderOf(text: string): ChannelSender {
   };
 }
 
+// The source the relay writes on its envelope, and the opening of the line
+// the engine can set ahead of a relay message it queues into a running turn.
+const RELAY_SOURCE = "plugin:relay:channel-relay";
+const RELAY_FRAME = /^A message arrived from plugin:relay:channel-relay[^\r\n]*\r?\n/;
+// What may stand between one envelope's closing tag and the next envelope:
+// white space ending in a line break, then at most one relay framing line.
+const ENVELOPE_GAP = /^\s*\n(?:A message arrived from plugin:relay:channel-relay[^\r\n]*\r?\n)?(?=<channel)/;
+// The `<author> (operator): ` prefix the broker sets on each message's first
+// line in a buffered event, read only from a line's start and with an author
+// that holds no ": ".
+const BUFFERED_PREFIX = /^(?:(?!: )[^\r\n])+? \(operator\): /;
+
+// The message lines of the operator-class relay envelopes `text` holds, in
+// order. The walk reads only an envelope at the very start of the text, or
+// directly below one relay framing line there, and after it only an envelope
+// that follows the last one's closing tag with nothing between but white
+// space and at most one relay framing line. Any other text ends the walk, so
+// an envelope quoted inside a task notification, an agent's result or any
+// other text the engine queues is never reached. The walk stops at the first
+// envelope whose class channelSenderOf reads as anything but the operator's,
+// whose tag does not parse whole, whose tag names a source other than the
+// relay's or names a source more than once, and at an envelope with no
+// closing tag, so a line a participant wrote, and an envelope a participant
+// typed inside their own message, is never reached. Each envelope's lines run
+// from below its tag to its first closing tag. In a buffered envelope, one
+// holding several messages, a line that opens with an `<author> (operator): `
+// prefix has it taken off: every message of an operator-class buffered event
+// is of operator class, and the prefix is text the broker composed. The
+// author is a run from the line's start that holds no ": ", so the prefix is
+// the line's first ": " and a later " (operator): " inside a message's own
+// text, on a line that continues a message, is left as it stands. A line
+// with no such prefix is read as it stands.
+export function operatorChannelLinesOf(text: string): string[] {
+  const lines: string[] = [];
+  const close = "</channel>";
+  const frame = RELAY_FRAME.exec(text);
+  let at = frame === null ? 0 : frame[0].length;
+  while (at >= 0) {
+    const envelope = text.slice(at);
+    const attributes = channelEnvelopeAttributes(envelope);
+    if (attributes === null || channelSenderOf(envelope).senderClass !== "operator") break;
+    const sources = attributes.filter(([name]) => name === "source");
+    if (sources.length !== 1 || sources[0][1] !== RELAY_SOURCE) break;
+    const bodyAt = envelope.indexOf("\n") + 1;
+    const closeAt = bodyAt > 0 ? envelope.indexOf(close, bodyAt) : -1;
+    if (closeAt < 0) break;
+    const buffered = attributes.some(([name]) => name === "buffered");
+    for (const line of envelope.slice(bodyAt, closeAt).split(/\r?\n/)) {
+      const prefix = buffered ? BUFFERED_PREFIX.exec(line) : null;
+      lines.push(prefix === null ? line : line.slice(prefix[0].length));
+    }
+    const after = at + closeAt + close.length;
+    const gap = ENVELOPE_GAP.exec(text.slice(after));
+    at = gap === null ? -1 : after + gap[0].length;
+  }
+  return lines;
+}
+
 // The longest a task's text is kept at store time. task_add cuts here the
 // same way goal_add cuts an objective to 500: at write, with .slice, not by
 // refusing a long call.

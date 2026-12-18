@@ -1128,8 +1128,10 @@ export type AskEntryStatus = (typeof ASK_ENTRY_STATUSES)[number];
 export type AskClosedStatus = Exclude<AskEntryStatus, "open">;
 
 // The route that closed an entry: the ask_close tool, a reader's answer
-// record named by id, goal_done, goal_create, or the owner start's reconcile.
-export type AskClosedBy = "ask_close" | `record ${string}` | "goal_done" | "goal_create" | "owner_start";
+// record named by id, goal_done, goal_create, the owner start's reconcile, or
+// the operator's page or portal answer line that named the ask, closed at the
+// end of the turn that read it.
+export type AskClosedBy = "ask_close" | `record ${string}` | "goal_done" | "goal_create" | "owner_start" | "operator_line";
 
 // One question to the operator, on the ledger the persona keeps in its state.
 // The ledger is the owner's truth about its asks; the commons record of the
@@ -1395,8 +1397,10 @@ export function askStateOf(waitsOnAsk: string, ledger: readonly { id?: unknown; 
 // never closed twice. The caller writes the same status onto the commons
 // record in the same step. A close as answered then runs releaseAskWaiters
 // over the paused nodes tied to the ask. It releases them only where the
-// caller passes `release` as true, which the owner's ask_close and an answer
-// record on the coordinator's ground do; a caller passing the ground it
+// caller passes `release` as true, which the owner's ask_close, an answer
+// record on the coordinator's ground and the turn end's close on an
+// operator's page or portal answer line (closePageAnsweredAsks in
+// hooks/index.ts) do; a caller passing the ground it
 // withholds the release for, and one passing nothing, release no node, and
 // each tied node logs why. So this is the one place a close releases, and a
 // close route added later releases nothing until it says it may. A caller
@@ -1458,10 +1462,10 @@ export function pruneAsks(state: AgentState, now: number): void {
   state.asks = kept;
 }
 
-// Whether a value is a close route: one of the four named routes, or a
+// Whether a value is a close route: one of the five named routes, or a
 // reader's answer record named as "record <id>".
 function isAskClosedBy(value: unknown): value is AskClosedBy {
-  return value === "ask_close" || value === "goal_done" || value === "goal_create" || value === "owner_start"
+  return value === "ask_close" || value === "goal_done" || value === "goal_create" || value === "owner_start" || value === "operator_line"
     || (typeof value === "string" && value.startsWith("record ") && value.length > "record ".length);
 }
 

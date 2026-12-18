@@ -76,6 +76,7 @@ import {
   recordShownMemory,
   stampAskBriefTurnEnd,
   closeAsk,
+  type AskRelease,
   askEntriesRestorer,
   liftAsk,
   openAskEntries,
@@ -244,12 +245,12 @@ import { MEMQ_GRANT_REASON, memqGrantMatches, memqGrantable, type MemqGrantDeps 
 import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRedactorOn, setRestoreTools, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
 import { ROUTINE_LEAD_TEXT } from "./routines";
 import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
-import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
+import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, operatorChannelLinesOf, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
 import { TURN_PLAN_EDITS_MAX as TURN_PLAN_EDITS_MAXFromModule, namesPlanDocument, planPathUnderCwd as planPathUnderCwdFromModule, reactivateAskedEntry, isPlanEntry, PLAN_CHECKOUT_TIMEOUT_MS, closingLeafObjective, closingLeafOf, isClosingLeaf, closingLeafLine, planHolderLine, planStatusText } from "./plan-route";
 import { MEMQ_WRITE_TIMEOUT_MS, type RecallInjection, recallGetNamesOf as recallGetNamesOfFromModule, RECOGNITION_CHECK_EVERY_MS, type NudgePrepared, nudgeToolPayload } from "./recall-text";
 import { STATE_NOT_LOADED_STORE_CAUSE, STORE_EMPTY_AT_START, STORE_UNREADABLE_AT_START, readPersonaStore, writePersonaStore, HANDOVER_FILENAME, HEARTBEAT_FILENAME, PERSONA_STORE_FILENAME, YIELD_LOG_FILENAME, GOAL_HISTORY_FILENAME, GOAL_HISTORY_SEGMENT_PATTERN, GOAL_HISTORY_SEGMENT_MAX_BYTES, GOAL_HISTORY_SERIES_TEXT, goalHistorySegmentPath, METER_DRAIN_EVERY_MS, METER_DRAIN_TIMEOUT_MS, PLAN_COSTS_TIMEOUT_MS, personaStoreId as personaStoreIdFromModule } from "./store-files";
 import { isWorkTool, isNudgeCountWork, type StepWatch, stepWatchOf, nextStepToolsValue, stepEffortRewrite, TURN_TOOL_RING_MAX, type TurnToolFlags, freshTurnToolFlags, RECAP_TIMEOUT_MS, RECAP_RECENT_MS, RECAP_OPERATOR_MS, recapTimeOf, recapAgeText } from "./turn-state-text";
-import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, LEAD_REASON_MAX, askRecommendOf, unnamedExpiredAskQuestion, readStatusLine } from "./worker-ask";
+import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, LEAD_REASON_MAX, askAnswerLineOf, askMarkerQuestionsOf, askRecommendOf, unnamedExpiredAskQuestion, readStatusLine } from "./worker-ask";
 import { type HookBudget, type LiveAskResult as LiveAskResultFromModule, filterJevLive as filterJevLiveFromModule, JEV_LIVE_DEFAULT as JEV_LIVE_DEFAULTFromModule } from "./jev-live";
 import type { SessionState } from "./session-state";
 import { liveAsk as liveAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, openLedgerAsk as openLedgerAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule, type AskJournalDeps, type AskLayerDeps } from "./ask-layer";
@@ -1413,12 +1414,14 @@ function servedAnswer(dp: any, e: ToolCallInput, next: Next<"tool.call">, r: Too
 
 // next(e) for a prompt with the redactor around it: text and context go down
 // scrubbed, after this module's own reading, and a scan that throws drops it.
-async function redactedSubmitNext(dp: any, e: PromptSubmitInput, next: Next<"prompt.submit">): Promise<PromptSubmitResult> {
+// `onScrubbed` is handed the text that goes down, before next is called.
+async function redactedSubmitNext(dp: any, e: PromptSubmitInput, next: Next<"prompt.submit">, onScrubbed?: (text: string) => void): Promise<PromptSubmitResult> {
   if (!redactorOn) return next(e);
   let down: { e: PromptSubmitInput; hidden: number };
   try { down = scrubPrompt(e, next.budget.remainingMs); } catch { return PROMPT_WITHHELD; }
   logDetectorNote(dp);
   if (down.hidden > 0) dp.ui.toast(`redactor: hid ${down.hidden} value(s) from the prompt`);
+  onScrubbed?.(down.e.text);
   return next(down.e);
 }
 
@@ -4401,6 +4404,67 @@ const closeAsksOnCompletedNodes = async (dp: any, nodeIds: readonly string[], cl
   }
 };
 
+// Closes each ask an operator-class page or portal answer line named, at the
+// end of the turn that read the line, with the outcome the line names, the
+// route operator_line and the line, scrubbed, as the note: withdrawn for a
+// dismissal, answered for the other lines. An entry no longer open,
+// one the session closed itself in the turn among them, is passed over with
+// nothing written. Each close takes ask_close's steps: closeAsk, with the
+// release ask_close passes on an answered close and none on a withdrawn one,
+// so a dismissal returns no paused entry tied to the ask, the node's last
+// question and close clock and its
+// reactivation, one ask_answered decision naming the id, a save that puts
+// every change back where it is refused or throws, and then, once the save
+// landed, the commons record set to the outcome where it is still open, a step
+// that is non-fatal as ask_close's is.
+const closePageAnsweredAsks = async (dp: any, answers: readonly { id: string; outcome: "answered" | "withdrawn"; line: string }[]): Promise<void> => {
+  for (const { id, outcome, line } of answers) {
+    const entry = openAskEntries(sess.state).find((a) => a.id === id);
+    if (!entry) continue;
+    const closedAt = Date.now();
+    const priorEntry = { status: entry.status, closedAt: entry.closedAt, closedBy: entry.closedBy, answer: entry.answer };
+    const askedNode = sess.state.goals.find((n) => n.id === entry.nodeId);
+    const priorNode = askedNode
+      ? { lastAskQuestion: askedNode.lastAskQuestion, lastAskClosedAt: askedNode.lastAskClosedAt, blockedReason: askedNode.blockedReason, updatedAt: askedNode.updatedAt }
+      : null;
+    const released: AskRelease[] = [];
+    if (outcome === "answered") closeAsk(sess.state, entry.id, "answered", "operator_line", line, closedAt, true, released);
+    else closeAsk(sess.state, entry.id, "withdrawn", "operator_line", line, closedAt);
+    if (askedNode) {
+      askedNode.lastAskQuestion = entry.question;
+      askedNode.lastAskClosedAt = closedAt;
+      reactivateAskedEntry(askedNode);
+    }
+    const closeDecision: AgentState["decisions"][number] = {
+      timestamp: closedAt,
+      loop: "monitor",
+      action: "ask_answered",
+      detail: `ask ${entry.id} closed by the operator's ${outcome === "withdrawn" ? "dismiss" : "answer"} line (status: ${outcome})`,
+    };
+    sess.state.decisions.push(closeDecision);
+    let saved = false;
+    try {
+      saved = await persistOrRollBack(dp, () => {
+        for (const met of released) met.undo();
+        Object.assign(entry, priorEntry);
+        if (askedNode && priorNode) Object.assign(askedNode, priorNode);
+        dropDecision(closeDecision);
+      });
+    } catch {
+      // The rollback ran; the ask stays open for the session or the next answer.
+    }
+    if (!saved) continue;
+    try {
+      const store = commonsStoreOf(dp);
+      const askRecord = await readAskRecord(store, sess.persona, entry.id);
+      if (askRecord && askRecord.status === "open") {
+        askRecord.status = outcome;
+        await store.set(askKey(sess.persona, entry.id), askRecord);
+      }
+    } catch { /* non-fatal: the owner start mirrors the closed entry onto the record */ }
+  }
+};
+
 // The goal_done walk in hooks/records.ts, over the session alone.
 function clearChildBlockedAncestors(...args: AfterDeps<typeof clearChildBlockedAncestorsFromModule>): void { clearChildBlockedAncestorsFromModule({ session: sess }, ...args); }
 
@@ -4997,6 +5061,14 @@ export const register: Register = async (on, options) => {
     // Set where this prompt closed the open ask, so the turn it opens reads
     // as the answer to that ask in the turn-score call's next_trigger.
     answersAsk?: true;
+    // The text the redactor sent down, set before the submit hands it on
+    // where the scrub changed it. turn.start reads it only to note the page
+    // answer lines of a prompt whose turn opened before its submit settled,
+    // and never takes the reading by it.
+    scrubbedText?: string;
+    // Set once the reading's page answer lines are noted, so no second turn
+    // notes them again.
+    pageAnswersNoted?: true;
   };
   const ORIGIN_READINGS_CAP = 8;
   const originReadings: OriginReading[] = [];
@@ -5199,9 +5271,16 @@ export const register: Register = async (on, options) => {
   // envelope moves no clock here: a prompt typed at the keyboard or sent
   // through Remote Control while a turn runs moves it at prompt.submit,
   // where the engine stamps the prompt's origin.
+  // The same text is read for page and portal answer lines, noted for the
+  // next turn end that takes the list, only where it has a relay message's
+  // shape: its operator-class relay envelopes from the text's start, or below
+  // the engine's framing line where that line opens the text, as
+  // operatorChannelLinesOf reads them. The queued text carries no relay
+  // stamp, so any queued text of that shape is read, whoever queued it.
   const noteQueuedOperatorLine = (e: PromptAttachmentInput): void => {
     if (!sess.isOwner || e.type !== "queued_command" || (typeof e.agentId === "string" && e.agentId.length > 0)) return;
     if (typeof e.text !== "string") return;
+    notePageAnswers(e.text);
     let lineNoted = false;
     for (let envelopeAt = e.text.indexOf("<channel"); envelopeAt >= 0; envelopeAt = e.text.indexOf("<channel", envelopeAt + 1)) {
       const envelope = e.text.slice(envelopeAt);
@@ -5251,8 +5330,47 @@ export const register: Register = async (on, options) => {
   // known refused, and `lines` those of them that are no noted close: the
   // turn holds an answer, or a line, where its count is above zero. Replaced
   // by a new object at turn.start, so a call that settles after its turn
-  // ended takes its share back from its own turn's facts.
-  let replyTurn = { answers: 0, lines: 0 };
+  // ended takes its share back from its own turn's facts. `askLines` holds,
+  // in the order sent, the ASK: line questions of each main-loop line call
+  // of the owner's that carried any, each kept once its call settles as not
+  // refused from a result the body read; the turn's end takes and clears
+  // them.
+  let replyTurn: { answers: number; lines: number; askLines: { questions: string[]; kept: boolean }[] } = { answers: 0, lines: 0, askLines: [] };
+  // The entries the turn's ask_open calls opened, by id and stored question,
+  // reset at turn.start and taken and cleared at the turn's end, which leaves
+  // out an ASK: line asking one of them again.
+  let askOpenedThisTurn: { id: string; question: string }[] = [];
+  // The asks an operator-class page or portal answer line named, each open
+  // on the ledger when the line was noted, held once per id with the latest
+  // line, scrubbed, and the outcome that line closes it as. Each is noted
+  // when a turn already holds the line, at
+  // the turn.start of the turn that opened with the prompt or at the
+  // queued attachment to the running turn, so an ask closed before then is
+  // never noted. A note is never changed once made. A turn end takes the
+  // whole list before its first await and closes what it took, and nothing
+  // it took is put back, so a note made after the take is the next turn
+  // end's.
+  let pageAnswers: readonly { readonly id: string; readonly outcome: "answered" | "withdrawn"; readonly line: string }[] = [];
+  // Notes the answer lines among the operator-class channel lines `text`
+  // holds that name an open ask. A line naming an ask already on the list
+  // supersedes the earlier line, as a correction sent after an agreement
+  // does: a new note replaces the earlier one, so a turn end that took the
+  // earlier note still holds it unchanged.
+  // The owner's alone: a reader session owns no ledger. A ledger with no
+  // open ask has nothing a line could name, so its text is not read.
+  const notePageAnswers = (text: string): void => {
+    if (!sess.isOwner || openAskEntries(sess.state).length === 0) return;
+    for (const line of operatorChannelLinesOf(text)) {
+      const named = askAnswerLineOf(line);
+      if (named === null || !openAskEntries(sess.state).some((entry) => entry.id === named.id)) continue;
+      pageAnswers = [...pageAnswers.filter((note) => note.id !== named.id), { id: named.id, outcome: named.outcome, line: scrubText(line).text }];
+    }
+  };
+  // Whether a prompt's origin reading holds page answer lines still to note:
+  // an operator-class channel prompt that opens with the relay's envelope,
+  // whose lines no turn has noted yet.
+  const opensWithPageAnswers = (r: OriginReading): boolean =>
+    r.kind === "channel" && r.senderClass === "operator" && r.text.startsWith("<channel") && r.pageAnswersNoted !== true;
   // The reply-tool calls the model made in the current turn, of any kind,
   // reset at turn.start beside the facts. A send the plugin made raises
   // none of the three. The run lines (hooks/run-lines.ts) read the count.
@@ -5278,25 +5396,37 @@ export const register: Register = async (on, options) => {
   // refused takes back its own share alone, so one in flight beside it
   // stands, and any other keeps it. The settle acts once: a later call of
   // it does nothing, so the handler's exit can settle a call as a line
-  // without undoing the kind the body already settled it as.
-  const noteModelReplyCall = (at: number, noted: boolean): ((refused: boolean) => void) => {
+  // without undoing the kind the body already settled it as. `message` is
+  // the call's message where its ASK: lines are read, null where they are
+  // not: a line call's lines take their place in the turn's order here and
+  // are kept only where the settle is handed `resultRead` true, the body
+  // having read the call's result and found it not refused. The handler's
+  // exit and the budget's early answer settle a call whose result the
+  // plugin never read, which the .catch handler can still refuse or the
+  // broker refuse unseen, so its lines are not kept.
+  const noteModelReplyCall = (at: number, noted: boolean, message: string | null): ((refused: boolean, resultRead?: boolean) => void) => {
     replyCallsThisTurn += 1;
     const turn = replyTurn;
     turn.answers += 1;
     const line = noted ? null : { at };
+    const askLines = line !== null && message !== null ? { questions: askMarkerQuestionsOf(message), kept: false } : null;
+    if (askLines !== null && askLines.questions.length > 0) turn.askLines.push(askLines);
     if (line !== null) {
       turn.lines += 1;
       replyLinesInFlight.add(line);
     }
     let settled = false;
-    return (refused) => {
+    return (refused, resultRead) => {
       if (settled) return;
       settled = true;
       if (refused) turn.answers -= 1;
       if (line === null) return;
       replyLinesInFlight.delete(line);
       if (refused) turn.lines -= 1;
-      else if (replyLineAt === null || at > replyLineAt) replyLineAt = at;
+      else {
+        if (replyLineAt === null || at > replyLineAt) replyLineAt = at;
+        if (askLines !== null && resultRead === true) askLines.kept = true;
+      }
     };
   };
   // The plan holders whose hour line or stall line (hooks/run-lines.ts) a
@@ -7528,6 +7658,7 @@ export const register: Register = async (on, options) => {
     sess.stepWatch = stepWatchOf(typeof e.turnId === "string" ? e.turnId : null);
     sess.askSeenAtStep = null;
     sess.asksOpenedThisTurn = 0;
+    askOpenedThisTurn = [];
     // The follow-up entries the prompt opening this turn listed, taken here
     // before any await so a prompt listing entries during this handler's
     // awaits keeps them for its own turn. They are stamped with this turn's
@@ -7584,7 +7715,7 @@ export const register: Register = async (on, options) => {
     lastPromptWasChannelOrigin = false;
     const currentTurnIsExternal = lastPromptWasExternal;
     lastPromptWasExternal = false;
-    replyTurn = { answers: 0, lines: 0 };
+    replyTurn = { answers: 0, lines: 0, askLines: [] };
     replyCallsThisTurn = 0;
     // Section 5 (goal-every-turn): the turn's tool activity starts empty, and
     // the text this turn opened with is held whole for the disposition and
@@ -7666,6 +7797,15 @@ export const register: Register = async (on, options) => {
         takenReadingIsStatusCheck = reading.priming && !reading.text.startsWith("[SUPERVISOR-PRIMING]");
         currentTurnSenderClass = reading.senderClass;
         currentTurnAuthor = reading.author;
+        // The page and portal answer lines of the operator-class channel
+        // message this turn opened with, read from the envelope that opens
+        // the prompt and noted for this turn, the one that reads them. A
+        // dropped prompt removed its reading and a prompt no turn opens with
+        // is never taken, so neither notes anything and its ask stays open.
+        if (opensWithPageAnswers(reading)) {
+          reading.pageAnswersNoted = true;
+          notePageAnswers(reading.text);
+        }
         // Section 4 (goal-every-turn): the open record takes the id of the turn
         // its own message opens. prompt.submit cannot do this, because it runs
         // before the turn exists and its promise settles once the turn has
@@ -7681,6 +7821,19 @@ export const register: Register = async (on, options) => {
         if (sess.isOwner && !reading.priming) {
           const record = openTurnRecord(sess.state);
           if (record) record.turnId = e.turnId;
+        }
+      } else {
+        // A prompt the redactor rewrote opens its turn with the scrubbed
+        // text, which the reading holds as its settled text only once the
+        // submit settles, and the contract does not order that settling
+        // against turn.start. So a turn opening first with the scrubbed text
+        // still notes the prompt's page answer lines, read from the raw
+        // text. The reading is left in the list, so which turn takes it is
+        // decided as before.
+        const scrubbed = originReadings.find((r) => e.text !== "" && r.scrubbedText !== undefined && r.scrubbedText === e.text && opensWithPageAnswers(r));
+        if (scrubbed) {
+          scrubbed.pageAnswersNoted = true;
+          notePageAnswers(scrubbed.text);
         }
       }
     }
@@ -7940,8 +8093,9 @@ export const register: Register = async (on, options) => {
       // The settle of the model's reply call this body noted, where it noted
       // one. The body settles it where it learns the call's kind, and the
       // finally below settles it as a line on any other exit, a throw among
-      // them, so no call stays in flight past its handler.
-      const replyCall: { settle: ((refused: boolean) => void) | null } = { settle: null };
+      // them, so no call stays in flight past its handler. That exit's settle
+      // reads no result, so it keeps none of the call's ASK: lines.
+      const replyCall: { settle: ((refused: boolean, resultRead?: boolean) => void) | null } = { settle: null };
       // Every answer below leaves through servedAnswer.
       const answer = await (async () => { try {
         // The body in hooks/tool-call.ts, over a context built for this call.
@@ -7979,7 +8133,13 @@ export const register: Register = async (on, options) => {
             await completeRoot($, named.id, note ? `Root ${named.id} marked complete by goal_done: ${headPoints(note, 200)}` : `Root ${named.id} marked complete by goal_done`);
           },
           closeAsksOnCompletedNodes: (nodeIds, closedBy, now) => closeAsksOnCompletedNodes($, nodeIds, closedBy, now),
-          openWorkerAsk: (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport) => openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport),
+          // The body's one open is ask_open's, so each entry it opens joins
+          // the turn's ask_open entries.
+          openWorkerAsk: async (opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport) => {
+            const opened = await openWorkerAsk($, opener, session, nodeId, title, storedQuestion, question, recommend, blocking, reaskSuppressMs, awaitsReport);
+            if (typeof opened !== "string") askOpenedThisTurn.push({ id: opened.id, question: opened.question });
+            return opened;
+          },
           writeMemoryRecord: (text, meta) => writeMemoryRecord($, text, meta),
           kitInstallPathOf: () => kitInstallPathOf($),
           recognitionAsk: (tool, input, mode, budget) => recognitionAsk($, tool, input, mode, budget),
@@ -8014,7 +8174,7 @@ export const register: Register = async (on, options) => {
           nudgeCountWorkThisTurn: () => nudgeCountWorkThisTurn,
           setNudgeCountWorkThisTurn: (value) => { nudgeCountWorkThisTurn = value; },
           goalDoneClosedThisTurn: () => goalDoneClosedThisTurn,
-          noteModelReplyCall: (at, noted) => (replyCall.settle = noteModelReplyCall(at, noted)),
+          noteModelReplyCall: (at, noted, message) => (replyCall.settle = noteModelReplyCall(at, noted, message)),
           pendingCompactionBank: () => pendingCompactionBank,
           setPendingCompactionBank: (value) => { pendingCompactionBank = value; },
           currentTurnOriginKind: () => currentTurnOriginKind,
@@ -8237,8 +8397,13 @@ export const register: Register = async (on, options) => {
     // The budget this hook hands down to the calls it makes, live until
     // the handler returns; HookBudget in hooks/jev-live.ts says why the flag is cleared here.
     const hookBudget = hookBudgetOf(next);
-    // Every path below hands the prompt down through the redactor's scrub.
-    const nextScrubbed = (down: PromptSubmitInput) => redactedSubmitNext($, down, next);
+    // Every path below hands the prompt down through the redactor's scrub,
+    // which stores a changed text on this prompt's origin reading, once
+    // there is one, before the text goes down.
+    let originReadingHere: OriginReading | null = null;
+    const nextScrubbed = (down: PromptSubmitInput) => redactedSubmitNext($, down, next, (text) => {
+      if (originReadingHere !== null && text !== originReadingHere.text) originReadingHere.scrubbedText = text;
+    });
     try {
       // A prompt this plugin submitted itself passes through untouched: its
       // origin is the plugin kind under this plugin's own name, a stamp the
@@ -8358,6 +8523,7 @@ export const register: Register = async (on, options) => {
         author: sender.author,
       };
       originReadings.push(originReading);
+      originReadingHere = originReading;
       if (originReadings.length > ORIGIN_READINGS_CAP) originReadings.shift();
       skillPickPrompt((...o) => shadowOutcome(hostOf($), ...o), originReading.kind, keptText, (wrap, ...a) => shadowAsk(hostOf($), ...a, jevMode, null, wrap(resolverOf(hostOf($))), undefined, hookBudget));
 
@@ -8367,10 +8533,12 @@ export const register: Register = async (on, options) => {
       // reading carries one of the operator's origin kinds and a sender class
       // other than participant is the operator's word, from the keyboard or a
       // Discord thread reply, and the operator has seen the thread: it lifts
-      // the hold on every open blocking ask and closes none. Which ask the
+      // the hold on every open blocking ask and closes none here. Which ask the
       // message answers, if any, is the worker's to read from its turn, and
-      // the worker closes that one by id with ask_close. A lift is not a
-      // status, so no commons record changes. Each lifted entry's node takes
+      // the worker closes that one by id with ask_close; an ask a page or
+      // portal answer line named is noted when this prompt's turn opens and
+      // closed at that turn's end where the worker has not closed it. A lift
+      // is not a status, so no commons record changes. Each lifted entry's node takes
       // its question and this clock as the timeout's lift writes them, so the
       // re-ask guard reads the lift as it reads a close and a blocked lead set
       // before the reply clears on the next tick. The turn does not exist yet,
@@ -8518,7 +8686,21 @@ export const register: Register = async (on, options) => {
     // so it is replayed as it is rather than scrubbed again on a shrunken
     // budget. With the redactor off the prompt goes down as it is.
     if (!redactorOn || next.called) return next(e);
-    return redactedSubmitNext($, e, next);
+    // The handler may have pushed this prompt's origin reading before it
+    // failed, so a changed text is stored as scrubbedText on the newest
+    // reading of the same raw text, for the turn-start page-answer note
+    // alone. The settled text and the drop are not recorded on this path, so
+    // that reading is taken by no turn.
+    return redactedSubmitNext($, e, next, (text) => {
+      if (text === e.text) return;
+      for (let i = originReadings.length - 1; i >= 0; i -= 1) {
+        const r = originReadings[i];
+        if (r.text === e.text) {
+          if (r.scrubbedText === undefined) r.scrubbedText = text;
+          break;
+        }
+      }
+    });
   });
 
   // --- agent.spawn: the memory-recognition pointer a starting subagent earns, and its type recorded ---
@@ -8785,6 +8967,25 @@ export const register: Register = async (on, options) => {
         replyLineThisTurn: () => replyTurn.lines > 0,
         replyCallsThisTurn: () => replyCallsThisTurn,
         lastReplyCallAt,
+        // An ask_open entry a failed save took back off the ledger was never
+        // opened, so only those still standing are named.
+        takeTurnAskLines: () => {
+          const replyQuestions = replyTurn.askLines.filter((lines) => lines.kept).flatMap((lines) => lines.questions);
+          const askOpenQuestions = askOpenedThisTurn.filter((opened) => sess.state.asks.some((entry) => entry.id === opened.id)).map((opened) => opened.question);
+          replyTurn.askLines = [];
+          askOpenedThisTurn = [];
+          return { replyQuestions, askOpenQuestions };
+        },
+        // The whole list is taken and the list left empty, so the turn end
+        // owns what it took and nothing is put back: a note made after the
+        // take is the next turn end's, and a later line cannot reach a taken
+        // note. The close closes exactly the notes it is given.
+        takePageAnswers: () => {
+          const taken = pageAnswers;
+          pageAnswers = [];
+          return taken;
+        },
+        closePageAnswers: (answers) => closePageAnsweredAsks($, answers),
         hourLineInFlight: () => hourLineInFlight,
         turnPlanEditedPaths: () => turnPlanEditedPaths,
         turnFollowUps: () => turnFollowUps,
