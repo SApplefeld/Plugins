@@ -30,6 +30,11 @@ const PERSONA_PART_RE = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
 // The record's id form, which every whole id a wait names also holds.
 const RECORD_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_./#-]*$/;
 const ROSTER_PATH_RE = /^([A-Za-z]:|\/)/;
+// A path that opens with two separators, each `/` or `\`, names another
+// machine's share or a local device or long path. Opening a share signs in to
+// that machine, so every path of the form is refused. Only the text is read,
+// so the test comes before any open.
+const NETWORK_PATH_RE = /^[/\\]{2}/;
 // The persona store's file name, in the working folder the roster gives.
 const STORE_FILENAME = '.agentic-personas.json';
 const ROSTER_MAX_BYTES = 4194304;
@@ -134,13 +139,15 @@ export function reposOf(dir) {
 
 // The fleet roster's path, the `roster` key of `repos.json`:
 // `{ roster, problem }`. The path is 1 to 260 characters and opens with a drive
-// letter and a colon or with `/`. An absent file or key is `no roster`. A file
-// that will not read or parse, such as one an editor is saving, may read on
-// the next try, so it is `roster unreadable`, a problem a later read can mend.
-// A file that will not read or parses to anything but one object of the
-// version is `roster unreadable`, as reposOf calls such a file whole, since a
-// later read of the mended file may name the roster. A roster value off the
-// form is `roster path unreadable`. reposOf ignores the key.
+// letter and a colon or with one `/` that no second `/` or `\` follows, since a
+// path that opens with two separators can name another machine. An absent
+// file or key is `no roster`. A file that will not read or parse, such as one
+// an editor is saving, may read on the next try, so it is `roster unreadable`,
+// a problem a later read can mend. A file that will not read or parses to
+// anything but one object of the version is `roster unreadable`, as reposOf
+// calls such a file whole, since a later read of the mended file may name the
+// roster. A roster value off the form is `roster path unreadable`. reposOf
+// ignores the key.
 export function rosterOf(dir) {
     const read = readJson(join(dir, 'repos.json'), true);
     if (read.absent) return { roster: null, problem: 'no roster' };
@@ -148,7 +155,7 @@ export function rosterOf(dir) {
     if (read.error || !isObject(doc) || doc.v !== 1) return { roster: null, problem: 'roster unreadable' };
     if (!Object.hasOwn(doc, 'roster')) return { roster: null, problem: 'no roster' };
     const roster = doc.roster;
-    if (typeof roster !== 'string' || roster.length < 1 || roster.length > 260 || !ROSTER_PATH_RE.test(roster)) {
+    if (typeof roster !== 'string' || roster.length < 1 || roster.length > 260 || !ROSTER_PATH_RE.test(roster) || NETWORK_PATH_RE.test(roster)) {
         return { roster: null, problem: 'roster path unreadable' };
     }
     return { roster, problem: null };
@@ -160,14 +167,18 @@ export function rosterOf(dir) {
 // to case and a text `workdir`, so two entries whose names differ in case
 // alone name no store. The plugin's own fleet reader trims `workdir` and drops
 // its trailing `/` or `\`, and the same is done here, so both find one store
-// path. A `workdir` that is empty once trimmed names no folder.
+// path. A `workdir` that is empty once trimmed names no folder. A roster file
+// path, or a trimmed `workdir`, that opens with two separators can name another
+// machine and is `roster path unreadable`, refused before it is opened.
 export function storeFileOf(rosterFile, persona) {
     if (typeof rosterFile !== 'string' || rosterFile === '') return { file: null, problem: 'roster unreadable' };
+    if (NETWORK_PATH_RE.test(rosterFile)) return { file: null, problem: 'roster path unreadable' };
     const read = readJson(rosterFile, true, ROSTER_MAX_BYTES);
     if (read.absent || read.error || !Array.isArray(read.value)) return { file: null, problem: 'roster unreadable' };
     const workDirOf = (e) => (typeof e.workdir === 'string' ? e.workdir.trim() : '');
     const matches = read.value.filter((e) => isObject(e) && sameText(e.name, persona) && workDirOf(e) !== '');
     if (matches.length !== 1) return { file: null, problem: 'not in the roster' };
+    if (NETWORK_PATH_RE.test(workDirOf(matches[0]))) return { file: null, problem: 'roster path unreadable' };
     // The path is `<workdir>/<file>`, as the fleet reader forms it, so a root
     // folder such as `/` or `C:\` stays absolute once its separator is gone.
     const workdir = workDirOf(matches[0]).replace(/[/\\]+$/, '');
