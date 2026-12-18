@@ -68,6 +68,22 @@
 // the field it keeps a card's row in, and a read that fails or finds not
 // exactly one row named the lane is the owed line, with no create call.
 //
+// A create that makes an item then places it, after writing the header line
+// where the run writes one: the type's states are read, and where the type
+// lists two or more states of the Proposed category, one update sets the
+// second of them in the endpoint's order, the placed state, and the lane
+// where the record names one, with no comment. A board can drop the lane of
+// an item in its type's first state, which the placed state leaves. Where the
+// update's answer shows the state held and the lane not, one more update
+// sends the lane alone, and none follows it. A type with fewer than two
+// Proposed states takes no update, nor does a placed state equal to the state
+// the create's answer names. Only a run whose create call made the item
+// places it, so an item a plan already names is never placed. A failed states
+// read, a type with fewer than two Proposed states, a placed state equal to
+// the created one, and a placement whose state or lane did not hold each
+// change no printed line, exit code or header line: the run's one reason line
+// names which it was.
+//
 // The plan's header holds `Board Item: <board> <id>`, `Board Item: none` or
 // `Board Item: owed <board>`, above its first `## ` heading, the owed line
 // naming the board of the machine whose create failed. `create` writes it
@@ -240,8 +256,11 @@
 // no CLI default and no account's reach picks the board. A missing az, a
 // failed sign-in, a non-zero exit, or output that is not the JSON expected is
 // the owed line. The script never deletes an item and never sets an item's
-// area, iteration or priority, and it sets an assignee and a lane only on the
-// create call, from the machine's record. It prints no token and no
+// area, iteration or priority. It sets an assignee on the create call alone,
+// from the machine's record. It sets a lane, from the same record, on the
+// create call, on the placing update that follows it in the same run and on
+// that update's one lane-only resend, and the placed state on that placing
+// update alone. It prints no token and no
 // environment value, and writes the organization's address to no file.
 
 'use strict';
@@ -749,15 +768,20 @@ function azJson(deps, words) {
 const scope = (board) => ['--organization', board.organization, '--detect', 'false', '--output', 'json'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
-// The new item's id, or null. The record's assignee and, where `field` names
-// the board's row field, its lane are set here and on no other call.
+// The new item, { id, state } with the state its answer names or null, or
+// null. The record's assignee is set here and on no other call. Where `field`
+// names the board's row field, its lane is set here, on the placing update
+// that follows in the same run and on that update's one lane-only resend, and
+// on no other call.
 function createItem(deps, board, title, description, field) {
     const words = ['boards', 'work-item', 'create', '--title', title, '--type', board.type,
         '--description', description, '--project', board.project];
     if (board.assignee !== undefined) words.push('--assigned-to', board.assignee);
     if (field !== undefined) words.push('--fields', field + '=' + board.lane.name);
     const out = azJson(deps, words.concat(scope(board)));
-    return isObject(out) && Number.isSafeInteger(out.id) && out.id > 0 ? String(out.id) : null;
+    if (!isObject(out) || !Number.isSafeInteger(out.id) || out.id <= 0) return null;
+    const state = isObject(out.fields) ? out.fields['System.State'] : null;
+    return { id: String(out.id), state: typeof state === 'string' && state !== '' ? state : null };
 }
 
 // { field }, the name of the field the record's lane board keeps a card's row
@@ -798,10 +822,47 @@ function typeStates(deps, board) {
     return ok ? out.value.map((s) => ({ name: s.name, category: s.category })) : null;
 }
 
+// An update of the item's answer where it is the item, else null.
+function updatedItem(deps, board, id, extra) {
+    const out = azJson(deps, ['boards', 'work-item', 'update', '--id', id].concat(extra, scope(board)));
+    return isObject(out) && out.id === Number(id) ? out : null;
+}
+
 // Whether an update of the item answered with the item.
 function updateItem(deps, board, id, extra) {
-    const out = azJson(deps, ['boards', 'work-item', 'update', '--id', id].concat(extra, scope(board)));
-    return isObject(out) && out.id === Number(id);
+    return updatedItem(deps, board, id, extra) !== null;
+}
+
+// The state a new item is placed in: the second state of the Proposed
+// category in the endpoint's order, or null where the type has fewer than two.
+function placedState(states) {
+    const proposed = states.filter((s) => s.category === 'Proposed');
+    return proposed.length < 2 ? null : proposed[1];
+}
+
+// Places the item a create just made: one update to the placed state, with
+// the lane where `field` names the lane field, and, where the answer shows the
+// state held and the lane not, one more update carrying the lane alone. A
+// value holds where the answer's field equals it character for character.
+// `from` is the state the create's answer named, or null; a placed state equal
+// to it sends no update, since the item would stay where it was made.
+// Answers the reason naming what did not hold, or undefined where all held.
+function placeItem(deps, board, id, field, from) {
+    const states = typeStates(deps, board);
+    if (states === null) return 'the states read failed, so the item was not placed';
+    const placed = placedState(states);
+    if (placed === null) return 'the type has fewer than two Proposed states, so the item was not placed';
+    if (placed.name === from) return 'the second Proposed state is the state the item was created in, so the item was not placed';
+    const holds = (out, name, value) => out !== null && isObject(out.fields) && out.fields[name] === value;
+    const lane = field === undefined ? [] : ['--fields', field + '=' + board.lane.name];
+    const out = updatedItem(deps, board, id, ['--state', placed.name].concat(lane));
+    const state = holds(out, 'System.State', placed.name);
+    let laned = field === undefined || holds(out, field, board.lane.name);
+    if (state && !laned) laned = holds(updatedItem(deps, board, id, lane), field, board.lane.name);
+    if (state && laned) return undefined;
+    if (field === undefined) return 'the placing update did not hold the state';
+    if (state) return 'the placing update held the state and not the lane';
+    return laned ? 'the placing update held the lane and not the state' : 'the placing update held neither the state nor the lane';
 }
 
 // The state a word moves an item to on these states, the fallbacks
@@ -1648,11 +1709,17 @@ async function linkItem(route, id, address) {
 // Create's steps on a plan: the item where the machine has a board, else
 // `none`, else `owed <board>` where the board read or the create call failed.
 // Where the record names a lane, the board is read for its row field before
-// the create, and a failed read makes no create call. The header line is
-// written unless `print`. Answers { value, why }: the value written, and the
-// reason the create failed where it did.
+// the create, and a failed read makes no create call. An item the create made
+// is then placed by placeItem, after the header line is written unless
+// `print`, and a placement that does not hold leaves the create standing.
+// Answers { value, why, placing }: the value written, the reason the create
+// failed where it did, and the reason the placement did not hold where it
+// did not.
 function makeItem(plan, machine, deps, a) {
     let value;
+    let made = null;
+    let from = null;
+    let read = {};
     let why = 'the create call failed';
     if (machine.board === null) {
         value = 'none';
@@ -1670,14 +1737,23 @@ function makeItem(plan, machine, deps, a) {
             } catch { /* not a well-formed escape: the address as given */ }
         }
         const description = boardText([path.basename(plan.file), a.repo, link].filter((p) => p !== undefined).join(' '), COMMENT_CAP);
-        const read = title === '' || machine.board.lane === undefined ? {} : laneField(deps, machine.board);
+        read = title === '' || machine.board.lane === undefined ? {} : laneField(deps, machine.board);
         if (read.why !== undefined) why = read.why;
-        const id = title === '' || read.why !== undefined ? null : createItem(deps, machine.board, title, description, read.field);
-        value = id === null ? 'owed ' + machine.board.name : machine.board.name + ' ' + id;
+        const created = title === '' || read.why !== undefined ? null : createItem(deps, machine.board, title, description, read.field);
+        made = created === null ? null : created.id;
+        from = created === null ? null : created.state;
+        value = made === null ? 'owed ' + machine.board.name : machine.board.name + ' ' + made;
     }
     if (!a.print) writeItem(plan, value);
-    return { value, why };
+    // The header line is written before the placement, so a run cut short
+    // while placing still records the item it made.
+    const placing = made === null ? undefined : placeItem(deps, machine.board, made, read.field, from);
+    return { value, why, placing };
 }
+
+// A run's answer with the reason a placement did not hold added to its one
+// reason line, or the answer as given where the placement held.
+const withPlacing = (out, placing) => (placing === undefined ? out : { ...out, reason: out.reason + '; ' + placing });
 
 // An item's title: the plan's heading, or with an area word `<WORD>: ` and
 // the --title words where given, else the heading. It is '' where those words
@@ -1713,7 +1789,7 @@ async function create(a, deps) {
     if (held !== null && a.print && machine.board === null) return result(0, plan.lines[plan.item.at], held.reason, { fault: machine.fault });
     if (held !== null) return held;
     if (plan.title === null) return usage('the plan has no # title above its first ## heading');
-    const { value, why } = makeItem(plan, machine, deps, a);
+    const { value, why, placing } = makeItem(plan, machine, deps, a);
     const failed = value.startsWith('owed');
     const code = failed ? 3 : 0;
     const reason = value === 'none' ? 'the machine has no board' : failed ? why : 'the item was created';
@@ -1722,13 +1798,13 @@ async function create(a, deps) {
         // the build answers: an exit 3 here would lead the caller to create a
         // second item. A failed build is named in the reason.
         const builtNew = await build(plan, machine.board, itemValue(value).id, a, deps);
-        return result(0, 'Board Item: ' + value, builtNew.why === undefined ? reason : reason + ', and its build failed: ' + builtNew.why);
+        return withPlacing(result(0, 'Board Item: ' + value, builtNew.why === undefined ? reason : reason + ', and its build failed: ' + builtNew.why), placing);
     }
     if (a.print) return result(code, 'Board Item: ' + value, reason, value === 'none' ? { fault: machine.fault } : {});
     if (value === 'none') return noneLine(reason, machine.fault);
     if (failed) return owed(a, reason);
     const built = await build(plan, machine.board, itemValue(value).id, a, deps);
-    return built.why === undefined ? result(0, 'board: ok create', reason) : result(3, 'board: owed sync', 'the item was created and its build failed: ' + built.why);
+    return withPlacing(built.why === undefined ? result(0, 'board: ok create', reason) : result(3, 'board: owed sync', 'the item was created and its build failed: ' + built.why), placing);
 }
 
 async function act(a, deps) {
@@ -1807,20 +1883,21 @@ async function act(a, deps) {
         if (!buildsInWork) {
             const built = await build(plan, machine.board, item.id, a.verb === 'link' ? { ...a, link: a.text } : a, deps, route);
             const done = await actOn(a, route, item, plan, note, pack);
-            if (built.why === undefined) return done;
+            if (built.why === undefined) return withPlacing(done, made.placing);
             if (done.code === 0) {
-                return result(3, 'board: owed sync', 'the item ' + made.value + ' was created and its build failed: ' + built.why
-                    + '; the ' + verbWords(a) + ' answered: ' + done.reason);
+                return withPlacing(result(3, 'board: owed sync', 'the item ' + made.value + ' was created and its build failed: ' + built.why
+                    + '; the ' + verbWords(a) + ' answered: ' + done.reason), made.placing);
             }
-            return result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created and its build failed: ' + built.why);
+            return withPlacing(result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created and its build failed: ' + built.why), made.placing);
         }
         // An attach builds only after its relation is added, so an attach that
         // failed leaves the item this run created unbuilt, and its reason names
         // that item.
         if (a.verb === 'attach') {
             const done = await actOn(a, route, item, plan, note, pack);
-            return done.code === 0 ? done : result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created by this run');
+            return withPlacing(done.code === 0 ? done : result(done.code, done.line, done.reason + '; the new item ' + made.value + ' was created by this run'), made.placing);
         }
+        return withPlacing(await actOn(a, route, item, plan, note, pack), made.placing);
     }
     return actOn(a, route, item, plan, note, pack);
 }
