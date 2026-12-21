@@ -72,7 +72,7 @@ The seat does not close an abandoned plan's open pull request, move its board it
 
 ## Report
 
-The seat reports each plan to the coordinator persona and to the operator, naming the branch, its base, the filename, the pull request number and any pull request a `Needs pull request:` line names. The report also names the plan's board item, in the form `curating-docs/references/board.md` gives. The record to the coordinator persona goes once the report has posted and says whether the plan document posted. The record to the coordinator persona is never skipped.
+The seat reports each plan to the coordinator persona and to the operator, naming the branch, its base, the filename, the pull request number and any pull request a `Needs pull request:` line names. The report also names the plan's board item, in the form `curating-docs/references/board.md` gives. The record to the coordinator persona goes once the report has posted and says whether the plan document posted. The record to the coordinator persona is never skipped. Where a plan was written on a goal persona's ask, the seat's answer to that persona names the plan's filename and its pull request link in full, since the persona pauses on that link.
 
 The report names the plan's `Feature Pack:` mark as `documentation pack: yes` or `documentation pack: no`, with one line of reason.
 

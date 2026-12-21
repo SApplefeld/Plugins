@@ -6,7 +6,7 @@
 // engine calls, the two model calls with their scrub, the reply backstop's
 // submit and the register-scope values behind closures, so this module
 // never receives the engine object and holds no state of its own.
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, reapTurnRecords, stampAskBriefTurnEnd, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, reapTurnRecords, stampAskBriefTurnEnd, takeFreeTurn, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { meterSessionKnown } from "./beat";
 import type { ChannelSender, ExpectedTurn, SubmitOutcome } from "./channel-text";
@@ -331,6 +331,14 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // theirs already stamped with the same end.
   const turnEndedAtDelete = Date.now();
   if (sess.isOwner && !completesSubagentLoop) stampAskBriefTurnEnd(sess.state, turnEndedAtDelete);
+  // The free turns owed on the root as this turn ended, read here for the
+  // same reason: a tick that runs during the awaits below can release an
+  // entry, and the free turn that release earns belongs to the next turn,
+  // not to this one, which started before it. The turn budget step below
+  // spends only one of these. A subagent's completion reads none.
+  const freeTurnsOwedAtDelete = completesGateTurn && sess.isOwner
+    ? [...(sess.state.goals.find((g) => g.parentId === null)?.freeTurnsOwed ?? [])]
+    : [];
   const activeIdAtDelete = sess.state.activeGoalId;
   // The entry this turn started on, read here for the same reason, since
   // the next turn.start rewrites it: the last answer is keyed to it below.
@@ -2131,11 +2139,31 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // on it, so a root seeded before the field never starts one partway. The
   // blocked root's updatedAt is left alone, so its stamp still dates its
   // block.
+  // A turn this step would count takes a free turn where one is owed on the
+  // root (takeFreeTurn), one a release from a wait earned before this turn
+  // ended: it adds to turnsTotal as above and nothing to turnsSpent, so it
+  // cannot block the root, and logs one budget_free_turn decision naming the
+  // entry and the thing it waited on. A root the budget blocks takes none,
+  // and nor does one already at its budget unblocked, which a lowered
+  // budget leaves, so that turn is counted and blocks it.
   if (completesGateTurn && sess.isOwner && !skipped && !completesPrimingTurn) {
     const root = sess.state.goals.find((g) => g.parentId === null);
     if (root && typeof root.turnBudget === "number" && root.status !== "complete" && root.status !== "abandoned"
       && typeof root.turnsTotal === "number") root.turnsTotal += 1;
-    if (root && typeof root.turnBudget === "number" && root.status !== "complete" && root.status !== "abandoned"
+    const freeTurn = root && typeof root.turnBudget === "number" && root.status !== "complete" && root.status !== "abandoned"
+      && !(root.status === "blocked" && root.blockedReason === TURN_BUDGET_REASON)
+      && (root.turnsSpent ?? 0) < root.turnBudget
+      ? takeFreeTurn(root, freeTurnsOwedAtDelete, turnEndedAtDelete)
+      : null;
+    if (root && freeTurn !== null) {
+      root.updatedAt = Date.now();
+      sess.state.decisions.push({
+        timestamp: root.updatedAt,
+        loop: "goal",
+        action: "budget_free_turn",
+        detail: `${root.id}: free turn after ${freeTurn.entry}'s wait on ${freeTurn.thing}; ${root.turnsSpent ?? 0} of ${root.turnBudget} turns spent`,
+      });
+    } else if (root && typeof root.turnBudget === "number" && root.status !== "complete" && root.status !== "abandoned"
       && !(root.status === "blocked" && root.blockedReason === TURN_BUDGET_REASON)) {
       const budgetNow = Date.now();
       root.turnsSpent = (root.turnsSpent ?? 0) + 1;

@@ -204,6 +204,16 @@ export interface GoalNode {
                        // since its seed, which no goal_resume restarts. A
                        // root seeded before the field, or given its first
                        // budget by an adoption, carries none
+  freeTurnsOwed?: FreeTurnOwed[]; // root only: the free turns a release from
+                       // a wait earned (earnFreeTurn) and no counted turn has
+                       // taken yet, oldest first. Each next counted turn takes
+                       // one and adds nothing to turnsSpent. Absent where none
+                       // is owed. Load drops an item off its shape
+  freeTurnsTaken?: FreeTurnTaken[]; // root only: for each waited thing whose
+                       // free turn was taken in the last FREE_TURN_GAP_MS, the
+                       // end of that turn, so a release of the same thing
+                       // inside that time earns none. Absent where none is
+                       // kept. Load drops an item off its shape
   askedBy?: string; // root only: the author the channel envelope named on the
                     // turn goal_create ran in. Absent where the root came from
                     // any other turn or the envelope named no author. The
@@ -392,14 +402,17 @@ export interface GoalNode {
                       // beside another link, since a node waits on one thing.
   ownerNote?: string; // The owning session's one note on an open entry, a
                       // fact about the entry that changed after its text
-                      // was written. Three writers set it, each replacing any
-                      // note before it. goal_edit's note action writes it,
-                      // folded with oneLine and cut to OWNER_NOTE_MAX code
-                      // points, and deletes it for a reason empty after the
-                      // fold. A pull request release (releasePullRequestWaiter)
-                      // writes what the read found, cut the same way, and a
-                      // record release (releaseRecordWaiter) writes the note
-                      // of the word that released it. It is
+                      // was written. Three writers set it. goal_edit's note
+                      // action writes it, folded with oneLine and cut to
+                      // OWNER_NOTE_MAX code points, replacing any note before
+                      // it, and deletes it for a reason empty after the fold.
+                      // A pull request release (releasePullRequestWaiter)
+                      // writes what the read found, cut the same way, in
+                      // place of any note; a 24 hour release keeps the seat's
+                      // part and replaces any earlier release text
+                      // (noteWithRelease). A record release
+                      // (releaseRecordWaiter) writes the note of the word that
+                      // released it, in place of any note. It is
                       // kept apart from notes, whose last item the planner
                       // reads as a completed plan's completion note. The
                       // field stays on an entry that completes or is
@@ -414,6 +427,19 @@ export interface GoalNode {
                       // turn-end handler sends to the session's own thread.
                       // Absent until the run opens, and the run is open
                       // while closedAt is absent.
+}
+
+// One free turn a release from a wait earned: the entry released and the
+// thing it waited on, the pull request link or the record id.
+export interface FreeTurnOwed {
+  entry: string;
+  thing: string;
+}
+
+// The end of the turn that took a waited thing's last free turn.
+export interface FreeTurnTaken {
+  thing: string;
+  at: number;
 }
 
 // The things other than a check a node can wait on through the record.
@@ -2913,6 +2939,29 @@ function enforceInvariants(state: AgentState): void {
     if (raw.turnsTotal !== undefined && !(Number.isInteger(raw.turnsTotal) && (raw.turnsTotal as number) >= 0)) delete g.turnsTotal;
   }
 
+  // The root's free turn lists, optional inside version 11: a store with
+  // neither loads with no free turn owed. Each list keeps only the items in
+  // the shape earnFreeTurn and takeFreeTurn write, and a list left empty, or
+  // one that is no array, goes.
+  for (const g of state.goals) {
+    const raw = g as { freeTurnsOwed?: unknown; freeTurnsTaken?: unknown };
+    const isThing = (x: unknown): x is string => typeof x === "string" && x !== "";
+    if (raw.freeTurnsOwed !== undefined) {
+      const kept = Array.isArray(raw.freeTurnsOwed)
+        ? raw.freeTurnsOwed.filter((o): o is FreeTurnOwed => typeof o === "object" && o !== null && isThing((o as FreeTurnOwed).entry) && isThing((o as FreeTurnOwed).thing))
+        : [];
+      if (kept.length > 0) g.freeTurnsOwed = kept;
+      else delete g.freeTurnsOwed;
+    }
+    if (raw.freeTurnsTaken !== undefined) {
+      const kept = Array.isArray(raw.freeTurnsTaken)
+        ? raw.freeTurnsTaken.filter((t): t is FreeTurnTaken => typeof t === "object" && t !== null && isThing((t as FreeTurnTaken).thing) && Number.isFinite((t as FreeTurnTaken).at))
+        : [];
+      if (kept.length > 0) g.freeTurnsTaken = kept;
+      else delete g.freeTurnsTaken;
+    }
+  }
+
   // The load-time backstop for the task reap; persist runs the same reap on
   // every store write.
   reapCompletedGoalTasks(state);
@@ -3601,17 +3650,112 @@ export function linkWaitersOf(state: AgentState): GoalNode[] {
     .sort((a, b) => stamp(a) - stamp(b) || 0);
 }
 
+// The time from the end of the turn that took a waited thing's free turn
+// during which a release of the same thing earns none, so an entry paused
+// again and again on a pull request already merged cannot run free.
+export const FREE_TURN_GAP_MS = 12 * 60 * 60 * 1000;
+
+// A release from a wait earns the root one free turn, owed to the next
+// counted turn, which takeFreeTurn spends. It earns none where the root has
+// no turn budget, is complete or abandoned, or the budget blocks it, where
+// the same thing already has a free turn owed, or where that thing's last
+// free turn was taken less than FREE_TURN_GAP_MS ago. Returns the undo for a
+// caller whose save does not land, or null where nothing was earned.
+function earnFreeTurn(state: AgentState, node: GoalNode, thing: string, now: number): (() => void) | null {
+  const root = state.goals.find((g) => g.parentId === null);
+  if (root === undefined || typeof root.turnBudget !== "number" || root.status === "complete" || root.status === "abandoned" || rootBudgetBlocked(state)) return null;
+  if ((root.freeTurnsOwed ?? []).some((o) => o.thing === thing)) return null;
+  const last = (root.freeTurnsTaken ?? []).find((t) => t.thing === thing);
+  if (last !== undefined && now - last.at < FREE_TURN_GAP_MS) return null;
+  const owed: FreeTurnOwed = { entry: node.id, thing };
+  root.freeTurnsOwed = [...(root.freeTurnsOwed ?? []), owed];
+  return () => {
+    const kept = (root.freeTurnsOwed ?? []).filter((o) => o !== owed);
+    if (kept.length > 0) root.freeTurnsOwed = kept;
+    else delete root.freeTurnsOwed;
+  };
+}
+
+// Spends the oldest free turn owed on the root that is one of `eligible`,
+// the free turns owed when the completing turn ended, so a release landing
+// while that turn's end is still being handled is left for the next turn.
+// It stamps the thing's taken time at `endedAt`, the end of the turn, and
+// drops every taken time older than FREE_TURN_GAP_MS, which binds nothing.
+// Returns the free turn spent, or null where none was eligible. The caller
+// counts the turn in turnsTotal and nothing in turnsSpent.
+export function takeFreeTurn(root: GoalNode, eligible: readonly FreeTurnOwed[], endedAt: number): FreeTurnOwed | null {
+  const owed = root.freeTurnsOwed ?? [];
+  const taken = owed.find((o) => eligible.includes(o));
+  if (taken === undefined) return null;
+  const rest = owed.filter((o) => o !== taken);
+  if (rest.length > 0) root.freeTurnsOwed = rest;
+  else delete root.freeTurnsOwed;
+  root.freeTurnsTaken = [
+    ...(root.freeTurnsTaken ?? []).filter((t) => t.thing !== taken.thing && endedAt - t.at < FREE_TURN_GAP_MS),
+    { thing: taken.thing, at: endedAt },
+  ];
+  return taken;
+}
+
+// Each release text in an owner note: a part of the note set off by its
+// start or "; " and followed by "; " or its end, reading
+// `pull request <link> read <word>` for any link, a cut one included, and any
+// release word.
+const RELEASE_TEXTS = /(?:^|; )pull request \S+ read (?:MERGED|CLOSED|24 hours)(?=; |$)/g;
+
+// A release text's three parts: the words before the link, the link, and
+// the words after it.
+const RELEASE_TEXT_PARTS = /^(pull request )(\S+)( read .+)$/;
+
+// The owner note a 24 hour release leaves: the seat's part of `note`, which
+// is the note with every release text taken off, then "; " and `found`. The
+// "; " a release text at the note's start leaves behind is taken off with it,
+// and a "; " the seat itself wrote first stays. A note with no seat's part
+// yields `found` alone. Where the whole passes OWNER_NOTE_MAX code points,
+// the cut falls on the link inside `found`, so the note still ends with the
+// release word and the next release still finds and replaces its text. Where
+// not even one character of the link fits, which is a seat's part of 271
+// code points or more, the release text is dropped and the seat's part is
+// kept alone, cut to OWNER_NOTE_MAX where it alone passes it. So the seat's
+// own count survives the release, and release texts never stack. The
+// `seat === "" ? found` arm and the `parts === null` test are guards that a
+// release text built by releasePullRequestWaiter never reaches: it always
+// matches RELEASE_TEXT_PARTS, and with no seat's part its link always has
+// room.
+function noteWithRelease(note: string | undefined, found: string): string {
+  let ledByRelease = false;
+  const taken = (note ?? "").replace(RELEASE_TEXTS, (text: string, at: number) => {
+    if (at === 0 && !text.startsWith("; ")) ledByRelease = true;
+    return "";
+  });
+  const seat = (ledByRelease ? taken.replace(/^; /, "") : taken).trimEnd();
+  const lead = seat === "" ? "" : `${seat}; `;
+  const room = OWNER_NOTE_MAX - Array.from(lead).length;
+  if (Array.from(found).length <= room) return `${lead}${found}`;
+  const parts = RELEASE_TEXT_PARTS.exec(found);
+  const linkRoom = parts === null ? 0 : room - parts[1].length - Array.from(parts[3]).length;
+  if (parts === null || linkRoom < 1) return headPoints(seat === "" ? found : seat, OWNER_NOTE_MAX);
+  return `${lead}${parts[1]}${headPoints(parts[2], linkRoom)}${parts[3]}`;
+}
+
 // The release of one node waiting on a pull request, under the word that
 // released it. The node returns to pending through returnPausedToPending, the
 // change repend makes, and logs one pull_request_release decision naming the
 // node, the link and the word. A lifted blocked lead's lead_cleared names
 // `pull request <link> read <word>`. The link goes, so a later pause is never
-// released by this read. The node's owner note is set to that same text, cut
-// to OWNER_NOTE_MAX, replacing any note there, so the turn that starts on the
-// node sees why it woke. The caller has checked that the node is paused and
-// holds a link, and owns the turn budget's hold and the save.
+// released by this read. Under MERGED or CLOSED the node's owner note is set
+// to that same text, cut to OWNER_NOTE_MAX, replacing any note there. Under
+// "24 hours" the text joins the seat's own note (noteWithRelease), since the
+// seat keeps a count there across waits on one plan. Either way the turn that
+// starts on the node sees why it woke, save where the seat's part is too long
+// for even one character of the link beside it: that part is kept alone, with
+// every release text removed and none added. The release earns the root one
+// free turn on the link (earnFreeTurn), which the undo takes back. The caller
+// has checked that the node is paused and holds a link, and owns the turn
+// budget's hold and the save.
 export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word: PullRequestReleaseWord, now: number): PullRequestRelease {
   const found = `pull request ${node.waitsOnPullRequest ?? "none"} read ${word}`;
+  const unearn = node.waitsOnPullRequest === undefined ? null : earnFreeTurn(state, node, node.waitsOnPullRequest, now);
   // Every field the release writes, each with its value before the release,
   // or absent where the node did not hold it, so the undo deletes it again.
   const written = ["status", "blockedReason", "awaitingYes", "pausedByOperatorLine", "lead", "updatedAt", "ownerNote", "waitsOnPullRequest"] as const;
@@ -3626,17 +3770,18 @@ export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word
     detail: `${node.id}: returned to pending, ${found} (paused: ${pausedReason}${leadLifted ? "; blocked lead cleared" : ""})`,
   }), found);
   delete node.waitsOnPullRequest;
-  node.ownerNote = headPoints(found, OWNER_NOTE_MAX);
-  return undoableRelease(state, node, prior, absent, pushed);
+  node.ownerNote = word === "24 hours" ? noteWithRelease(node.ownerNote, found) : headPoints(found, OWNER_NOTE_MAX);
+  return undoableRelease(state, node, prior, absent, pushed, unearn);
 }
 
 // The undo of a release: puts back every field the release wrote, deleting
-// each the node did not hold, and takes the release's decisions out of the
-// log.
-function undoableRelease(state: AgentState, node: GoalNode, prior: Partial<GoalNode>, absent: readonly (keyof GoalNode)[], pushed: AgentState["decisions"][number][]): PullRequestRelease {
+// each the node did not hold, takes the release's decisions out of the log,
+// and takes back the free turn it earned, where it earned one.
+function undoableRelease(state: AgentState, node: GoalNode, prior: Partial<GoalNode>, absent: readonly (keyof GoalNode)[], pushed: AgentState["decisions"][number][], unearn: (() => void) | null): PullRequestRelease {
   return {
     node,
     undo: () => {
+      unearn?.();
       Object.assign(node, prior);
       for (const field of absent) delete (node as Partial<GoalNode>)[field];
       for (const decision of pushed) {
@@ -3654,11 +3799,13 @@ function undoableRelease(state: AgentState, node: GoalNode, prior: Partial<GoalN
 // commit and the word, or for a typed link the type, the thing's record id
 // and the word. A lifted blocked lead's lead_cleared names the same.
 // The link goes, so a later pause is never released by this line, and the
-// node's owner note is set to `note`, cut to OWNER_NOTE_MAX. The caller has
-// checked that the node is paused and holds a link, and owns the turn
-// budget's hold and the save.
+// node's owner note is set to `note`, cut to OWNER_NOTE_MAX. The release
+// earns the root one free turn on the link's record id (earnFreeTurn), which
+// the undo takes back. The caller has checked that the node is paused and
+// holds a link, and owns the turn budget's hold and the save.
 export function releaseRecordWaiter(state: AgentState, node: GoalNode, word: string, note: string, now: number): PullRequestRelease {
   const link = node.waitsOnRecord;
+  const unearn = link === undefined ? null : earnFreeTurn(state, node, link.id, now);
   const found = link?.type !== undefined
     ? `${link.type} ${link.id} read ${word}`
     : `check ${link?.id ?? "none"} at ${link?.commit.slice(0, 12) ?? "none"} read ${word}`;
@@ -3675,7 +3822,7 @@ export function releaseRecordWaiter(state: AgentState, node: GoalNode, word: str
   }), found);
   delete node.waitsOnRecord;
   node.ownerNote = headPoints(note, OWNER_NOTE_MAX);
-  return undoableRelease(state, node, prior, absent, pushed);
+  return undoableRelease(state, node, prior, absent, pushed, unearn);
 }
 
 export interface ResumeGoalNodeOptions {
