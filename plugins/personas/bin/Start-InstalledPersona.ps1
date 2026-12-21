@@ -15,6 +15,7 @@
 # script reads the installed plugin's record from installed_plugins.json, copies that version's
 # plugin folder into <LauncherRoot>\runtime\<version> unless the snapshot is already there, and runs
 # the snapshot's bin\Start-Persona.ps1 with -Name, -Roster and -EnvFile, exiting with its exit code.
+# A claude-sdk persona can run another snapshot instead, as the wait below says.
 #
 # The keeper runs from the snapshot rather than from the cache folder for two reasons. The cache
 # folder is named for one version, so a keeper started from it keeps that version after an update.
@@ -23,6 +24,31 @@
 # folder, so the supervisor path in the
 # keeper's command line names the version, and a keeper never adopts a supervisor of another one
 # (Open-KeeperLiveSupervisor in bin/Start-Persona.ps1 matches on the full command line).
+#
+# A claude-sdk persona waits on a build whose Agent SDK the machine holds. Where the roster entry
+# named -Name carries engine claude-sdk, the script reads the pin from the installed build's
+# sdk\package.json and asks Test-AgentSdkPresent whether the machine holds that version where the
+# persona's child (plugins/personas/sdk/child.mjs) would load it, under the SDK root that
+# AGENTIC_SDK_DIR names, or the default root where it is unset or empty. Where the machine does not,
+# and Get-RunnableSdkSnapshot finds a snapshot under <LauncherRoot>\runtime whose own pin the
+# machine holds, the script takes the snapshot created last among them. That snapshot need not be
+# older than the installed build: after the install record is moved back to an older version, it can
+# be a newer one. The script writes one FALLBACK line naming the persona, the installed version,
+# its pin, the version it runs in its place and step 7.6 of docs/client-sandbox.md, which installs
+# the pinned version. The pin is written only in the form x.y.z of digits, and any other pin text
+# as a fixed marker. It then writes its START line naming that version and runs that snapshot's
+# keeper. It takes no snapshot of the installed version and changes no snapshot. The persona moves
+# to the installed build at its keeper's first start after the pinned version is installed. Where
+# no snapshot qualifies, where the entry carries no engine or another one, where the roster cannot
+# be read or holds no entry for the persona, and where the installed build holds no
+# sdk\package.json, the start goes on as for any other persona, and a claude-sdk child that cannot
+# load its pin refuses the start naming the SDK folder it read. An installed sdk\package.json that
+# exists but cannot be read or names no pin counts as a version the machine lacks and takes the
+# search, since the child refuses that build too. So does a pin not of the form x.y.z, which is
+# stricter than the child, as Test-AgentSdkPresent says. One pin file the child refuses reads here:
+# a sdk\package.json opening with a UTF-8 byte-order mark. ReadAllText strips the mark, so the
+# script reads the pin, while the child's JSON.parse refuses the file. Where that pin is present,
+# the script runs the installed build and the child refuses the start.
 #
 # A new plugin version reaches a persona at its keeper's next start. A reboot brings one, and so
 # does every requested restart: the keeper ends on it and the fleet supervisor starts the persona
@@ -85,7 +111,9 @@ A try that finds the file held throws before it writes, so a retry after it neve
 twice. A line keeps the time of its first try, so a line that lands on a later try can sit below
 another launcher's later line. An error that does not clear, such as a launcher root this account
 cannot write, spends the whole bound before its stderr line. A failed append never stops the start.
-The log is not rotated: it takes one line per keeper start, so it grows by a few lines per boot and one per requested restart.
+The log is not rotated: it takes one line per keeper start, and two on a start that falls back to
+another snapshot (FALLBACK, then START), so it grows by a few lines per boot and one or two per
+requested restart.
 #>
 function Write-LauncherLog {
     param([Parameter(Mandatory)][string]$Text)
@@ -124,8 +152,9 @@ if ([string]::IsNullOrWhiteSpace($ConfigDir)) {
 }
 $listPath = Join-Path (Join-Path $ConfigDir 'plugins') 'installed_plugins.json'
 
-# Get-InstalledPluginRecord, Install-PluginSnapshot and Remove-StaleTempCopies live in the shared
-# functions file registration copies beside this one.
+# Get-InstalledPluginRecord, Install-PluginSnapshot, Remove-StaleTempCopies, Read-JsonFileString,
+# Test-AgentSdkPresent and Get-RunnableSdkSnapshot live in the shared functions file registration
+# copies beside this one.
 $sharedFunctions = Join-Path $PSScriptRoot 'installed-plugin-functions.ps1'
 if (-not (Test-Path -LiteralPath $sharedFunctions -PathType Leaf)) {
     Stop-LauncherWithError "$Name`: the shared functions file '$sharedFunctions' is missing; re-run the registration to install it"
@@ -142,6 +171,53 @@ if (-not (Test-Path -LiteralPath (Join-Path $record.InstallPath 'bin\Start-Perso
 }
 $runtimeRoot = Join-Path $PSScriptRoot 'runtime'
 Remove-StaleTempCopies -RuntimeRoot $runtimeRoot
+
+# The wait for a claude-sdk persona, before the installed version's snapshot is taken. The roster is
+# read here rather than through bin/keeper-functions.ps1, as the JSON array of entries the keeper
+# reads, and the entry is the first whose name matches -Name ignoring case, as the keeper matches
+# it. The name and engine keys are matched ignoring case, as the keeper's property lookup matches
+# them, and each must be carried by exactly one property. The engine value must be exactly
+# claude-sdk. Every failure in this block, a shared functions file from a build without these
+# functions among them, leaves $fallback empty, so the start goes on as below.
+$fallback = $null
+$installedPin = $null
+try {
+    $isSdkEntry = $false
+    $rosterJson = Get-Content -LiteralPath $Roster -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json -ErrorAction Stop
+    foreach ($entry in @($rosterJson | ForEach-Object { $_ })) {
+        if ($entry -isnot [System.Management.Automation.PSCustomObject]) { continue }
+        $entryName = @($entry.PSObject.Properties | Where-Object { [string]::Equals($_.Name, 'name', [System.StringComparison]::OrdinalIgnoreCase) })
+        if ($entryName.Count -ne 1 -or $entryName[0].Value -isnot [string] -or
+            -not [string]::Equals($entryName[0].Value, $Name, [System.StringComparison]::OrdinalIgnoreCase)) { continue }
+        $entryEngine = @($entry.PSObject.Properties | Where-Object { [string]::Equals($_.Name, 'engine', [System.StringComparison]::OrdinalIgnoreCase) })
+        $isSdkEntry = $entryEngine.Count -eq 1 -and $entryEngine[0].Value -is [string] -and
+            [string]::Equals($entryEngine[0].Value, 'claude-sdk', [System.StringComparison]::Ordinal)
+        break
+    }
+    $installedPinFile = [System.IO.Path]::Combine($record.InstallPath, 'sdk\package.json')
+    if ($isSdkEntry -and [System.IO.File]::Exists($installedPinFile)) {
+        $installedPin = Read-JsonFileString -Path $installedPinFile -Keys @('dependencies', '@anthropic-ai/claude-agent-sdk')
+        if (-not (Test-AgentSdkPresent -Pin $installedPin)) {
+            $fallback = Get-RunnableSdkSnapshot -RuntimeRoot $runtimeRoot
+        }
+    }
+} catch {
+    $fallback = $null
+}
+if ($fallback) {
+    $fallbackVersion = [System.IO.Path]::GetFileName($fallback)
+    # The pin reaches the log only in the form x.y.z of digits, so no pin text can carry a line
+    # break or a field of its own into launcher.log.
+    $pinText = if ($null -eq $installedPin) { '(unreadable)' }
+        elseif ($installedPin -cmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') { $installedPin }
+        else { '(not-x.y.z)' }
+    Write-LauncherLog "FALLBACK $Name $PluginId installed=$($record.Version) pin=$pinText running=$fallbackVersion $fallback - the machine does not hold Agent SDK $pinText where the child loads it, so the persona runs $fallbackVersion until step 7.6 of docs/client-sandbox.md installs the pinned version"
+    Write-LauncherLog "START $Name $PluginId $fallbackVersion scope=$($record.Scope) $fallback"
+    $global:LASTEXITCODE = 0
+    & (Join-Path $fallback 'bin\Start-Persona.ps1') -Name $Name -Roster $Roster -EnvFile $EnvFile
+    exit $LASTEXITCODE
+}
+
 try {
     $snapshot = Install-PluginSnapshot -InstallPath $record.InstallPath -Version $record.Version -RuntimeRoot $runtimeRoot
 } catch {

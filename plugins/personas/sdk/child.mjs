@@ -10,23 +10,35 @@
 // no value, an empty value or a value starting with --, or a single flag given
 // twice refuses the start with exit 2.
 //
-// The SDK folder is AGENTIC_SDK_DIR where set, else
-// C:\Program Files\SandboxSetup\agent-sdk. The child names both SDK files it
-// runs by a fixed path in that folder, so no package search decides either:
-// it imports
+// The SDK root is AGENTIC_SDK_DIR where set and not empty, else
+// C:\Program Files\SandboxSetup\agent-sdk. The SDK version folder is
+// <SDK root>\<pin>, the pin read from the package.json beside this file, and
+// is tried only where the pin is three numbers joined by dots, each of digits
+// alone. Where the SDK version folder holds
+// node_modules\@anthropic-ai\claude-agent-sdk\package.json as a file, it is the
+// SDK folder; otherwise the SDK root is, which is the layout of a machine that
+// holds one version. A folder that merely exists chooses nothing, and an SDK
+// version folder chosen this way that holds another version is refused below
+// without the SDK root being read.
+// The child names both SDK files it runs by a fixed path in the SDK folder,
+// so no package search decides either: it imports
 // <SDK folder>/node_modules/@anthropic-ai/claude-agent-sdk/sdk.mjs, and it
 // passes the SDK the Claude Code binary
 // <SDK folder>/node_modules/@anthropic-ai/claude-agent-sdk-<platform>-<arch>/claude
 // (claude.exe on Windows), with Node's own platform and architecture, as
 // pathToClaudeCodeExecutable. Where that binary is missing, the SDK fails at
 // the session's start and the child exits 1.
-// Where that folder holds no SDK, a version other than the pin in the
-// package.json beside this file, or the pin in a form that does not load, one
-// line goes to standard error naming the cause, and the child exits 2 before
-// any session starts. The plugin ships no node_modules
+// Where the SDK folder holds no SDK, a version other than the pin, or the pin
+// in a form that does not load, one line goes to standard error naming the
+// cause and the SDK folder it read, and the child exits 2 before any session
+// starts. Where the pin names an SDK version folder and that folder holds no
+// SDK, every such line also names the SDK version folder it looked for. Where
+// the package.json beside this file cannot be read or names no version for the
+// SDK, one line names that file and the cause, and the child exits 2 the same
+// way. The plugin ships no node_modules
 // and the supervisor never fetches a package at launch, so the pin is
 // installed once per machine by copying this folder's two package files into
-// the SDK folder and running `npm ci` there.
+// the SDK version folder and running `npm ci` there.
 //
 // Standard input: one JSON object a line. A `user` message goes to the
 // prompt stream unchanged. A control request of subtype `interrupt` calls the
@@ -76,8 +88,33 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SDK_PACKAGE = '@anthropic-ai/claude-agent-sdk';
 const DEFAULT_SDK_DIR = 'C:\\Program Files\\SandboxSetup\\agent-sdk';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const SDK_DIR = process.env.AGENTIC_SDK_DIR || DEFAULT_SDK_DIR;
-const SDK_PACKAGE_DIR = path.join(SDK_DIR, 'node_modules', ...SDK_PACKAGE.split('/'));
+// An empty AGENTIC_SDK_DIR counts as unset.
+const SDK_ROOT = process.env.AGENTIC_SDK_DIR || DEFAULT_SDK_DIR;
+const PIN_FILE = path.join(HERE, 'package.json');
+// The pin, or null with the fault the start refuses on where the pin file
+// cannot be read or names no version for the SDK.
+let PINNED = null;
+let PIN_FAULT = null;
+try {
+    const deps = JSON.parse(fs.readFileSync(PIN_FILE, 'utf8')).dependencies;
+    const pin = deps !== null && typeof deps === 'object' ? deps[SDK_PACKAGE] : undefined;
+    if (typeof pin === 'string' && pin !== '') PINNED = pin;
+    else PIN_FAULT = 'it names no version for ' + SDK_PACKAGE;
+} catch (err) {
+    PIN_FAULT = String(err && err.message ? err.message : err).split(/\r?\n/)[0];
+}
+// The pin names a folder only in the form x.y.z of digits, so no other pin text
+// reaches a path.
+const SDK_VERSION_DIR = PINNED !== null && /^\d+\.\d+\.\d+$/.test(PINNED) ? path.join(SDK_ROOT, PINNED) : null;
+const packageDirIn = (dir) => path.join(dir, 'node_modules', ...SDK_PACKAGE.split('/'));
+function isFile(file) {
+    try { return fs.statSync(file).isFile(); } catch { return false; }
+}
+// The SDK folder: the SDK version folder where its SDK package.json is a file,
+// else the SDK root.
+const VERSION_DIR_FOUND = SDK_VERSION_DIR !== null && isFile(path.join(packageDirIn(SDK_VERSION_DIR), 'package.json'));
+const SDK_DIR = VERSION_DIR_FOUND ? SDK_VERSION_DIR : SDK_ROOT;
+const SDK_PACKAGE_DIR = packageDirIn(SDK_DIR);
 // The SDK's entry, imported by this path and never through the package's
 // exports, so a file placed where a package search would look first is never
 // the one loaded.
@@ -151,24 +188,35 @@ function parseFlags(argv) {
     return flags;
 }
 
-// The SDK's query(), or null after the refusal line. A folder holding no SDK
+// The SDK's query(), or null after the refusal line. A pin file that named no
+// pin is refused first, naming that file. A folder holding no SDK
 // or one off the pin is refused naming both versions. A folder holding the pin
 // that does not load is refused on its own line naming the load error's first
-// line, since reinstalling the same version may not be the remedy.
+// line, since reinstalling the same version may not be the remedy. A chosen
+// SDK version folder off the pin is refused the same way, and the SDK root is
+// not read in its place.
 async function loadQuery() {
+    if (PINNED === null) {
+        refuse('the pin file ' + PIN_FILE + ' does not name the SDK version this child loads: ' + PIN_FAULT);
+        return null;
+    }
     const sdkDir = SDK_DIR;
-    const pinned = JSON.parse(fs.readFileSync(path.join(HERE, 'package.json'), 'utf8')).dependencies[SDK_PACKAGE];
+    const pinned = PINNED;
     let installed = 'no SDK';
     try {
         installed = JSON.parse(fs.readFileSync(path.join(SDK_PACKAGE_DIR, 'package.json'), 'utf8')).version;
     } catch { /* no installed package; refused below */ }
-    // The default folder is administrator-only on a client sandbox, where the child's own folder is the
-    // fleet account's plugin copy, so that folder's install is the runbook's step 7.6 and never a copy from here.
-    const install = sdkDir === DEFAULT_SDK_DIR
+    // The default root is administrator-only on a client sandbox, where the child's own folder is the
+    // fleet account's plugin copy, so that root's install is the runbook's step 7.6 and never a copy from here.
+    // Any other root takes the pin in its SDK version folder, or in the root itself where the pin names none.
+    const install = SDK_ROOT === DEFAULT_SDK_DIR
         ? 'take step 7.6 of docs/client-sandbox.md, which installs the pin there as the administrator from the administrator\'s clone.'
-        : 'copy package.json and package-lock.json from ' + HERE + ' into ' + sdkDir + ' and run npm ci there.';
+        : 'copy package.json and package-lock.json from ' + HERE + ' into ' + (SDK_VERSION_DIR || SDK_ROOT) + ' and run npm ci there.';
+    const lookedFor = SDK_VERSION_DIR !== null && !VERSION_DIR_FOUND
+        ? ', and no SDK version folder holds an SDK at ' + SDK_VERSION_DIR
+        : '';
     if (installed !== pinned) {
-        refuse('the SDK folder ' + sdkDir + ' holds ' + SDK_PACKAGE + ' ' + installed + ', and this child is pinned to ' + pinned
+        refuse('the SDK folder ' + sdkDir + ' holds ' + SDK_PACKAGE + ' ' + installed + lookedFor + ', and this child is pinned to ' + pinned
             + '. Install the pin: ' + install);
         return null;
     }
@@ -181,7 +229,7 @@ async function loadQuery() {
     }
     if (typeof query === 'function') return query;
     refuse('the SDK folder ' + sdkDir + ' holds ' + SDK_PACKAGE + ' ' + pinned + ', the pinned version, and it did not load: '
-        + loadError + '. To reinstall it, ' + install);
+        + loadError + lookedFor + '. To reinstall it, ' + install);
     return null;
 }
 

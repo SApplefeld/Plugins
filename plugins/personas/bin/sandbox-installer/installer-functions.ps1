@@ -19,7 +19,10 @@
 # machine and registers nothing.
 #
 # The file reads no environment variable but ProgramFiles, and in the wake AGENTIC_SDK_DIR, which
-# places the SDK files it tests. It runs in Windows PowerShell 5.1 and refuses PowerShell 7.
+# names the SDK root. The SDK files the wake tests sit in the SDK folder the SDK child's own rule
+# chooses under that root, as step 7 of the wake states it: the SDK version folder for the
+# child's pin where it holds the SDK's package.json, else the SDK root. It runs in Windows
+# PowerShell 5.1 and refuses PowerShell 7.
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
     throw 'installer-functions.ps1 runs in Windows PowerShell 5.1 and refuses PowerShell 7.'
@@ -1712,9 +1715,11 @@ function Invoke-InstallerWake {
         [string]$Root = $script:InstallerDefaultRoot,
         [string]$SessionProgram = 'node',
         [string]$ChildPath = $script:InstallerChildPath,
-        # The SDK folder by the child's own rule: AGENTIC_SDK_DIR where set and not empty, else the
+        # The SDK root by the child's own rule: AGENTIC_SDK_DIR where set and not empty, else the
         # child's default folder. The session inherits this process's environment, so the child
-        # loads from the folder named here.
+        # chooses its SDK folder under the root named here, as step 7 of the wake does: the SDK
+        # version folder, the root joined with the pin, where that folder holds the SDK's
+        # package.json, else the root.
         [string]$SdkFolder = $(if ($env:AGENTIC_SDK_DIR) { $env:AGENTIC_SDK_DIR } else { 'C:\Program Files\SandboxSetup\agent-sdk' }),
         [string]$CharterPath = (Join-Path $script:InstallerScriptFolder 'charter.md'),
         [string]$SettingsPath = (Join-Path $script:InstallerScriptFolder 'settings.json'),
@@ -1833,6 +1838,26 @@ function Invoke-InstallerWake {
         # 7. Run the session. Files are tested each by full path, and the session runs only where
         # each is a file no standard account can alter: the session program; the SDK child it runs;
         # and the SDK's entry, node_modules\@anthropic-ai\claude-agent-sdk\sdk.mjs in the SDK folder.
+        # The SDK folder is chosen by the SDK child's own rule. The pin is the dependency
+        # @anthropic-ai/claude-agent-sdk in the package.json beside the child, a string that is not
+        # empty. That package.json is read in the folder of the child's final path after every link,
+        # since Node runs its main module from that path and the child reads its pin there; a final
+        # path that cannot be read, or is not on a fixed drive, leaves no pin, and one that differs
+        # from the child's path only in case is read as the child's path. The SDK version folder is the SDK root joined with the pin, tried only where the pin
+        # is three numbers joined by dots, so no other pin text reaches a path. Where that folder
+        # holds node_modules\@anthropic-ai\claude-agent-sdk\package.json as a file, it is the SDK
+        # folder; otherwise the SDK root is, and the existence of the version folder alone chooses
+        # nothing. Where the version folder is chosen, the SDK root is not tested in its place. The
+        # pin is read before the tests and acted on only once the program and the child pass theirs,
+        # so a failed test is named in the order program, child, pin, SDK files. A pin
+        # that cannot be read, from a package.json that is missing, does not parse or names no
+        # version for the SDK, fails the request as a failed test does, and so does a pin file a
+        # standard account can alter, since the child reads the pin again at its start. Where the
+        # pin names an SDK version folder, three numbers joined by dots, the version folder's
+        # package.json, which makes the choice, is tested after the entry: where it is a file, as a
+        # file no standard account can alter; where nothing is there, as a place no standard account
+        # can create, read as an empty binary place below is read. Anything else at that path, a
+        # folder or a link whose target is missing, fails the request.
         # Each place a Claude Code binary can sit in the SDK folder is tested too: claude.exe in
         # node_modules\@anthropic-ai\claude-agent-sdk-win32-x64, -win32-arm64 and -win32-ia32, one
         # for each value Node's process.arch takes on Windows, and in any other
@@ -1848,13 +1873,43 @@ function Invoke-InstallerWake {
         $standard = Get-StandardSids
         $program = Resolve-InstallerProgram $SessionProgram
         $child = if ([System.IO.Path]::IsPathRooted($ChildPath)) { Resolve-InstallerProgram $ChildPath } else { $null }
-        $sdkPackages = Join-Path $SdkFolder 'node_modules\@anthropic-ai'
+        $childFinal = $null
+        if ($child) {
+            try { Initialize-InstallerNative; $childFinal = [string](Get-InstallerFinalPath $child) } catch { $childFinal = $null }
+            if (-not (Test-InstallerLocalPath $childFinal)) { $childFinal = $null } elseif ($childFinal -eq $child) { $childFinal = $child }
+        }
+        $pinFile = if ($childFinal) { Join-Path ([System.IO.Path]::GetDirectoryName($childFinal)) 'package.json' } else { $null }
+        $pin = $null
+        if ($pinFile) {
+            try {
+                # The parse error of Windows PowerShell 5.1 prints the whole input, so it is never
+                # shown. The dependencies key and the dependency's name are each matched exactly, as
+                # the child's lookup matches them, by an ordinal comparison, since a PowerShell
+                # property lookup ignores case and -ceq compares by culture, which reads a key holding
+                # a soft hyphen as the plain key; and each value is taken whole, so an array is never
+                # read as its items.
+                $pinJson = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($pinFile))
+                if ($pinJson -is [System.Management.Automation.PSCustomObject]) {
+                    $pinDeps = @($pinJson.PSObject.Properties | Where-Object { [string]::Equals($_.Name, 'dependencies', [System.StringComparison]::Ordinal) })
+                    if ($pinDeps.Count -eq 1 -and $pinDeps[0].Value -is [System.Management.Automation.PSCustomObject]) {
+                        $pinValues = @($pinDeps[0].Value.PSObject.Properties | Where-Object { [string]::Equals($_.Name, '@anthropic-ai/claude-agent-sdk', [System.StringComparison]::Ordinal) })
+                        if ($pinValues.Count -eq 1 -and $pinValues[0].Value -is [string] -and $pinValues[0].Value -ne '') { $pin = $pinValues[0].Value }
+                    }
+                }
+            } catch {
+                $pin = $null
+            }
+        }
+        $sdkVersionFolder = if ($pin -cmatch '\A[0-9]+\.[0-9]+\.[0-9]+\z') { Join-Path $SdkFolder $pin } else { $null }
+        $versionPackage = if ($sdkVersionFolder) { Join-Path $sdkVersionFolder 'node_modules\@anthropic-ai\claude-agent-sdk\package.json' } else { $null }
+        $sdkDir = if ($versionPackage -and (Resolve-InstallerProgram $versionPackage)) { $sdkVersionFolder } else { $SdkFolder }
+        $sdkPackages = Join-Path $sdkDir 'node_modules\@anthropic-ai'
         $binaryFolders = @('claude-agent-sdk-win32-x64', 'claude-agent-sdk-win32-arm64', 'claude-agent-sdk-win32-ia32')
         if ([System.IO.Path]::IsPathRooted($sdkPackages) -and (Test-InstallerLocalPath $sdkPackages) -and (Test-Path -LiteralPath $sdkPackages -PathType Container)) {
             $binaryFolders += @(Get-ChildItem -LiteralPath $sdkPackages -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -like 'claude-agent-sdk-win32-*' } | ForEach-Object { $_.Name })
         }
         $binaryPlaces = @($binaryFolders | Sort-Object -Unique | ForEach-Object { Join-Path $sdkPackages (Join-Path $_ 'claude.exe') })
-        $sdkFiles = @(Join-Path $sdkPackages 'claude-agent-sdk\sdk.mjs') + $binaryPlaces
+        $sdkFiles = @(Join-Path $sdkPackages 'claude-agent-sdk\sdk.mjs') + @($versionPackage | Where-Object { $_ }) + $binaryPlaces
         $binaryCount = 0
         $reason = $null
         if (-not $program -or (Test-StandardCanAlter -Path $program -Standard $standard)) {
@@ -1864,14 +1919,17 @@ function Invoke-InstallerWake {
         } elseif (-not $child -or (Test-StandardCanAlter -Path $child -Standard $standard)) {
             $reason = "the SDK child is not a file, or a standard account can alter it: $ChildPath"
             $failedText = 'The SDK child failed its test'
+        } elseif ($null -eq $pin -or (Test-StandardCanAlter -Path $pinFile -Standard $standard)) {
+            $reason = "the SDK pin cannot be read from the package.json beside the SDK child, or a standard account can alter it: $pinFile"
+            $failedText = 'The SDK pin failed its test'
         } else {
             foreach ($sdkFile in $sdkFiles) {
                 $placed = if ([System.IO.Path]::IsPathRooted($sdkFile)) { Resolve-InstallerProgram $sdkFile } else { $null }
-                $absent = (-not $placed) -and ($binaryPlaces -contains $sdkFile) -and (Test-InstallerLocalPath $sdkFile) -and
+                $absent = (-not $placed) -and (($binaryPlaces -contains $sdkFile) -or ($sdkFile -eq $versionPackage)) -and (Test-InstallerLocalPath $sdkFile) -and
                     -not (Test-Path -LiteralPath $sdkFile) -and -not (Test-InstallerLinkEntry $sdkFile)
                 if ($absent) {
                     if (Test-StandardCanAlter -Path $sdkFile -Standard $standard) {
-                        $reason = "a standard account can create a Claude Code binary in the SDK folder: $sdkFile"
+                        $reason = if ($sdkFile -eq $versionPackage) { "a standard account can create the file that would make the SDK version folder the SDK folder: $sdkFile" } else { "a standard account can create a Claude Code binary in the SDK folder: $sdkFile" }
                         $failedText = 'The SDK failed its test'
                         break
                     }
