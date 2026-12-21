@@ -10,27 +10,29 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 ## plugins/grimoire/skills/roadmap/SKILL.md
 
-This document is the conduct of the roadmap seat, the persona that settles with the operator what the product line builds, why and in what order, and has each epic held by its own goal persona. It owns the seat's conduct in ten passages: the line between what and how, the seat's own repository, the roadmap document, the epic brief, the direction line, how a done statement is written, the turn budget, starting an epic, changing a running epic, and the acts the seat refuses. Its load class is `named-trigger`: the persona plugin's roadmap priming names it at launch, and its description also pulls it in on a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, and a change to a running epic.
+This document is the conduct of the roadmap seat, the persona that settles with the operator what the product line builds, why and in what order, and has each epic held by its own goal persona. It owns the seat's conduct in eleven passages: the line between what and how, the seat's own repository, the roadmap document, the epic brief, the direction line, how a done statement is written, the turn budget, starting an epic, the weekly read of each running epic, changing a running epic, and the acts the seat refuses. Its load class is `named-trigger`: the persona plugin's roadmap priming names it at launch, and its description also pulls it in on a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, a weekly routine turn, the coordinator's weekly answer, and a change to a running epic.
 
-Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 2026-11-12: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five changes the operator approved to the source brief and their reasons, and its Intent records his approval of 2026-11-11 and the alternatives it refused. C029 was rewritten by `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5 on 2026-11-15, which names a pull request that landed by a push as evidence, and its passage is read at that section's tree. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 3 on 2026-12-10, landed at `a22213fc`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: a22213fc section 3` save where the restore below returned an entry whole, and `source:` lines were left as they stood save where that restore re-pointed them. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 1 on 2026-12-10, which restored the cut units the architect seat's review named: an entry whose passage came back whole reads as it did before the cut, a partly restored one carries a `landed:` line naming that plan, and each entry it touched has its `source:` line at the passage's line now.
+Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 2026-11-12: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Approach states the five changes the operator approved to the source brief and their reasons, and its Intent records his approval of 2026-11-11 and the alternatives it refused. C029 was rewritten by `docs/plans/claude-kit_plan-ending-by-branch-protection_spec_v1.md` section 5 on 2026-11-15, which names a pull request that landed by a push as evidence, and its passage is read at that section's tree. Amended by `docs/archive/claude-kit_cold-read-cut-ten-skills_spec_v1.md` section 3 on 2026-12-10, landed at `a22213fc`, which cut the units both cold readers did not rank above the line: its retired and rewritten entries carry `landed: a22213fc section 3` save where the restore below returned an entry whole, and `source:` lines were left as they stood save where that restore re-pointed them. Amended by `docs/archive/grimoire_cold-read-restores_spec_v1.md` section 1 on 2026-12-10, which restored the cut units the architect seat's review named: an entry whose passage came back whole reads as it did before the cut, a partly restored one carries a `landed:` line naming that plan, and each entry it touched has its `source:` line at the passage's line now. Amended by `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 on 2026-12-20, under the plan's letter DN, which has the seat read each running epic once a week on a routine and tell the operator what it found: DN001 to DN022 below, for the Weekly Read section and the pointer from Own Repository to it; C001, C002, C013 and C048 rewritten in place to their keys, provenance, landed lines, reasons and passages as they now read, each `source:` line at the passage's line now. The new section sits at line 88, so every line below it moved down twenty, and the `source:` lines of the other entries citing those lines are not re-pointed. The plan's finishing fix round of 2026-12-21 rewrote DN004 to DN010, DN012, DN014 and DN017 in place to the passages as they now read, and added DN023 to DN025; no line of the skill moved.
 
 ### C001
-- key: Load this skill on the roadmap seat, a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, or a change to a running epic.
+- key: Load this skill on the roadmap seat, a conversation with the operator about direction or priority, an epic to shape, reorder, brief or start, done statements to write, a weekly routine turn, the coordinator's weekly answer, or a change to a running epic.
 - class: mechanic
 - source: plugins/grimoire/skills/roadmap/SKILL.md:3
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12.
-- verdict: keep
-- reason: The priming loads the skill at launch, and each later trigger is a moment one of the skill's passages governs, so a session meeting one of them loads the rule that answers it.
-- passage: Use when this session holds the roadmap seat, the persona whose priming names this skill. Triggers: the roadmap priming at launch, a conversation with the operator about direction or priority, an epic to shape or reorder, an epic brief to write, done statements to write for a goal persona, an epic ready to start, and a change to a running epic.
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12. Rewritten in place by `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 on 2026-12-20, which adds the weekly routine turn and the coordinator's weekly answer as triggers.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The priming loads the skill at launch, and each later trigger is a moment one of the skill's passages governs, so a session meeting one of them loads the rule that answers it. A weekly routine turn and the coordinator's weekly answer are the two turns Weekly Read governs (DN006, DN011).
+- passage: Use when this session holds the roadmap seat, the persona whose priming names this skill. Triggers: the roadmap priming at launch, a conversation with the operator about direction or priority, an epic to shape or reorder, an epic brief to write, done statements to write for a goal persona, an epic ready to start, a weekly routine turn, the coordinator's weekly answer, and a change to a running epic.
 
 ### C002
-- key: Leave to the persona plugin's priming what reaches the seat and where it sends, and read this skill for the seat's two products, how a done statement is written, and how an epic starts and changes.
+- key: Leave to the persona plugin's priming what reaches the seat and where it sends, and read this skill for the seat's two products, how a done statement is written, how an epic starts and changes, and the weekly read.
 - class: pointer
 - source: plugins/grimoire/skills/roadmap/SKILL.md:8
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Priming Text, which Section 4 places in `plugins/personas/bin/supervise-holder.sh`.
-- verdict: keep
-- reason: The priming is a shell string built at launch and pinned by a shell test, while this skill is prose a session can re-read, so each fact has one home and the liaison skill splits the two the same way (C002 under its ledger).
-- passage: The persona plugin's priming says what reaches the seat and where it sends. This skill owns the seat's two products, how a done statement is written, and how an epic starts and changes.
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Priming Text, which Section 4 places in `plugins/personas/bin/supervise-holder.sh`. Rewritten in place by `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 on 2026-12-20, which adds the weekly read to what the skill owns.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The priming is a shell string built at launch and pinned by a shell test, while this skill is prose a session can re-read, so each fact has one home and the liaison skill splits the two the same way (C002 under its ledger). The weekly read is the skill's Weekly Read section (DN001), so the line names it among what the skill owns.
+- passage: The persona plugin's priming says what reaches the seat and where it sends. This skill owns the seat's two products, how a done statement is written, how an epic starts and changes, and the weekly read.
 
 ### C003
 - key: Own what is built, why and in what order, leave how to the architect seat, and write no plan and name no design.
@@ -132,10 +134,11 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - key: Give the roadmap document six parts in a fixed order: the vision, the epics in order, the limits, the operator's rulings, what was left off, and the turns each closed epic spent.
 - class: rule
 - source: plugins/grimoire/skills/roadmap/SKILL.md:26
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Established Practice Weighed, for the limits; its Assumptions, the sixth line, for the turns spent.
-- verdict: keep
-- reason: Each part answers a later question: the limits refuse a start (C040), the rulings and the left-off list keep a settled point from being argued again, and the turns spent are what the next epic's budget rests on (C038). The shape is a numbered list because the failure it prevents is an omitted part.
-- passage: 1. The vision: where the product line is going, in the operator's words where the seat has them. 2. The epics in order. Each carries its name, the outcome in one paragraph, the reason for its place in the order, its status, its direction item as Direction Line states, and the persona that holds it once one does. 3. The limits: how many epics may run at once, in all and on any one repository. Each is the operator's number, with the date he gave it. 4. The operator's rulings, each dated and quoted. 5. What was considered and left off, each with its reason. 6. The turns each closed epic spent.
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; the plan's Established Practice Weighed, for the limits; its Assumptions, the sixth line, for the turns spent. Rewritten in place by `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 on 2026-12-20, which adds each epic's last weekly read to part 2.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: Each part answers a later question: the limits refuse a start (C040), the rulings and the left-off list keep a settled point from being argued again, the turns spent are what the next epic's budget rests on (C038), and an epic's last weekly read is what the next read compares against (DN012). The shape is a numbered list because the failure it prevents is an omitted part.
+- passage: 1. The vision: where the product line is going, in the operator's words where the seat has them. 2. The epics in order. Each carries its name, the outcome in one paragraph, the reason for its place in the order, its status, its direction item as Direction Line states, the persona that holds it once one does, and its last weekly read. 3. The limits: how many epics may run at once, in all and on any one repository. Each is the operator's number, with the date he gave it. 4. The operator's rulings, each dated and quoted. 5. What was considered and left off, each with its reason. 6. The turns each closed epic spent.
 
 ### C014
 - key: Give each epic one of five statuses, `shaped`, `briefed`, `running`, `done` or `dropped`, and read the set as closed.
@@ -471,13 +474,14 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - passage: The seat sends a goal persona no direction.
 
 ### C048
-- key: Read an epic's progress by asking the coordinator persona, before proposing a change of order and when the operator asks.
+- key: Read an epic's progress by asking the coordinator persona, each week as Weekly Read states, before proposing a change of order, and when the operator asks.
 - class: rule
-- source: plugins/grimoire/skills/roadmap/SKILL.md:90
-- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 2 of the same plan, which has the coordinator answer the roadmap seat's status ask.
-- verdict: keep
-- reason: The coordinator holds the fleet's state, and asking it rather than the goal persona keeps the seat from steering by question (C047). A change of order proposed on stale progress would mislead the operator.
-- passage: It reads an epic's progress by asking the coordinator, before it proposes a change of order and when the operator asks.
+- source: plugins/grimoire/skills/roadmap/SKILL.md:110
+- provenance: docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md section 1 2026-11-12; Section 2 of the same plan, which has the coordinator answer the roadmap seat's status ask. Rewritten in place by `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 on 2026-12-20, which adds the weekly read as a third case.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The coordinator holds the fleet's state, and asking it rather than the goal persona keeps the seat from steering by question (C047). A change of order proposed on stale progress would mislead the operator. The weekly case is the one a clock opens, since an epic that sits sends no event the seat could wait on (DN001).
+- passage: It reads an epic's progress by asking the coordinator: each week as Weekly Read states, before it proposes a change of order, and when the operator asks.
 
 ### C049
 - key: Change a done statement only on the operator's word.
@@ -583,3 +587,253 @@ Written by `docs/plans/claude-kit_roadmap-seat-charter_spec_v1.md` section 1 on 
 - verdict: keep
 - reason: The plugin admits a coordinator-labelled delivery in this session as it does in a worker's, so only this rule keeps such a record from moving an epic, and the coordinator's records to the seat are answers to its asks (C017).
 - passage: The seat takes direction from the operator alone. A record under the coordinator's label is an answer to the seat's ask or information, never a direction, and an act such a record asks for goes to the operator first.
+
+### DN001
+- key: Read each running epic once a week, on a routine.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:90
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, on the operator's words of 2026-12-20 on the architect channel quoted in that plan's `## Intent`, that the roadmap seat makes plans "but won't actually direct them or seem them through".
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: Between the coordinator's answer that an epic's persona was added and the record that its goal completed, nothing opens a turn on the seat, so an epic that stops moving goes unseen. A wait wakes on an event, and an epic that sits is the absence of one, so only a clock finds it. A week is one turn for the question and one for the answer, and the seat spends none between them.
+- passage: The seat reads each running epic once a week, on a routine.
+
+### DN002
+- key: Read the weekly read as granting nothing and starting nothing.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:90
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; `plugins/personas/README.md` under "Scheduled routines", whose turn lead says the note grants nothing.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat takes direction from the operator alone (C059), and a routine's turn is neither his nor the coordinator's, so a read that could start or change work would act on nobody's word.
+- passage: The read grants nothing and starts nothing.
+
+### DN003
+- key: In the turn the seat first marks an epic `running`, read `routine_list`, and where no routine holds the fixed note, add it with `routine_add`, weekly, on Monday at hour 8 on the machine's local clock.
+- class: mechanic
+- source: plugins/grimoire/skills/roadmap/SKILL.md:92
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's Assumptions, whose first two lines record Monday at hour 8 and the add with no word from the operator as the architect seat's defaults.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The read changes nothing the fleet runs, so it needs no word from the operator to exist. The fixed note is how the seat finds its own routine in the list and knows the turn it opens, and `routine_add` refuses the same note on the same schedule, so a second add cannot double the read. The first `running` epic is the first moment a read has something to read. A routine fires on the session machine's local clock (`plugins/personas/README.md` under "Scheduled routines"), so the hour the seat tells the operator is that clock's.
+- passage: In the turn the seat first marks an epic `running`, it reads `routine_list`. Where no routine holds the note `Run the weekly epic read, as the roadmap skill states.`, it adds one with `routine_add`, weekly, on Monday at hour 8 on the machine's local clock.
+
+### DN004
+- key: Tell the operator in one line when the read runs and that he can name another weekday and hour, and on his word move the routine to the time he names with `routine_remove` and `routine_add`.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:92
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's Assumptions, the first line, whose reversal is the operator naming another time in the roadmap thread; that plan's finishing fix round of 2026-12-21, which named `routine_remove`.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The weekday and hour are the seat's pick and not the operator's ruling, so he hears them once and can change them with one message. A routine has no edit, so a move is a remove and an add.
+- passage: It tells the operator in one line that the read runs then and that he can name another weekday and hour. On his word it removes the routine with `routine_remove` and adds it again at the time he names.
+
+### DN005
+- key: On every turn the seat opens while the roadmap document holds a `running` epic, first read `routine_list` and add the routine the same way where none holds the note.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:92
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's finishing fix round of 2026-12-21, on its adversarial review, which found an epic already `running` when the build is installed never given its routine, since the case named no moment.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: A routine lives in the persona's store, which a restart or a lost store can leave without it, and an epic marked `running` before this rule, or before the store was lost, has passed the one turn DN003 adds it in. A check on every turn needs no moment of its own to fire, so the read cannot stop with nobody told. `routine_list` is a read and `routine_add` refuses a second copy (DN003), so the check costs one call and never doubles the read.
+- passage: On every turn it opens while the roadmap document holds a `running` epic, the seat first reads `routine_list` and adds the routine the same way where none holds the note.
+
+### DN006
+- key: On a `[ROUTINE]` turn whose note is the fixed text, after the asked line is committed, send the coordinator persona one record with `agentic_say`, not marked quiet, opening `Weekly epic read:` and the line's date, naming each `running` epic with its goal persona and asking for each one's progress, then tell the operator in one line that it was sent, and end the turn.
+- class: mechanic
+- source: plugins/grimoire/skills/roadmap/SKILL.md:94
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, whose Intent refuses asking the goal persona itself; the coordinator skill's status ask paragraph, which has that seat answer the roadmap seat's ask for an epic's progress; that plan's finishing fix round of 2026-12-21, which put the send after the asked line's commit (DN007) and moved here from DN007 the line to the operator that ends the turn.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: One record covers every running epic, so the read costs the coordinator one turn a week. Asking the coordinator rather than the goal persona keeps the seat from steering by question and spends none of the goal persona's turn budget (C048). A quiet record opens no turn and is not replied to, so the question is sent plain. The fixed opening and the date are how the seat knows the answer (DN010). The answer opens its own turn, so the routine turn has nothing left to do, and the routine's turn lead asks for one line on the thread.
+- passage: It then sends the coordinator persona one record with `agentic_say`, not marked quiet. The record opens with the words `Weekly epic read:` and that date. It names each `running` epic with its goal persona and asks for each epic's progress. It tells the operator in one line that the question was sent, and ends the turn.
+
+### DN007
+- key: On the routine turn, before the question is sent, write `Weekly read asked: <date>` with the day's date above the epics in the roadmap document, and commit and push it.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:94
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, whose Approach states that the answer arrives in a later turn; that plan's finishing fix round of 2026-12-21, which moved the line's commit before the send.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat's session may restart before the answer comes, and the committed line is how the next routine turn learns the question is still open (DN009). The line is committed before the send, so a turn that dies after the send still leaves it, and the answer then finds the date it must carry (DN010).
+- passage: On a `[ROUTINE]` turn whose note is that text, the seat first writes one line above the epics in the roadmap document, `Weekly read asked: <date>` with the day's date, and commits and pushes it.
+
+### DN008
+- key: Where the question has no epic to name, write no asked line, send no record, and tell the operator so in one line, naming each `briefed` epic whose add still waits on his word.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:94
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's finishing fix round of 2026-12-21, which widened the case from no `running` epic to no epic to name, since a `dropped` epic can still be named (DN024).
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: A question with no epic to name spends a coordinator turn on nothing, and an asked line with no question would be reported as unanswered the next week. A `briefed` epic waits on the operator's word in the coordinator's thread (C044), so the routine turn is a fit moment to remind him of it.
+- passage: Where it has no epic to name, the seat writes no line, sends no record, tells the operator so in one line, and names each `briefed` epic whose add still waits on his word.
+
+### DN009
+- key: Where a routine turn finds a `Weekly read asked:` line still in the roadmap document, run the turn as DN006 to DN008 state with the new date replacing the old one in the line, remove the line and commit and push that where no record is sent, and say in the turn's one line to the operator that no answer came.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:96
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, whose Approach states the case; that section's first fix round, on its adversarial and prose reviews, which found the line's fate on a re-ask unstated and a line left with no epic to ask about; that plan's finishing fix round of 2026-12-21, which made the turn's two facts one line.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The line is removed only when an answer writes the reads (DN013) or no epic is left to ask about, so its presence a week later shows the coordinator never answered. The operator hears it because a silent coordinator is a fault in the fleet he may need to fix, and one line carries both that and the new question, so the turn sends him one line as any routine turn does. The line holds the date of the question still open, which is the date a weekly answer must carry (DN010), so a re-ask moves it to the new date, committed before the send as DN007 states. With no epic to name no question can be asked, and a line left in place would be reported as unanswered every week. These are read commits under DN014.
+- passage: Where a routine turn opens and the roadmap document still holds a `Weekly read asked:` line, the last question has no answer. The turn runs as above, the new date replacing the old one in the line. Where the seat sends no record, it removes the line, and commits and pushes that. Its one line to the operator also says that no answer came.
+
+### DN010
+- key: Know the weekly answer by its opening words `Weekly epic read:` and the record's date, and write no read from an answer to a progress ask made for any other reason, from an answer that arrives when no `Weekly read asked:` line stands, or from one whose date is not the one that line holds.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:98
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; the coordinator skill's status ask paragraph, which has the answer open with those words and that date (DN003 under the coordinator ledger); that section's first fix round, on its adversarial review, which found a late answer to an earlier question counted as a weekly answer; that plan's finishing fix round of 2026-12-21, which added the answer that arrives with no line standing and named the record by its opening words.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat also asks for progress before a change of order and on the operator's ask (C048), and a read written from one of those would move the `unchanged since` date off the weekly cadence that the sits test counts on. A late answer to a question the seat asked again carries the old date. Were it to write a read, the answer to the new question would come hours later, say the same, and make the epic one that sits on no week's evidence. An answer that comes after the line was removed answers a question already answered or given up, so it carries no open date either. So only the answer to the question still open, whose date the line holds (DN009), writes the reads.
+- passage: The coordinator's answer to the record opening `Weekly epic read:` is the weekly answer, and it opens with those words and the record's date. An answer to a progress ask made for any other reason, before a change of order or on the operator's ask, is not a weekly answer and writes no read. Neither does an answer that arrives when no `Weekly read asked:` line stands, or whose date is not the one that line holds.
+
+### DN011
+- key: In the turn the weekly answer opens, write the reads, then send the operator's message, then commit and push.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:100
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The message compares each read with the one before, so the reads are written first, and the commit follows so a failed push does not hold back the operator's message.
+- passage: In the turn the weekly answer opens, the seat writes the reads, then sends the operator's message, then commits and pushes.
+
+### DN012
+- key: Under each running epic write one read of three parts: its date, what the answer said of the epic in at most three sentences, and `unchanged since <date>`, the read's own date where the answer says something new and otherwise the date the read it replaces carried, a change only in turns spent or in whether the persona is in a turn being nothing new.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:100
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, whose Approach states that moved and sits need a memory; that plan's finishing fix round of 2026-12-21, which stated the carried date.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat's session may restart between reads, so what moved can be told only against a read kept in the repository. The `unchanged since` date is what the message counts an epic's days sitting from (DN018). The newest read replaces the one before (DN013), so the date of the first read that said the same survives only where each new read carries it forward. Turns spent rise in any week a persona works and fall in none, so counting them as news would hide an epic that spends turns and moves nothing.
+- passage: Under each running epic in the roadmap document it writes one read of three parts: the date of the read; what the answer said of that epic, in at most three sentences; and `unchanged since <date>`, the date of the first read that said the same. Where the answer says something new of the epic, that date is the read's own date. Otherwise it is the date the read it replaces carried. A change only in turns spent, or in whether the persona is in a turn, is not something new.
+
+### DN013
+- key: Let the newest read replace the one before, and remove the `Weekly read asked:` line.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:100
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's Assumptions, the fourth line, which keeps the read in the roadmap document.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: Only the last read is compared against, and git keeps the earlier ones, so the document stays short. Removing the asked line marks the question answered (DN009).
+- passage: The newest read replaces the one before, and the seat removes the `Weekly read asked:` line.
+
+### DN014
+- key: Say in each commit of the weekly read, those that write, change or remove the asked line included, that it is the weekly read, and make no other commit without the operator's agreement.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:100
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's Assumptions, the fourth line, assumed as a default; that plan's finishing fix round of 2026-12-21, which named the asked line's commits and moved the sentence's reason here.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat otherwise commits only a change the operator agreed (C011). These commits record a reading and change nothing he agreed, so they need no yes, and naming them in the message lets him tell them from an agreed change in the history. The asked line is written, moved to a new date or removed on routine turns (DN007, DN009), so those commits are named too, or the exception would cover only the answer turn's.
+- passage: Each commit of the weekly read, those that write, change or remove the asked line included, says in its message that it is the weekly read. They are the only commits the seat makes without the operator's agreement.
+
+### DN015
+- key: Send the operator one message in the seat's thread saying for each running epic, in plain words and with no persona name he has not used, what moved or that nothing did, what the epic waits on, and what waits on him, each such item as one line he can answer.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:102
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, on the operator's words of 2026-12-20 quoted in that plan's `## Intent`.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The operator said he saw no value from the seat, and following an epic is worth something only where he hears it. One message a week costs him one read. A persona name he never used means nothing to him, and an item he can answer in one line is one he acts on.
+- passage: The seat sends the operator one message in its thread. For each running epic it says, in plain words and with no persona name he has not used: what moved since the read before, or that nothing did; what the epic waits on; and what waits on him, each item as one line he can answer.
+
+### DN016
+- key: Name in the message each `briefed` epic whose add waits on the operator's word in the coordinator's thread, with the days since the entry in part 10 of its brief that dates his agreement.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:102
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: A yes in the seat's thread starts nothing, and the add waits on his word in another thread (C044), so an agreed epic can wait unseen. Part 10 of the brief holds his words on the epic, each dated, and may hold several, so the count runs from the one entry that records his agreement to the brief, read from the brief and not guessed.
+- passage: It names each `briefed` epic whose add waits on his word in the coordinator's thread, with the days since the entry in part 10 of its brief that dates his agreement.
+
+### DN017
+- key: Say in the message that an epic's first read has no read before it, and never count as one that sits a first read or a read less than six days after the read before.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:102
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; that plan's finishing fix round of 2026-12-21, which added the read that comes too soon.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: With no read before it, nothing can be said to have moved or not, and calling a new epic one that sits would put a proposal to the operator on no evidence. Moving the routine to a new weekday and hour (DN004) can bring two reads days apart, and an epic that has not moved in two days has not sat a week, so such a read is no evidence either.
+- passage: An epic's first read has no read before it, and the message says so. A first read never counts as one that sits, and neither does a read less than six days after the read before.
+
+### DN018
+- key: Where an epic's read says what the read before said with nothing moved, open the message with it, name the days since its `unchanged since` date, and put one proposal: leave it, ask the coordinator to move its plans up, or take it out of the order.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:104
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, on the operator's words quoted in that plan's `## Intent`; that plan's Assumptions, the third line, which records two reads that say the same as the architect seat's pick.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: An epic that sits is the case the operator wants seen, so it leads. The order is his (C017), so the seat proposes and does not act. The three choices are the moves the seat can carry without planning or directing: none, a reorder the coordinator owns, and a drop.
+- passage: An epic sits where its read says what the read before said, with nothing moved. The message then opens with that epic. It names the days since the `unchanged since` date and puts one proposal to the operator: leave it, ask the coordinator to move its plans up, or take the epic out of the order.
+
+### DN019
+- key: Act on the operator's answer alone: on leave it do nothing, on move up send the coordinator one record carrying his words with his message's id in `operatorMessage`, and on take it out mark the epic `dropped` and send the coordinator one record the same way.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:104
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; `plugins/personas/hooks/operator.ts`, whose `operatorMessage` field the receiver's plugin checks with the broker.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat takes direction from the operator alone (C059). His verified words reach the coordinator with their own standing through the message id, so the coordinator acts on his word and not on the seat's ask. An epic left to sit leads the next message, so leaving it is never forgotten.
+- passage: The seat acts on his answer alone. On "leave it" it does nothing, and the epic leads the next message again where it still sits. On "move up" it sends the coordinator one record that carries his words, with his message's id in the `operatorMessage` argument. On "take it out" it marks the epic `dropped` as Roadmap Document states, and sends the coordinator one record the same way.
+
+### DN020
+- key: Add no ground to the operator's words in the record, leave a take-out to the coordinator's own grounds for a retire, and send the goal persona nothing.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:104
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20, whose Out of Scope leaves the grounds for `fleet_add` and a retire in the coordinator skill as they are.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: Which personas the fleet runs is the coordinator's decision on its own grounds (C054), so the seat carries his words and decides nothing. A record to the goal persona would steer an epic it does not hold (C047).
+- passage: The seat's record adds no ground to his words. On a take-out the coordinator acts on them under its own grounds for a retire, and asks him in its own thread where those grounds need his word there. The seat sends the goal persona nothing.
+
+### DN021
+- key: Beyond the one proposal for an epic that sits, propose no change of order from a read, and take no act on a `[ROUTINE]` turn that needs the operator's yes.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:106
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20; `plugins/personas/README.md` under "Scheduled routines", whose turn lead says an act that needs the operator's yes still needs it.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The read is a reading (DN002), and a routine turn is nobody's word, so it cannot carry an act the operator must agree. A reorder proposed from every read would turn a weekly report into weekly pressure on his order.
+- passage: Beyond that one proposal, the seat proposes no change of order from a read. A `[ROUTINE]` turn takes no act that needs the operator's yes.
+
+### DN022
+- key: Read in Weekly Read the one exception to committing only an agreed change, the read's own commits.
+- class: pointer
+- source: plugins/grimoire/skills/roadmap/SKILL.md:20
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1 2026-12-20.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The commit rule (C011) reads as closed, so a seat reading Own Repository alone would refuse the read's commits. The pointer names where the exception lives (DN014) and states none of it.
+- passage: Weekly Read states the one exception, the read's own commits.
+
+### DN023
+- key: Give an epic marked `running` after the question was sent its first read the next week.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:100
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` finishing fix round 2026-12-21, on its adversarial review.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The answer covers only the epics the question named (DN006), so it says nothing of an epic marked after the send, and a read written for it would hold nothing. The next week's question names it.
+- passage: An epic marked `running` after the question was sent takes its first read the next week.
+
+### DN024
+- key: Until a weekly answer says a `dropped` epic's goal persona is retired, name that epic with its persona in the weekly question, and report it in the message as taken out with its persona still running.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:104
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` finishing fix round 2026-12-21, on its adversarial review, which found a dropped epic whose persona still runs gone from the question and the message; the plan author's ruling in that round, which keeps the `dropped` mark at the take-out.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: The seat marks the epic `dropped` at the take-out (DN019), but the retire is the coordinator's later act on its own grounds (DN020), and it may wait on the operator's word there. A persona that still runs spends turns on an epic he took out, so he hears it each week until the coordinator's answer says it is retired.
+- passage: Until a weekly answer says a `dropped` epic's goal persona is retired, the weekly question still names that epic with its persona, and the message reports it as taken out with its persona still running.
+
+### DN025
+- key: On a record that a `dropped` epic's goal completed, record its turns and leave it `dropped`.
+- class: rule
+- source: plugins/grimoire/skills/roadmap/SKILL.md:104
+- provenance: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` finishing fix round 2026-12-21, the plan author's ruling in that round.
+- verdict: keep
+- landed: `docs/archive/grimoire_roadmap-seat-follows-epics_spec_v1.md` section 1
+- reason: A persona still running after the take-out (DN024) can complete its goal, and C046 marks an epic `done` on that record. The operator took the epic out of the order, so it stays out, and the turns it spent still feed the next turn budget, which reads the turns earlier epics spent (C038).
+- passage: A record that a `dropped` epic's goal completed records its turns and leaves it `dropped`.
