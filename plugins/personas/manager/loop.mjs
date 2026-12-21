@@ -33,7 +33,8 @@
 // writer. It starts five kinds of process: git (through clean-copy.mjs, for a
 // check's copy and for a waited plan's read on the trunk), the check's script
 // under node and taskkill.exe at a limit (through run-check.mjs), the judge's
-// program (through judge.mjs), and gh for one read of a pull request's state.
+// program (through judge.mjs), and gh or az for one read of a pull request's
+// state (through pull-request-host.mjs), az through cmd.exe on Windows.
 // For a waited goal entry or ask it reads the fleet's roster and that
 // persona's store file (through work.mjs). It opens no network connection of
 // its own and calls no model: the judge is a child process, started only for a
@@ -52,9 +53,10 @@ import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
 import { appendLine, retireOld } from './record-append.mjs';
 import { declarationOf, reposOf, requestsOf, rosterOf, storeFileOf, storeStateOf } from './work.mjs';
 import { discard, dropUnlisted, planTextOf, prepare, trunkOf } from './clean-copy.mjs';
-import { runCheck } from './run-check.mjs';
+import { endTree, runCheck } from './run-check.mjs';
 import { JUDGE_MAX_STARTS, judgeProgramOf, judgeStateOf, runJudge } from './judge.mjs';
 import { planStatusOf, sweep } from './waits.mjs';
+import { readPullRequestState } from './pull-request-host.mjs';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -71,9 +73,11 @@ const MAX_PROBLEMS = 10;
 const HEARTBEAT_FRESH_MS = 180 * SECOND_MS;
 const SLEEP_BEAT_MS = 30 * SECOND_MS;
 const DEFAULT_INTERVAL_SECONDS = 20;
-const GH_TIMEOUT_MS = 30 * SECOND_MS;
-const GH_OUTPUT_BYTES = 64 * 1024;
-const GH_CLOSE_GRACE_MS = 2 * SECOND_MS;
+// The bound of one pull request read, gh or az, on its time and its output,
+// and the grace after its exit for a process it started that holds the pipe.
+const HOST_READ_TIMEOUT_MS = 30 * SECOND_MS;
+const HOST_READ_OUTPUT_BYTES = 64 * 1024;
+const HOST_READ_CLOSE_GRACE_MS = 2 * SECOND_MS;
 const MIB = 1024 * 1024;
 // The free memory in bytes under which a pass starts no check, so a check does
 // not fail for want of memory beside another heavy process on the machine.
@@ -90,12 +94,9 @@ const isRepoName = (x) => isCheckId(x) && x !== 'request';
 const isRequestName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 60 && NAME_RE.test(x);
 const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
 const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
-// The wait id form of work.mjs, by which the heartbeat counts wait files, and
-// the parts of a pull request's record id, `<owner>/<repository>#<number>`.
+// The wait id form of work.mjs, by which the heartbeat counts wait files.
 const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 const isWaitName = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 120 && WAIT_RE.test(x);
-const OWNER_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
-const REPOSITORY_RE = /^[A-Za-z0-9_.-]+$/;
 const codeOf = (e) => (e && e.code ? e.code : 'EUNKNOWN');
 
 // The instant as a record `ts`, and its UTC day. A clock that gives no valid
@@ -836,10 +837,11 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // The manager's environment less every GIT_* variable and the model key, in
 // any letter case, with no terminal prompt for git, and with no executable
-// lookup in the working folder for the programs gh itself starts. The manager's
-// own lookup of gh still searches the working folder, since that variable does
-// not reach it. The same strip as run-check.mjs's childEnv.
-function ghEnv() {
+// lookup in the working folder for the programs a host read itself starts.
+// The manager's own lookup of a bare `gh`, `az` or `cmd` still searches the
+// working folder, since that variable does not reach it. The same strip as
+// run-check.mjs's childEnv.
+function hostReadEnv() {
     const env = { ...process.env };
     for (const key of Object.keys(env)) {
         if (/^GIT_/i.test(key) || /^ANTHROPIC_API_KEY$/i.test(key)) delete env[key];
@@ -849,70 +851,84 @@ function ghEnv() {
     return env;
 }
 
-// The host's reader of one pull request's state, for the sweep. It starts
-// `gh pr view <link> --json state` in `dir`, with no shell, no standard input
-// and no window, and ends it at 30 seconds. The link is built only from parts
-// of a pull request's record id form and is passed as one argument. It
-// resolves `MERGED`, `CLOSED` or `OPEN` where gh printed that state and exited
-// 0, and null in every other case, a gh that is not installed among them.
-function hostReaderOf(dir) {
-    return (owner, repository, number) => new Promise((resolvePromise) => {
-        const formed = typeof owner === 'string' && OWNER_RE.test(owner)
-            && typeof repository === 'string' && REPOSITORY_RE.test(repository)
-            && Number.isInteger(number) && number >= 1 && number <= 999999999
-            && (owner + '/' + repository + '#' + number).length <= 160;
-        if (!formed) {
-            resolvePromise(null);
-            return;
-        }
-        const link = 'https://github.com/' + owner + '/' + repository + '/pull/' + number;
+// One host read's process: `argv` started in `init.cwd` with no shell, no
+// standard input and no window. A read still running at `init.timeoutMs` is
+// ended by endTree in run-check.mjs. On Windows where SystemRoot is set, that
+// is taskkill /T over the started process and every process under it, so az's
+// Python under cmd.exe ends with cmd.exe. Off Windows the started process
+// leads its own process group, and endTree kills that group. A process that
+// outlives a read which ended on its own is not ended. It resolves
+// `{ exitCode, stdout }`, with `stdout` null where the output passed
+// HOST_READ_OUTPUT_BYTES, and `{ exitCode: null, stdout: null }` where the
+// start failed, a program that is not installed among them. Never rejects.
+export function runHostRead(argv, init) {
+    return new Promise((resolvePromise) => {
         let child;
         try {
-            child = spawn('gh', ['pr', 'view', link, '--json', 'state'], {
-                cwd: dir,
-                env: ghEnv(),
+            child = spawn(argv[0], argv.slice(1), {
+                cwd: init.cwd,
+                env: hostReadEnv(),
                 stdio: ['ignore', 'pipe', 'ignore'],
                 windowsHide: true,
                 shell: false,
-                timeout: GH_TIMEOUT_MS,
-                killSignal: 'SIGKILL'
+                detached: process.platform !== 'win32'
             });
         } catch {
-            resolvePromise(null);
+            resolvePromise({ exitCode: null, stdout: null });
             return;
         }
         const chunks = [];
         let size = 0;
         let graceTimer = null;
         let done = false;
-        const finish = (state) => {
+        const limitTimer = setTimeout(() => endTree(child), init.timeoutMs);
+        const finish = (result) => {
             if (done) return;
             done = true;
+            clearTimeout(limitTimer);
             clearTimeout(graceTimer);
-            // The pipe is closed here, so a process gh left holding it keeps
-            // no handle of this one open.
+            // The pipe is closed here, so a process the read left holding it
+            // keeps no handle of this one open.
             try { child.stdout.destroy(); } catch { /* already closed */ }
-            resolvePromise(state);
+            resolvePromise(result);
         };
-        const stateOf = (code) => {
-            if (code !== 0 || size > GH_OUTPUT_BYTES) return null;
-            let value;
-            try { value = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { value = null; }
-            const state = isObject(value) ? value.state : null;
-            return state === 'MERGED' || state === 'CLOSED' || state === 'OPEN' ? state : null;
-        };
+        const resultOf = (code) => ({
+            exitCode: code,
+            stdout: size > HOST_READ_OUTPUT_BYTES ? null : Buffer.concat(chunks).toString('utf8')
+        });
         child.stdout.on('data', (chunk) => {
             size += chunk.length;
-            if (size <= GH_OUTPUT_BYTES) chunks.push(chunk);
+            if (size <= HOST_READ_OUTPUT_BYTES) chunks.push(chunk);
         });
-        child.on('error', () => finish(null));
-        // A process gh started can hold its output open after gh exits, so the
-        // read ends a short grace after the exit on what gh printed by then.
+        child.on('error', () => finish({ exitCode: null, stdout: null }));
+        // A process the read started, such as az's Python under cmd.exe, can
+        // hold the output open after the started one exits, so the read ends a
+        // short grace after the exit on what was printed by then.
         child.on('exit', (code) => {
-            if (!done) graceTimer = setTimeout(() => finish(stateOf(code)), GH_CLOSE_GRACE_MS);
+            if (!done) graceTimer = setTimeout(() => finish(resultOf(code)), HOST_READ_CLOSE_GRACE_MS);
         });
-        child.on('close', (code) => finish(stateOf(code)));
+        child.on('close', (code) => finish(resultOf(code)));
     });
+}
+
+// The host's reader of one pull request's state, for the sweep: a record id
+// of either form, read by readPullRequestState in pull-request-host.mjs in
+// `dir` under HOST_READ_TIMEOUT_MS. That module builds the link or the az
+// words from the id alone. Its spawn is runHostRead, and its host facts are
+// this process's own: the platform, SystemRoot and PATH, a file test, and a
+// bare name for a program to resolve, which the spawn looks up as it looks up
+// gh. It resolves `MERGED`, `CLOSED` or `OPEN`, and null in every other case,
+// an id of neither form and a tool that is not installed among them.
+function hostReaderOf(dir) {
+    const deps = {
+        run: runHostRead,
+        windows: async () => process.platform === 'win32',
+        systemRoot: async () => (typeof process.env.SystemRoot === 'string' && process.env.SystemRoot !== '' ? process.env.SystemRoot : undefined),
+        pathValue: async () => process.env.PATH || process.env.Path || '',
+        isFile: async (file) => isFileAt(file),
+        resolve: async (name) => name
+    };
+    return (id) => readPullRequestState(deps, id, dir, HOST_READ_TIMEOUT_MS);
 }
 
 // The trunk's reader of one plan's state, for the sweep. A repos.json that

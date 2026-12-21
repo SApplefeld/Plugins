@@ -4,16 +4,16 @@
 //
 // The access model, by agent class (agent-class.ts):
 //   Strict (the read-only judgment seats): the repo tree is read-only. Git
-//   state changes, the gh writes ghMutation names, writes into the tree, file
-//   mutations (delete, move, copy, create, chmod), package installs and
-//   formatters are all denied.
+//   state changes, the gh writes ghMutation names, the az writes azMutation
+//   names, writes into the tree, file mutations (delete, move, copy, create,
+//   chmod), package installs and formatters are all denied.
 //   Gate (qa-verifier): inside a fixed list of build-output directories (bin,
 //   obj, TestResults, node_modules, .vs), matched at any depth, it may write
 //   and delete freely. Everywhere else in the repo it may not write, delete,
-//   move, rename or overwrite an existing file, and git state, the gh writes,
-//   package installs that rewrite a lockfile and formatters are denied to it
-//   as well. That directory list is a policy assumption, not a fact the guard
-//   checks.
+//   move, rename or overwrite an existing file, and git state, the gh and az
+//   writes, package installs that rewrite a lockfile and formatters are
+//   denied to it as well. That directory list is a policy assumption, not a
+//   fact the guard checks.
 //   Every other agent type, and the main session, is untouched.
 // .kit/ (gitignored) is scratch space both classes may write.
 //
@@ -2824,6 +2824,91 @@ function ghMutation(cmd: string, masked: string): string | null {
   return null;
 }
 
+// The reason an az command the guard reads denies with when a word of it is
+// not literal, as GH_UNRESOLVED gives it for gh: the shell may rewrite such a
+// word into a verb or a --method before az reads it.
+const AZ_UNRESOLVED = 'an az command the guard cannot resolve (a word in it is one the shell may rewrite before az reads it: a variable, brace, glob, escape or PowerShell expression); spell each word literally, single-quoted where it carries a special character';
+
+// The method az rest sends: --method or -m, or a prefix of --method, which
+// az's parser takes as the whole option. A value follows as the next word,
+// after `=`, or, for -m, joined to the letter. az reads option names with
+// case and method values without it.
+const AZ_REST_METHOD = /^(?:--m(?:e(?:t(?:h(?:o(?:d)?)?)?)?)?(?:=(.*))?|-m(.*))$/;
+// The method az devops invoke sends: --http-method or a prefix of it from
+// `--ht`, which no other of its options shares. It has no short form.
+const AZ_INVOKE_METHOD = /^--ht(?:t(?:p(?:-(?:m(?:e(?:t(?:h(?:o(?:d)?)?)?)?)?)?)?)?)?(?:=(.*))?$/;
+
+/**
+ * A description of an Azure DevOps state mutation in the command, or null,
+ * the az counterpart of ghMutation and denied for the same reason: a write to
+ * a pull request changes the state the review is about, reaches outside the
+ * machine and moves no tracked file. az finds its command words with every
+ * word that opens with a dash passed over, wherever it stands, and reads them
+ * without regard to case, so the guard reads them the same way. Every verb
+ * of the `az repos pr` group and its subgroups that `az repos pr --help`
+ * lists as a write denies at azure-devops 1.0.8: create, update, set-vote,
+ * reviewer add and remove, work-item add and remove, and policy queue.
+ * checkout denies as gh pr checkout does, since it moves HEAD and the
+ * worktree. The reads stay allowed: show, list, and each subgroup's list.
+ *
+ * `az rest` and `az devops invoke` send GET where no method is given, a body
+ * or an input file included, so each denies only on a method other than GET,
+ * read in every spelling AZ_REST_METHOD and AZ_INVOKE_METHOD name, the last
+ * one given counting. Within the `repos`, `rest` and `devops` groups, and in
+ * an az command whose group word is not literal, a word the shell may rewrite
+ * denies, as a gh word does. A group no rule names, and a verb az adds later,
+ * is allowed until a rule names it.
+ *
+ * The guard finds az by its command name, so az run under another name is a
+ * residual it does not see, as a gh alias already in the machine's config
+ * is: `python -m azure.cli repos pr update ...`, the module call az.cmd
+ * itself runs, allows.
+ */
+function azMutation(cmd: string, masked: string): string | null {
+  for (const hit of commandPositions(masked, ['az'])) {
+    const literal: boolean[] = [];
+    const toks = tokens(segment(cmd, masked, hit.at), literal);
+    const bare: string[] = [];
+    const bareLiteral: boolean[] = [];
+    for (let i = 0; i < toks.length; i++) {
+      // A whole substitution stays in as a word whose text the guard cannot
+      // know, so `az $(echo repos) pr create` reads its group as not literal
+      // and denies, where stepping over it would read `pr` as the group.
+      if (toks[i].startsWith('-') || toks[i] === '') continue;
+      bare.push(toks[i].toLowerCase());
+      bareLiteral.push(literal[i]);
+    }
+    const [group = '', sub = '', verb = '', leaf = ''] = bare;
+    if ([group, sub, verb, leaf].some(spliced)) {
+      return 'an az subcommand the guard cannot resolve (a substitution is spliced into it)';
+    }
+    const governed = group === 'repos' || group === 'rest' || group === 'devops';
+    if (!governed && bareLiteral[0] !== false) continue;
+    if (group === 'repos' && sub === 'pr') {
+      if (verb === 'checkout') return 'a checkout of a pull request into the worktree (az repos pr checkout)';
+      if (/^(?:create|update|set-vote)$/.test(verb)) return `a pull-request mutation (az repos pr ${verb})`;
+      if (((verb === 'reviewer' || verb === 'work-item') && /^(?:add|remove)$/.test(leaf)) || (verb === 'policy' && leaf === 'queue')) {
+        return `a pull-request mutation (az repos pr ${verb} ${leaf})`;
+      }
+    }
+    const methodRule = group === 'rest' ? AZ_REST_METHOD : group === 'devops' && sub === 'invoke' ? AZ_INVOKE_METHOD : null;
+    if (methodRule !== null) {
+      let method: string | null = null;
+      for (let i = 0; i < toks.length; i++) {
+        const m = methodRule.exec(toks[i]);
+        if (m === null) continue;
+        const given = m[1] ?? (m[2] === undefined || m[2] === '' ? undefined : m[2].replace(/^=/, ''));
+        method = given ?? toks[i + 1] ?? null;
+      }
+      if (method && !/^get$/i.test(method)) {
+        return `a write API call (az ${group === 'rest' ? 'rest' : 'devops invoke'} ${method.toUpperCase()})`;
+      }
+    }
+    if (literal.includes(false)) return AZ_UNRESOLVED;
+  }
+  return null;
+}
+
 // Targets of the shell writers that create, overwrite, or truncate a file, each
 // paired with the position of the writer so the caller can resolve it against the
 // directory that write would run in: a >, >>, or >| redirect (which covers
@@ -3747,6 +3832,7 @@ async function denyReason(cmd: string, depth: number, join: boolean, boundary: n
 
   const stateChange = gitMutation(cmd, masked)
     || ghMutation(cmd, masked)
+    || azMutation(cmd, masked)
     || formatterRun(cmd, masked)
     || bulkMutation(cmd, masked, cwd, host)
     || encodedCommand(cmd, masked)

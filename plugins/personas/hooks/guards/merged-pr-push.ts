@@ -63,12 +63,15 @@
 // which ends at its first blank or `)`.
 //
 // Nothing here reads `$` (runner.ts says why). The queries go through the
-// context host, which resolves a bare `git` or `gh` to an absolute path; the
-// Azure queries' executables are resolved by azurePrs itself, as its comment
-// says.
+// context host, which resolves a bare `git` or `gh` to an absolute path. The
+// host reads, the remote's host and the az start are those of
+// hooks/pull-request-host.ts, run through the context host by queryDepsOf.
 
 import type { BeforeGuard, GuardCall, GuardContext, GuardHost } from "./runner";
 import { GIT_VALUE_FLAGS, resolveTarget, tokens, type LexHost } from "./readonly-agent";
+// The module sits one folder up; the specifier opens with ./ because the
+// persona suites' resolve hooks append .ts to a ./ specifier alone.
+import { readBranchPullRequest, readBranchPullRequestList, remoteHostOf, type PullRequestHostDeps } from "./../pull-request-host";
 
 // How long one git query and one host query may run, the hook's own bounds.
 export const PUSH_GIT_TIMEOUT_MS = 3000;
@@ -131,8 +134,8 @@ const MSYS_ROOTED = /^\/(?![\\/]|[A-Za-z]\/)/;
 // machine authenticate outbound and wait for the connection's timeout. The
 // guard tests for it only where the host's separator is a backslash, since
 // on a POSIX host a folder opening with two slashes is a local one. The
-// pattern is namesNetworkShare's in hooks/compaction.ts, written here since
-// the guards import only from their own folder.
+// pattern is namesNetworkShare's in hooks/compaction.ts, written here rather
+// than imported from that module.
 const NETWORK_LOCATION = /^[\\/]{2}/;
 
 // What ends a word between `git` and its verb: white space, or one of the
@@ -358,76 +361,38 @@ async function query(host: GuardHost, argv: readonly string[], cwd: string, time
   }
 }
 
-// Whether cmd.exe runs an az path as written as the first word after /c.
-// The engine hands cmd.exe `/q /d /c "<az path>" <words>` for this argv,
-// quoting the path only where it holds a space. cmd.exe keeps those quotes
-// only where nothing between them is one of its special characters, so a
-// path holding `&`, `^` or `@` loses them and splits; `<`, `>` and `|`
-// cannot appear in a Windows path. cmd.exe expands `%` even inside quotes,
-// and a `"` would end them. An unquoted path, one with no space, also splits
-// at a parenthesis. Any of those, or a control character, runs no query.
-// Spaces, `!`, `,`, `=`, `'` and, in a path holding a space, parentheses
-// reach az as written.
-function cmdRunnablePath(p: string): boolean {
-  if (!/^[^%"&^@<>|\x00-\x1f]+$/.test(p)) return false;
-  return /\s/.test(p) || !/[()]/.test(p);
-}
+// What a guard passes the pull request host module beside its own spawn:
+// whether the host is Windows, its SystemRoot and PATH, whether a path is a
+// file, and the resolver of a bare name, which azArgvOf there starts az
+// from. hooks/index.ts builds them.
+export type AzStart = Omit<PullRequestHostDeps, "run">;
 
 /**
- * What Azure DevOps lists of `branch`'s pull requests in one status, in one
- * output form, or null where the query does not run or fails. `branch` has
- * passed BRANCH_ALLOWLIST.
- *
- * `az` on Windows is a `.cmd` shim, which an argument-vector spawn cannot
- * start, so on Windows this is the module's one shell spawn: cmd.exe, from
- * SystemRoot's System32 and from PATH only where SystemRoot is unset, runs
- * `/d /c <az> repos pr list --source-branch refs/heads/<branch> --status
- * <status> -o <output>`, each word its own argv element, which the engine
- * joins into the command line cmdRunnablePath describes. `<az>` is resolved
- * from PATH here, with `.cmd` admitted after `.com` and `.exe` for this call
- * alone, and it must pass cmdRunnablePath or no query runs. Every other
- * word is a constant. Off Windows `az` is resolved by the module's resolver
- * and run with no shell.
+ * The module's deps for one guard call: the az start inputs `start` gives,
+ * with every run going through `host`, the context host, over the host's
+ * environment plus QUERY_ENV, in the working directory the module names,
+ * bounded at the timeout it names or PUSH_HOST_TIMEOUT_MS where it names
+ * none. The draft-body guard and the ready mark read through this too.
  */
-async function azurePrs(host: GuardHost, deps: MergedPrPushDeps, branch: string, status: "completed" | "abandoned", output: "tsv" | "json", cwd: string): Promise<string | null> {
-  const args = ["repos", "pr", "list", "--source-branch", `refs/heads/${branch}`, "--status", status, "-o", output];
-  if (!(await deps.windows())) {
-    const az = await deps.resolve("az");
-    return az === null ? null : query(host, [az, ...args], cwd, PUSH_HOST_TIMEOUT_MS);
-  }
-  const systemRoot = await deps.systemRoot();
-  const cmd = systemRoot ? `${systemRoot.replace(/[\\/]+$/, "")}\\System32\\cmd.exe` : await deps.resolve("cmd");
-  if (cmd === null) return null;
-  let az: string | null = null;
-  for (const raw of (await deps.pathValue()).split(";")) {
-    const entry = raw.trim().replace(/^"(.*)"$/, "$1");
-    if (!/^[A-Za-z]:[\\/]/.test(entry) && !/^[\\/]{2}[^\\/]/.test(entry)) continue;
-    const dir = entry.replace(/[\\/]+$/, "");
-    for (const candidate of ["az.com", "az.exe", "az.cmd"]) {
-      let found = false;
-      try {
-        found = await deps.isFile(`${dir}\\${candidate}`);
-      } catch {
-        found = false;
-      }
-      if (found) {
-        az = `${dir}\\${candidate}`;
-        break;
-      }
-    }
-    if (az !== null) break;
-  }
-  if (az === null || !cmdRunnablePath(az)) return null;
-  return query(host, [cmd, "/d", "/c", az, ...args], cwd, PUSH_HOST_TIMEOUT_MS);
+export function queryDepsOf(host: GuardHost, start: AzStart): PullRequestHostDeps {
+  return {
+    windows: () => start.windows(),
+    systemRoot: () => start.systemRoot(),
+    pathValue: () => start.pathValue(),
+    isFile: (path: string) => start.isFile(path),
+    resolve: (name: string) => start.resolve(name),
+    run: (argv, init) => host.run(argv, { ...(init.cwd === undefined ? {} : { cwd: init.cwd }), env: { ...QUERY_ENV }, timeoutMs: init.timeoutMs ?? PUSH_HOST_TIMEOUT_MS }),
+  };
 }
 
 /**
  * The tab-separated completed pull requests Azure DevOps lists for
  * `branch`, or null where the query does not run or fails. `branch` has
- * passed BRANCH_ALLOWLIST.
+ * passed BRANCH_ALLOWLIST. The list is readBranchPullRequestList's in
+ * hooks/pull-request-host.ts, which starts az as azArgvOf there says.
  */
 export async function azureCompletedPrs(host: GuardHost, deps: MergedPrPushDeps, branch: string, cwd: string): Promise<string | null> {
-  return azurePrs(host, deps, branch, "completed", "tsv", cwd);
+  return readBranchPullRequestList(queryDepsOf(host, deps), branch, "completed", "tsv", cwd);
 }
 
 // The head commit and base of one pull request as its host names them,
@@ -440,7 +405,7 @@ type PrEnds = { head: unknown; base: unknown };
 // no date to order it by. The base is targetRefName less its leading
 // `refs/heads/`. `branch` has passed BRANCH_ALLOWLIST.
 async function azureAbandonedPr(host: GuardHost, deps: MergedPrPushDeps, branch: string, cwd: string): Promise<PrEnds | null> {
-  const out = await azurePrs(host, deps, branch, "abandoned", "json", cwd);
+  const out = await readBranchPullRequestList(queryDepsOf(host, deps), branch, "abandoned", "json", cwd);
   if (out === null) return null;
   let rows: unknown;
   try {
@@ -495,16 +460,9 @@ async function prState(host: GuardHost, deps: MergedPrPushDeps, branch: string, 
   if (!BRANCH_ALLOWLIST.test(branch)) return { state: "UNKNOWN" };
   const origin = await query(host, ["git", "remote", "get-url", "origin"], cwd, PUSH_GIT_TIMEOUT_MS);
   if (origin === null) return { state: "UNKNOWN" };
-  const url = origin.trim();
-  if (/github\.com/i.test(url)) {
-    const out = await query(host, ["gh", "pr", "view", branch, "--json", "state,headRefOid,baseRefName"], cwd, PUSH_HOST_TIMEOUT_MS);
-    if (out === null) return { state: "UNKNOWN" };
-    let pr: unknown;
-    try {
-      pr = JSON.parse(out);
-    } catch {
-      return { state: "UNKNOWN" };
-    }
+  const remoteHost = remoteHostOf(origin.trim());
+  if (remoteHost === "github") {
+    const pr = await readBranchPullRequest(queryDepsOf(host, deps), branch, cwd, PUSH_HOST_TIMEOUT_MS);
     if (typeof pr !== "object" || pr === null) return { state: "UNKNOWN" };
     const fields = pr as Record<string, unknown>;
     const s = typeof fields.state === "string" ? fields.state.trim().toUpperCase() : "";
@@ -513,7 +471,7 @@ async function prState(host: GuardHost, deps: MergedPrPushDeps, branch: string, 
     const base = await landedBase(host, { head: fields.headRefOid, base: fields.baseRefName }, cwd);
     return base === null ? { state: "OPEN" } : { state: "LANDED", base };
   }
-  if (/dev\.azure\.com|visualstudio\.com/i.test(url)) {
+  if (remoteHost === "azure") {
     const out = await azureCompletedPrs(host, deps, branch, cwd);
     if (out === null) return { state: "UNKNOWN" };
     if (out.trim()) return { state: "MERGED" };

@@ -307,7 +307,7 @@ export interface GoalNode {
                       // by the same goal_add where the `Pull request:` field
                       // is the link form, absent for the number form, and
                       // set by the plan's own ready from the host's link.
-                      // Load drops a value off QUEUE_PULL_REQUEST_LINK_FORM.
+                      // Load drops a value isPullRequestLink refuses.
   pausedByOperatorLine?: true; // Set on each node an operator's [PAUSE] line
                       // paused, the plan holder and its active leaf, and on
                       // each node it held while waiting on a pull request or a check.
@@ -342,7 +342,7 @@ export interface GoalNode {
                       // goal_resume and goal_edit's repend delete it. Load
                       // drops a value that is not a non-empty string.
   waitsOnPullRequest?: string; // The link of the one pull request a paused
-                      // node waits on, in QUEUE_PULL_REQUEST_LINK_FORM.
+                      // node waits on, in a form isPullRequestLink takes.
                       // goal_edit's pause alone writes it, from its
                       // pullRequest argument, and every other write of
                       // paused deletes it. Read only from a paused node. The
@@ -352,7 +352,7 @@ export interface GoalNode {
                       // been paused PULL_REQUEST_WAIT_FALLBACK_MS
                       // (releasePullRequestWaiter), and that release deletes
                       // it. goal_resume and goal_edit's repend delete it.
-                      // Load drops a value off the link form, and drops it
+                      // Load drops a value off both link forms, and drops it
                       // from a node that is not paused.
   provenHold?: string; // Plan holder only: why the plan may not complete
                       // yet, `needs a pass from check '<check>'`, while the
@@ -1754,10 +1754,22 @@ export const PLAN_PATH_REQUIRED_FORM =
 
 // The shapes a plan entry's branch and pull request link take, held at the
 // goal_add that reads them from a [QUEUE] record and at every store load. A
-// branch also holds no ".." and does not end in "/". The link's one group
-// is the pull request's number.
+// branch also holds no ".." and does not end in "/". A pull request link is
+// in one of two forms, one for each host. hooks/pull-request-host.ts reads a
+// link's host and parts from them and exports them to every other caller.
 export const QUEUE_BRANCH_FORM = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,199}$/;
-export const QUEUE_PULL_REQUEST_LINK_FORM = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/([0-9]{1,9})$/;
+// A pull request link on GitHub. Its one group is the number.
+export const GITHUB_PULL_REQUEST_LINK_FORM = /^https:\/\/github\.com\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+\/pull\/([0-9]{1,9})$/;
+// A pull request link on Azure DevOps, on dev.azure.com alone. Its groups are
+// the organization, the project, the repository and the number. Each name
+// holds only the characters a record id allows, and the organization opens
+// with one that id form allows at its start, so a name never needs encoding
+// and the link's record id is on form.
+export const AZURE_PULL_REQUEST_LINK_FORM = /^https:\/\/dev\.azure\.com\/([A-Za-z0-9_][A-Za-z0-9_.-]*)\/([A-Za-z0-9_.-]+)\/_git\/([A-Za-z0-9_.-]+)\/pullrequest\/([0-9]{1,9})$/;
+// Whether a value is a pull request link in one of the two forms.
+export function isPullRequestLink(link: unknown): link is string {
+  return typeof link === "string" && (GITHUB_PULL_REQUEST_LINK_FORM.test(link) || AZURE_PULL_REQUEST_LINK_FORM.test(link));
+}
 
 // The persona name: bin/Register-PersonaTasks.ps1 Read-PersonaRoster, the
 // strictest reader, matches `\A[A-Za-z0-9_][A-Za-z0-9_-]*\z`. A JavaScript
@@ -1820,13 +1832,15 @@ export function stallPartsText(node: GoalNode, now: number, asks: readonly AskEn
 export const LEAD_WAITING_HOLD_MS = 50 * 60_000;
 
 // How long the idle tick leaves between two reads of one paused entry's pull
-// request. Each read is one `gh` call against the host's API, so the interval
-// keeps a fleet of waiting personas far below the host's rate limit, while a
-// merge still wakes its entry well inside the waiting lead's hold above.
+// request. Each read is one `gh` or `az` call against the host's API, so the
+// interval keeps a fleet of waiting personas far below the host's rate limit,
+// while a merge still wakes its entry well inside the waiting lead's hold
+// above.
 export const PULL_REQUEST_READ_EVERY_MS = 10 * 60_000;
 
-// The most pull request reads one idle tick makes. Each read can run for
-// PLAN_CHECKOUT_TIMEOUT_MS in hooks/plan-route.ts, and the tick awaits each in
+// The most pull request reads one idle tick makes. A gh read can run for
+// PLAN_CHECKOUT_TIMEOUT_MS in hooks/plan-route.ts and an az read for
+// AZ_TIMEOUT_MS in hooks/pull-request-host.ts, and the tick awaits each in
 // turn, so the bound caps how long one tick can wait on the host. An entry
 // past the bound waits for a later tick.
 export const PULL_REQUEST_READS_PER_TICK = 4;
@@ -2832,14 +2846,14 @@ function enforceInvariants(state: AgentState): void {
 
   // The queue record's two text fields and the operator line's flag, each
   // kept only in its shape, the same rule: a branch off QUEUE_BRANCH_FORM,
-  // holding "..", or ending in "/" names none, a link off
-  // QUEUE_PULL_REQUEST_LINK_FORM names none, and a flag that is not true
+  // holding "..", or ending in "/" names none, a link isPullRequestLink
+  // refuses names none, and a flag that is not true
   // marks nothing.
   for (const g of state.goals) {
     const raw = g as { branch?: unknown; pullRequestUrl?: unknown; pausedByOperatorLine?: unknown };
     if (raw.branch !== undefined && !(typeof raw.branch === "string" && QUEUE_BRANCH_FORM.test(raw.branch)
       && !raw.branch.includes("..") && !raw.branch.endsWith("/"))) delete g.branch;
-    if (raw.pullRequestUrl !== undefined && !(typeof raw.pullRequestUrl === "string" && QUEUE_PULL_REQUEST_LINK_FORM.test(raw.pullRequestUrl))) delete g.pullRequestUrl;
+    if (raw.pullRequestUrl !== undefined && !isPullRequestLink(raw.pullRequestUrl)) delete g.pullRequestUrl;
     if (raw.pausedByOperatorLine !== undefined && raw.pausedByOperatorLine !== true) delete g.pausedByOperatorLine;
   }
 
@@ -2872,11 +2886,11 @@ function enforceInvariants(state: AgentState): void {
     // pass, and nothing else reads it here.
     if (raw.ownerNote !== undefined && !(typeof raw.ownerNote === "string" && raw.ownerNote !== "")) delete g.ownerNote;
     if (raw.waitsOnAsk !== undefined && !(typeof raw.waitsOnAsk === "string" && raw.waitsOnAsk !== "")) delete g.waitsOnAsk;
-    // The pull request link is kept only in the link form and only on a
+    // The pull request link is kept only in a link form and only on a
     // paused node, since the release reads it from a paused node alone and
-    // the link reaches a spawned gh call as an argument.
+    // the link reaches a spawned gh or az call as an argument.
     const pullLink = (g as { waitsOnPullRequest?: unknown }).waitsOnPullRequest;
-    if (pullLink !== undefined && !(typeof pullLink === "string" && QUEUE_PULL_REQUEST_LINK_FORM.test(pullLink) && g.status === "paused")) delete g.waitsOnPullRequest;
+    if (pullLink !== undefined && !(isPullRequestLink(pullLink) && g.status === "paused")) delete g.waitsOnPullRequest;
     // The record link takes the same rule, in its own forms, and is dropped
     // beside another link, so an entry waits on one thing.
     const recordLink = (g as { waitsOnRecord?: unknown }).waitsOnRecord;

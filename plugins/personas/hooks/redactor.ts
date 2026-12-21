@@ -30,8 +30,10 @@
 // that value comes back to the model hidden. A store line, one that writes
 // text into a store that outlives the session, a memq record, a git commit,
 // tag or note, a GitHub issue, draft issue, pull request, release, gist or
-// discussion body, or a GitHub Actions variable, gets no restore, so a
-// placeholder in it reaches the shell as the placeholder text, and where it
+// discussion body, a GitHub Actions variable, or an Azure DevOps pull
+// request or record az rest or az devops invoke can write, gets no
+// restore, so a placeholder in it reaches the shell as the placeholder
+// text, and where it
 // carries a raw secret, one the vault knows or one the detector would hide,
 // it is refused before it runs with the match sentence matchRefusal builds,
 // which counts the hidden spans and names the first five by holder, line,
@@ -48,8 +50,10 @@
 // a pair in STORE_WRITERS, the closed list exported below, stand somewhere
 // in it: git with a verb that takes a message or a patch into history, and
 // gh with a verb that takes a body into a host-side record, makes a raw API
-// call that can write one, or sets a variable stored as plaintext. Every
-// other line is a use line. The line is cut into words at whitespace,
+// call that can write one, or sets a variable stored as plaintext, and az
+// with pr, Azure DevOps's pull request group, or with rest or invoke, its
+// raw API calls that can write a host-side record. Every other line is a use
+// line. The line is cut into words at whitespace,
 // quotes, the shell operators, `=`, `,`, `:`, `\` and the characters of an
 // expansion, a glob or a comment, as LOOSE_WORD_CUT states, and each word is
 // read by its basename with a trailing .exe or .cmd removed, without regard
@@ -269,6 +273,15 @@ export const STORE_WRITERS: readonly (readonly [string, string])[] = [
   // gh variable set stores an Actions variable as plaintext. gh secret set
   // is a use, since its store is built to hold one.
   ["gh", "variable"],
+  // az repos pr is the Azure DevOps pull request group, gh pr's store on
+  // that host: its create and update take a title and a description into
+  // the pull request.
+  ["az", "pr"],
+  // az rest and az devops invoke are gh api's counterparts: each can write
+  // any Azure DevOps record, so a line naming either keeps its placeholder
+  // even where it only reads.
+  ["az", "rest"],
+  ["az", "invoke"],
 ];
 
 // The tools outside the restore set whose input is refused where it carries

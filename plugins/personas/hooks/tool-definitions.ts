@@ -434,7 +434,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         pullRequest: {
           type: "string",
-          description: "pullRequest, for pause only, is the link of the pull request the entry waits on, in the form https://github.com/<owner>/<repository>/pull/<number>.",
+          description: "pullRequest, for pause only, is the link of the pull request the entry waits on, in the form https://github.com/<owner>/<repository>/pull/<number> or https://dev.azure.com/<organization>/<project>/_git/<repository>/pullrequest/<number>.",
         },
         check: {
           type: "string",

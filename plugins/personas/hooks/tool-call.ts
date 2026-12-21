@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, QUEUE_PULL_REQUEST_LINK_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -61,6 +61,7 @@ import { runLineRefusalOf } from "./run-lines";
 import { asciiLower, rosterNameTaken, rosterPathWithin, rosterRepoTaken, validateRosterEntry, writeRoster } from "./roster";
 import type { addGoalEntry as addGoalEntryFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, promoteOpenRecord as promoteOpenRecordFromModule } from "./records";
 import { skillPickTool } from "./skill-pick";
+import { PULL_REQUEST_LINK_FORMS_TEXT, isPullRequestLink, pullRequestLinkOf } from "./pull-request-host";
 import { GOAL_HISTORY_SERIES_TEXT, HANDOVER_FILENAME, readPersonaStore, stateNotLoadedText } from "./store-files";
 import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, turnBudgetResumeRefusedText } from "./goal-persona";
 import { markStretchApplied, noteStretchShown, stretchShownOfGet } from "./stretch-distillation";
@@ -439,8 +440,8 @@ export async function persistAnswering(
 // period followed by whitespace or the end. The
 // record is another persona's words, so each value is held to its shape:
 // the branch to the ref form with no `..` and no trailing `/`, the pull
-// request to one to nine digits or the pull request link, and a value off
-// its shape names nothing. The record must name the add's planPath under
+// request to one to nine digits or a pull request link of either host, and
+// a value off its shape names nothing. The record must name the add's planPath under
 // `Plan document:`: one naming another plan document is another plan's,
 // and one with no `Plan document:` names no plan, so nothing is read from
 // either. The two shapes are the store load's own, from agent-state.ts.
@@ -460,8 +461,8 @@ export function queueRecordFieldsOf(text: string, planPath: string): { fields: Q
   if (branch === undefined && pull === undefined) return { fields, labelled: false };
   if (branch !== undefined && QUEUE_BRANCH_FORM.test(branch) && !branch.includes("..") && !branch.endsWith("/")) fields.branch = branch;
   if (pull !== undefined) {
-    const link = QUEUE_PULL_REQUEST_LINK_FORM.exec(pull);
-    const digits = link !== null ? link[1] : /^[0-9]{1,9}$/.test(pull) ? pull : undefined;
+    const link = pullRequestLinkOf(pull);
+    const digits = link !== null ? link.number : /^[0-9]{1,9}$/.test(pull) ? pull : undefined;
     const number = digits === undefined ? 0 : Number(digits);
     if (number > 0) {
       fields.pullRequest = number;
@@ -1495,7 +1496,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // pullRequest names what a pause waits on, so any other action carrying
     // it is refused with the tree as it stood. On those actions an empty or
     // blank string counts as no argument; a pause still refuses it as off
-    // the link form.
+    // both link forms.
     const givenPullRequest = (e as any).pullRequest;
     const blankPullRequest = typeof givenPullRequest === "string" && givenPullRequest.trim() === "";
     if (givenPullRequest !== undefined && givenPullRequest !== null && !blankPullRequest && action !== "pause") {
@@ -1614,16 +1615,16 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       // one of the ledger's fixed words.
       const link = askLinkOf(sess.state, reason);
       // The pull request link the pause waits on, held to the queue record's
-      // link form before it is stored, since the idle tick hands the stored
-      // value to a spawned gh call. A refusal never echoes the value. A pause
+      // link forms before it is stored, since the idle tick hands the stored
+      // value to a spawned gh or az call. A refusal never echoes the value. A pause
       // waits on one thing, so a reason the link rule ties to an ask refuses
       // the argument.
       let pullLink: string | null = null;
       if (givenPullRequest !== undefined && givenPullRequest !== null) {
         const candidate = typeof givenPullRequest === "string" ? givenPullRequest.trim() : "";
-        if (!QUEUE_PULL_REQUEST_LINK_FORM.test(candidate)) {
+        if (!isPullRequestLink(candidate)) {
           setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: "pullRequest must be a pull request link of the form https://github.com/<owner>/<repository>/pull/<number>; the pause was not made." };
+          return { deny: `pullRequest must be a pull request link of the form ${PULL_REQUEST_LINK_FORMS_TEXT}; the pause was not made.` };
         }
         if (link !== null) {
           setToolErrorsThisTurn(toolErrorsThisTurn() + 1);

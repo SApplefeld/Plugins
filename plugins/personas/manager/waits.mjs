@@ -23,7 +23,6 @@ import { waitsOf } from './work.mjs';
 const SECOND_MS = 1000;
 const UNREADABLE_GRACE_MS = 60 * SECOND_MS;
 const HOST_READ_EVERY_MS = 300 * SECOND_MS;
-const PULL_RE = /^([^/]+)\/([^#]+)#(\d+)$/;
 const STATES = { MERGED: 'merged', CLOSED: 'closed' };
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 // How long after a read a plan, a goal entry or an ask is read again.
@@ -165,8 +164,9 @@ export function planStatusOf(text) {
 
 // Ends the waits that have ended and resolves `{ ended, timedOut, problems }`.
 // `options.append(fields)` writes one record line and returns what the
-// record's appendLine returns; `options.readPullRequest(owner, repository,
-// number)` resolves `MERGED`, `CLOSED`, `OPEN` or null;
+// record's appendLine returns; `options.readPullRequest(id)` resolves
+// `MERGED`, `CLOSED`, `OPEN` or null for a pull request's whole record id, of
+// either host's form;
 // `options.readPlan(repo, stem)` resolves `{ outcome, commit }`, with the
 // outcome `landed`, `abandoned` or `open`, or `{ outcome: null, reason }`;
 // and `options.readStore(persona)` resolves `{ goals, asks }` as work.mjs's
@@ -283,11 +283,10 @@ async function readPullRequests(steps, left) {
         .sort((a, b) => (lastRead(a) === lastRead(b) ? 0 : lastRead(a) < lastRead(b) ? -1 : 1));
     if (due.length === 0) return false;
     const id = due[0];
-    const [, owner, repository, number] = PULL_RE.exec(id);
 
     let state;
     try {
-        state = await options.readPullRequest(owner, repository, Number(number));
+        state = await options.readPullRequest(id);
     } catch {
         state = null;
     }

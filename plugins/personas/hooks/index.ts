@@ -88,8 +88,8 @@ import {
   applyOperatorLine,
   type OperatorLine,
   QUEUE_BRANCH_FORM,
-  QUEUE_PULL_REQUEST_LINK_FORM,
 } from "./agent-state";
+import { isPullRequestLink, readPullRequestDraft as hostReadPullRequestDraft, readPullRequestState as hostReadPullRequestState, type PullRequestHostDeps } from "./pull-request-host";
 import { PLAN_ARCHIVE_DIRS, PLAN_RECORD_MAX_BYTES, parsePlanRecord, readPlanRecord, resolvePlanDir } from "./plan-record";
 import { planStemOf, readProvenHold, type ProvenHold, type ProvenHoldMemory } from "./proven-record";
 import type { PlanRecordReading } from "./plan-record";
@@ -223,7 +223,7 @@ import { COMPACT_CUT_MARKER, COMPACT_REMINDER_INTERVAL_MS, COMPACT_VALVE_PERCENT
 import { GuardError, commandVerdictOf, matchingBeforeGuards, runAfter, runBefore, type AfterHook, type BeforeGuard, type GuardCall, type GuardContext, type GuardHost, type GuardResult, type GuardVerdictRecord } from "./guards/runner";
 // The module's own after-call hooks: the C# formatter, the pull request
 // ready mark, the check mark and the memory-recognition nudge.
-import { checkResultHook, formatterHook, prReadyHook, recognitionHook, resolveExecutable, type PrReadyFields } from "./guards/after-hooks";
+import { azureReadySegmentOf, checkResultHook, formatterHook, prReadyHook, recognitionHook, resolveExecutable, type PrReadyFields } from "./guards/after-hooks";
 import { childEnvOf, gitHooksPathOf } from "./spawn";
 import { newSpawnTypes, recordSpawnType, spawnLogLine, spawnTypeOf, type SpawnTypes } from "./spawn-types";
 // The eleven deny guards: the four the kit's command hooks held, ported, the
@@ -955,7 +955,7 @@ function moduleBeforeGuards(dp: any): BeforeGuard[] {
     docsWriteGuard({ lexHost, quote: (text: string) => bracketSafeText(oneLine(text)) }),
     dispatchDocsGuard({}),
     prDocsGuard({ lexHost }),
-    draftBodyGuard({ lexHost }),
+    draftBodyGuard({ lexHost, azStart: pullRequestHostDepsOf(dp) }),
     mergedPrPushGuard({
       windows: () => guardWindowsOf(dp),
       plantedGitVariable: () => plantedGitVariableOf(dp),
@@ -1204,7 +1204,7 @@ async function setPrReadyFields(dp: any, entryId: string, fields: PrReadyFields)
     entry.pullRequest = fields.pullRequest;
     set.push(`pull request ${fields.pullRequest}`);
   }
-  if (QUEUE_PULL_REQUEST_LINK_FORM.test(fields.pullRequestUrl)) {
+  if (isPullRequestLink(fields.pullRequestUrl)) {
     entry.pullRequestUrl = fields.pullRequestUrl;
     set.push(`link ${fields.pullRequestUrl}`);
   }
@@ -1227,9 +1227,12 @@ async function setPrReadyFields(dp: any, entryId: string, fields: PrReadyFields)
 // hooks runner.ts holds registered, in a runAfter pass of their own, their
 // contexts after those. `askRecognition` is the call's memory-recognition
 // ask, which the nudge settles before it claims. `turnLeaf` reads the entry
-// the turn started on, for the two marks' plan holder. The ready mark asks
-// GitHub through the guards' host, which spawns gh by its absolute path.
-function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Promise<void>) | undefined, turnLeaf: () => string | null): AfterHook[] {
+// the turn started on, for the two marks' plan holder. `callCwd` is the
+// session's directory before the call ran, read for an Azure DevOps ready
+// alone, else null. The ready mark asks GitHub through the guards' host,
+// which spawns gh by its absolute path, and Azure DevOps through the pull
+// request host module's az start.
+function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Promise<void>) | undefined, turnLeaf: () => string | null, callCwd: string | null): AfterHook[] {
   const hooks: AfterHook[] = [
     formatterHook({ cwd: () => guardCwdOf(dp), host: guardHostOf(dp), resolve: (name: string) => executableOf(dp, name) }),
     prReadyHook({
@@ -1237,6 +1240,9 @@ function moduleAfterHooks(dp: any, modelMade: boolean, askRecognition: (() => Pr
       holder: () => turnPlanHolderOf(turnLeaf()),
       archiveDirs: PLAN_ARCHIVE_DIRS,
       host: guardHostOf(dp),
+      azStart: pullRequestHostDepsOf(dp),
+      cwd: async () => callCwd ?? guardCwdOf(dp),
+      lexHost: () => guardLexHostOf(dp),
       set: (entryId, fields) => setPrReadyFields(dp, entryId, fields),
       emit: (plan, detail) => emitKitEvent(kitEventDepsOf(dp), kitEvents, "pr-ready", plan, detail),
     }),
@@ -1537,6 +1543,18 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
     if (guardsOption === "live") return { early: { deny: guardFailure.message }, refused: true };
   }
 
+  // The session's directory before an Azure DevOps ready runs in a Bash or
+  // PowerShell call, for the ready mark: a directory switch in the command
+  // may move the session's directory before the after hooks read it, and
+  // effectiveDir applies the switch again. The read waits until the signal
+  // at most, and a cut leaves the deny below to answer. guardCwdOf never
+  // rejects.
+  let callCwd: string | null = null;
+  if (/^(bash|powershell)$/i.test(guardCall.tool) && azureReadySegmentOf(shellCommandOf(guardCall.tool, guardCall), guardCall.tool) !== null && steps.decide("ready.cwd")) {
+    const read = await steps.orSignal(guardCwdOf(dp));
+    if (read !== null) callCwd = read.done;
+  }
+
   // The dispatch has gone on without this hook once next.signal aborts:
   // its budget ran out while the guards ran, and its .catch handler has
   // answered for the call. What is returned here is ignored, so a deny
@@ -1579,7 +1597,7 @@ async function guardedNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, g
         // call. They share the one context guardCtxOf builds, the registered
         // hooks' contexts lead, and the registered pass's failure is the one
         // journaled where both fail, as one pass in registration order would.
-        const moduleHooks = moduleAfterHooks(dp, next.origin?.plugin === "engine", askRecognition, turnLeaf);
+        const moduleHooks = moduleAfterHooks(dp, next.origin?.plugin === "engine", askRecognition, turnLeaf, callCwd);
         const ran = await steps.orSignal(Promise.allSettled([
           runAfter(guardCall, r as GuardResult, guardCtxOf),
           runAfter(guardCall, r as GuardResult, guardCtxOf, moduleHooks),
@@ -4597,65 +4615,56 @@ async function readPlanCheckout(dp: any, dir: string): Promise<{ upstream: boole
   };
 }
 
-// Whether the host reads a plan's pull request as an open draft, by one
-// `gh pr view --json state,isDraft` with `dir` as its working directory, which
-// names `pullRequest` after `view` where the entry holds one and otherwise
-// reads the pull request of the branch checked out in `dir`. True only where
-// the run exits 0 and prints a JSON object whose `state` is `OPEN` and whose
-// `isDraft` is true. False for every other outcome: a run that rejects (a
-// timeout or a failed start), an exit code other than 0, output that is no
-// JSON object, any other `state`, or an `isDraft` that is not true. The argv
-// is fixed but for the number, a positive integer the store validated, and no
-// shell runs, so `dir` reaches gh only as a working directory. Never throws.
-async function readPlanPullRequestDraft(dp: any, dir: string, pullRequest: number | undefined): Promise<boolean> {
-  let res: any;
-  try {
-    res = await runChild(dp, ["gh", "pr", "view", ...(pullRequest === undefined ? [] : [String(pullRequest)]), "--json", "state,isDraft"], { cwd: dir, timeoutMs: PLAN_CHECKOUT_TIMEOUT_MS });
-  } catch {
-    return false;
-  }
-  if (!res || res.exitCode !== 0 || typeof res.stdout !== "string") return false;
-  let answer: unknown;
-  try {
-    answer = JSON.parse(res.stdout);
-  } catch {
-    return false;
-  }
-  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) return false;
-  const { state, isDraft } = answer as { state?: unknown; isDraft?: unknown };
-  return state === "OPEN" && isDraft === true;
+// The pull request host module's deps over `$`, built at each call as
+// kitBoundaryDepsOf is: the spawn adapter, the Windows test, SystemRoot and
+// PATH as the guards read them, the file test and the bare-name resolver.
+function pullRequestHostDepsOf(dp: any): PullRequestHostDeps {
+  return {
+    run: (argv: readonly string[], init: ProcessRunInit) => runChild(dp, argv, init),
+    windows: () => guardWindowsOf(dp),
+    systemRoot: async () => {
+      try {
+        const value: unknown = await dp.env.get("SystemRoot");
+        return typeof value === "string" && value.length > 0 ? value : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    pathValue: async () => guardPathValueOf(dp, await guardWindowsOf(dp)),
+    isFile: (path: string) => guardIsFileOf(dp, path),
+    resolve: (name: string) => executableOf(dp, name),
+  };
 }
 
-// The state the host reads for the pull request `link` names, by one
-// `gh pr view <link> --json state` whose working directory is the one
-// $.session.cwd() names: MERGED, CLOSED or OPEN where the run exits 0 and
-// prints a JSON object whose `state` is one of the three. null for every
-// other outcome: a cwd call that throws or answers no directory, a run that
-// rejects (a timeout or a failed start), an exit code other than 0, output
-// that is no JSON object, or any other `state`. gh reads the repository from
-// the link, so the directory need hold no checkout. The link is one argv
-// element and no shell runs. It is a stored value goal_edit's pause and the
-// store load each hold to QUEUE_PULL_REQUEST_LINK_FORM, so it opens with
-// `https://` and never reads as an option. Never throws.
+// Whether the host reads a plan's pull request as an open draft, with `dir`
+// as the working directory, as readPullRequestDraft in
+// hooks/pull-request-host.ts reads it on the host the checkout's origin
+// names, under PLAN_CHECKOUT_TIMEOUT_MS for each git and gh run and that
+// module's own az bound for each az run. `pullRequest` is the
+// number the store validated, or undefined to read the pull request of the
+// branch checked out in `dir`. False wherever the read cannot answer.
+// Never throws.
+async function readPlanPullRequestDraft(dp: any, dir: string, pullRequest: number | undefined): Promise<boolean> {
+  return hostReadPullRequestDraft(pullRequestHostDepsOf(dp), dir, pullRequest, PLAN_CHECKOUT_TIMEOUT_MS);
+}
+
+// The state the host reads for the pull request `link` names, as
+// readPullRequestState in hooks/pull-request-host.ts reads it on the link's
+// host, gh under PLAN_CHECKOUT_TIMEOUT_MS and az under that module's own
+// bound, with the directory $.session.cwd()
+// names as the working directory. null where that call throws or answers no
+// directory, and wherever the read cannot answer. The link is a stored value
+// goal_edit's pause and the store load each hold to the link forms, so it
+// opens with `https://` and never reads as an option. Never throws.
 async function readPullRequestState(dp: any, link: string): Promise<PullRequestState | null> {
-  let res: any;
+  let cwd: unknown;
   try {
-    const cwd = await dp.session.cwd();
-    if (typeof cwd !== "string" || cwd === "") return null;
-    res = await runChild(dp, ["gh", "pr", "view", link, "--json", "state"], { cwd, timeoutMs: PLAN_CHECKOUT_TIMEOUT_MS });
+    cwd = await dp.session.cwd();
   } catch {
     return null;
   }
-  if (!res || res.exitCode !== 0 || typeof res.stdout !== "string") return null;
-  let answer: unknown;
-  try {
-    answer = JSON.parse(res.stdout);
-  } catch {
-    return null;
-  }
-  if (answer === null || typeof answer !== "object" || Array.isArray(answer)) return null;
-  const { state } = answer as { state?: unknown };
-  return state === "MERGED" || state === "CLOSED" || state === "OPEN" ? state : null;
+  if (typeof cwd !== "string" || cwd === "") return null;
+  return hostReadPullRequestState(pullRequestHostDepsOf(dp), link, cwd, PLAN_CHECKOUT_TIMEOUT_MS);
 }
 
 // The open closing leaf under `plan`, or undefined where it has none, as

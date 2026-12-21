@@ -31,20 +31,21 @@
 // and nor is a create inside a cat-heredoc body that stands in command
 // position, whose printed text bash then runs.
 //
-// A Bash call that is one gh create alone, with nothing else run on the
-// line, and whose head branch differs from the checkout's allows, since that
-// pull request opens from commits the checkout's working tree is not on, so
-// its uncommitted docs are another branch's work. namedHead and headOf say
-// how the head is read: every word after `create` must be a known flag of
-// `gh pr create` in one of four written forms, so any word the guard cannot
-// place gives no allow. On that path the checkout's branch is read in full,
+// A Bash call that is one create alone, gh's or Azure's, with nothing else
+// run on the line, and whose head branch differs from the checkout's allows,
+// since that pull request opens from commits the checkout's working tree is
+// not on, so its uncommitted docs are another branch's work. namedHead and
+// headOf say how the head is read: every word after `create` must be a known
+// flag of `gh pr create` or `az repos pr create` in one of the written forms
+// headOf lists, so any word the guard cannot place gives no allow. On that
+// path the checkout's branch is read in full,
 // `git symbolic-ref --quiet HEAD`, and the allow stands only where the
 // answer is `refs/heads/<name>` and `<name>` differs from the head, since
 // the short answer reads `heads/<name>` where a tag shares the branch's
 // name. A head the guard cannot read, the checkout's own branch, any other
 // command on the line (a switch, a push, a cd or a substitution or expansion
-// among them, save a cat-heredoc body), an Azure create and a PowerShell
-// call get no such allow.
+// among them, save a cat-heredoc body) and a PowerShell call get no such
+// allow.
 //
 // Every git query that fails (git missing, not a repo, a non-zero exit, the
 // 5 second bound) allows, as the hook's own catches did, save the full
@@ -55,8 +56,8 @@
 // LexHost hooks/index.ts builds.
 
 import type { BeforeGuard, GuardCall, GuardContext, GuardHost } from "./runner";
-import { resolveTarget, tokens, type LexHost } from "./readonly-agent";
-import { shellQuotingOf, type ShellQuoting } from "./after-hooks";
+import { tokens, type LexHost } from "./readonly-agent";
+import { effectiveDir, shellQuotingOf, type ShellQuoting } from "./after-hooks";
 
 // How long one git query may run, the hook's own bound.
 export const PR_DOCS_GIT_TIMEOUT_MS = 5000;
@@ -108,7 +109,7 @@ const WORD_END = " \t\r\n;&|()<>`";
 // A half-open range of the command's indexes.
 type Span = { from: number; to: number };
 
-// The words of the create whose `gh` stands at `at`, outside every
+// The words of the create whose first word stands at `at`, outside every
 // substitution and subshell: where they end, and the substitutions and
 // subshells they open, each from its `(` or opening backtick to just past its
 // close. The words end at the create's own nesting level alone, at the first
@@ -186,42 +187,90 @@ function headValue(raw: string): string | null {
   return branch === "" || branch.startsWith("refs/") || branch.startsWith("heads/") || /[\s\x00-\x1f\x7f]/.test(branch) ? null : branch;
 }
 
-// The flags of gh pr create, as `gh pr create --help` lists them at gh
-// 2.101.0, with the inherited --help and --repo: those that take no value,
-// those that take one, `--head` apart, and those of the latter whose value
-// may be a cat-heredoc body.
-const CREATE_NO_VALUE_FLAGS: ReadonlySet<string> = new Set([
-  "-d", "--draft", "--dry-run", "-e", "--editor", "-f", "--fill", "--fill-first", "--fill-verbose",
-  "--no-maintainer-edit", "-w", "--web", "--help",
-]);
-const CREATE_VALUE_FLAGS: ReadonlySet<string> = new Set([
-  "-a", "--assignee", "--attach", "-B", "--base", "-b", "--body", "-F", "--body-file", "-l", "--label",
-  "-m", "--milestone", "-p", "--project", "--recover", "-r", "--reviewer", "-T", "--template", "-t", "--title",
-  "-R", "--repo",
-]);
-const SPAN_VALUE_FLAGS: ReadonlySet<string> = new Set(["-b", "--body", "-t", "--title"]);
+// What headOf reads one create's words by: its leading words, its flags
+// that take no value, those that take one value word, those that take one
+// or more, those whose one value word may stand or be left out but is then
+// `true` or `false`, those whose value may be a cat-heredoc body, and the
+// long and short spellings of the flag that names the head.
+type CreateGrammar = {
+  words: readonly string[];
+  noValue: ReadonlySet<string>;
+  value: ReadonlySet<string>;
+  multi: ReadonlySet<string>;
+  optional: ReadonlySet<string>;
+  span: ReadonlySet<string>;
+  head: { long: string; short: string };
+};
 
-// The head one create names, read from its words, those from its `gh` at
-// `at` to the end createWords gives, or null where the guard gives the
-// create no head it can trust. The words are split at blanks, a space or a
-// tab outside quoted text; any other character that ends a word outside
-// quoted text, a redirection's `<` or `>` among them, gives null. A word is
-// one literal word of `tokens`'s reading, and is written bare where its text
-// is that word. A nested span, the substitutions createWords lists, stands
-// only as one whole word: a `"` after a blank, the span, then a `"` before a
-// blank or the words' end. The words must be `gh`, `pr` and `create`
-// written bare, and then each word, in order, one of four forms:
+// gh pr create's flags, as `gh pr create --help` lists them at gh 2.101.0,
+// with the inherited --help and --repo, `--head` apart.
+const GH_CREATE: CreateGrammar = {
+  words: ["gh", "pr", "create"],
+  noValue: new Set([
+    "-d", "--draft", "--dry-run", "-e", "--editor", "-f", "--fill", "--fill-first", "--fill-verbose",
+    "--no-maintainer-edit", "-w", "--web", "--help",
+  ]),
+  value: new Set([
+    "-a", "--assignee", "--attach", "-B", "--base", "-b", "--body", "-F", "--body-file", "-l", "--label",
+    "-m", "--milestone", "-p", "--project", "--recover", "-r", "--reviewer", "-T", "--template", "-t", "--title",
+    "-R", "--repo",
+  ]),
+  multi: new Set(),
+  optional: new Set(),
+  span: new Set(["-b", "--body", "-t", "--title"]),
+  head: { long: "--head", short: "-H" },
+};
+
+// az repos pr create's flags, as `az repos pr create --help` lists them at
+// the azure-devops extension 1.0.8, with the global flags that take no
+// value and --output, --query and --subscription, `--source-branch` apart.
+// az takes each true-or-false flag bare as true, and a list flag's values as
+// the words up to the next that opens with a dash.
+const AZ_CREATE: CreateGrammar = {
+  words: ["az", "repos", "pr", "create"],
+  noValue: new Set(["--open", "--debug", "--verbose", "--only-show-errors", "-h", "--help"]),
+  value: new Set([
+    "--bypass-policy-reason", "--merge-commit-message", "--org", "--organization", "-p", "--project",
+    "-r", "--repository", "-t", "--target-branch", "--title", "-o", "--output", "--query", "--subscription",
+  ]),
+  multi: new Set(["-d", "--description", "--labels", "--optional-reviewers", "--reviewers", "--required-reviewers", "--work-items"]),
+  optional: new Set([
+    "--auto-complete", "--bypass-policy", "--delete-source-branch", "--detect", "--draft", "--squash",
+    "--transition-work-items",
+  ]),
+  span: new Set(["-d", "--description", "--title"]),
+  head: { long: "--source-branch", short: "-s" },
+};
+
+// The head one create names, read from its words, those from its first word
+// at `at` to the end createWords gives, by `grammar`, or null where the
+// guard gives the create no head it can trust. The words are split at
+// blanks, a space or a tab outside quoted text; any other character that
+// ends a word outside quoted text, a redirection's `<` or `>` among them,
+// gives null. A word is one literal word of `tokens`'s reading, and is
+// written bare where its text is that word. A nested span, the
+// substitutions createWords lists, stands only as one whole word: a `"`
+// after a blank, the span, then a `"` before a blank or the words' end. The
+// grammar's leading words must stand first, written bare, and then each
+// word, in order, one of these forms:
 //  - a known flag that takes no value, written bare;
-//  - a known flag that takes a value, written bare, then one value word,
-//    which for `--body`, `-b`, `--title` and `-t` may be a nested span;
-//  - `--<flag>=<value>` for a known value flag, the flag and `=` bare;
-//  - `--head=<value>` or `-H<value>`, the flag bare, one `=` after `-H`
-//    dropped, or `--head` or `-H` written bare then one value word.
+//  - a known flag that takes one value, written bare, then one value word,
+//    which for a flag the grammar's span set names may be a nested span;
+//  - a known flag that takes one or more values, written bare, then one
+//    such value word and every word after it up to one that opens with a
+//    dash;
+//  - a known true-or-false flag, written bare, then `true` or `false` where
+//    the next word opens with no dash;
+//  - `--<flag>=<value>` for a known value, list or true-or-false flag, the
+//    flag and `=` bare;
+//  - the head flag's long spelling then `=<value>`, its short spelling with
+//    the value joined, one `=` after it dropped, or either written bare then
+//    one value word.
 // Any other word gives null, a bundle of short flags such as `-dHfeature`
 // and a `"$` before a span at a flag's place among them. The head is the
 // value of the last head flag, read by headValue, and a value it cannot read
 // gives null. Null too where no head flag stands.
-function headOf(cmd: string, at: number, words: { end: number; nested: Span[] }, quoting: ShellQuoting): string | null {
+function headOf(cmd: string, at: number, words: { end: number; nested: Span[] }, quoting: ShellQuoting, grammar: CreateGrammar): string | null {
   const blank = (i: number) => (cmd[i] === " " || cmd[i] === "\t") && !quoting.mention(i);
   const spanAt = new Map<number, number>();
   for (const s of words.nested) {
@@ -253,45 +302,70 @@ function headOf(cmd: string, at: number, words: { end: number; nested: Span[] },
     const got = tokens(raw, literal);
     return got.length === 1 && literal[0] ? { raw, word: got[0], bare: got[0] === raw } : null;
   };
-  for (let w = 0; w < 3; w++) {
+  const lead = grammar.words.length;
+  for (let w = 0; w < lead; w++) {
     const got = parts[w] === undefined ? null : read(parts[w]);
-    if (got === null || !got.bare || got.word !== ["gh", "pr", "create"][w]) return null;
+    if (got === null || !got.bare || got.word !== grammar.words[w]) return null;
   }
+  const { long, short } = grammar.head;
   let head: string | null = null;
-  for (let w = 3; w < parts.length; w++) {
+  for (let w = lead; w < parts.length; w++) {
     const flag = read(parts[w]);
     if (flag === null) return null;
     const { raw, word, bare } = flag;
-    if (bare && CREATE_NO_VALUE_FLAGS.has(word)) continue;
-    if (bare && (CREATE_VALUE_FLAGS.has(word) || word === "--head" || word === "-H")) {
+    if (bare && grammar.noValue.has(word)) continue;
+    if (bare && grammar.optional.has(word)) {
+      const next = parts[w + 1];
+      if (next === undefined) continue;
+      const value = read(next);
+      if (value !== null && value.word.startsWith("-")) continue;
+      if (value === null || !value.bare || !/^(?:true|false)$/.test(value.word)) return null;
+      w++;
+      continue;
+    }
+    if (bare && (grammar.value.has(word) || grammar.multi.has(word) || word === long || word === short)) {
       const next = parts[++w];
       if (next === undefined) return null;
       if (next.span) {
-        if (!SPAN_VALUE_FLAGS.has(word)) return null;
-        continue;
+        if (!grammar.span.has(word)) return null;
+      } else {
+        if (read(next) === null) return null;
+        if (word === long || word === short) {
+          head = headValue(cmd.slice(next.from, next.to));
+          if (head === null) return null;
+        }
       }
-      if (read(next) === null) return null;
-      if (word === "--head" || word === "-H") {
-        head = headValue(cmd.slice(next.from, next.to));
-        if (head === null) return null;
+      if (grammar.multi.has(word)) {
+        for (; w + 1 < parts.length; w++) {
+          const more = parts[w + 1];
+          if (more.span) {
+            if (!grammar.span.has(word)) return null;
+            continue;
+          }
+          const value = read(more);
+          if (value === null) return null;
+          if (value.word.startsWith("-")) break;
+        }
       }
       continue;
     }
-    if (raw.startsWith("--head=") || (raw.startsWith("-H") && raw.length > 2)) {
-      head = headValue(raw.startsWith("-H") ? raw.slice(2).replace(/^=/, "") : raw.slice("--head=".length));
+    if (raw.startsWith(`${long}=`) || (raw.startsWith(short) && raw.length > short.length)) {
+      head = headValue(raw.startsWith(short) ? raw.slice(short.length).replace(/^=/, "") : raw.slice(long.length + 1));
       if (head === null) return null;
       continue;
     }
     const eq = raw.indexOf("=");
-    if (raw.startsWith("--") && eq > 2 && CREATE_VALUE_FLAGS.has(raw.slice(0, eq))) continue;
+    const named = raw.slice(0, eq);
+    if (raw.startsWith("--") && eq > 2 && (grammar.value.has(named) || grammar.multi.has(named) || grammar.optional.has(named))) continue;
     return null;
   }
   return head;
 }
 
 /**
- * The head branch a Bash call's one gh PR creation names, as headOf reads
- * its words, or null where the guard gives the call no head allow. The
+ * The head branch a Bash call's one PR creation names, gh's `--head` or
+ * Azure's `--source-branch`, as headOf reads its words by that command's
+ * grammar, or null where the guard gives the call no head allow. The
  * branch git reports is a fact about the create only where nothing else on
  * the line runs first, since any other command, a rename, a symbolic-ref
  * write, a push to another branch or a pull request checkout among them, can
@@ -302,19 +376,19 @@ function headOf(cmd: string, at: number, words: { end: number; nested: Span[] },
  * command text. The create must open the line, and its words, as
  * createWords reads them, must run to the line's end with no substitution or
  * subshell among them but such a body, since any other runs a command before
- * the create does. A line holding a second creation or an Azure one, or
- * whose words the guard cannot read, gives null.
+ * the create does. A line holding a second creation, or whose words the
+ * guard cannot read, gives null.
  */
 function namedHead(cmd: string, quoting: ShellQuoting): string | null {
   if (quoting.cutoff() < cmd.length) return null;
   const creates = prCreatesOf(cmd, quoting);
-  if (creates.length !== 1 || !creates[0].gh) return null;
+  if (creates.length !== 1) return null;
   const at = creates[0].at;
   if (at !== cmd.length - cmd.trimStart().length) return null;
   const words = createWords(cmd, at, quoting);
   if (words === null || cmd.slice(words.end).trim() !== "") return null;
   if (words.nested.some((s) => cmd[s.from - 1] !== "$" || !quoting.catSpan(s.from - 1, s.to))) return null;
-  return headOf(cmd, at, words, quoting);
+  return headOf(cmd, at, words, quoting, creates[0].gh ? GH_CREATE : AZ_CREATE);
 }
 
 // True if a git commit appears before position `end` in the command string,
@@ -323,41 +397,6 @@ function namedHead(cmd: string, quoting: ShellQuoting): string | null {
 function commitsBefore(cmd: unknown, end: number): boolean {
   const m = /\bgit\s+commit\b/i.exec(String(cmd || ""));
   return m !== null && m.index < end;
-}
-
-// The quoted-or-bare target of the last cd, pushd or Set-Location before
-// position `end`, or null when the command switches no directory ahead of
-// the PR create. A "cd" inside the PR title or body sits after the match and
-// cannot reach here.
-function lastPathSwitchBefore(cmd: unknown, end: number): string | null {
-  const re = /(?:^|[\s;&|(])(?:cd|pushd|Set-Location)\s+("[^"]*"|'[^']*'|[^\s;&|)]+)/gi;
-  const c = String(cmd || "");
-  let target: string | null = null;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(c)) !== null) {
-    if (m.index >= end) break;
-    target = m[1];
-  }
-  return target;
-}
-
-// The directory the PR create runs in: the last path switch ahead of it,
-// resolved against the cwd through resolveTarget, so a Git Bash /<drive>/
-// spelling on a Windows host names its drive path; else the cwd. Null where
-// a switch names no existing directory or a target resolveTarget cannot
-// place before the shell runs.
-export async function effectiveDir(cmd: unknown, prAt: number, cwd: string, lex: LexHost): Promise<string | null> {
-  const target = lastPathSwitchBefore(cmd, prAt);
-  if (target === null) return cwd;
-  const bare = target.replace(/^["']|["']$/g, "");
-  if (!bare || bare.startsWith("-")) return null;
-  try {
-    const resolved = resolveTarget(bare, cwd, lex);
-    if (resolved === null) return null;
-    return (await lex.isDirectory(resolved)) ? resolved : null;
-  } catch {
-    return null;
-  }
 }
 
 // One git query's stdout, or null where it did not run, exited non-zero or

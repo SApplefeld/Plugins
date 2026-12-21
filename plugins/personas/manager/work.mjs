@@ -12,15 +12,17 @@
 
 import { closeSync, fstatSync, openSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { PULL_REQUEST_ID_FORM } from './pull-request-host.mjs';
 
 const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const SCRIPT_PART_RE = /^[A-Za-z0-9._-]+$/;
 const DEFAULT_LIMIT_SECONDS = 600;
 const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
-// A pull request's record id, `<owner>/<repository>#<number>`. The owner opens
-// with a character the record's id form allows at its start.
-const PULL_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+#[1-9][0-9]{0,8}$/;
+// A pull request's record id on either host, `<owner>/<repository>#<number>`
+// on GitHub or `<organization>/<project>/<repository>#<number>` on Azure
+// DevOps, as pull-request-host.mjs gives the form.
+const PULL_RE = PULL_REQUEST_ID_FORM;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 // A plan stem, the plan document's file name less `.md`, and a persona, a goal
 // entry id or an ask id: the two parts of a plan's, an entry's or an ask's
@@ -293,10 +295,11 @@ export function requestsOf(dir) {
 const WAIT_TYPES = ['check', 'pull-request', 'plan', 'goal-entry', 'ask'];
 
 // The record id a wait of `type` names: `<repository>/<check>` for a check,
-// `<owner>/<repository>#<number>` for a pull request, `<repository>/<plan
-// stem>` for a plan, and `<persona>/<entry id>` or `<persona>/<ask id>` for a
-// goal entry or an ask, each within the record's id form and 160 characters.
-function isWaitedId(type, id) {
+// `<owner>/<repository>#<number>` or `<organization>/<project>/<repository>#<number>`
+// for a pull request, `<repository>/<plan stem>` for a plan, and
+// `<persona>/<entry id>` or `<persona>/<ask id>` for a goal entry or an ask,
+// each within the record's id form and 160 characters.
+export function isWaitedId(type, id) {
     if (typeof id !== 'string' || id.length > 160 || !RECORD_ID_RE.test(id)) return false;
     if (type === 'pull-request') return PULL_RE.test(id);
     const parts = id.split('/');

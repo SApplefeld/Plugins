@@ -1,5 +1,6 @@
-// draft-body.ts: the before-tool guard that refuses `gh pr ready` while the
-// pull request's body still opens with the draft line.
+// draft-body.ts: the before-tool guard that refuses `gh pr ready`, or Azure
+// DevOps's `az repos pr update --draft false`, while the pull request's body
+// still opens with the draft line.
 //
 // The architect seat opens every plan's draft pull request with the draft
 // line alone on the body's first line. The host writes the body into the
@@ -29,31 +30,51 @@
 // that reading does not see matches nothing. The guard names the two tools
 // exactly, where the after hook compares tool names without regard to case.
 //
-// It makes one read, `gh pr view [<selector>] [-R <repository>] --json body
-// -q .body`, as an argument vector with no shell, in the directory
-// effectiveDir reads from the last directory switch ahead of the ready, which
-// is not always where the shell runs it, over QUERY_ENV and bounded at
-// PUSH_HOST_TIMEOUT_MS. A selector
-// reaches that vector only where it meets BRANCH_ALLOWLIST, and a repository
-// only where it reads as an owner, one slash and a name.
+// The Azure DevOps command is read through azureReadySegmentOf, beside
+// prReadySegmentOf in after-hooks.ts, by the same segment and quote reading,
+// and only where no `gh pr ready` stands on the line.
+//
+// On GitHub it makes one read, `gh pr view [<selector>] [-R <repository>]
+// --json body -q .body`, as an argument vector with no shell, in the
+// directory effectiveDir reads from the last directory switch ahead of the
+// ready, which is not always where the shell runs it, over QUERY_ENV and
+// bounded at PUSH_HOST_TIMEOUT_MS. A selector reaches that vector only where
+// it meets BRANCH_ALLOWLIST, and a repository only where it reads as an
+// owner, one slash and a name. On Azure DevOps it reads the description of
+// the pull request the command numbers, in the same directory, by
+// readAzurePullRequest in hooks/pull-request-host.ts: origin's address,
+// then `az repos pr show --id <number> -o json`, whose answer counts only
+// where its repository is origin's. A command that names its organization,
+// by `--org` or `--organization` in a spelling az takes, has that
+// organization asked, by `--organization https://dev.azure.com/<name>
+// --detect false` on the same read, and its answer counts whatever
+// repository it names, as a GitHub ready's `-R` repository is read. A named
+// organization the guard cannot read runs no read, and so does a `--detect
+// false` naming none, which sends az to its configured default
+// organization. Each read is that module's, run through the context host
+// by queryDepsOf.
 //
 // It blocks only on a positive read: the query exited 0 and the body it
 // printed opens with the draft line. Every failed read allows, among them a
 // selector or a repository the guard cannot pass, a word joining an argument
 // to a redirection, a directory switch whose target is empty, opens with a
 // dash, names no existing directory or cannot be placed, a throw inside the
-// directory reading, and a query that does not start, exits non-zero or runs
-// past its bound.
+// directory reading, an origin that is not on Azure DevOps for the az
+// command, and a query that does not start, exits non-zero or runs past its
+// bound.
 //
-// Nothing here reads `$` (runner.ts says why). The query goes through the
-// context host, which resolves a bare `gh` to an absolute path, and the
-// directory test through the LexHost hooks/index.ts builds.
+// Nothing here reads `$` (runner.ts says why). The queries go through the
+// context host, which resolves a bare `gh` or `git` to an absolute path,
+// az's start is the module's, and the directory test goes through the
+// LexHost hooks/index.ts builds.
 
-import type { BeforeGuard, GuardCall, GuardContext, GuardHost } from "./runner";
+import type { BeforeGuard, GuardCall, GuardContext } from "./runner";
 import type { LexHost } from "./readonly-agent";
-import { REPOSITORY_FORM, hostQuery, prReadySegmentOf } from "./after-hooks";
-import { BRANCH_ALLOWLIST } from "./merged-pr-push";
-import { effectiveDir } from "./pr-docs";
+import { HOST_GIT_TIMEOUT_MS, REPOSITORY_FORM, azureReadySegmentOf, effectiveDir, prReadySegmentOf } from "./after-hooks";
+import { BRANCH_ALLOWLIST, PUSH_HOST_TIMEOUT_MS, queryDepsOf, type AzStart } from "./merged-pr-push";
+// The module sits one folder up; the specifier opens with ./ because the
+// persona suites' resolve hooks append .ts to a ./ specifier alone.
+import { readAzurePullRequest, readPullRequestBody } from "./../pull-request-host";
 
 // The draft line: the first line of the body of every draft pull request the
 // architect seat opens, and the line the architect and finishing-work skills
@@ -129,41 +150,52 @@ function viewTarget(words: readonly string[]): string[] | null {
   return [...(selector === null ? [] : [selector]), ...(repository === null ? [] : ["-R", repository])];
 }
 
-// The query's stdout, through hostQuery, or null where it did not start,
-// exited non-zero or ran past its bound.
-async function query(host: GuardHost, argv: readonly string[], cwd: string): Promise<string | null> {
-  const ran = await hostQuery(host, argv, cwd);
-  return ran !== null && ran.exitCode === 0 ? ran.stdout : null;
-}
-
 // The refusal, fixed text: it names no word of the command.
 const DRAFT_BODY_REFUSAL =
   `Blocked: this pull request's body still opens with the draft line, "${DRAFT_BODY_LINE}", so marking it ready would ` +
   `hand the reviewer a draft's words. Refresh the body with \`gh pr edit <branch> --body-file <path>\` as a call of ` +
   `its own, then mark the pull request ready.\n`;
 
-// What the guard reaches through hooks/index.ts: the path host for one call.
-export type DraftBodyDeps = { lexHost(): Promise<LexHost> };
+// The Azure DevOps refusal, fixed text: it names no word of the command.
+const AZURE_DRAFT_BODY_REFUSAL =
+  `Blocked: this pull request's description still opens with the draft line, "${DRAFT_BODY_LINE}", so taking it out ` +
+  `of draft would hand the reviewer a draft's words. Refresh the description with \`az repos pr update --id <number> ` +
+  `--description '@<path>'\` as a call of its own, then take the pull request out of draft.\n`;
+
+// What the guard reaches through hooks/index.ts: the path host for one call,
+// and what hooks/pull-request-host.ts starts az from.
+export type DraftBodyDeps = { lexHost(): Promise<LexHost>; azStart: AzStart };
 
 /**
- * Denies a Bash or PowerShell `gh pr ready` on a pull request whose body
- * opens with the draft line, with the refusal above as the reason. A command
- * holding no `gh pr ready` prReadySegmentOf reads matches nothing.
+ * Denies a Bash or PowerShell `gh pr ready`, or an Azure DevOps `az repos pr
+ * update --draft false`, on a pull request whose body opens with the draft
+ * line, with the refusal above for its host as the reason. A command holding
+ * neither, as prReadySegmentOf and azureReadySegmentOf read it, matches
+ * nothing. Where both stand, the gh ready is the one judged.
  */
 export function draftBodyGuard(deps: DraftBodyDeps): BeforeGuard {
   return {
     name: "draft-body",
-    matches: (e: GuardCall) => (e.tool === "Bash" || e.tool === "PowerShell") && typeof e.command === "string" && prReadySegmentOf(e.command, e.tool) !== null,
+    matches: (e: GuardCall) => (e.tool === "Bash" || e.tool === "PowerShell") && typeof e.command === "string" && (prReadySegmentOf(e.command, e.tool) !== null || azureReadySegmentOf(e.command, e.tool) !== null),
     decide: async (e: GuardCall, ctx: GuardContext) => {
       const cmd = e.command;
       if (typeof cmd !== "string") return {};
+      const hostDeps = queryDepsOf(ctx.host, deps.azStart);
       const ready = prReadySegmentOf(cmd, e.tool);
-      if (ready === null) return {};
+      if (ready === null) {
+        const azure = azureReadySegmentOf(cmd, e.tool);
+        if (azure === null || azure.organization === false) return {};
+        const dir = await effectiveDir(cmd, azure.index, ctx.cwd, await deps.lexHost());
+        if (dir === null) return {};
+        const pr = await readAzurePullRequest(hostDeps, azure.pullRequest, dir, HOST_GIT_TIMEOUT_MS, azure.organization);
+        if (!pr || pr.description === null || !opensWithDraftLine(pr.description)) return {};
+        return { deny: AZURE_DRAFT_BODY_REFUSAL };
+      }
       const target = viewTarget(ready.words);
       if (target === null) return {};
       const dir = await effectiveDir(cmd, ready.index, ctx.cwd, await deps.lexHost());
       if (dir === null) return {};
-      const body = await query(ctx.host, ["gh", "pr", "view", ...target, "--json", "body", "-q", ".body"], dir);
+      const body = await readPullRequestBody(hostDeps, target, dir, PUSH_HOST_TIMEOUT_MS);
       if (body === null || !opensWithDraftLine(body)) return {};
       return { deny: DRAFT_BODY_REFUSAL };
     },

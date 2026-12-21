@@ -11,7 +11,8 @@
 // formatter the session's working directory, a host to spawn through and
 // the resolver for its launchers, the nudge the session's recognition index,
 // the ready mark the call's shell line, the turn's plan holder, a host to
-// ask GitHub through, the set of the entry's pull request fields and the kit
+// ask GitHub or Azure DevOps through with what az starts from, the set of
+// the entry's pull request fields and the kit
 // event emit, and the check mark the call's shell line, the turn's plan
 // holder and the kit event emit. None reads the shared GuardContext, so none
 // fails where that context cannot be built. The formatter and the ready mark
@@ -20,8 +21,11 @@
 // reads an error result too, since a failed check fails the shell call.
 
 import type { AfterHook, GuardCall, GuardHost, GuardResult } from "./runner";
-import { PUSH_HOST_TIMEOUT_MS, QUERY_ENV } from "./merged-pr-push";
-import { exactMasker, heredocBodies, heredocWalk, maskQuoted, offendingDelimiter } from "./readonly-agent";
+import { PUSH_HOST_TIMEOUT_MS, queryDepsOf, type AzStart } from "./merged-pr-push";
+// The module sits one folder up; the specifier opens with ./ because the
+// persona suites' resolve hooks append .ts to a ./ specifier alone.
+import { azureOrganizationOf, readAzureChangedFiles, readAzurePullRequest, readPullRequestFiles, readPullRequestNames } from "./../pull-request-host";
+import { exactMasker, heredocBodies, heredocWalk, maskQuoted, offendingDelimiter, resolveTarget, tokens, type LexHost } from "./readonly-agent";
 
 // Whether a PATH entry names a directory absolutely: a drive path or a UNC
 // path on Windows, a path from the root elsewhere.
@@ -485,20 +489,160 @@ export function prReadySegmentOf(command: string, tool: string): { words: string
 // to it and the ready mark the repository in gh's line.
 export const REPOSITORY_FORM = /^[A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9._-]+$/;
 
+// Where a shell comment opens in one command's text: the first `#` that
+// starts a word outside single or double quotes, else the text's length. A
+// backslash escapes the next character outside quotes and inside double
+// quotes, as the shells read it.
+function commentStartOf(text: string): number {
+  let quote: string | null = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quote !== null) {
+      if (c === "\\" && quote === '"') i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (c === "\\") i++;
+    else if (c === '"' || c === "'") quote = c;
+    else if (c === "#" && (i === 0 || /\s/.test(text[i - 1]))) return i;
+  }
+  return text.length;
+}
+
+// Whether a long flag's name, the text after `--` and before any `=`, is
+// one az 2.87.0's parser reads as `az repos pr update`'s organization:
+// `org`, or a prefix of `organization` four or more letters long. A
+// shorter prefix, `o` or `or`, is one az refuses as ambiguous.
+function namesOrganizationFlag(name: string): boolean {
+  return name === "org" || (name.length >= 4 && "organization".startsWith(name));
+}
+
+// Whether a long flag's name is one az 2.87.0's parser reads as `--detect`:
+// a prefix of `detect` three or more letters long. `de` is one az refuses
+// as ambiguous.
+function namesDetectFlag(name: string): boolean {
+  return name.length >= 3 && "detect".startsWith(name);
+}
+
 /**
- * One host query's run, or null where it did not start or ran past its
- * bound. The query is an argument vector with no shell, run over the host's
- * environment plus QUERY_ENV and bounded at PUSH_HOST_TIMEOUT_MS, in `cwd`
- * where one is given. The bound covers the whole process, so a paged read
- * that outruns it is null. The draft-body guard and the ready mark both
- * query through this.
+ * The Azure DevOps command that takes a pull request out of draft, `az repos
+ * pr update` with `--draft false`, in a shell line, read as prReadySegmentOf
+ * reads `gh pr ready`: at a simple-command position, the line cut at the
+ * same separators on its raw text, and a segment whose `az` shellQuotingOf
+ * reads as a mention passed over. A segment's words are its text up to a
+ * shell comment, as commentStartOf finds it, read by `tokens` in
+ * readonly-agent.ts, so a quoted value is one word with its quotes
+ * removed. The first four must be exactly `az`, `repos`, `pr` and
+ * `update`. Of the words after them, the last `--id` value, the next word or
+ * the text after `--id=`, is the pull request's number, one to nine digits
+ * with no leading zero, and the last `--draft` value, the next word where it
+ * opens with no dash or the text after `--draft=`, must be `false` in any
+ * letter case. A `--draft` with no value sets draft mode, as az reads it.
+ * The last organization value, after a flag namesOrganizationFlag reads or
+ * after its `=`, is the organization az asks: the name azureOrganizationOf
+ * in hooks/pull-request-host.ts reads from it, false where it reads none, and
+ * null where no such flag stands. A value the shell rewrites holds a
+ * character that form refuses, so it reads as false. With no organization
+ * flag, a last `--detect` value of `false` in any letter case, after a flag
+ * namesDetectFlag reads, the next word or its `=`, is false too: az then
+ * skips origin and asks its configured default organization, which the hook
+ * cannot place. A `--detect` with no value, or `true`, leaves az on origin.
+ * The first such command is the one read.
+ * Returns its number, the index of its `az` in the shell line and the
+ * organization, or null where no such command stands. The ready mark and the
+ * draft-body guard both read a shell line through this.
  */
-export async function hostQuery(host: GuardHost, argv: readonly string[], cwd?: string): Promise<{ exitCode: number; stdout: string; stderr: string } | null> {
+export function azureReadySegmentOf(command: string, tool: string): { pullRequest: number; index: number; organization: string | false | null } | null {
+  if (!command.includes("draft")) return null;
+  const quoting = shellQuotingOf(command, tool);
+  const separator = new RegExp(SHELL_SEPARATOR.source, "g");
+  let start = 0;
+  for (;;) {
+    const cut = separator.exec(command);
+    const segment = command.slice(start, cut === null ? command.length : cut.index);
+    const words = tokens(segment.slice(0, commentStartOf(segment)));
+    if (words[0] === "az" && words[1] === "repos" && words[2] === "pr" && words[3] === "update") {
+      let id: string | null = null;
+      let draft: string | null = null;
+      let organization: string | false | null = null;
+      let detect: string | null = null;
+      for (let i = 4; i < words.length; i++) {
+        const word = words[i];
+        const flag = /^--([^=]*)(=?)/.exec(word);
+        if (flag !== null && namesOrganizationFlag(flag[1])) {
+          const value = flag[2] === "=" ? word.slice(flag[0].length) : words[++i];
+          organization = value === undefined ? false : azureOrganizationOf(value) ?? false;
+        } else if (flag !== null && namesDetectFlag(flag[1])) detect = flag[2] === "=" ? word.slice(flag[0].length) : words[i + 1] === undefined || words[i + 1].startsWith("-") ? "true" : words[++i];
+        else if (word === "--id") id = words[++i] ?? null;
+        else if (word.startsWith("--id=")) id = word.slice("--id=".length);
+        else if (word === "--draft") draft = words[i + 1] === undefined || words[i + 1].startsWith("-") ? "true" : words[++i];
+        else if (word.startsWith("--draft=")) draft = word.slice("--draft=".length);
+      }
+      if (organization === null && detect !== null && /^false$/i.test(detect)) organization = false;
+      const index = start + segment.length - segment.trimStart().length;
+      if (id !== null && /^[1-9][0-9]{0,8}$/.test(id) && draft !== null && /^false$/i.test(draft) && !quoting.mention(index)) return { pullRequest: Number(id), index, organization };
+    }
+    if (cut === null) return null;
+    start = cut.index + cut[0].length;
+  }
+}
+
+// The quoted-or-bare target of the last cd, pushd or Set-Location before
+// position `end`, or null when the command switches no directory ahead of
+// the command at `end`. A "cd" inside that command's own words, a PR title
+// or body among them, sits after it and cannot reach here.
+function lastPathSwitchBefore(cmd: unknown, end: number): string | null {
+  const re = /(?:^|[\s;&|(])(?:cd|pushd|Set-Location)\s+("[^"]*"|'[^']*'|[^\s;&|)]+)/gi;
+  const c = String(cmd || "");
+  let target: string | null = null;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(c)) !== null) {
+    if (m.index >= end) break;
+    target = m[1];
+  }
+  return target;
+}
+
+// The directory the command at `prAt` runs in, a PR create for pr-docs and a
+// ready for draft-body and the ready mark: the last path switch ahead of it,
+// resolved against the cwd through resolveTarget, so a Git Bash /<drive>/
+// spelling on a Windows host names its drive path; else the cwd. Null where
+// a switch names no existing directory or a target resolveTarget cannot
+// place before the shell runs.
+export async function effectiveDir(cmd: unknown, prAt: number, cwd: string, lex: LexHost): Promise<string | null> {
+  const target = lastPathSwitchBefore(cmd, prAt);
+  if (target === null) return cwd;
+  const bare = target.replace(/^["']|["']$/g, "");
+  if (!bare || bare.startsWith("-")) return null;
   try {
-    return await host.run(argv, { ...(cwd === undefined ? {} : { cwd }), env: { ...QUERY_ENV }, timeoutMs: PUSH_HOST_TIMEOUT_MS });
+    const resolved = resolveTarget(bare, cwd, lex);
+    if (resolved === null) return null;
+    return (await lex.isDirectory(resolved)) ? resolved : null;
   } catch {
     return null;
   }
+}
+
+// How long each git read of an Azure DevOps pull request's checkout may run.
+export const HOST_GIT_TIMEOUT_MS = 5000;
+
+// Whether a call's result carries az's answer to an update that took pull
+// request `pullRequest` out of draft: one of the texts resultTextsOf reads
+// is, whole, one JSON object whose pullRequestId is that number and whose
+// isDraft is false. `az repos pr update` prints the pull request it updated,
+// as JSON unless `-o`, `--query` or az's configured output says otherwise.
+// The ready mark reads it only where its own `az repos pr show` gave no
+// answer. Like gh's line, it is text the session's own command can print.
+function azureReadyAnswered(r: GuardResult, pullRequest: number): boolean {
+  return resultTextsOf(r).some((text) => {
+    let answer: unknown;
+    try {
+      answer = JSON.parse(text);
+    } catch {
+      return false;
+    }
+    return typeof answer === "object" && answer !== null && (answer as Record<string, unknown>).pullRequestId === pullRequest && (answer as Record<string, unknown>).isDraft === false;
+  });
 }
 
 // gh's line for a ready, from its start to its end: an optional lead and one
@@ -557,44 +701,13 @@ function planDocumentPlaces(planPath: string, archiveDirs: readonly string[]): s
   return [cleaned, ...archiveDirs.map((dir) => `${dir}/${name}`)];
 }
 
-/**
- * Whether the pull request gh's line names changes the plan document, which
- * makes it the plan's own, or null where the host could not be asked. One
- * read, `gh api --paginate repos/<repository>/pulls/<number>/files`, lists
- * every changed file a line, up to the 3000 GitHub returns, where `gh pr
- * view --json files` stops at 100. The read goes to gh's default host,
- * github.com, and the places are read as paths from the repository's root.
- * Each line, a trailing carriage return dropped, is compared with `places`,
- * planDocumentPlaces' answer, exactly, case read. False where the list names
- * none of them, and where gh answers HTTP 404, which GitHub gives for a
- * repository or pull request that does not exist or that the login cannot
- * read. Null where there are no places to compare and where the host gave
- * no answer: a query that did not start, ran past its bound or exited
- * non-zero under any other status.
- */
-async function changesPlanDocument(host: GuardHost, ready: { repo: string; number: number }, places: readonly string[] | null): Promise<boolean | null> {
-  if (places === null) return null;
-  const ran = await hostQuery(host, ["gh", "api", "--paginate", `repos/${ready.repo}/pulls/${ready.number}/files?per_page=100`, "--jq", ".[].filename"]);
-  if (ran === null) return null;
-  if (ran.exitCode !== 0) return /\bHTTP 404\b/.test(ran.stderr) ? false : null;
-  return ran.stdout.split("\n").some((path) => places.includes(path.replace(/\r$/, "")));
-}
-
-// The link and the head branch of the pull request gh's line names, from one
-// read, `gh api repos/<repository>/pulls/<number>`, or null where the query
-// did not start, ran past its bound, exited non-zero or printed anything but
-// a JSON array of two strings.
-async function pullRequestNames(host: GuardHost, ready: { repo: string; number: number }): Promise<{ link: string; branch: string } | null> {
-  const ran = await hostQuery(host, ["gh", "api", `repos/${ready.repo}/pulls/${ready.number}`, "--jq", "[.html_url, .head.ref]"]);
-  if (ran === null || ran.exitCode !== 0) return null;
-  let named: unknown;
-  try {
-    named = JSON.parse(ran.stdout);
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(named) || named.length !== 2 || typeof named[0] !== "string" || typeof named[1] !== "string") return null;
-  return { link: named[0], branch: named[1] };
+// Whether a changed-file list names the plan document, which makes the pull
+// request the plan's own: true where a path equals one of `places`,
+// planDocumentPlaces' answer, exactly, case read, the places read as paths
+// from the repository's root; the list as it stands where it is false, the
+// host's answer that no such pull request exists, or null, no answer.
+function namesPlanDocument(files: readonly string[] | false | null, places: readonly string[]): boolean | null {
+  return files === null || files === false ? files : files.some((path) => places.includes(path));
 }
 
 // The three values a ready hands the session for the plan's entry, each as
@@ -607,9 +720,11 @@ export type PrReadyFields = { pullRequest: number; pullRequestUrl: string; branc
 // is the plan holder of the entry the turn started on, a goal node carrying
 // planPath, or undefined where the turn started on none or the session does
 // not own the persona, `archiveDirs` is the plan archive folders, the
-// PLAN_ARCHIVE_DIRS of hooks/plan-record.ts, `host` runs the two GitHub
-// reads, `set` writes the three fields onto the entry of that id, holding
-// each to the store's shape and never rejecting, and `emit` writes one
+// PLAN_ARCHIVE_DIRS of hooks/plan-record.ts, `host` runs the host reads,
+// `azStart` is what hooks/pull-request-host.ts starts az from, `cwd` is the
+// session's working directory as it stood before the call ran, and `lexHost` the LexHost effectiveDir reads
+// a directory switch through, `set` writes the three fields onto the entry
+// of that id, holding each to the store's shape and never rejecting, and `emit` writes one
 // pr-ready event for that holder's plan, awaited to the stream's bound and
 // never rejecting. The holder is read for its id and its plan alone: its
 // stored branch and pull request decide nothing, since a queue record's
@@ -619,48 +734,103 @@ export type PrReadyDeps = {
   holder(): { id: string; planPath?: string } | undefined;
   archiveDirs: readonly string[];
   host: GuardHost;
+  azStart: AzStart;
+  cwd(): Promise<string>;
+  lexHost(): Promise<LexHost>;
   set(entryId: string, fields: PrReadyFields): Promise<void>;
   emit(plan: string, detail?: string): Promise<void>;
 };
 
 /**
  * Writes pr-ready where three things hold of a bash or powershell call whose
- * result is not an error. Its command ran `gh pr ready` at a simple-command
- * position, as prReadySegmentOf reads it. Its result holds gh's own line for
- * a ready, as ghReadyLineOf reads it at gh 2.97.0, so a command that only
- * mentions the ready writes nothing; a line the command itself prints, an
- * echo among them, reads as gh's. And the pull request that line names is
- * the plan's own, as changesPlanDocument asks the host, or the host could
- * not be asked. The plan is the plan holder of the entry the turn started
- * on, and a turn with no plan holder writes nothing and asks the host
- * nothing.
+ * result is not an error, on either host.
+ *
+ * On GitHub, its command ran `gh pr ready` at a simple-command position, as
+ * prReadySegmentOf reads it. Its result holds gh's own line for a ready, as
+ * ghReadyLineOf reads it at gh 2.97.0, so a command that only mentions the
+ * ready writes nothing; a line the command itself prints, an echo among
+ * them, reads as gh's. And the pull request that line names is the plan's
+ * own, as readPullRequestFiles in hooks/pull-request-host.ts lists its
+ * files, or the host could not be asked.
+ *
+ * On Azure DevOps, its command takes a pull request out of draft, as
+ * azureReadySegmentOf reads it, with any organization it names one the
+ * guard can read. readAzurePullRequest asks the host for that pull request
+ * from the checkout the command runs in: effectiveDir's reading of `cwd`,
+ * the session's directory before the call ran, and any directory switch
+ * ahead of the command. The answer must be origin's own pull request, and
+ * the host must hold it out of draft; only where the host gave no draft
+ * flag does az's printed answer in the result, as azureReadyAnswered reads
+ * it, stand in. And the pull request is the plan's own, as
+ * readAzureChangedFiles lists its files from that checkout, or the files
+ * could not be read. An origin off Azure DevOps, an answer in another
+ * organization or repository, a host that still holds the pull request a
+ * draft, a named organization the host gave no answer for, and a directory
+ * switch effectiveDir cannot place each write nothing.
+ *
+ * The plan is the plan holder of the entry the turn started on, and a turn
+ * with no plan holder writes nothing and asks the host nothing.
  *
  * A real ready so has three outcomes. For the plan's own pull request the
- * mark is written, detail `pr <number>` with the number in gh's line, and
- * the entry takes that number with the link and head branch pullRequestNames
- * reads. For another pull request, or one the host says does not exist,
+ * mark is written, detail `pr <number>` with the number in gh's line or the
+ * az command, and the entry takes that number with the link and head branch
+ * the host reads, readPullRequestNames on GitHub and readAzurePullRequest on
+ * Azure DevOps. For another pull request, or one GitHub says does not exist,
  * nothing is written. Where the host could not be asked, or the link and
- * branch could not be read, the mark is written and nothing is set. Both
- * reads are built from gh's line alone: no word of the command reaches a
- * host query. Never blocks or edits the command: it reads the finished call.
- * Attaches nothing.
+ * branch could not be read, the mark is written and nothing is set. On
+ * GitHub the reads are built from gh's line alone, so no word of the command
+ * reaches a host query; on Azure DevOps the number is the command's, held to
+ * digits, and nothing else of it reaches one. Never blocks or edits the
+ * command: it reads the finished call. Attaches nothing.
  */
 export function prReadyHook(deps: PrReadyDeps): AfterHook {
+  // gh's ready line where the command ran `gh pr ready`, else null.
+  const ghReadyOf = (e: GuardCall, r: GuardResult) => (prReadySegmentOf(deps.command(e), e.tool) !== null ? ghReadyLineOf(r) : null);
+  // The az update that takes a pull request out of draft, where any
+  // organization it names is one the guard can read, else null. Whether the
+  // update took is read in apply, from the host.
+  const azureReadyOf = (e: GuardCall) => {
+    const azure = azureReadySegmentOf(deps.command(e), e.tool);
+    return azure !== null && azure.organization !== false ? azure : null;
+  };
   return {
     name: "pr-ready",
     readsContext: false,
-    matches: (e: GuardCall, r: GuardResult) => r.isError !== true && PR_READY_TOOLS.test(e.tool) && prReadySegmentOf(deps.command(e), e.tool) !== null && ghReadyLineOf(r) !== null,
-    apply: async (_e: GuardCall, r: GuardResult) => {
+    matches: (e: GuardCall, r: GuardResult) => r.isError !== true && PR_READY_TOOLS.test(e.tool) && (ghReadyOf(e, r) !== null || azureReadyOf(e) !== null),
+    apply: async (e: GuardCall, r: GuardResult) => {
       try {
-        const ready = ghReadyLineOf(r);
         const holder = deps.holder();
-        if (ready === null || holder === undefined || !holder.planPath) return {};
-        const own = await changesPlanDocument(deps.host, ready, planDocumentPlaces(holder.planPath, deps.archiveDirs));
+        if (holder === undefined || !holder.planPath) return {};
+        const places = planDocumentPlaces(holder.planPath, deps.archiveDirs);
+        const hostDeps = queryDepsOf(deps.host, deps.azStart);
+        const ready = ghReadyOf(e, r);
+        if (ready !== null) {
+          const own = places === null ? null : namesPlanDocument(await readPullRequestFiles(hostDeps, ready.repo, ready.number, PUSH_HOST_TIMEOUT_MS), places);
+          if (own === false) return {};
+          await deps.emit(holder.planPath, `pr ${ready.number}`);
+          if (own === null) return {};
+          const named = await readPullRequestNames(hostDeps, ready.repo, ready.number, PUSH_HOST_TIMEOUT_MS);
+          if (named !== null) await deps.set(holder.id, { pullRequest: ready.number, pullRequestUrl: named.link, branch: named.branch });
+          return {};
+        }
+        const azure = azureReadyOf(e);
+        if (azure === null) return {};
+        const dir = await effectiveDir(deps.command(e), azure.index, await deps.cwd(), await deps.lexHost());
+        if (dir === null) return {};
+        const pr = await readAzurePullRequest(hostDeps, azure.pullRequest, dir, HOST_GIT_TIMEOUT_MS, azure.organization as string | null);
+        // Another repository's or organization's pull request is another pull
+        // request, as `gh pr ready -R other` is: nothing is written. So is a
+        // named organization the host gave no answer for, which cannot be
+        // placed as origin's.
+        if (pr === false || (pr !== null && !pr.origin) || (pr === null && azure.organization !== null)) return {};
+        // The host's own answer says whether the update took; az's printed
+        // answer stands in only where the host gave no draft flag.
+        if (pr !== null && pr.draft !== null ? pr.draft : !azureReadyAnswered(r, azure.pullRequest)) return {};
+        const own = pr === null || places === null ? null : namesPlanDocument(await readAzureChangedFiles(hostDeps, pr, dir, HOST_GIT_TIMEOUT_MS), places);
         if (own === false) return {};
-        await deps.emit(holder.planPath, `pr ${ready.number}`);
-        if (own === null) return {};
-        const named = await pullRequestNames(deps.host, ready);
-        if (named !== null) await deps.set(holder.id, { pullRequest: ready.number, pullRequestUrl: named.link, branch: named.branch });
+        await deps.emit(holder.planPath, `pr ${azure.pullRequest}`);
+        if (own === null || pr === null || pr.link === null || pr.branch === null) return {};
+        await deps.set(holder.id, { pullRequest: azure.pullRequest, pullRequestUrl: pr.link, branch: pr.branch });
       } catch {
         // the stream is observability; a failed read, emit or set leaves
         // what was written before it standing

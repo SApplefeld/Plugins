@@ -22,18 +22,21 @@
 // The module makes no engine call: each read takes its file calls from its
 // caller. No exported function throws to its caller.
 
-import { OWNER_NOTE_MAX, PERSONA_NAME_RE, QUEUE_PULL_REQUEST_LINK_FORM, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type RecordThingType } from "./agent-state";
+import { OWNER_NOTE_MAX, PERSONA_NAME_RE, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type RecordThingType } from "./agent-state";
 import { RECORD_REASON, isCheckId, isCommit, isRepoName, provenDoneDirOf, requestNameOf } from "./proven-done";
+import { pullRequestRecordIdOf } from "./pull-request-host";
 
 const LINE_KEYS = ["v", "seq", "ts", "type", "id", "outcome", "method", "commit", "check", "detail", "prev", "hash"] as const;
 const HASHED_KEYS = LINE_KEYS.slice(0, 11);
 const FILE_RE = /^record-\d{4}-\d{2}\.jsonl$/;
 const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 const WAIT_MAX = 120;
-// A pull request's record id, `<owner>/<repository>#<number>`, within the
-// record's id form: the owner opens with a character that form allows at its
-// start, and the number opens with no 0.
-const PULL_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+#[1-9][0-9]{0,8}$/;
+// A pull request's record id within the record's id form: on GitHub
+// `<owner>/<repository>#<number>`, one slash, and on Azure DevOps
+// `<organization>/<project>/<repository>#<number>`, two. The first name opens
+// with a character that form allows at its start, and the number opens with
+// no 0.
+const PULL_ID_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)?#[1-9][0-9]{0,8}$/;
 const RECORD_ID_MAX = 160;
 const COMMIT_SHOWN = 12;
 const AUTHOR_MAX = 60;
@@ -208,14 +211,12 @@ export function waitIdOf(persona: string, entryId: string, pausedAt: number): st
   return isWaitId(id) ? id : null;
 }
 
-// The record id of the pull request a link in QUEUE_PULL_REQUEST_LINK_FORM
-// names, `<owner>/<repository>#<number>`, or null where the link is off that
-// form or the id is off the record's.
+// The record id of the pull request a link of either host names, as
+// pullRequestRecordIdOf in hooks/pull-request-host.ts composes it, or null
+// where the link is in neither form or the id is off the record's.
 export function pullRequestIdOf(link: string): string | null {
-  if (typeof link !== "string" || !QUEUE_PULL_REQUEST_LINK_FORM.test(link)) return null;
-  const parts = link.split("/");
-  const id = `${parts[3]}/${parts[4]}#${parts[6]}`;
-  return id.length <= RECORD_ID_MAX && PULL_ID_RE.test(id) ? id : null;
+  const id = pullRequestRecordIdOf(link);
+  return id !== null && id.length <= RECORD_ID_MAX && PULL_ID_RE.test(id) ? id : null;
 }
 
 // The text of a wait file: one JSON object of the nine keys in their order.
