@@ -14,12 +14,14 @@
 // tier, because a meter line sums a turn's model calls and cannot tell a
 // call's prompt size.
 const PRICES_PAGE = "https://platform.claude.com/docs/en/about-claude/pricing";
-const PRICES_READ = "2026-11-25";
+const PRICES_READ = "2026-12-21";
 const PRICE_MAX_AGE_DAYS = 30;
 const PRICES = [
+  { model: "claude-opus-5-6", input: 4, output: 20, cacheWrite: 8, cacheRead: 0.2 },
   { model: "claude-opus-5-5", input: 4, output: 20, cacheWrite: 8, cacheRead: 0.2 },
   { model: "claude-fable-5-1", input: 10, output: 50, cacheWrite: 20, cacheRead: 0.25 },
   { model: "claude-fable-5-2", input: 8, output: 40, cacheWrite: 16, cacheRead: 0.2 },
+  { model: "claude-sonnet-5-6", input: 2, output: 10, cacheWrite: 4, cacheRead: 0.1 },
   { model: "claude-sonnet-5-5", input: 2, output: 10, cacheWrite: 4, cacheRead: 0.1 },
   { model: "claude-haiku-4-5", input: 1, output: 5, cacheWrite: 2, cacheRead: 0.1 },
   { model: "claude-haiku-5-5", input: 0.5, output: 2.5, cacheWrite: 1, cacheRead: 0.05 },

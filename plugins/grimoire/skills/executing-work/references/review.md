@@ -80,8 +80,8 @@ Part of the executing-work skill: step 3 of the section loop, with the dispatch 
    | The dispatch | Model | Effort | Route |
    |---|---|---|---|
    | **Adversarial lens**: round 1 over an opus writer or a Fable-led session's own section, `adversarial-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
-   | **Round 1 pair** over an opus writer or a Fable-led session's own section: `blind-reader`, `prose-reviewer` | opus | `low` (frontmatter default) | Agent tool |
-   | **Round 1 blind** over an opus writer or a Fable-led session's own section, `blind-reviewer` | opus | `low` (frontmatter default) | Agent tool |
+   | **Round 1 pair** over an opus writer or a Fable-led session's own section: `blind-reader`, `prose-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
+   | **Round 1 blind** over an opus writer or a Fable-led session's own section, `blind-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
    | **Round 1 security** over an opus writer or a Fable-led session's own section, `security-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
    | **Later-round security summons** over any writer, `security-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
    | **Round 1 performance** over an opus writer or a Fable-led session's own section, `performance-reviewer` | opus | `medium` (frontmatter default) | Agent tool |
@@ -97,7 +97,7 @@ Part of the executing-work skill: step 3 of the section loop, with the dispatch 
    | **Fable consultant**, `consultant` | fable | `high` (frontmatter default) | Agent tool |
    | **Consultant stand-in** where fable cannot run | opus | `high` | Agent tool |
    | **Plan review**, `plan-reviewer` | fable | `medium` | Agent tool |
-   | **Spec blind read**, `blind-reader` | the session's | `low` (frontmatter default) | Agent tool |
+   | **Spec blind read**, `blind-reader` | the session's | `medium` (frontmatter default) | Agent tool |
    | **Altitude interview**, `altitude-interviewer` | fable | `low` (frontmatter default) | Agent tool |
    | **Explainer builder**, `explainer-builder` | opus | `medium` (frontmatter default) | Agent tool |
    | **Explainer draft**, `explainer-builder` under a model override | sonnet | `medium` (frontmatter default) | Agent tool |

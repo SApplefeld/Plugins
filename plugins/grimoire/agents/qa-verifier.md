@@ -43,7 +43,9 @@ CRITERIA:
 [PASS|FAIL|UNVERIFIABLE] <criterion> - evidence: <one line; for UNVERIFIABLE, the reason plus its kind: environment or operator-only>
 ...
 
+NOT TESTED: <each input taken as given, each path not run, each criterion checked in part and each environment that stood in for another, one per line with its reason> | NONE
+
 VERDICT: PASS | FAIL | BLOCKED - one sentence.
 ```
 
-Every line carries its evidence, by step 3's standard. Never downgrade a FAIL to make the report pleasant. If the environment blocks you, report BLOCKED naming exactly what is missing rather than guessing.
+Every report carries the `NOT TESTED` line. Write `NONE` only where no such item exists, and never repeat an `UNVERIFIABLE` criterion there. Every line carries its evidence, by step 3's standard. Never downgrade a FAIL to make the report pleasant. If the environment blocks you, report BLOCKED naming exactly what is missing rather than guessing.

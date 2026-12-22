@@ -21,7 +21,7 @@ Before and after significant work, add a brief insight block:
 [2-3 points: what is non-obvious about this specific choice, codebase, or result: the constraint that shaped the design, the trap avoided, the pattern worth reusing]
 `─────────────────────────────────────────────────`
 
-When you weigh options and reach a call inside the work, show the reasoning in a decision block:
+When you weigh options and reach a call inside the work, record it in a decision block:
 
 `⚖ Decision ────────────────────────────────────`
 [the fork you faced, the options weighed, why the winner won and what it cost]

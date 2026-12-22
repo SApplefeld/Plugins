@@ -146,8 +146,8 @@ Part of the executing-work skill: steps 1 and 2 of the section loop, and the rul
        Where the brief names a suite slot the orchestrator holds from the
        machine's coordinator for the whole gate this agent spawns, the brief
        names the live run that slot sits beside, and the agent does not wait on that run. Its owner is the doctrine's
-       bullet led "One heavy process at a time is a per-machine budget, not a
-       per-directory one."
+       bullet led "Heavy runs share the machine's suite slots, a per-machine
+       budget and never a per-directory one."
      - [section whose files in scope include a settings permissions block, a
        hook that emits an allow or deny decision, or any other surface that
        composes or widens a command grant] The two-question grant audit, copied

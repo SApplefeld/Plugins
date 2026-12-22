@@ -2,7 +2,7 @@
 name: blind-reviewer
 description: "Blind diff-only correctness reviewer, dispatched in parallel with the adversarial-reviewer on each section of planned work. Invoke with the base git ref or changed-file list only - never the spec, the plan, or the section name; reviewing without the intent story is the point. Returns severity-ranked correctness findings."
 tools: Read, Grep, Glob, Bash
-effort: low
+effort: medium
 model: opus
 ---
 
