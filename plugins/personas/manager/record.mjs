@@ -19,12 +19,15 @@ import { join } from 'node:path';
 // ends the thing: nothing further will happen to it.
 const TABLE = {
     'check': { 'pass': true, 'fail': false, 'broken': false },
-    'pull-request': { 'merged': true, 'closed': true },
+    'pull-request': { 'merged': true, 'closed': true, 'ready': false, 'head-moved': false },
     'plan': { 'landed': true, 'abandoned': true },
     'goal-entry': { 'complete': true, 'abandoned': true },
     'ask': { 'answered': true, 'withdrawn': true },
     'wait': { 'timed-out': true }
 };
+
+// The pull request outcomes whose line names a source commit.
+const COMMIT_OUTCOMES = ['ready', 'head-moved'];
 
 const METHODS = ['script', 'judge', 'host', 'store', 'clock'];
 
@@ -43,7 +46,8 @@ const PRINTABLE_RE = /^[\x20-\x7E]*$/;
 const FILE_RE = /^record-\d{4}-\d{2}\.jsonl$/;
 
 // One predicate for each key of a line. `outcome` is judged against its own
-// line's `type` row.
+// line's `type` row, and `commit` may be empty save on a pull request line
+// whose outcome is one of COMMIT_OUTCOMES.
 const FORMS = {
     v: (x) => x === 1,
     seq: (x) => Number.isSafeInteger(x) && x >= 1,
@@ -53,7 +57,8 @@ const FORMS = {
     outcome: (x, o) => typeof x === 'string' && typeof o.type === 'string'
         && Object.hasOwn(TABLE, o.type) && Object.hasOwn(TABLE[o.type], x),
     method: (x) => typeof x === 'string' && METHODS.includes(x),
-    commit: (x) => x === '' || (typeof x === 'string' && COMMIT_RE.test(x)),
+    commit: (x, o) => (x === '' ? !(o.type === 'pull-request' && COMMIT_OUTCOMES.includes(o.outcome))
+        : typeof x === 'string' && COMMIT_RE.test(x)),
     check: (x) => x === '' || (typeof x === 'string' && x.length <= 40 && CHECK_RE.test(x)),
     detail: (x) => typeof x === 'string' && x.length <= 200 && PRINTABLE_RE.test(x),
     prev: (x) => typeof x === 'string' && HASH_RE.test(x),

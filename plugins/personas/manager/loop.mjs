@@ -33,8 +33,9 @@
 // writer. It starts five kinds of process: git (through clean-copy.mjs, for a
 // check's copy and for a waited plan's read on the trunk), the check's script
 // under node and taskkill.exe at a limit (through run-check.mjs), the judge's
-// program (through judge.mjs), and gh or az for one read of a pull request's
-// state (through pull-request-host.mjs), az through cmd.exe on Windows.
+// program (through judge.mjs), and gh or az for one read of a pull request or
+// of a branch's open pull requests (through pull-request-host.mjs), az through
+// cmd.exe on Windows.
 // For a waited goal entry or ask it reads the fleet's roster and that
 // persona's store file (through work.mjs). It opens no network connection of
 // its own and calls no model: the judge is a child process, started only for a
@@ -51,12 +52,12 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
 import { appendLine, retireOld } from './record-append.mjs';
-import { declarationOf, reposOf, requestsOf, rosterOf, storeFileOf, storeStateOf } from './work.mjs';
+import { declarationOf, reposOf, requestsOf, rosterOf, storeFileOf, storeStateOf, subscriptionsCountOf } from './work.mjs';
 import { discard, dropUnlisted, planTextOf, prepare, trunkOf } from './clean-copy.mjs';
 import { endTree, runCheck } from './run-check.mjs';
 import { JUDGE_MAX_STARTS, judgeProgramOf, judgeStateOf, runJudge } from './judge.mjs';
 import { planStatusOf, sweep } from './waits.mjs';
-import { readPullRequestState } from './pull-request-host.mjs';
+import { readPullRequestHead, readPullRequestList, readPullRequestState } from './pull-request-host.mjs';
 
 const SECOND_MS = 1000;
 const MINUTE_MS = 60 * SECOND_MS;
@@ -73,15 +74,22 @@ const MAX_PROBLEMS = 10;
 const HEARTBEAT_FRESH_MS = 180 * SECOND_MS;
 const SLEEP_BEAT_MS = 30 * SECOND_MS;
 const DEFAULT_INTERVAL_SECONDS = 20;
-// The bound of one pull request read, gh or az, on its time and its output,
-// and the grace after its exit for a process it started that holds the pipe.
+// The bound of one host read, gh or az, on its time, the bound on its output,
+// for one pull request and for the list of a branch's open ones, and the grace
+// after its exit for a process it started that holds the pipe.
 const HOST_READ_TIMEOUT_MS = 30 * SECOND_MS;
 const HOST_READ_OUTPUT_BYTES = 64 * 1024;
+const HOST_LIST_OUTPUT_BYTES = 2 * 1024 * 1024;
 const HOST_READ_CLOSE_GRACE_MS = 2 * SECOND_MS;
 const MIB = 1024 * 1024;
 // The free memory in bytes under which a pass starts no check, so a check does
 // not fail for want of memory beside another heavy process on the machine.
 export const MIN_FREE_BYTES = 2048 * MIB;
+// What this manager can read, as the heartbeat's `can` names it. The word
+// `pull-request-outcomes` says that a pull request's wait may name the
+// outcomes that end it, and `subscriptions` that it serves the files of
+// `subscriptions/`.
+const CAPABILITIES = ['pull-request-outcomes', 'subscriptions'];
 const NO_JUDGE = 'no judge program on this machine';
 const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
 
@@ -330,7 +338,7 @@ function isFileAt(program) {
 // The heartbeat's writer for one pass. `beat(state)` writes the heartbeat with
 // the pass's current values and returns the object written. `swept` holds the
 // problems of the last sweep that finished, which follow the pass's own.
-// `judge` is the pass's judge value.
+// `judge` is the pass's judge value, and `can` is CAPABILITIES.
 function heartbeatOf(dir, now) {
     const hb = { state: 'starting', running: '', record: 'ok', judge: false, problems: [], swept: [] };
     hb.beat = (state) => {
@@ -343,8 +351,10 @@ function heartbeatOf(dir, now) {
             running: hb.running,
             record: hb.record,
             judge: hb.judge,
+            can: CAPABILITIES,
             waiting: waitingOf(dir),
             waits: waitsCountOf(dir),
+            subscriptions: subscriptionsCountOf(dir),
             problems: hb.problems.concat(hb.swept).slice(0, MAX_PROBLEMS)
         };
         writeWhole(dir, 'heartbeat.json', value);
@@ -506,6 +516,8 @@ async function passSteps(dir, now, options, hb) {
     const sweepOptions = {
         append: (fields) => appendLine(dir, fields, instantOf(now)),
         readPullRequest: options && typeof options.readPullRequest === 'function' ? options.readPullRequest : async () => null,
+        readPullRequestHead: options && typeof options.readPullRequestHead === 'function' ? options.readPullRequestHead : async () => null,
+        readPullRequestList: options && typeof options.readPullRequestList === 'function' ? options.readPullRequestList : async () => null,
         readPlan: readPlan ? (repo, stem) => readPlan(repo, stem, () => hb.beat()) : async () => ({ outcome: null, reason: 'fetch failed' }),
         readStore: options && typeof options.readStore === 'function' ? options.readStore : async () => ({ problem: 'store unreadable' })
     };
@@ -859,9 +871,11 @@ function hostReadEnv() {
 // leads its own process group, and endTree kills that group. A process that
 // outlives a read which ended on its own is not ended. It resolves
 // `{ exitCode, stdout }`, with `stdout` null where the output passed
-// HOST_READ_OUTPUT_BYTES, and `{ exitCode: null, stdout: null }` where the
-// start failed, a program that is not installed among them. Never rejects.
+// `init.outputBytes`, HOST_READ_OUTPUT_BYTES where the caller gives none, and
+// `{ exitCode: null, stdout: null }` where the start failed, a program that is
+// not installed among them. Never rejects.
 export function runHostRead(argv, init) {
+    const outputBytes = init.outputBytes ?? HOST_READ_OUTPUT_BYTES;
     return new Promise((resolvePromise) => {
         let child;
         try {
@@ -894,11 +908,11 @@ export function runHostRead(argv, init) {
         };
         const resultOf = (code) => ({
             exitCode: code,
-            stdout: size > HOST_READ_OUTPUT_BYTES ? null : Buffer.concat(chunks).toString('utf8')
+            stdout: size > outputBytes ? null : Buffer.concat(chunks).toString('utf8')
         });
         child.stdout.on('data', (chunk) => {
             size += chunk.length;
-            if (size <= HOST_READ_OUTPUT_BYTES) chunks.push(chunk);
+            if (size <= outputBytes) chunks.push(chunk);
         });
         child.on('error', () => finish({ exitCode: null, stdout: null }));
         // A process the read started, such as az's Python under cmd.exe, can
@@ -911,15 +925,18 @@ export function runHostRead(argv, init) {
     });
 }
 
-// The host's reader of one pull request's state, for the sweep: a record id
-// of either form, read by readPullRequestState in pull-request-host.mjs in
-// `dir` under HOST_READ_TIMEOUT_MS. That module builds the link or the az
-// words from the id alone. Its spawn is runHostRead, and its host facts are
+// The host's readers for the sweep, by the functions of pull-request-host.mjs,
+// in `dir` under HOST_READ_TIMEOUT_MS. Two take one pull request's record id
+// of either form: `readPullRequest` reads its state and `readPullRequestHead`
+// its state, draft mark and source commit. `readPullRequestList` takes a
+// repository's address and a branch and reads the open pull requests into it,
+// under HOST_LIST_OUTPUT_BYTES. That module builds the link or the words of
+// the call from those alone. Its spawn is runHostRead, and its host facts are
 // this process's own: the platform, SystemRoot and PATH, a file test, and a
 // bare name for a program to resolve, which the spawn looks up as it looks up
-// gh. It resolves `MERGED`, `CLOSED` or `OPEN`, and null in every other case,
-// an id of neither form and a tool that is not installed among them.
-function hostReaderOf(dir) {
+// gh. Each resolves what that module's function gives, null for an id of
+// neither form and for a tool that is not installed among them.
+function hostReadersOf(dir) {
     const deps = {
         run: runHostRead,
         windows: async () => process.platform === 'win32',
@@ -928,7 +945,12 @@ function hostReaderOf(dir) {
         isFile: async (file) => isFileAt(file),
         resolve: async (name) => name
     };
-    return (id) => readPullRequestState(deps, id, dir, HOST_READ_TIMEOUT_MS);
+    const listDeps = { ...deps, run: (argv, init) => runHostRead(argv, { ...init, outputBytes: HOST_LIST_OUTPUT_BYTES }) };
+    return {
+        readPullRequest: (id) => readPullRequestState(deps, id, dir, HOST_READ_TIMEOUT_MS),
+        readPullRequestHead: (id) => readPullRequestHead(deps, id, dir, HOST_READ_TIMEOUT_MS),
+        readPullRequestList: (address, branch) => readPullRequestList(listDeps, address, branch, dir, HOST_READ_TIMEOUT_MS)
+    };
 }
 
 // The trunk's reader of one plan's state, for the sweep. A repos.json that
@@ -997,7 +1019,7 @@ async function main(argv) {
     const now = () => new Date();
     const options = {
         remoteOf: (name, address) => address,
-        readPullRequest: hostReaderOf(dir),
+        ...hostReadersOf(dir),
         readPlan: planReaderOf(dir),
         readStore: storeReaderOf(dir),
         judge: { program: judgeProgramOf(homedir(), process.platform), leadArgs: [] }

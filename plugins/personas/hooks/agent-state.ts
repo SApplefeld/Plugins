@@ -364,6 +364,13 @@ export interface GoalNode {
                       // it. goal_resume and goal_edit's repend delete it.
                       // Load drops a value off both link forms, and drops it
                       // from a node that is not paused.
+  waitsOnOutcomes?: PullRequestWaitOutcomes; // What else ends the wait on
+                      // waitsOnPullRequest, beside merged and closed: the
+                      // list of the one word ready. goal_edit's pause alone
+                      // writes it, from its outcomes argument, and it goes
+                      // wherever waitsOnPullRequest goes. Load drops any
+                      // other value, and drops it from a node that holds no
+                      // waitsOnPullRequest.
   provenHold?: string; // Plan holder only: why the plan may not complete
                       // yet, `needs a pass from check '<check>'`, while the
                       // check tied to the plan by its declaration's `plan`
@@ -407,13 +414,13 @@ export interface GoalNode {
                       // OWNER_NOTE_MAX code points, replacing any note before
                       // it, and deletes it for a reason empty after the fold.
                       // A pull request release (releasePullRequestWaiter)
-                      // writes what the read found, cut the same way, in
-                      // place of any note; a 24 hour release keeps the seat's
-                      // part and replaces any earlier release text
-                      // (noteWithRelease). A record release
-                      // (releaseRecordWaiter) writes the note of the word that
-                      // released it, in place of any note. It is
-                      // kept apart from notes, whose last item the planner
+                      // writes what the read found: for merged and closed
+                      // in place of any note, cut the same way, and for
+                      // ready and 24 hours after the seat's part, in place
+                      // of any earlier release text (noteWithRelease). A
+                      // record release (releaseRecordWaiter) writes the note
+                      // of the word that released it, in place of any note.
+                      // It is kept apart from notes, whose last item the planner
                       // reads as a completed plan's completion note. The
                       // field stays on an entry that completes or is
                       // dropped. Every print of it in the session's prompts
@@ -1797,6 +1804,13 @@ export function isPullRequestLink(link: unknown): link is string {
   return typeof link === "string" && (GITHUB_PULL_REQUEST_LINK_FORM.test(link) || AZURE_PULL_REQUEST_LINK_FORM.test(link));
 }
 
+// The outcomes a wait on a pull request may name to end on, beside merged and
+// closed. The manager's work.mjs reads the same one list in a wait file.
+export type PullRequestWaitOutcomes = ["ready"];
+export function isPullRequestWaitOutcomes(value: unknown): value is PullRequestWaitOutcomes {
+  return Array.isArray(value) && value.length === 1 && value[0] === "ready";
+}
+
 // The persona name: bin/Register-PersonaTasks.ps1 Read-PersonaRoster, the
 // strictest reader, matches `\A[A-Za-z0-9_][A-Za-z0-9_-]*\z`. A JavaScript
 // `$` with no `m` flag matches only at the end of the input, never before a
@@ -2917,6 +2931,9 @@ function enforceInvariants(state: AgentState): void {
     // the link reaches a spawned gh or az call as an argument.
     const pullLink = (g as { waitsOnPullRequest?: unknown }).waitsOnPullRequest;
     if (pullLink !== undefined && !(isPullRequestLink(pullLink) && g.status === "paused")) delete g.waitsOnPullRequest;
+    // What the wait names to end on is kept only beside a kept link.
+    const outcomes = (g as { waitsOnOutcomes?: unknown }).waitsOnOutcomes;
+    if (outcomes !== undefined && !(g.waitsOnPullRequest !== undefined && isPullRequestWaitOutcomes(outcomes))) delete g.waitsOnOutcomes;
     // The record link takes the same rule, in its own forms, and is dropped
     // beside another link, so an entry waits on one thing.
     const recordLink = (g as { waitsOnRecord?: unknown }).waitsOnRecord;
@@ -3472,8 +3489,9 @@ export function activateNext(state: AgentState, completedId?: string): string | 
 // node paused again for another reason never carries an old link; the
 // operator's line gives none. waitsOnPullRequest and waitsOnRecord take the
 // same rule from the pull request link and the record link given, which the
-// caller has held to their forms.
-export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string, now: number, releasedBy: string, waitsOnAsk: string | null, waitsOnPullRequest: string | null, waitsOnRecord: RecordWaitLink | null): void {
+// caller has held to their forms, and so does waitsOnOutcomes, which the
+// caller gives only beside a pull request link.
+export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string, now: number, releasedBy: string, waitsOnAsk: string | null, waitsOnPullRequest: string | null, waitsOnRecord: RecordWaitLink | null, waitsOnOutcomes: PullRequestWaitOutcomes | null): void {
   node.status = "paused";
   node.blockedReason = reason;
   node.pausedAt = now;
@@ -3486,6 +3504,8 @@ export function pauseGoalNode(state: AgentState, node: GoalNode, reason: string,
   else node.waitsOnPullRequest = waitsOnPullRequest;
   if (waitsOnRecord === null) delete node.waitsOnRecord;
   else node.waitsOnRecord = waitsOnRecord;
+  if (waitsOnOutcomes === null) delete node.waitsOnOutcomes;
+  else node.waitsOnOutcomes = waitsOnOutcomes;
   if (state.activeGoalId === node.id) state.activeGoalId = null;
 }
 
@@ -3621,9 +3641,9 @@ export function releaseAskWaiters(state: AgentState, askId: string, now: number,
 export type PullRequestState = "MERGED" | "CLOSED" | "OPEN";
 
 // The word a pull request release names for what it found: MERGED or CLOSED
-// as the host read the pull request, or "24 hours" where the fallback
-// released the node with no read.
-export type PullRequestReleaseWord = "MERGED" | "CLOSED" | "24 hours";
+// as the host read the pull request, READY where the record holds a ready
+// line, or "24 hours" where the fallback released the node with no read.
+export type PullRequestReleaseWord = "MERGED" | "CLOSED" | "READY" | "24 hours";
 
 // One node a pull request release returned to pending. `undo` puts back
 // every field of the node the release wrote, deleting each the node did not
@@ -3700,29 +3720,35 @@ export function takeFreeTurn(root: GoalNode, eligible: readonly FreeTurnOwed[], 
 // Each release text in an owner note: a part of the note set off by its
 // start or "; " and followed by "; " or its end, reading
 // `pull request <link> read <word>` for any link, a cut one included, and any
-// release word.
-const RELEASE_TEXTS = /(?:^|; )pull request \S+ read (?:MERGED|CLOSED|24 hours)(?=; |$)/g;
+// release word, READY with the commit after it.
+const RELEASE_TEXTS = /(?:^|; )pull request \S+ read (?:MERGED|CLOSED|READY at [0-9a-f]{40}|24 hours)(?=; |$)/g;
 
 // A release text's three parts: the words before the link, the link, and
 // the words after it.
 const RELEASE_TEXT_PARTS = /^(pull request )(\S+)( read .+)$/;
 
-// The owner note a 24 hour release leaves: the seat's part of `note`, which
-// is the note with every release text taken off, then "; " and `found`. The
-// "; " a release text at the note's start leaves behind is taken off with it,
-// and a "; " the seat itself wrote first stays. A note with no seat's part
-// yields `found` alone. Where the whole passes OWNER_NOTE_MAX code points,
-// the cut falls on the link inside `found`, so the note still ends with the
-// release word and the next release still finds and replaces its text. Where
-// not even one character of the link fits, which is a seat's part of 271
-// code points or more, the release text is dropped and the seat's part is
-// kept alone, cut to OWNER_NOTE_MAX where it alone passes it. So the seat's
-// own count survives the release, and release texts never stack. The
-// `seat === "" ? found` arm and the `parts === null` test are guards that a
-// release text built by releasePullRequestWaiter never reaches: it always
-// matches RELEASE_TEXT_PARTS, and with no seat's part its link always has
-// room.
-function noteWithRelease(note: string | undefined, found: string): string {
+// The owner note a READY or 24 hour release leaves: the seat's part of
+// `note`, which is the note with every release text taken off, then "; " and
+// `found`, so release texts never stack. The "; " a release text at the
+// note's start leaves behind is taken off with it, and a "; " the seat itself
+// wrote first stays. A note with no seat's part yields `found` alone.
+//
+// Where the whole passes OWNER_NOTE_MAX code points under READY, the seat's
+// part is cut from its end and `found` stands whole, since it names the commit
+// the seat reads next. `found` always fits: a pause naming ready takes only a
+// link whose record id is at most 160 characters, so the link is at most 199
+// and `found` at most 267, which leaves the seat's part 31 code points or more.
+//
+// Where the whole passes it under "24 hours", the cut falls on the link inside
+// `found`, so the note still ends with the release word and the next release
+// still finds and replaces its text. Where not even one character of the link
+// fits, which is a seat's part of 271 code points or more, the release text is
+// dropped and the seat's part is kept alone, cut to OWNER_NOTE_MAX where it
+// alone passes it. The `seat === "" ? found` arm and the `parts === null`
+// test are guards that a release text built by releasePullRequestWaiter never
+// reaches: it always matches RELEASE_TEXT_PARTS, and with no seat's part its
+// link always has room.
+function noteWithRelease(note: string | undefined, found: string, word: "READY" | "24 hours"): string {
   let ledByRelease = false;
   const taken = (note ?? "").replace(RELEASE_TEXTS, (text: string, at: number) => {
     if (at === 0 && !text.startsWith("; ")) ledByRelease = true;
@@ -3732,6 +3758,7 @@ function noteWithRelease(note: string | undefined, found: string): string {
   const lead = seat === "" ? "" : `${seat}; `;
   const room = OWNER_NOTE_MAX - Array.from(lead).length;
   if (Array.from(found).length <= room) return `${lead}${found}`;
+  if (word === "READY") return `${headPoints(seat, OWNER_NOTE_MAX - Array.from(found).length - 2)}; ${found}`;
   const parts = RELEASE_TEXT_PARTS.exec(found);
   const linkRoom = parts === null ? 0 : room - parts[1].length - Array.from(parts[3]).length;
   if (parts === null || linkRoom < 1) return headPoints(seat === "" ? found : seat, OWNER_NOTE_MAX);
@@ -3742,23 +3769,26 @@ function noteWithRelease(note: string | undefined, found: string): string {
 // released it. The node returns to pending through returnPausedToPending, the
 // change repend makes, and logs one pull_request_release decision naming the
 // node, the link and the word. A lifted blocked lead's lead_cleared names
-// `pull request <link> read <word>`. The link goes, so a later pause is never
-// released by this read. Under MERGED or CLOSED the node's owner note is set
+// `pull request <link> read <word>`. Under READY the text goes on with
+// ` at <commit>`, the pull request's source commit, which the caller has held
+// to a commit's form. The link and its outcomes go, so a later pause is never
+// released by this read. Under MERGED and CLOSED the node's owner note is set
 // to that same text, cut to OWNER_NOTE_MAX, replacing any note there. Under
-// "24 hours" the text joins the seat's own note (noteWithRelease), since the
-// seat keeps a count there across waits on one plan. Either way the turn that
-// starts on the node sees why it woke, save where the seat's part is too long
-// for even one character of the link beside it: that part is kept alone, with
-// every release text removed and none added. The release earns the root one
-// free turn on the link (earnFreeTurn), which the undo takes back. The caller
-// has checked that the node is paused and holds a link, and owns the turn
-// budget's hold and the save.
-export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word: PullRequestReleaseWord, now: number): PullRequestRelease {
-  const found = `pull request ${node.waitsOnPullRequest ?? "none"} read ${word}`;
+// READY and "24 hours", which leave the pull request open, the text joins the
+// seat's own note (noteWithRelease), since the seat keeps a count there across
+// waits on one plan. Either way the turn that starts on the node sees why it
+// woke, save under "24 hours" where the seat's part is too long for even one
+// character of the link beside it: that part is kept alone, with every release
+// text removed and none added. The release earns the root one free turn on the
+// link (earnFreeTurn), which the undo takes back. The caller has checked that
+// the node is paused and holds a link, and owns the turn budget's hold and the
+// save.
+export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word: PullRequestReleaseWord, now: number, commit = ""): PullRequestRelease {
+  const found = `pull request ${node.waitsOnPullRequest ?? "none"} read ${word}${word === "READY" ? ` at ${commit}` : ""}`;
   const unearn = node.waitsOnPullRequest === undefined ? null : earnFreeTurn(state, node, node.waitsOnPullRequest, now);
   // Every field the release writes, each with its value before the release,
   // or absent where the node did not hold it, so the undo deletes it again.
-  const written = ["status", "blockedReason", "awaitingYes", "pausedByOperatorLine", "lead", "updatedAt", "ownerNote", "waitsOnPullRequest"] as const;
+  const written = ["status", "blockedReason", "awaitingYes", "pausedByOperatorLine", "lead", "updatedAt", "ownerNote", "waitsOnPullRequest", "waitsOnOutcomes"] as const;
   const prior: Partial<GoalNode> = {};
   const absent: (typeof written)[number][] = [];
   for (const field of written) {
@@ -3770,7 +3800,8 @@ export function releasePullRequestWaiter(state: AgentState, node: GoalNode, word
     detail: `${node.id}: returned to pending, ${found} (paused: ${pausedReason}${leadLifted ? "; blocked lead cleared" : ""})`,
   }), found);
   delete node.waitsOnPullRequest;
-  node.ownerNote = word === "24 hours" ? noteWithRelease(node.ownerNote, found) : headPoints(found, OWNER_NOTE_MAX);
+  delete node.waitsOnOutcomes;
+  node.ownerNote = word === "READY" || word === "24 hours" ? noteWithRelease(node.ownerNote, found, word) : headPoints(found, OWNER_NOTE_MAX);
   return undoableRelease(state, node, prior, absent, pushed, unearn);
 }
 
@@ -3912,6 +3943,7 @@ export function resumeGoalNode(state: AgentState, target: GoalNode, opts: Resume
   // the node's links go.
   delete target.waitsOnAsk;
   delete target.waitsOnPullRequest;
+  delete target.waitsOnOutcomes;
   delete target.waitsOnRecord;
   target.status = holdsActive ? "pending" : "active";
   // A released entry left at its maxRounds would re-block on its next
@@ -4130,7 +4162,7 @@ export function applyOperatorLine(state: AgentState, line: OperatorLine, now: nu
       return null;
     }
     for (const { node, act } of steps) {
-      if (act === "pause") pauseGoalNode(state, node, line.reason, now, "operator", null, null, null);
+      if (act === "pause") pauseGoalNode(state, node, line.reason, now, "operator", null, null, null, null);
       node.pausedByOperatorLine = true;
     }
     state.decisions.push({

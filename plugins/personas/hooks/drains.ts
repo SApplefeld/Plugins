@@ -1,18 +1,19 @@
 // drains.ts: the owed work the controller tick and the heartbeat drain one
-// item at a time, each behind a fork watch, and the two mailbox passes.
+// item at a time, each behind a fork watch, and the mailbox passes.
 // It holds the memory drain, which writes a turn's owed record, with
 // writeMemoryRecord, the one memq put of a persona's record, and the
 // decisions its writes log; the ask brief drain, which drafts a worker ask's
 // decision brief and writes it onto the ask entry and the commons record; the
 // pair drain, which drafts the [PAIR DRAFTS] block a decay scan owes; the
-// pass over the supervisor's mailbox; and the passes over the orphan
-// sweeper's status and findings files and the box notices file.
+// pass over the supervisor's mailbox; the passes over the orphan
+// sweeper's status and findings files and the box notices file; and the pass
+// over the persona's mailbox in the verdict record's folder.
 // hooks/index.ts holds the wiring: the
 // deps each call takes, the session object these functions read and write,
 // the fork watches among its fields, the fork and completion model requests,
 // whose scrub test-personas/redactor-module-test.mjs reads from that file,
-// and the [SUPERVISOR], [ORPHAN SWEEP] and [BOX NOTICE] submits, whose frames
-// test-personas/injection-ledger.mjs reads from that file.
+// and the [SUPERVISOR], [ORPHAN SWEEP], [BOX NOTICE] and [RECORD WAKE]
+// submits, whose frames test-personas/injection-ledger.mjs reads from that file.
 //
 // No `import $` and no side effects at load. The engine's loader follows `$`
 // only into functions declared in hooks/index.ts, so each function here takes
@@ -39,6 +40,7 @@ import { updateAskRecordBrief } from "./operator";
 import { pairDrafterPrompt, pairDraftsBlock, pairTierFlag, parsePairDrafterReply, type ScanPair } from "./pair-drafter";
 import { fetchedRecordOf, memqKindOf, MEMQ_READ_TIMEOUT_MS, MEMQ_WRITE_TIMEOUT_MS, type MemoryWriteOutcome } from "./recall-text";
 import { BLOCK_WITHHELD, scrubText } from "./redactor";
+import { isMailboxPersona, recordDirOf, recordWakeOf, type RecordWake } from "./proven-record";
 import type { SessionState } from "./session-state";
 import { parseSupervisorMailboxLine, personaStoreId, supervisorAckPathOf } from "./store-files";
 import { noteStretchWritten } from "./stretch-distillation";
@@ -53,9 +55,9 @@ export type DrainsSession = Pick<SessionState, "persona" | "mySessionId" | "isOw
 // write that gives the persona up; the memq run; the scrubbed transcript
 // fork and the memory fallback's scrubbed Haiku completion, with the
 // completion reader and the no-text note; the follow-up queue's decision
-// writer; the [SUPERVISOR], [ORPHAN SWEEP] and [BOX NOTICE] submits; the
-// one-record scrub the box notices pass runs before its ack write; and the
-// JSONL append the three ack files take.
+// writer; the [SUPERVISOR], [ORPHAN SWEEP], [BOX NOTICE] and [RECORD WAKE]
+// submits; the one-record scrub the box notices pass runs before its ack
+// write; and the JSONL append the four ack files take.
 export interface DrainsDeps {
   session: DrainsSession;
   host: PluginHost;
@@ -72,6 +74,7 @@ export interface DrainsDeps {
   submitSupervisorShutdown: (expectedTurns: ExpectedTurn[], rec: { id: string; text: string }) => Promise<SubmitOutcome>;
   submitOrphanSweep: (expectedTurns: ExpectedTurn[], findingLines: string[]) => Promise<SubmitOutcome>;
   submitBoxNotices: (expectedTurns: ExpectedTurn[], noticeLines: string[]) => Promise<SubmitOutcome>;
+  submitRecordWakes: (expectedTurns: ExpectedTurn[], wakes: RecordWake[]) => Promise<SubmitOutcome>;
   scrubRecordLine: (line: string) => string | null;
 }
 
@@ -1129,5 +1132,141 @@ async function drainRecordFile(
     });
   outcome.delivered = true;
   outcome.logged = true;
+  return outcome;
+}
+
+// The most fires one [RECORD WAKE] turn carries, and the ack file's line count
+// past which a pass that delivers writes it anew.
+const RECORD_WAKES_MAX = 20;
+const RECORD_WAKE_ACK_LINES_MAX = 1000;
+
+// What the mailbox pass keeps between ticks: whether a pass is under way; the
+// ids whose turn was submitted and whose ack line is not on the disk, by
+// mailbox path in lower case, so another persona's ids stay apart; and the
+// last failure logged, the empty string where none was since the last delivery
+// or the last clean pass with nothing to deliver.
+export type RecordWakeMemory = { running: boolean; unacked: Map<string, Set<string>>; failure: string };
+
+// One controller tick's pass over the persona's mailbox, `wakes/<persona>.jsonl`
+// in the verdict record's folder, which the manager writes. Up to
+// RECORD_WAKES_MAX lines on the mailbox's form go in one [RECORD WAKE] turn,
+// whose text and submit are submitRecordWakes's in hooks/index.ts. A line off
+// the form is passed over with no word of it logged, since the manager drops
+// it and names it.
+//
+// An id's ack line, in `<mailbox>.ack.jsonl`, is written after its turn is
+// submitted, since the manager reads every id there as delivered: a refused
+// submit writes none, and a later tick takes the line again. An id whose ack
+// write failed stays in `memory` and is never submitted again, and each later
+// pass tries its ack line alone. One pass runs at a time, so a tick that finds
+// the submit still pending does not take its lines a second time.
+//
+// A pass that finds a turn open submits nothing, and one whose mailbox or ack
+// file exists and will not read submits nothing. A refused submit, and a fault
+// that ends the pass, logs one decision with its reason, and none on a later
+// tick whose failure is the same, so a lasting fault does not fill the log. A
+// delivery ends that silence, and so does a pass that read its files, found
+// nothing to deliver and owes no ack line. The persona is read once, so both
+// paths name one persona where the session changes its own mid-pass. Never
+// throws.
+export async function drainRecordWakes(
+  deps: DrainsDeps,
+  expectedTurns: ExpectedTurn[],
+  memory: RecordWakeMemory,
+  turnOpen: () => boolean,
+): Promise<{ delivered: boolean; logged: boolean }> {
+  const outcome = { delivered: false, logged: false };
+  if (memory.running) return outcome;
+  memory.running = true;
+  const noteFailure = (text: string): void => {
+    const detail = headPoints(text, 200);
+    if (detail === memory.failure) return;
+    memory.failure = detail;
+    deps.session.state.decisions.push({ timestamp: Date.now(), loop: "monitor", action: "record_wake_failed", detail });
+    outcome.logged = true;
+  };
+  try {
+    const persona = deps.session.persona;
+    const dir = recordDirOf(await deps.host.getHome());
+    if (dir === null || !isMailboxPersona(persona)) return outcome;
+    const boxPath = `${dir}/wakes/${persona}.jsonl`;
+    const ackPath = `${boxPath}.ack.jsonl`;
+    const key = boxPath.toLowerCase();
+    const unacked = memory.unacked.get(key) ?? new Set<string>();
+    const boxText = (await deps.host.fileExists(boxPath)) ? String(await deps.host.readFile(boxPath)) : "";
+    if (boxText.trim() === "" && unacked.size === 0) {
+      memory.failure = "";
+      return outcome;
+    }
+    const ackText = (await deps.host.fileExists(ackPath)) ? String(await deps.host.readFile(ackPath)) : "";
+    const ackRows = ackText.split("\n").filter((row) => row.trim() !== "");
+    const handled = new Set<string>();
+    for (const row of ackRows) {
+      try {
+        const id: unknown = JSON.parse(row)?.id;
+        if (typeof id === "string") handled.add(id);
+      } catch { /* a line this plugin did not write whole acknowledges nothing */ }
+    }
+    const ackLine = (id: string) => JSON.stringify({ id, at: Date.now(), action: "delivered" });
+    for (const id of unacked) if (handled.has(id)) unacked.delete(id);
+    if (unacked.size > 0) {
+      const owed = [...unacked];
+      for (const id of owed) handled.add(id);
+      try {
+        await deps.appendLines(ackPath, owed.map(ackLine));
+        unacked.clear();
+      } catch { /* the ids stay owed for the next pass */ }
+    }
+
+    // The manager appends each line whole with its newline, so a last line
+    // with none is still being written and waits for the next pass.
+    const rows = boxText.split("\n").slice(0, -1);
+    const inBox = new Set<string>();
+    const batch: RecordWake[] = [];
+    for (const row of rows) {
+      const wake = recordWakeOf(row, persona);
+      if (wake === null || inBox.has(wake.id)) continue;
+      inBox.add(wake.id);
+      if (!handled.has(wake.id) && batch.length < RECORD_WAKES_MAX) batch.push(wake);
+    }
+    if (batch.length === 0) {
+      if (unacked.size === 0) memory.failure = "";
+      return outcome;
+    }
+    if (turnOpen()) return outcome;
+    const submitted = await deps.submitRecordWakes(expectedTurns, batch);
+    if (!submitted.ok) {
+      noteFailure(`wakes submit ${submitted.how}; not acknowledged: ${submitted.reason}`);
+      return outcome;
+    }
+    outcome.delivered = true;
+    outcome.logged = true;
+    memory.failure = "";
+    for (const wake of batch) {
+      handled.add(wake.id);
+      unacked.add(wake.id);
+    }
+    memory.unacked.set(key, unacked);
+    deps.session.state.decisions.push({
+      timestamp: Date.now(),
+      loop: "monitor",
+      action: "record_wake_delivered",
+      detail: `${batch.length} wakes submitted as [RECORD WAKE ids=${batch.length}]`,
+    });
+    // The rewrite keeps the ids the mailbox still holds, and it carries the
+    // batch's own, so no moment has a delivered id in neither file.
+    if (ackRows.length > RECORD_WAKE_ACK_LINES_MAX) {
+      await deps.host.writeFile(ackPath, [...inBox].filter((id) => handled.has(id)).map((id) => ackLine(id) + "\n").join(""));
+    } else {
+      await deps.appendLines(ackPath, [...unacked].map(ackLine));
+    }
+    unacked.clear();
+  } catch (err) {
+    // A file call that rejects ends the pass where it stands. What it had
+    // submitted is in the memory, and what it had not is taken again.
+    noteFailure(`wakes pass ended: ${safeErrorText(err)}`);
+  } finally {
+    memory.running = false;
+  }
   return outcome;
 }

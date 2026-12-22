@@ -2,8 +2,9 @@
 // A pull request link, or a repository's remote address, names its host:
 // GitHub, read with gh, or Azure DevOps, read with az. This module holds the
 // link form of each host, the parse of a link and of a remote address into
-// host and parts, a pull request's record id, the two host reads the plugin
-// makes, a link's state and a checkout's draft mark, and the reads the guards
+// host and parts, a pull request's record id, the reads of a link's state, of
+// its state with its draft mark and source commit, of a branch's open pull
+// requests, and of a checkout's draft mark, and the reads the guards
 // make on each host: a branch's pull requests, and a pull request's body, its
 // changed files, its link and its head branch. Any other host is unknown
 // here, so a link of one is refused where a link is entered and reads as no
@@ -266,38 +267,121 @@ function namesRepository(answer: Record<string, unknown>, link: { project: strin
   return repository.name.toLowerCase() === link.repo.toLowerCase() && project.name.toLowerCase() === link.project.toLowerCase();
 }
 
+// A host's answer for one pull request, `github` true where GitHub gave it.
+type HostAnswer = { github: boolean; answer: Record<string, unknown> };
+
 /**
- * The state the host reads for the pull request `link` names, run with `cwd`
- * as the working directory, gh under `timeoutMs` and az under AZ_TIMEOUT_MS:
- * MERGED, CLOSED or OPEN, or null for every other outcome. A GitHub link
- * runs `gh pr view <link> --json state`, and gh reads the repository from
- * the link. An Azure DevOps link runs `az repos pr show --id <number>
- * --organization https://dev.azure.com/<organization> --detect false -o
- * json`, so az reads nothing from the directory, and the answer counts only
- * where its repository is the link's. null for a link in neither form, an az
- * that cannot be run, a run that rejects (a timeout or a failed start, a
- * tool not installed among them), an exit code other than 0 (a tool not
- * signed in among them), output that is no JSON object, or a state outside
- * the three. The link or its number is one argument and no shell runs but
- * the cmd.exe that starts az's Windows shim, over words held to AZ_WORD.
- * Never throws.
+ * The host's answer for the pull request `link` names, run once with `cwd`
+ * as the working directory, gh under `timeoutMs` and az under AZ_TIMEOUT_MS,
+ * or null. A GitHub link runs `gh pr view <link> --json <fields>`, and gh
+ * reads the repository from the link. An Azure DevOps link runs `az repos pr
+ * show --id <number> --organization https://dev.azure.com/<organization>
+ * --detect false -o json`, so az reads nothing from the directory, and the
+ * answer counts only where its repository is the link's. null for a link in
+ * neither form, an az that cannot be run, a run that rejects (a timeout or a
+ * failed start, a tool not installed among them), an exit code other than 0
+ * (a tool not signed in among them) or output that is no JSON object. The
+ * link or its number is one argument and no shell runs but the cmd.exe that
+ * starts az's Windows shim, over words held to AZ_WORD.
  */
-export async function readPullRequestState(deps: PullRequestHostDeps, link: string, cwd: string, timeoutMs: number): Promise<PullRequestState | null> {
+async function hostAnswerOf(deps: PullRequestHostDeps, link: string, fields: string, cwd: string, timeoutMs: number): Promise<HostAnswer | null> {
   const parts = pullRequestLinkOf(link);
   if (parts === null) return null;
   if (parts.host === "github") {
-    const answer = await jsonOf(deps, ["gh", "pr", "view", link, "--json", "state"], cwd, timeoutMs);
-    if (!isObject(answer)) return null;
-    const { state } = answer;
-    return state === "MERGED" || state === "CLOSED" || state === "OPEN" ? state : null;
+    const answer = await jsonOf(deps, ["gh", "pr", "view", link, "--json", fields], cwd, timeoutMs);
+    return isObject(answer) ? { github: true, answer } : null;
   }
   const argv = await azArgvOf(deps, ["repos", "pr", "show", "--id", parts.number, "--organization", `https://dev.azure.com/${parts.org}`, "--detect", "false", "-o", "json"]);
   const answer = await jsonOf(deps, argv, cwd, AZ_TIMEOUT_MS);
-  return isObject(answer) && namesRepository(answer, parts) ? azureStateOf(answer.status) : null;
+  return isObject(answer) && namesRepository(answer, parts) ? { github: false, answer } : null;
+}
+
+// The state in an answer of hostAnswerOf: MERGED, CLOSED or OPEN, or null for
+// any other value.
+function stateOf({ github, answer }: HostAnswer): PullRequestState | null {
+  if (!github) return azureStateOf(answer.status);
+  const { state } = answer;
+  return state === "MERGED" || state === "CLOSED" || state === "OPEN" ? state : null;
+}
+
+/**
+ * The state the host reads for the pull request `link` names, by
+ * hostAnswerOf's one run: MERGED, CLOSED or OPEN, or null for every other
+ * outcome. Never throws.
+ */
+export async function readPullRequestState(deps: PullRequestHostDeps, link: string, cwd: string, timeoutMs: number): Promise<PullRequestState | null> {
+  const read = await hostAnswerOf(deps, link, "state", cwd, timeoutMs);
+  return read === null ? null : stateOf(read);
+}
+
+// A pull request's state, with its draft mark and its source commit, 40
+// lower-case hexadecimal characters, where it is open.
+export type PullRequestHead =
+  | { state: "OPEN"; draft: boolean; commit: string }
+  | { state: Exclude<PullRequestState, "OPEN"> };
+
+/**
+ * The state, draft mark and source commit the host reads for the pull
+ * request `link` names, by hostAnswerOf's one run. A merged or closed pull
+ * request gives its state alone, whatever else the answer holds. null for
+ * every other outcome, an open pull request whose draft mark or source
+ * commit is off its form among them. Never throws.
+ */
+export async function readPullRequestHead(deps: PullRequestHostDeps, link: string, cwd: string, timeoutMs: number): Promise<PullRequestHead | null> {
+  const read = await hostAnswerOf(deps, link, "state,isDraft,headRefOid", cwd, timeoutMs);
+  if (read === null) return null;
+  const state = stateOf(read);
+  if (state !== "OPEN") return state === null ? null : { state };
+  const { github, answer } = read;
+  const source = answer.lastMergeSourceCommit;
+  const commit = github ? answer.headRefOid : isObject(source) ? source.commitId : undefined;
+  if (typeof answer.isDraft !== "boolean" || typeof commit !== "string" || !/^[0-9a-fA-F]{40}$/.test(commit)) return null;
+  return { state, draft: answer.isDraft, commit: commit.toLowerCase() };
 }
 
 // A branch name az takes in refs/heads/<branch>.
 const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9._/-]*$/;
+// The longest target branch the list read takes, and the most open pull
+// requests one list may hold.
+const BRANCH_NAME_MAX = 100;
+const PULL_REQUEST_LIST_MAX = 100;
+
+// One open pull request of a list: its number, draft mark and source commit,
+// 40 lower-case hexadecimal characters.
+export type ListedPullRequest = { number: number; draft: boolean; commit: string };
+
+/**
+ * The open pull requests into `branch` of the repository at `address`, in the
+ * host's order, by one run with `cwd` as the working directory: `gh pr list`
+ * under `timeoutMs` or `az repos pr list` under AZ_TIMEOUT_MS, with the
+ * repository, the branch and a limit of one more than PULL_REQUEST_LIST_MAX
+ * named. Null for an address or a branch off its form, for which nothing
+ * runs, for every failed run, and for an answer off its form: more rows than
+ * the maximum, a row whose number, draft mark or source commit is absent or
+ * off its form, a number in two rows, or an Azure DevOps row of another
+ * repository. Never throws.
+ */
+export async function readPullRequestList(deps: PullRequestHostDeps, address: string, branch: string, cwd: string, timeoutMs: number): Promise<ListedPullRequest[] | null> {
+  const place = remoteAddressOf(address);
+  if (place === null || typeof branch !== "string" || branch.length > BRANCH_NAME_MAX || !BRANCH_NAME.test(branch)) return null;
+  const limit = String(PULL_REQUEST_LIST_MAX + 1);
+  const rows = place.host === "github"
+    ? await jsonOf(deps, ["gh", "pr", "list", "--repo", `github.com/${place.owner}/${place.repo}`, "--base", branch, "--state", "open", "--limit", limit, "--json", "number,isDraft,headRefOid"], cwd, timeoutMs)
+    : await jsonOf(deps, await azArgvOf(deps, ["repos", "pr", "list", "--organization", `https://dev.azure.com/${place.org}`, "--project", place.project, "--repository", place.repo,
+      "--target-branch", `refs/heads/${branch}`, "--status", "active", "--detect", "false", "--top", limit, "-o", "json"]), cwd, AZ_TIMEOUT_MS);
+  if (!Array.isArray(rows) || rows.length > PULL_REQUEST_LIST_MAX) return null;
+  const list: ListedPullRequest[] = [];
+  for (const row of rows as unknown[]) {
+    if (!isObject(row) || (place.host === "azure" && !namesRepository(row, place))) return null;
+    const source = row.lastMergeSourceCommit;
+    const number = place.host === "github" ? row.number : row.pullRequestId;
+    const commit = place.host === "github" ? row.headRefOid : isObject(source) ? source.commitId : undefined;
+    if (typeof number !== "number" || !Number.isInteger(number) || number < 1 || number > 999999999 || list.some((p) => p.number === number)) return null;
+    if (typeof row.isDraft !== "boolean" || typeof commit !== "string" || !/^[0-9a-fA-F]{40}$/.test(commit)) return null;
+    list.push({ number, draft: row.isDraft, commit: commit.toLowerCase() });
+  }
+  return list;
+}
 
 /**
  * Whether the host reads a plan's pull request as an open draft, with `dir`,

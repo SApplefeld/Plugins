@@ -273,12 +273,14 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     hold: "owner",
     description:
       "Ask the manager to run a declared check on a pushed commit of your work. " +
-      "The persona that declared the check cannot claim it. " +
-      "A call is refused where the manager's heartbeat is absent or more than 180 seconds old, since nothing would run the check. " +
-      "The manager writes the verdict to the verdict record as pass, fail or broken. " +
+      "Its declarer cannot claim it. " +
+      "A call is refused where the manager's heartbeat is absent or over 180 seconds old. " +
+      "The manager records the verdict: pass, fail or broken. " +
+      "A fail or a broken result opens a turn for the persona whose claim wrote the request, and a pass does not. " +
+      "A persona the roster does not hold is not told, and no note says so. " +
       "A judge's ruling on a check with no script is final for a commit, so change the work and claim the new commit. " +
-      "A second claim of the same check and commit writes nothing and answers already waiting. " +
-      "The result is JSON: the request's name, the check id, the commit and the state, waiting or already waiting. Owner only. " +
+      "A second claim while the first waits writes nothing and answers already waiting, which promises no turn. " +
+      "The result is JSON: the request's name, the check, the commit and the state, waiting or already waiting. A note in it means no turn comes. Owner only. " +
       "To wait for the verdict without spending a turn, pause the entry with goal_edit, giving the check and the commit.",
     inputSchema: {
       type: "object",
@@ -293,6 +295,52 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
       },
       required: ["check", "commit"],
+    },
+  },
+  {
+    name: "subscription",
+    hold: "owner",
+    description:
+      "Set, remove or list your persona's standing subscriptions to the verdict record. " +
+      "Each new match is a fire, and the plugin opens a [RECORD WAKE] turn for it. " +
+      "The turn names ids alone, so read the pull request or the check's output yourself. " +
+      "A pull-request subscription fires on ready and head-moved, and a check subscription on pass, fail and broken. " +
+      "The manager reads each branch at most once in 300 seconds and serves at most 8 subscriptions on this machine. " +
+      "It removes a subscription with no delivered fire in 30 days, and one line tells you. " +
+      "It also removes the subscriptions of a persona the roster does not hold, or on a repository no longer listed, and no line tells you. " +
+      "It drops a line unread for 7 days, so after a longer absence read the record's check lines yourself. " +
+      "It needs no goal entry. The result is JSON. " +
+      "A refusal writes nothing unless its reason says so. Owner only.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        action: {
+          type: "string",
+          description: "action is set to write a new subscription, which answers its id; remove to end one of your own; or list to print your own, each with the time of its newest fire.",
+        },
+        type: {
+          type: "string",
+          description: "type is for set: check for the verdicts of every check of the repository, or pull-request for the pull requests into one branch.",
+        },
+        repo: {
+          type: "string",
+          description: "repo is for set: the short name of a repository listed on this machine in ~/.claude/proven-done/repos.json.",
+        },
+        branch: {
+          type: "string",
+          description: "branch is for set with pull-request alone: the branch the pull requests merge into.",
+        },
+        outcomes: {
+          type: "array",
+          items: { type: "string" },
+          description: "outcomes is for set: the outcomes to fire on, one or more of ready and head-moved for pull-request, or of pass, fail and broken for check. ready is a pull request open and out of draft, and head-moved is a new head commit on one already reported.",
+        },
+        subscription: {
+          type: "string",
+          description: "subscription is for remove: the id that set answered.",
+        },
+      },
+      required: ["action"],
     },
   },
   {
@@ -406,6 +454,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "never activated, and refuses any other status; a drop is for work that will not be done, and it does not reach the node's children. pause holds an active or pending node with a reason and a releasedBy naming who releases it, and is refused without one, and goal_resume " +
       "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. " +
       "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. " +
+      "Given outcomes [\"ready\"] too, it also ends once the pull request is open and not a draft, and merged and closed still end it: outcomes is refused with any other value, without pullRequest, beside check, waitFor or an ask, or with no running manager that can read ready. A persona that wants each new commit subscribes. " +
       "A pause given check and commit, after a done_claim of that check on that commit, waits on its verdict with no turn spent: the manager must be running, and the pause is refused where the record already holds the verdict, beside pullRequest or an ask, or with no claim waiting. " +
       "The plugin returns the node to pending with a note once the verdict record holds the verdict or the wait's end, once the manager has stopped, or 25 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it. " +
       "A pause given waitFor and waitId waits on the end of a plan, or of another persona's ask or goal entry directly under its root: the manager must be running, and the pause is refused where the record holds the end, for a repository repos.json does not list, or beside check, pullRequest or an ask. " +
@@ -435,6 +484,11 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         pullRequest: {
           type: "string",
           description: "pullRequest, for pause only, is the link of the pull request the entry waits on, in the form https://github.com/<owner>/<repository>/pull/<number> or https://dev.azure.com/<organization>/<project>/_git/<repository>/pullrequest/<number>.",
+        },
+        outcomes: {
+          type: "array",
+          description: 'outcomes, for pause only and given with pullRequest, is ["ready"] and no other value.',
+          items: { type: "string" },
         },
         check: {
           type: "string",

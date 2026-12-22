@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isPullRequestWaitOutcomes, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -50,7 +50,7 @@ import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
 import { claimDone, declareCheck } from "./proven-done";
-import { THING_WAIT_LIMIT_SECONDS, WAIT_LIMIT_SECONDS, judgeStateIn, thingWaitStartOf, waitIdOf, waitStartOf, waitText } from "./proven-record";
+import { THING_WAIT_LIMIT_SECONDS, WAIT_LIMIT_SECONDS, judgeStateIn, managerCan, pullRequestIdOf, serveSubscription, thingWaitStartOf, waitIdOf, waitStartOf, waitText } from "./proven-record";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
@@ -1521,6 +1521,13 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
       return { deny: `The ${action} was refused: waitFor and waitId are given together, and only on a pause.` };
     }
+    // outcomes names what else ends a pause on a pull request, under the same
+    // rule.
+    const givenOutcomes = (e as any).outcomes;
+    if (action !== "pause" && argumentGiven(givenOutcomes)) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `The ${action} was refused: outcomes is given with pullRequest, and only on a pause.` };
+    }
     const node = sess.state.goals.find((g) => g.id === nodeId);
     if (!node) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -1661,6 +1668,12 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           return undefined;
         }
       };
+      // outcomes is taken only as the list of the one word ready and only
+      // beside pullRequest. The blocks below refuse pullRequest, and outcomes
+      // with it, beside a check, a plan, a goal entry or an ask.
+      const namesReady = argumentGiven(givenOutcomes);
+      if (namesReady && !isPullRequestWaitOutcomes(givenOutcomes)) return refused('outcomes takes only the list ["ready"]');
+      if (namesReady && pullLink === null) return refused("outcomes is taken only beside pullRequest");
       // The plan, goal entry or ask the pause waits on: its two pair steps
       // run before the check's block, so a pause carrying both pairs writes
       // nothing; then the steps thingWaitStartOf in hooks/proven-record.ts
@@ -1714,8 +1727,19 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         const afterWrite = stillPausable();
         if (afterWrite !== null) return afterWrite;
         recordLink = { id: start.id, commit, after: start.after, wait };
+      } else if (namesReady && pullLink !== null) {
+        // Only the manager reads ready, through the wait file the idle tick
+        // writes, so the pause needs a running manager that can, and a link
+        // and a wait id that file can carry.
+        const able = await managerCan({ home: await homeOf(), now, read: fsRead }, "pull-request-outcomes");
+        if (!able.ok) return refused(able.reason);
+        if (pullRequestIdOf(pullLink) === null || waitIdOf(sess.persona, node.id, now) === null) {
+          return refused("this entry cannot wait on ready: the pull request's record id or the wait id is off the form");
+        }
+        const beforePause = stillPausable();
+        if (beforePause !== null) return beforePause;
       }
-      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link, pullLink, recordLink);
+      pauseGoalNode(sess.state, node, reason || "paused by operator", now, releaser, link, pullLink, recordLink, namesReady ? ["ready"] : null);
       sess.state.decisions.push({
         timestamp: now,
         loop: "goal",
@@ -1730,7 +1754,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           ? ` Ask ${closedNamed.id} closed as ${closedNamed.status}, so the pause is tied to no ask.`
           : "";
       if (pullLink !== null) {
-        askNote += ` The pause waits on pull request ${pullLink}: the plugin returns ${nodeId} to pending when it reads merged or closed, or 24 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
+        askNote += ` The pause waits on pull request ${pullLink}: the plugin returns ${nodeId} to pending when it reads ${namesReady ? "ready, merged or closed" : "merged or closed"}, or 24 hours after this pause, ${namesReady ? "ready being read only while the manager runs, " : ""}the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
       }
       if (recordLink?.type !== undefined) {
         askNote += ` The pause waits on ${recordLink.type} ${recordLink.id}: the plugin returns ${nodeId} to pending when the verdict record holds its end or the wait's end, when the manager has stopped, or 169 hours after this pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it.`;
@@ -1777,6 +1801,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       }), "goal_edit repend");
       delete node.waitsOnAsk;
       delete node.waitsOnPullRequest;
+      delete node.waitsOnOutcomes;
       delete node.waitsOnRecord;
     } else if (action === "note") {
       // note sets the entry's one owner note, a fact about the entry that
@@ -2647,7 +2672,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
 
   // Serve done_claim: the owner asks the manager to run a declared check on a
   // commit of its work, by claimDone in hooks/proven-done.ts, which writes
-  // the request under <home>/.claude/proven-done/requests. The persona that
+  // the request under <home>/.claude/proven-done/requests, and the claimant's
+  // subscription of one use under subscriptions beside it. The persona that
   // declared the check is refused there. The same three refusals as
   // check_declare's come first, and the block writes nothing to the persona's
   // store and sends no record. For a check with no script, claimDone reads
@@ -2682,6 +2708,42 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       return { deny: `done_claim: refused, ${claimed.reason}.` };
     }
     return { result: JSON.stringify(claimed.result, null, 2) };
+  }
+
+  // Serve subscription: the owner sets, removes or lists its persona's
+  // standing subscriptions, by serveSubscription in hooks/proven-record.ts,
+  // which writes under <home>/.claude/proven-done/subscriptions. The same
+  // three refusals as check_declare's come first, and the block writes
+  // nothing to the persona's store and asks for no goal entry. The persona is
+  // sess.persona, which the mailbox pass in hooks/drains.ts reads too.
+  if ((e as any).tool === "mcp__personas__subscription") {
+    if (inSubagent) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `subscription: refused, only the main loop calls this tool; a subagent's call writes nothing.` };
+    }
+    if (sess.stateNotLoaded !== null) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: stateNotLoadedText(sess.stateNotLoaded) };
+    }
+    if (!sess.isOwner) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `persona '${sess.persona}' is held by a live session; this write was not saved.` };
+    }
+    let home: string | undefined;
+    try {
+      home = await host().getHome();
+    } catch {
+      home = undefined;
+    }
+    const files = host();
+    const served = await serveSubscription({
+      home, exists: fsExists, read: fsRead, write: fsWrite, list: (path) => files.listDir(path), persona: sess.persona, now: Date.now(),
+    }, e as unknown as Record<string, unknown>);
+    if (!served.ok) {
+      setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
+      return { deny: `subscription: refused, ${served.reason}.` };
+    }
+    return { result: JSON.stringify(served.result, null, 2) };
   }
 
   // Serve task_add, task_done and task_clear: the per-goal working list.

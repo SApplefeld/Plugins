@@ -1,6 +1,9 @@
-// proven-record.ts: the session's side of a wait on the verdict record. It
-// reads record lines, judges which line ends a wait, and builds the text of a
-// wait file and of the note a release leaves on the entry.
+// proven-record.ts: the session's side of a wait on the verdict record and of
+// a subscription to it. It reads record lines, judges which line ends
+// a wait, and builds the text of a wait file and of the note a release leaves
+// on the entry. It holds the three acts of the `subscription` tool, which
+// serve standing subscriptions, and the reader of a mailbox line,
+// `wakes/<persona>.jsonl`, which takes a claim's line too.
 //
 // The folder is `<home>/.claude/proven-done`. The manager writes the record,
 // `record-YYYY-MM.jsonl`, one JSON object a line, and deletes a wait file,
@@ -9,6 +12,8 @@
 // forms the manager's record.mjs and work.mjs hold, and
 // test-personas/record-wait-unit-test.mjs writes lines with the manager's
 // writer and reads them here, which holds the two statements to one form.
+// test-personas/subscription-unit-test.mjs does the same for a subscription's
+// file, written here and read by the manager's reader.
 // The check id, repository name and commit forms come from hooks/proven-done.ts.
 //
 // A record line holds twelve keys in this order: v, seq, ts, type, id,
@@ -22,9 +27,10 @@
 // The module makes no engine call: each read takes its file calls from its
 // caller. No exported function throws to its caller.
 
-import { OWNER_NOTE_MAX, PERSONA_NAME_RE, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type RecordThingType } from "./agent-state";
-import { RECORD_REASON, isCheckId, isCommit, isRepoName, provenDoneDirOf, requestNameOf } from "./proven-done";
-import { pullRequestRecordIdOf } from "./pull-request-host";
+import { OWNER_NOTE_MAX, PERSONA_NAME_RE, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type PullRequestWaitOutcomes, type RecordThingType } from "./agent-state";
+import { CLAIM_OUTCOMES, RECORD_REASON, claimSubscriptionOf, isCheckId, isCommit, isMailboxPersona, isRepoName, provenDoneDirOf, requestNameOf, type ProvenDoneOutcome } from "./proven-done";
+import { pullRequestRecordIdOf, remoteAddressOf } from "./pull-request-host";
+import { safeErrorText } from "./text";
 
 const LINE_KEYS = ["v", "seq", "ts", "type", "id", "outcome", "method", "commit", "check", "detail", "prev", "hash"] as const;
 const HASHED_KEYS = LINE_KEYS.slice(0, 11);
@@ -79,7 +85,8 @@ export type ThingReleaseWord = ThingEndWord | "timed out" | "manager down" | "no
 // read with a test of its type where it is used.
 export type RecordLine = { [K in (typeof LINE_KEYS)[number]]: unknown };
 
-// The nine keys of a wait file, in their order. `v` is always 1.
+// The keys of a wait file, in their order after `v`, which is always 1.
+// `outcomes` is present only on a pull request's wait that names `ready`.
 export type WaitFields = {
   wait: string;
   type: "check" | "pull-request" | RecordThingType;
@@ -89,6 +96,7 @@ export type WaitFields = {
   limitSeconds: number;
   by: string;
   at: string;
+  outcomes?: PullRequestWaitOutcomes;
 };
 
 const isObject = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -176,15 +184,19 @@ export function failsInARow(lines: readonly RecordLine[], id: string): number {
 // The newest kept line of the type and id that ends the thing, or null. A
 // wait ends on timed-out. A pull request ends on merged, or on closed with a
 // ts at or after `since`, in milliseconds, since one closed and opened again
-// is open.
-export function endingFor(lines: readonly RecordLine[], type: "wait" | "pull-request", id: string, since: number): RecordLine | null {
+// is open. Where `outcomes` names `ready` it also ends on a ready line at or
+// after `since` that names a commit. hasEnded in the manager's waits.mjs
+// applies the same rule: a wait the manager ends on a line not counted here
+// would be written again on the next tick, without end.
+export function endingFor(lines: readonly RecordLine[], type: "wait" | "pull-request", id: string, since: number, outcomes: readonly string[] = []): RecordLine | null {
   for (let i = lines.length - 1; i >= 0; i--) {
     const line = lines[i];
     if (line.type !== type || line.id !== id) continue;
     if (type === "wait" && line.outcome === "timed-out") return line;
     if (type === "pull-request") {
       if (line.outcome === "merged") return line;
-      if (line.outcome === "closed" && typeof line.ts === "string" && Date.parse(line.ts) >= since) return line;
+      const named = line.outcome === "closed" || (line.outcome === "ready" && outcomes.includes("ready") && isCommit(line.commit));
+      if (named && typeof line.ts === "string" && Date.parse(line.ts) >= since) return line;
     }
   }
   return null;
@@ -219,7 +231,8 @@ export function pullRequestIdOf(link: string): string | null {
   return id !== null && id.length <= RECORD_ID_MAX && PULL_ID_RE.test(id) ? id : null;
 }
 
-// The text of a wait file: one JSON object of the nine keys in their order.
+// The text of a wait file: one JSON object of the nine keys in their order,
+// then `outcomes` where the wait holds it.
 export function waitText(fields: WaitFields): string {
   return JSON.stringify({
     v: 1,
@@ -231,6 +244,7 @@ export function waitText(fields: WaitFields): string {
     limitSeconds: fields.limitSeconds,
     by: fields.by,
     at: fields.at,
+    ...(fields.outcomes === undefined ? {} : { outcomes: fields.outcomes }),
   });
 }
 
@@ -403,6 +417,55 @@ const isWholeObject = (text: unknown): Record<string, unknown> | null => {
 // record brackets made harmless, cut to FILE_TEXT_MAX code points.
 const fileText = (x: unknown): string => headPoints(bracketSafeText(dataText(x)), FILE_TEXT_MAX);
 
+const HEARTBEAT_REASON = "the manager's heartbeat is absent or more than 180 seconds old, so nothing would end the wait";
+const CANNOT_REASON = "the running manager is an older build that cannot end a wait this way";
+const HOME_REASON = "the home folder is not known";
+const REPOS_REASON = "repos.json is absent or will not read as a version 1 list, so the repositories it lists are not known";
+
+// The text of `heartbeat.json` in `dir` where it is fresh, and null where it
+// is not or will not read.
+async function freshBeatIn(deps: Pick<WaitStartDeps, "now" | "read">, dir: string): Promise<string | null> {
+  try {
+    const beat = String(await deps.read(`${dir}/heartbeat.json`));
+    return heartbeatOf(beat, deps.now) === "fresh" ? beat : null;
+  } catch {
+    return null;
+  }
+}
+
+// Whether the running manager can do what `word` names, by the list its
+// heartbeat holds under `can`: the home folder is known, the heartbeat is
+// fresh, and the list holds the word. A heartbeat with no such list comes
+// from a build that names nothing it can do. `dir` is the manager's folder.
+// The two last reasons speak of a wait, and a caller asking for another thing
+// gives its own.
+export async function managerCan(deps: Pick<WaitStartDeps, "home" | "now" | "read">, word: string, reasons = { heartbeat: HEARTBEAT_REASON, cannot: CANNOT_REASON }): Promise<{ ok: true; dir: string } | { ok: false; reason: string }> {
+  const dir = recordDirOf(deps.home);
+  if (dir === null) return { ok: false, reason: HOME_REASON };
+  const beat = await freshBeatIn(deps, dir);
+  if (beat === null) return { ok: false, reason: reasons.heartbeat };
+  const can = isWholeObject(beat)?.can;
+  return Array.isArray(can) && can.includes(word) ? { ok: true, dir } : { ok: false, reason: reasons.cannot };
+}
+
+// The record's folder under the home folder, or null where that is not known.
+export function recordDirOf(home: unknown): string | null {
+  return typeof home === "string" && home.trim() !== "" ? provenDoneDirOf(home.trim()) : null;
+}
+
+// The addresses `repos.json` in `dir` holds by repository name, or null where
+// it will not read as one or its `v` is not 1. The manager's reader refuses
+// another version and drops one leading byte order mark, since a person's
+// editor may write one, and this read does the same.
+async function repoAddressesIn(deps: Pick<RecordReadDeps, "read">, dir: string): Promise<Record<string, unknown> | null> {
+  try {
+    const list = isWholeObject(String(await deps.read(`${dir}/repos.json`)).replace(/^\uFEFF/, ""));
+    return list?.v === 1 && isObject(list.repos) ? list.repos : null;
+  } catch {
+    return null;
+  }
+}
+
 // The refusal a pause gets where the record already holds the verdict.
 function alreadyWritten(line: RecordLine): { ok: false; reason: string } {
   const detail = fileText(line.detail);
@@ -435,15 +498,7 @@ export async function waitStartOf(deps: WaitStartDeps, check: unknown, commit: u
   if (declaration === null || !isRepoName(declaration.repo)) return { ok: false, reason: `check '${check}' is not declared` };
   const id = `${declaration.repo}/${check}`;
 
-  let beat: string | null = null;
-  try {
-    beat = String(await deps.read(`${dir}/heartbeat.json`));
-  } catch {
-    beat = null;
-  }
-  if (heartbeatOf(beat, deps.now) !== "fresh") {
-    return { ok: false, reason: "the manager's heartbeat is absent or more than 180 seconds old, so nothing would end the wait" };
-  }
+  if ((await freshBeatIn(deps, dir)) === null) return { ok: false, reason: HEARTBEAT_REASON };
 
   const unreadable = { ok: false as const, reason: "the verdict record cannot be read" };
   const first = await readRecordLines(deps, dir, []);
@@ -518,15 +573,7 @@ export async function thingWaitStartOf(deps: WaitStartDeps, waitFor: unknown, wa
     }
   }
 
-  let beat: string | null = null;
-  try {
-    beat = String(await deps.read(`${dir}/heartbeat.json`));
-  } catch {
-    beat = null;
-  }
-  if (heartbeatOf(beat, deps.now) !== "fresh") {
-    return { ok: false, reason: "the manager's heartbeat is absent or more than 180 seconds old, so nothing would end the wait" };
-  }
+  if ((await freshBeatIn(deps, dir)) === null) return { ok: false, reason: HEARTBEAT_REASON };
 
   const read = await readRecordLines(deps, dir, [], true);
   if (!read.ok) return { ok: false, reason: RECORD_REASON };
@@ -732,4 +779,313 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
   // to read, since the unread file could be a newer declaration for the plan.
   if (readFailed && held.hold === null && held.skipped === null) return unread;
   return held;
+}
+
+// A standing subscription. The session writes `subscriptions/<id>.json`, the
+// manager writes `<id>.state.json` beside it and one line of the persona's
+// mailbox for each fire, and only the manager deletes. A session removes its
+// subscription by writing the file whole as a removal mark, since the engine's
+// file calls hold no delete.
+//
+// A claim's subscription, `<persona>.claim.<request name>`, is of one use.
+// claimDone in hooks/proven-done.ts writes it, and the `subscription` tool
+// passes over its file.
+
+// The types a subscription names, each with the outcomes it may name.
+const SUBSCRIPTION_OUTCOMES = {
+  "check": ["pass", "fail", "broken"],
+  "pull-request": ["ready", "head-moved"],
+} as const satisfies Record<string, readonly string[]>;
+type SubscriptionType = keyof typeof SUBSCRIPTION_OUTCOMES;
+
+const SUBSCRIPTION_ID_RE = /^([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\.[0-9]{1,16}$/;
+const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
+const PULL_NUMBER_RE = /^[1-9][0-9]{0,8}$/;
+const PULL_NUMBER_MAX = 999_999_999;
+const SEQ_RE = /^[1-9][0-9]{0,15}$/;
+// The bound on standing subscriptions over every persona of the machine.
+const SUBSCRIPTIONS_MAX = 8;
+const WAKE_KEYS = ["v", "id", "subscription", "type", "repo", "thing", "outcome", "commit", "ts"] as const;
+
+const SUBSCRIPTION_REASONS = {
+  heartbeat: "the manager's heartbeat is absent or more than 180 seconds old, so nothing would serve the subscription",
+  cannot: "the running manager is an older build that serves no subscriptions",
+};
+const SUBSCRIPTION_FOLDER_REASON = "the subscriptions folder will not list, so the subscriptions it holds are not known";
+
+const sameName = (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase();
+
+export { isMailboxPersona };
+
+// The persona a standing subscription's id opens with, or null for a text off
+// the form `<persona>.<digits>`.
+function personaOfSubscription(id: unknown): string | null {
+  return typeof id === "string" ? SUBSCRIPTION_ID_RE.exec(id)?.[1] ?? null : null;
+}
+
+const typeOf = (x: unknown): SubscriptionType | null =>
+  typeof x === "string" && Object.hasOwn(SUBSCRIPTION_OUTCOMES, x) ? (x as SubscriptionType) : null;
+
+// A list of one or more outcomes the type names, none of them twice.
+const areOutcomes = (x: unknown, type: SubscriptionType): x is string[] =>
+  Array.isArray(x) && x.length > 0 && new Set(x).size === x.length && x.every((word) => (SUBSCRIPTION_OUTCOMES[type] as readonly unknown[]).includes(word));
+
+// A time in the form toISOString writes.
+const isInstant = (x: unknown): x is string => {
+  if (typeof x !== "string" || x.length !== 24) return false;
+  const at = Date.parse(x);
+  return !Number.isNaN(at) && new Date(at).toISOString() === x;
+};
+
+export type Subscription = { subscription: string; type: SubscriptionType; repo: string; branch: string; outcomes: string[] };
+
+// The subscription a file of the name `id` holds, or null where it is a
+// removal mark or off the form.
+function subscriptionOf(value: Record<string, unknown> | null, id: string): Subscription | null {
+  if (value === null || value.v !== 1 || value.subscription !== id || value.persona !== personaOfSubscription(id)) return null;
+  const { repo, branch, outcomes } = value;
+  const type = typeOf(value.type);
+  if (type === null || !isRepoName(repo) || typeof branch !== "string" || !areOutcomes(outcomes, type) || !isInstant(value.at)) return null;
+  if (type === "check" ? branch !== "" : !BRANCH_RE.test(branch)) return null;
+  return { subscription: id, type, repo, branch, outcomes };
+}
+
+const removalMarkText = (id: string): string => JSON.stringify({ v: 1, subscription: id, persona: personaOfSubscription(id), removed: true });
+
+const isRemovalMark = (value: Record<string, unknown> | null, id: string): boolean =>
+  value !== null && Object.keys(value).length === 4 && value.v === 1 && value.subscription === id
+  && value.persona === personaOfSubscription(id) && value.removed === true;
+
+// The time of a subscription's newest fire, from its state file's text, or the
+// empty string where the text is off the form the manager writes for the type.
+function firedAtOf(text: string, type: SubscriptionType): string {
+  const state = isWholeObject(text);
+  const isStamp = (x: unknown): x is string => x === "" || isInstant(x);
+  const isNumber = (x: unknown): boolean => typeof x === "number" && Number.isInteger(x) && x >= 1 && x <= PULL_NUMBER_MAX;
+  if (state === null || state.v !== 1 || !isStamp(state.firedAt) || !isStamp(state.ackedAt)) return "";
+  const ownForm = type === "check"
+    ? !Object.hasOwn(state, "after") || (Number.isSafeInteger(state.after) && (state.after as number) >= 0)
+    : Array.isArray(state.pairs) && state.pairs.every((pair) => isObject(pair) && isNumber(pair.number) && isCommit(pair.commit) && typeof pair.mailed === "boolean")
+      && Array.isArray(state.drafts) && state.drafts.every(isNumber);
+  return ownForm ? state.firedAt : "";
+}
+
+// Whether the manager can read pull requests at a repository's address. It
+// fetches only an https address with no user name, so one that holds an `@` is
+// never read. The record id is held to the record's form at the longest number
+// a pull request can have, as the manager holds it.
+function addressGivesPullId(address: unknown): boolean {
+  const place = remoteAddressOf(address);
+  if (place === null || String(address).includes("@")) return false;
+  const names = place.host === "github" ? [place.owner, place.repo] : [place.org, place.project, place.repo];
+  const id = `${names.join("/")}#${PULL_NUMBER_MAX}`;
+  return id.length <= RECORD_ID_MAX && PULL_ID_RE.test(id);
+}
+
+export type SubscriptionDeps = Pick<RecordReadDeps, "exists" | "list" | "read"> & {
+  home: string | undefined;
+  now: number;
+  persona: string;
+  write: (path: string, text: string) => Promise<void>;
+};
+
+const refusal = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
+const errorText = (err: unknown): string => headPoints(oneLine(safeErrorText(err)), 100);
+
+// The subscription ids whose files `subscriptions/` holds, by file name alone,
+// or null where the folder exists and will not list. An absent folder holds
+// none.
+async function subscriptionIdsIn(deps: SubscriptionDeps, dir: string): Promise<string[] | null> {
+  try {
+    if ((await deps.exists(`${dir}/subscriptions`)) !== true) return [];
+    return (await deps.list(`${dir}/subscriptions`))
+      .map((entry) => entry.name)
+      .filter((name) => name.endsWith(".json"))
+      .map((name) => name.slice(0, -".json".length))
+      .filter((id) => personaOfSubscription(id) !== null);
+  } catch {
+    return null;
+  }
+}
+
+// A subscription file as read once: its object, null where it holds none, or
+// undefined where it exists and will not read.
+type SubscriptionFile = { id: string; value: Record<string, unknown> | null | undefined };
+
+// The files of `ids`, each read once. A file gone since the folder was listed
+// is left out, since the manager deletes a removed subscription's file.
+async function subscriptionFilesIn(deps: SubscriptionDeps, dir: string, ids: readonly string[]): Promise<SubscriptionFile[]> {
+  const files: SubscriptionFile[] = [];
+  for (const id of ids) {
+    const path = `${dir}/subscriptions/${id}.json`;
+    try {
+      files.push({ id, value: isWholeObject(await deps.read(path)) });
+    } catch {
+      const gone = await deps.exists(path).then((there) => there === false, () => false);
+      if (!gone) files.push({ id, value: undefined });
+    }
+  }
+  return files;
+}
+
+const isOwnId = (id: string, persona: string): boolean => sameName(personaOfSubscription(id) ?? "", persona);
+
+// The persona's own subscriptions among `files`, refused where one of its own
+// files would not read, since what that file holds is not known.
+function ownSubscriptionsOf(files: readonly SubscriptionFile[], persona: string): ProvenDoneOutcome<Subscription[]> {
+  const own: Subscription[] = [];
+  for (const { id, value } of files) {
+    if (!isOwnId(id, persona)) continue;
+    if (value === undefined) return refusal(`the file of your subscription ${id} will not read, so what it holds is not known`);
+    const held = subscriptionOf(value, id);
+    if (held !== null) own.push(held);
+  }
+  return { ok: true, result: own };
+}
+
+// Writes a subscription's file: the steps of `set`, in order, stopping at the
+// first that fails. The bound counts a file whatever it holds, since the
+// manager may yet serve one that would not read, and passes over a removal
+// mark. One read of the folder's files serves the test for a second
+// subscription and the bound. A write whose read-back fails is refused by the
+// subscription's id, since its file may stand.
+async function setSubscription(deps: SubscriptionDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<Subscription>> {
+  const type = typeOf(input.type);
+  if (type === null) return refusal("type must be check or pull-request");
+  const { repo, outcomes } = input;
+  if (!isRepoName(repo)) return refusal("repo must be the short name of a repository listed on this machine");
+  if (!areOutcomes(outcomes, type)) return refusal(`outcomes must be a list of one or more of ${SUBSCRIPTION_OUTCOMES[type].join(", ")}, none of them twice`);
+  const branch = input.branch ?? "";
+  if (type === "check" && branch !== "") return refusal("branch is for a pull-request subscription alone");
+  if (typeof branch !== "string" || (type === "pull-request" && !BRANCH_RE.test(branch))) {
+    return refusal("branch must be the branch the pull requests merge into, in 1 to 100 letters, digits, dots, slashes, underscores and hyphens, opening with a letter or a digit");
+  }
+  const { persona } = deps;
+  if (!isMailboxPersona(persona)) return refusal("this session's persona name is not one a subscription can carry, which is 1 to 60 letters, digits, underscores and hyphens, not opening with a hyphen");
+
+  const can = await managerCan(deps, "subscriptions", SUBSCRIPTION_REASONS);
+  if (!can.ok) return can;
+  const { dir } = can;
+  const repos = await repoAddressesIn(deps, dir);
+  if (repos === null) return refusal(REPOS_REASON);
+  if (!Object.hasOwn(repos, repo) || typeof repos[repo] !== "string") return refusal(`repository '${repo}' is not listed on this machine`);
+  if (type === "pull-request" && !addressGivesPullId(repos[repo])) return refusal(`the address of repository '${repo}' in repos.json is not one the manager reads pull requests at`);
+
+  const ids = await subscriptionIdsIn(deps, dir);
+  if (ids === null) return refusal(SUBSCRIPTION_FOLDER_REASON);
+  const files = await subscriptionFilesIn(deps, dir, ids);
+  const own = ownSubscriptionsOf(files, persona);
+  if (!own.ok) return own;
+  const twin = own.result.find((held) => held.type === type && held.repo === repo && held.branch === branch);
+  if (twin !== undefined) return refusal(`subscription ${twin.subscription} already stands for that type, repository and branch, so remove it first`);
+  const standing = files.filter(({ id, value }) => !isRemovalMark(value ?? null, id)).length;
+  if (standing >= SUBSCRIPTIONS_MAX) return refusal(`this machine already holds ${SUBSCRIPTIONS_MAX} subscriptions, the most the manager serves`);
+
+  let at = deps.now;
+  const pathAt = () => `${dir}/subscriptions/${persona}.${at}.json`;
+  let text: string;
+  try {
+    while ((await deps.exists(pathAt())) === true) at += 1;
+    text = JSON.stringify({ v: 1, subscription: `${persona}.${at}`, persona, type, repo, branch, outcomes, at: new Date(deps.now).toISOString() });
+    await deps.write(pathAt(), text);
+  } catch (err) {
+    return refusal(`the subscription was not written: ${errorText(err)}`);
+  }
+  const subscription = `${persona}.${at}`;
+  try {
+    if (String(await deps.read(pathAt())) !== text) return refusal("another subscription was written at the same moment, and this one did not stay");
+  } catch (err) {
+    return refusal(`the file of subscription ${subscription} was written and could not be read back: ${errorText(err)}`);
+  }
+  return { ok: true, result: { subscription, type, repo, branch, outcomes } };
+}
+
+// Writes a removal mark over one of the persona's own subscription files. The
+// id is the persona's own by its first part, and a file whose `persona` key
+// names another is refused beside it, since any process can write the folder.
+// A file off its form otherwise may be marked, which is how its owner clears
+// it. A file that will not read is refused, since whose it is is not known.
+// An id in another letter case names the same subscription, and the path, the
+// mark and the answer take the id as the folder lists it, since the manager
+// holds a mark's id to its file's name letter for letter.
+async function removeSubscription(deps: SubscriptionDeps, asked: unknown): Promise<ProvenDoneOutcome<{ subscription: string; removed: true }>> {
+  const owner = personaOfSubscription(asked);
+  if (typeof asked !== "string" || owner === null) return refusal("subscription must be the id that set answered, <persona>.<digits>");
+  if (!sameName(owner, deps.persona)) return refusal("that subscription is another persona's, and a persona removes only its own");
+  const dir = recordDirOf(deps.home);
+  if (dir === null) return refusal(HOME_REASON);
+  const ids = await subscriptionIdsIn(deps, dir);
+  if (ids === null) return refusal(SUBSCRIPTION_FOLDER_REASON);
+  const id = ids.find((listed) => sameName(listed, asked));
+  if (id === undefined) return refusal(`there is no subscription ${asked}`);
+  const path = `${dir}/subscriptions/${id}.json`;
+  try {
+    const value = isWholeObject(await deps.read(path));
+    if (typeof value?.persona === "string" && !sameName(value.persona, deps.persona)) return refusal("that subscription's file names another persona, and a persona removes only its own");
+    if (!isRemovalMark(value, id)) await deps.write(path, removalMarkText(id));
+    return { ok: true, result: { subscription: id, removed: true } };
+  } catch (err) {
+    return refusal(`the subscription was not removed: ${errorText(err)}`);
+  }
+}
+
+// The persona's own subscriptions, each with the time of its newest fire, the
+// empty string where it has none. No other persona's file is read.
+async function listSubscriptions(deps: SubscriptionDeps): Promise<ProvenDoneOutcome<{ subscriptions: (Subscription & { firedAt: string })[] }>> {
+  const dir = recordDirOf(deps.home);
+  if (dir === null) return refusal(HOME_REASON);
+  const ids = await subscriptionIdsIn(deps, dir);
+  if (ids === null) return refusal(SUBSCRIPTION_FOLDER_REASON);
+  const own = ownSubscriptionsOf(await subscriptionFilesIn(deps, dir, ids.filter((id) => isOwnId(id, deps.persona))), deps.persona);
+  if (!own.ok) return own;
+  const subscriptions: (Subscription & { firedAt: string })[] = [];
+  for (const held of own.result) {
+    let firedAt = "";
+    try {
+      firedAt = firedAtOf(String(await deps.read(`${dir}/subscriptions/${held.subscription}.state.json`)), held.type);
+    } catch { /* a subscription the manager has not served has no state file */ }
+    subscriptions.push({ ...held, firedAt });
+  }
+  return { ok: true, result: { subscriptions } };
+}
+
+// The `subscription` tool's one entry, by its `action`.
+export async function serveSubscription(deps: SubscriptionDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<unknown>> {
+  if (input.action === "set") return setSubscription(deps, input);
+  if (input.action === "remove") return removeSubscription(deps, input.subscription);
+  if (input.action === "list") return listSubscriptions(deps);
+  return refusal("action must be set, remove or list");
+}
+
+// One line of a persona's mailbox. A line of the type `subscription` says the
+// manager removed the subscription.
+export type RecordWake = { id: string; subscription: string; type: SubscriptionType | "subscription"; repo: string; thing: string; outcome: string; commit: string };
+
+// One row of `persona`'s mailbox as the wake it holds, or null where it is off
+// the form: the nine keys and no other, each in its form, and an id formed
+// from the row's own fields. A claim's row is a `check` row whose outcome the
+// claim asked for and whose subscription is the one its check and commit give.
+// Every value of a wake is therefore a closed form and none is free text.
+export function recordWakeOf(row: string, persona: string): RecordWake | null {
+  const line = isWholeObject(row);
+  if (line === null || Object.keys(line).length !== WAKE_KEYS.length || !WAKE_KEYS.every((key) => Object.hasOwn(line, key))) return null;
+  const { id, subscription, repo, thing, outcome, commit } = line;
+  if (typeof id !== "string" || typeof subscription !== "string" || typeof thing !== "string" || typeof outcome !== "string" || typeof commit !== "string") return null;
+  // A persona's name holds no period, so an id of either form opens with it.
+  const owner = subscription.split(".", 1)[0];
+  if (line.v !== 1 || !sameName(owner, persona) || !isRepoName(repo) || !isInstant(line.ts)) return null;
+  if (personaOfSubscription(subscription) === null) {
+    if (line.type !== "check" || !(CLAIM_OUTCOMES as readonly string[]).includes(outcome) || !isCheckId(thing) || !isCommit(commit)) return null;
+    if (subscription !== claimSubscriptionOf(owner, thing, commit)) return null;
+  }
+  if (line.type === "subscription") {
+    return thing === "" && commit === "" && outcome === "removed" && id === `${subscription}.removed` ? { id, subscription, type: line.type, repo, thing, outcome, commit } : null;
+  }
+  const type = typeOf(line.type);
+  if (type === null || !areOutcomes([outcome], type)) return null;
+  const wake = { id, subscription, type, repo, thing, outcome, commit };
+  if (type === "pull-request") return PULL_NUMBER_RE.test(thing) && isCommit(commit) && id === `${subscription}.${thing}.${commit.slice(0, COMMIT_SHOWN)}` ? wake : null;
+  if (!isCheckId(thing) || (commit !== "" && !isCommit(commit)) || !id.startsWith(`${subscription}.`)) return null;
+  const seq = id.slice(subscription.length + 1);
+  return SEQ_RE.test(seq) && Number.isSafeInteger(Number(seq)) ? wake : null;
 }

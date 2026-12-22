@@ -37,7 +37,7 @@ import { INBOX_DRAIN_IDLE_TICKS, claimResource, commonsEntriesLackingLiveness, c
 import { compactionPassStep, type CompactionPassDeps, type CompactionPassOption } from "./compaction-pass";
 import { backoffFactor, bumpWindow, effectiveWindowCount, estimateTokens, fnv1aHash, shouldRunClassify } from "./cost-ledger";
 import { splitOf } from "./decision-journal";
-import type { drainBoxNotices as drainBoxNoticesFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule } from "./drains";
+import type { drainBoxNotices as drainBoxNoticesFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainRecordWakes as drainRecordWakesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, RecordWakeMemory } from "./drains";
 import { fleetReadingOf, readFleetRows, type FleetLine, type fleetPromptText } from "./fleet";
 import type { PluginHost } from "./host";
 import { shownDoneStatement } from "./goal-persona";
@@ -46,7 +46,7 @@ import type { HookBudget, LiveAskResult } from "./jev-live";
 import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
 import { BODY_REMOVE_MAX_NAMES, bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, handOverBodyFiles, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
-import { provenDoneDirOf } from "./proven-done";
+import { isCommit, provenDoneDirOf } from "./proven-done";
 import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, THING_WAIT_FALLBACK_MS, WAIT_LIMIT_SECONDS, endOf, endingFor, failsInARow, heartbeatOf, noteFor, pullRequestIdOf, readRecordLines, thingNoteFor, verdictFor, waitIdOf, waitText, type RecordFileRead, type RecordLine, type RecordReleaseWord, type ThingEndWord, type ThingReleaseWord } from "./proven-record";
 import { lookupQuote } from "./quote-lookup";
 import { nudgeSha256Hex } from "./recognition";
@@ -190,6 +190,7 @@ export interface TickContext extends SharedHandlerState {
   drainSupervisorMailbox: (...args: AfterDeps<typeof drainSupervisorMailboxFromModule>) => ReturnType<typeof drainSupervisorMailboxFromModule>;
   drainOrphanSweep: (...args: AfterDeps<typeof drainOrphanSweepFromModule>) => ReturnType<typeof drainOrphanSweepFromModule>;
   drainBoxNotices: (...args: AfterDeps<typeof drainBoxNoticesFromModule>) => ReturnType<typeof drainBoxNoticesFromModule>;
+  drainRecordWakes: (...args: AfterDeps<typeof drainRecordWakesFromModule>) => ReturnType<typeof drainRecordWakesFromModule>;
   drainMemoryOwed: () => Promise<void>;
   drainAskBriefOwed: (cfg: Record<string, unknown>, expectedTurns: ExpectedTurn[]) => Promise<void>;
   drainPairDraftOwed: (turnOpen: (turnId: string) => boolean) => Promise<void>;
@@ -267,6 +268,7 @@ export interface TickContext extends SharedHandlerState {
   orphanSweepSkipped: Set<string>;
   boxNotices: string;
   boxNoticesSkipped: Set<string>;
+  recordWakeMemory: RecordWakeMemory;
   reconcileEveryMs: number;
   trunkGateHour: number | undefined;
   nudgeFloorMs: number;
@@ -1484,16 +1486,20 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
 // open, after which the tick ends the same way; while a turn is open the
 // records stay for the first idle tick's pass. Then the box notices file,
 // where the boxNotices option names one and neither pass above delivered,
-// drained the same way under its own label. Where the plugin holds its
-// prompts (TickContext.promptsHeld), the mailbox pass reads a turn as open
-// and neither file is read. The cost
-// bookkeeping stays in the idle part, below
+// drained the same way under its own label. Then the persona's own mailbox in
+// the verdict record's folder, where no pass above delivered: the fires of its
+// subscriptions, delivered as one labelled turn where no turn is
+// open, after which the tick ends the same way. Where the plugin holds its
+// prompts (TickContext.promptsHeld), the supervisor's mailbox pass reads a
+// turn as open and none of the other three files is read, and the pass over
+// the persona's own mailbox reads the hold again just before its submit. The
+// cost bookkeeping stays in the idle part, below
 // the fleet block: its persist is the bare store write whose throw the
 // fleet's tick-failure reading reports, and its sweep collects stale
 // commons entries the fleet block must read first. Resolves false where
 // nothing more runs this tick.
 export async function alwaysTick(ctx: TickContext): Promise<boolean> {
-  const { sess, expectedTurns, turnIsOpen, supervisorMailbox, supervisorMailboxSkipped, orphanSweepFindings, orphanSweepSkipped, boxNotices, boxNoticesSkipped } = ctx;
+  const { sess, expectedTurns, turnIsOpen, supervisorMailbox, supervisorMailboxSkipped, orphanSweepFindings, orphanSweepSkipped, boxNotices, boxNoticesSkipped, recordWakeMemory } = ctx;
   // 1. Owner check.
   if (!sess.isOwner) return false;
   if (supervisorMailbox !== "") {
@@ -1506,8 +1512,8 @@ export async function alwaysTick(ctx: TickContext): Promise<boolean> {
     }
     if (mailbox.delivered) return false;
   }
-  // Where the plugin holds its prompts, the findings and the notices stay in
-  // their files, unread and unacknowledged, for the next session.
+  // Where the plugin holds its prompts, the findings, the notices and the
+  // fires stay in their files, unread and unacknowledged, for the next session.
   if (ctx.promptsHeld()) return true;
   if (orphanSweepFindings !== "") {
     const sweep = await ctx.drainOrphanSweep(orphanSweepFindings, expectedTurns, orphanSweepSkipped, turnIsOpen);
@@ -1523,6 +1529,11 @@ export async function alwaysTick(ctx: TickContext): Promise<boolean> {
     }
     if (notices.delivered) return false;
   }
+  const wakes = await ctx.drainRecordWakes(expectedTurns, recordWakeMemory, () => turnIsOpen() || ctx.promptsHeld());
+  if (wakes.logged) {
+    try { await ctx.persist(); } catch { /* the store refused; the lines above wait in memory */ }
+  }
+  if (wakes.delivered) return false;
 
   return true;
 }
@@ -1722,10 +1733,13 @@ function livenessLackName(lack: LivenessLack, now: number): string {
 // paused PULL_REQUEST_WAIT_FALLBACK_MS, with no read. Otherwise, where the
 // heartbeat is fresh and the link gives a record id (pullRequestIdOf) and the
 // pause a wait id (waitIdOf), the step writes the wait file under 24 hours
-// where none exists, a write that rejects changing nothing; the entry then
-// returns to pending on a merged line, or a closed line written at or after
-// its pause (endingFor), as MERGED or CLOSED, and is not read from the host.
-// In every other case the host reads it: an entry is read where
+// where none exists, with the outcomes the entry names, a write that rejects
+// changing nothing; the entry then returns to pending on a merged line, or a
+// closed line written at or after its pause (endingFor), as MERGED or CLOSED,
+// and is not read from the host. An entry that names `ready` also returns on a
+// ready line written at or after its pause, as READY with that line's commit.
+// In every other case the host reads it, for merged and closed alone, whatever
+// the entry names: an entry is read where
 // PULL_REQUEST_READ_EVERY_MS has passed since its last read in this memory,
 // at most PULL_REQUEST_READS_PER_TICK reads a tick, and an entry not yet due
 // does not count toward the bound. OPEN changes nothing and writes no
@@ -1809,7 +1823,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
   const stillWaits = ({ node, key, link }: Found): boolean =>
     state.goals.includes(node) && node.status === "paused" && keyOf(node) === key &&
     (typeof link === "string" ? node.waitsOnPullRequest === link : node.waitsOnRecord === link);
-  type Due = Found & ({ kind: "pull request"; word: PullRequestReleaseWord } | { kind: "record"; word: RecordReleaseWord | ThingReleaseWord; note: string });
+  type Due = Found & ({ kind: "pull request"; word: PullRequestReleaseWord; commit?: string } | { kind: "record"; word: RecordReleaseWord | ThingReleaseWord; note: string });
   const due: Due[] = [];
   for (const node of waiters) {
     if (node.waitsOnPullRequest !== undefined && node.pausedAt !== undefined && now - node.pausedAt >= PULL_REQUEST_WAIT_FALLBACK_MS) {
@@ -1953,14 +1967,19 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       if (!stillWaits(found)) continue;
       if (!written) {
         try {
-          await ctx.fsWrite(waitPath, waitText({ wait, type: "pull-request", id: prId, commit: "", after: 0, limitSeconds: WAIT_LIMIT_SECONDS, by: sess.persona, at: new Date(pausedAt).toISOString() }));
+          await ctx.fsWrite(waitPath, waitText({ wait, type: "pull-request", id: prId, commit: "", after: 0, limitSeconds: WAIT_LIMIT_SECONDS, by: sess.persona, at: new Date(pausedAt).toISOString(), outcomes: node.waitsOnOutcomes }));
         } catch { /* nothing changed; the next tick writes it again */ }
         if (lost()) return true;
         if (!stillWaits(found)) continue;
       }
     }
-    const ending = endingFor(lines, "pull-request", prId, pausedAt);
-    if (ending !== null) due.push({ ...found, kind: "pull request", word: ending.outcome === "merged" ? "MERGED" : "CLOSED" });
+    const ending = endingFor(lines, "pull-request", prId, pausedAt, node.waitsOnOutcomes);
+    if (ending === null) continue;
+    // endingFor returns a ready line only where its commit has a commit's
+    // form, so the note never carries another text from the record.
+    if (ending.outcome === "ready") {
+      if (isCommit(ending.commit)) due.push({ ...found, kind: "pull request", word: "READY", commit: ending.commit });
+    } else due.push({ ...found, kind: "pull request", word: ending.outcome === "merged" ? "MERGED" : "CLOSED" });
   }
 
   // The time of the latest [PAUSE] line that paused or held anything, read
@@ -2025,7 +2044,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       memory.lastReadAt.delete(found.key);
       released.push(found.kind === "record"
         ? releaseRecordWaiter(state, found.node, found.word, found.note, now)
-        : releasePullRequestWaiter(state, found.node, found.word, now));
+        : releasePullRequestWaiter(state, found.node, found.word, now, found.commit));
     }
   }
   const undoReleases = (): void => {

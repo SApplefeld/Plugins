@@ -4,8 +4,10 @@
 //
 // The folder is `<home>/.claude/proven-done`. A declaration is
 // `checks/<check>.json` and a request is `requests/<name>.json`, each one JSON
-// object on one line. The manager's reader, work.mjs in the manager's folder,
-// reads both files. Session code never imports a manager module, so the five
+// object on one line. A claim also writes `subscriptions/<id>.json`, a
+// subscription of one use, by which the manager tells the claimant of a fail
+// or a broken result. The manager's reader, work.mjs in the manager's folder,
+// reads the three files. Session code never imports a manager module, so the
 // forms below are this module's own copy of the forms that reader holds, and
 // test-personas/proven-done-tools-test.mjs writes files here and reads them
 // with the reader, which holds the two copies to one form.
@@ -17,10 +19,10 @@
 //
 // Both acts take their file calls in `deps` and make no engine call. Neither
 // throws to its caller: a file call that rejects becomes a reason. The module
-// writes only `checks/<check>.json` and `requests/<name>.json`, and deletes
-// and renames nothing.
+// writes only `checks/<check>.json`, `requests/<name>.json` and a claim's
+// `subscriptions/<id>.json`, and deletes and renames nothing.
 
-import { bracketSafeText, headPoints, isPlanStem, oneLine } from "./agent-state";
+import { PERSONA_NAME_RE, bracketSafeText, headPoints, isPlanStem, oneLine } from "./agent-state";
 import { safeErrorText, stripBom } from "./text";
 
 const NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -35,6 +37,7 @@ const REQUEST_COMMIT_CHARS = 12;
 const HEARTBEAT_FRESH_MS = 180_000;
 const ERROR_TEXT_MAX = 100;
 const AUTHOR_TEXT_MAX = 40;
+const PERSONA_MAX = 60;
 
 export const PROVEN_DONE_DIR = ".claude/proven-done";
 
@@ -72,6 +75,22 @@ export function requestNameOf(check: string, commit: string): string {
   return `${check}-${commit.slice(0, REQUEST_COMMIT_CHARS)}`;
 }
 
+// A persona name a subscription's id and a mailbox's file name can open with.
+export function isMailboxPersona(x: unknown): x is string {
+  return typeof x === "string" && x.length <= PERSONA_MAX && PERSONA_NAME_RE.test(x);
+}
+
+// The results a claim's subscription asks for. A pass opens no turn.
+export const CLAIM_OUTCOMES = ["fail", "broken"] as const;
+
+// The id of the subscription of one use for a persona's claim of a check on a
+// commit, `<persona>.claim.<request name>`, or null for a persona name no
+// subscription can carry. The caller holds the check and the commit to their
+// forms first.
+export function claimSubscriptionOf(persona: string, check: string, commit: string): string | null {
+  return isMailboxPersona(persona) ? `${persona}.claim.${requestNameOf(check, commit)}` : null;
+}
+
 // The folder under a home folder, joined with forward slashes as
 // hooks/decision-journal.ts joins a path under the home folder.
 export function provenDoneDirOf(home: string): string {
@@ -105,7 +124,8 @@ export type ClaimDoneDeps = ProvenDoneDeps & {
 export type ProvenDoneOutcome<T> = { ok: true; result: T } | { ok: false; reason: string };
 
 export type DeclareResult = { check: string; file: string; by: string; script: boolean };
-export type ClaimResult = { request: string; check: string; commit: string; state: "waiting" | "already waiting" };
+// `note` is present only where no turn will tell the claimant of a fail.
+export type ClaimResult = { request: string; check: string; commit: string; state: "waiting" | "already waiting"; note?: string };
 
 const CHECK_REASON = "check must be 1 to 40 characters of a to z, 0 to 9 and the hyphen, and must not open with a hyphen";
 const REPO_REASON = "repo must be the short name of a repository listed on this machine";
@@ -120,6 +140,7 @@ const HEARTBEAT_REASON = "the manager's heartbeat is absent or more than 180 sec
 // hooks/proven-record.ts.
 export const RECORD_REASON = "the verdict record could not be read, so the judge's earlier rulings are not known";
 const JUDGE_MAX_STARTS = 3;
+const UNTOLD_NOTE = "no turn will tell you of a fail or a broken result, so pause on this check and commit with goal_edit to be told";
 
 const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
@@ -237,7 +258,8 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
 }
 
 // Asks the manager to run a declared check: the steps of done_claim, in
-// order, stopping at the first that fails.
+// order, stopping at the first that fails. The request is the claim, so
+// nothing after its write refuses the call.
 export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unknown>): Promise<ProvenDoneOutcome<ClaimResult>> {
   const { check, commit } = isObject(input) ? input : ({} as Record<string, unknown>);
   if (!isCheckId(check)) return refused(CHECK_REASON);
@@ -304,11 +326,34 @@ export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unkno
     return refused(`a request named '${request}' is already waiting and is not for this commit`);
   }
 
-  const text = JSON.stringify({ v: 1, check, commit, by: deps.persona, at: timeOf(deps.now) });
+  const at = timeOf(deps.now);
+  const text = JSON.stringify({ v: 1, check, commit, by: deps.persona, at });
   try {
     await deps.write(`${dir}/${requestFile}`, text);
   } catch (err) {
     return refused(`the request was not written: ${errorTextOf(err)}`);
   }
-  return { ok: true, result: { request, check, commit, state: "waiting" } };
+
+  // The subscription carries the request's own time, so a verdict written
+  // before this second write still counts for it.
+  const told = Array.isArray(heartbeat.can) && heartbeat.can.includes("subscriptions")
+    && await subscribeClaim(deps, dir, declaration.repo, check, commit, at);
+  return { ok: true, result: { request, check, commit, state: "waiting", ...(told ? {} : { note: UNTOLD_NOTE }) } };
+}
+
+// Writes the claim's subscription of one use. True where it was written, and
+// false where the repository or the persona is off its form or the write
+// rejects.
+async function subscribeClaim(deps: ProvenDoneDeps, dir: string, repo: unknown, check: string, commit: string, at: string): Promise<boolean> {
+  const { persona } = deps;
+  const subscription = claimSubscriptionOf(persona, check, commit);
+  if (subscription === null || !isRepoName(repo)) return false;
+  try {
+    await deps.write(`${dir}/subscriptions/${subscription}.json`, JSON.stringify({
+      v: 1, subscription, persona, type: "check", repo, branch: "", outcomes: CLAIM_OUTCOMES, check, commit, at,
+    }));
+    return true;
+  } catch {
+    return false;
+  }
 }

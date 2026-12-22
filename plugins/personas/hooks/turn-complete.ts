@@ -2183,6 +2183,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
           // link an earlier pause left goes.
           delete g.waitsOnAsk;
           delete g.waitsOnPullRequest;
+          delete g.waitsOnOutcomes;
           delete g.waitsOnRecord;
         }
         sess.state.activeGoalId = null;

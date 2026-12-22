@@ -5,11 +5,17 @@
 // `dir` is the record's folder, passed by the caller. This module writes no
 // record line itself: the caller hands it `append`, which writes one line,
 // `readPullRequest`, which reads one pull request's state from the host,
+// `readPullRequestHead`, which reads its state, draft mark and source commit,
 // `readPlan`, which reads a plan document's Status on the trunk, and
 // `readStore`, which reads one persona's goal entries and asks from its own
-// store. It deletes wait files and writes `pulls.json` and `reads.json`, the
+// store. It deletes wait files, and one file nothing reads, and writes two
+// files, which each write replaces whole: `pulls.json` and `reads.json`, the
 // time each waited pull request, and each waited plan, goal entry and ask, was
-// last read, which each write replaces whole.
+// last read.
+//
+// Each sweep also serves the subscriptions, by subscriptions.mjs,
+// which states the files it reads, writes and deletes. A sweep makes one host
+// read, of a waited pull request or of one subscribed branch's list.
 //
 // sweep's promise never rejects: every file system call is guarded, and a
 // failure is a text in the returned `problems`.
@@ -18,7 +24,8 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { readRecord } from './record.mjs';
-import { waitsOf } from './work.mjs';
+import { checkPass, closeSubscriptions, dueBranchOf, openSubscriptions, readBranch } from './subscriptions.mjs';
+import { requestNameOf, waitsOf } from './work.mjs';
 
 const SECOND_MS = 1000;
 const UNREADABLE_GRACE_MS = 60 * SECOND_MS;
@@ -37,7 +44,7 @@ const isObject = (x) => x !== null && typeof x === 'object' && !Array.isArray(x)
 
 // The instant `now` gives. A clock that gives no valid time reads as this
 // process's own clock.
-function instantOf(now) {
+export function instantOf(now) {
     let date;
     try { date = now(); } catch { date = null; }
     if (!(date instanceof Date) || Number.isNaN(date.getTime())) date = new Date();
@@ -45,7 +52,7 @@ function instantOf(now) {
 }
 
 // Deletes one file. True where it is gone.
-function removeFile(file) {
+export function removeFile(file) {
     try {
         unlinkSync(file);
         return true;
@@ -54,13 +61,13 @@ function removeFile(file) {
     }
 }
 
-// Writes the value to a temporary file in `dir` and renames it over `name`, so
+// Writes the text to a temporary file in `dir` and renames it over `name`, so
 // a reader never reads half a file. True where the rename was made. The same
 // rule as loop.mjs's writeWhole.
-function writeWhole(dir, name, value) {
+export function writeText(dir, name, text) {
     const temp = join(dir, name + '.' + process.pid + '.' + randomUUID() + '.tmp');
     try {
-        writeFileSync(temp, JSON.stringify(value) + '\n');
+        writeFileSync(temp, text);
         renameSync(temp, join(dir, name));
         return true;
     } catch {
@@ -68,6 +75,9 @@ function writeWhole(dir, name, value) {
         return false;
     }
 }
+
+// Writes the value whole, as one line of JSON.
+export const writeWhole = (dir, name, value) => writeText(dir, name, JSON.stringify(value) + '\n');
 
 // The lines of the two newest record files, with every line a fault names
 // left out. The session's plugin judges a wait by the two newest files alone,
@@ -110,9 +120,10 @@ function countedLines(dir) {
     return k === found.lines.length ? counted : [];
 }
 
-// The times `pulls.json` or `reads.json` holds, by key, in milliseconds. An
-// absent or unreadable file, and an entry that is not a time, read as no time.
-function readTimesOf(dir, name) {
+// The times `pulls.json`, `reads.json` or `branch-reads.json` holds, by key,
+// in milliseconds. An absent or unreadable file, and an entry that is not a
+// time, read as no time.
+export function readTimesOf(dir, name) {
     let value;
     try {
         value = JSON.parse(readFileSync(join(dir, name), 'utf8'));
@@ -128,16 +139,20 @@ function readTimesOf(dir, name) {
     return times;
 }
 
-// True where the record holds the outcome that ends this wait.
+// True where the record holds the outcome that ends this wait. A pull
+// request's wait ends by the rule endingFor in hooks/proven-record.ts applies:
+// a wait ended here on a line the session does not count is written again by
+// the session's next tick, without end.
 function hasEnded(wait, lines) {
     if (wait.type === 'check') {
-        const request = 'request/' + wait.id.split('/')[1] + '-' + wait.commit.slice(0, 12);
+        const request = 'request/' + requestNameOf(wait.id.split('/')[1], wait.commit);
         return lines.some((l) => l.type === 'check' && l.seq > wait.after
             && ((l.id === wait.id && l.commit === wait.commit) || l.id === request));
     }
     if (wait.type === 'pull-request') {
         return lines.some((l) => l.type === 'pull-request' && l.id === wait.id
-            && (l.outcome === 'merged' || (l.outcome === 'closed' && Date.parse(l.ts) >= wait.at.getTime())));
+            && (l.outcome === 'merged'
+                || ((l.outcome === 'closed' || wait.outcomes.includes(l.outcome)) && Date.parse(l.ts) >= wait.at.getTime())));
     }
     // A plan, a goal entry or an ask: any line of its type and id whose
     // outcome ends the thing.
@@ -166,7 +181,11 @@ export function planStatusOf(text) {
 // `options.append(fields)` writes one record line and returns what the
 // record's appendLine returns; `options.readPullRequest(id)` resolves
 // `MERGED`, `CLOSED`, `OPEN` or null for a pull request's whole record id, of
-// either host's form;
+// either host's form; `options.readPullRequestHead(id)` resolves
+// `{ state: 'OPEN', draft, commit }`, `{ state }` for `MERGED` or `CLOSED`,
+// or null;
+// `options.readPullRequestList(address, branch)` resolves the open pull requests
+// into one branch, a list of `{ number, draft, commit }`, or null;
 // `options.readPlan(repo, stem)` resolves `{ outcome, commit }`, with the
 // outcome `landed`, `abandoned` or `open`, or `{ outcome: null, reason }`;
 // and `options.readStore(persona)` resolves `{ goals, asks }` as work.mjs's
@@ -177,14 +196,21 @@ export function planStatusOf(text) {
 export async function sweep(dir, now, options) {
     const out = { ended: [], timedOut: [], problems: [] };
     try {
-        await sweepSteps(dir, now, options || {}, out);
+        const served = openSubscriptions(dir, now, options || {}, out);
+        // The mailboxes are written again after every append, so a step that
+        // stops the sweep does not stop that.
+        try {
+            await sweepSteps(dir, now, options || {}, out, served);
+        } finally {
+            closeSubscriptions(served);
+        }
     } catch (e) {
         out.problems.push('sweep stopped: ' + (e && e.message ? e.message : String(e)));
     }
     return out;
 }
 
-async function sweepSteps(dir, now, options, out) {
+async function sweepSteps(dir, now, options, out, served) {
     const append = (fields) => {
         let res;
         try { res = options.append(fields); } catch { res = null; }
@@ -203,15 +229,20 @@ async function sweepSteps(dir, now, options, out) {
         return true;
     };
 
-    // 1. The waits, oldest first. With none left, `reads.json` keeps no time.
+    // Nothing reads a `pull-commits.json`, so one found in the folder goes.
+    if (!removeFile(join(dir, 'pull-commits.json'))) out.problems.push('pull-commits.json could not be deleted');
+
+    // 1. The waits, oldest first. With none left, `reads.json` keeps no time,
+    // and the sweep goes on only where a subscription is served.
     const waits = waitsOf(dir);
     if (waits.length === 0) {
         writeReads(dir, '', readTimesOf(dir, 'reads.json'), new Set(), new Set(), out);
-        return;
+        if (served.subs.length === 0) return;
     }
 
     // 2. The two newest record files, with every line a fault names left out.
     const lines = countedLines(dir);
+    checkPass(served, lines);
 
     // 3. Each wait in turn. A wait still in the folder afterward is kept for
     // the reads of steps 4 and 5.
@@ -259,34 +290,58 @@ async function sweepSteps(dir, now, options, out) {
         left.push(wait);
     }
 
-    // 4. One host read of a pull request. A line refused there stops the
-    // sweep before the reads of step 5.
-    const steps = { dir, now, options, out, append, end };
-    if (await readPullRequests(steps, left)) return;
+    // 4. One host read, of a pull request or of a subscribed branch. A line
+    // refused for a waited pull request stops the sweep before the reads of
+    // step 5. One refused for a subscription does not: it stops that
+    // subscription alone, whose pull request is taken again at a later read, and
+    // step 5 meets a refusal of its own.
+    const steps = { dir, now, options, out, append, end, served };
+    if (await readPullRequests(steps, left, lines)) return;
 
     // 5. The plans, goal entries and asks.
-    await readThings(steps, left);
+    if (waits.length > 0) await readThings(steps, left);
 }
 
 // Step 4: the due pull request id with no time first, then the one read
-// longest ago, is read from the host. True where the record refused its line.
-async function readPullRequests(steps, left) {
-    const { dir, now, options, out, append, end } = steps;
+// longest ago, is read from the host, with its draft mark and source commit
+// where a wait on it names `ready`. True where the record refused its line.
+// Where a subscribed branch is due and was read longer ago, its list is read
+// instead and the pull request waits for a later sweep.
+//
+// An open pull request that is not a draft draws a `ready` line where a wait
+// names `ready` and `lines` holds none at or after the start of the oldest
+// such wait. Step 3 already ends every wait such a line satisfies, so `lines`
+// never holds one here for a wait in `left`. A wait the line ends leaves by
+// hasEnded at the next sweep.
+async function readPullRequests(steps, left, lines) {
+    const { dir, now, options, out, append, end, served } = steps;
     const pulls = left.filter((w) => w.type === 'pull-request');
     const ids = [...new Set(pulls.map((w) => w.id))];
-    if (ids.length === 0) return false;
-    const times = readTimesOf(dir, 'pulls.json');
     const at = instantOf(now);
+    const branch = dueBranchOf(served, at.getTime(), HOST_READ_EVERY_MS);
+    if (ids.length === 0 && branch === null) return false;
+    const times = readTimesOf(dir, 'pulls.json');
     const lastRead = (id) => (times.has(id) ? times.get(id).ms : -Infinity);
     const due = ids
         .filter((id) => at.getTime() - lastRead(id) >= HOST_READ_EVERY_MS)
         .sort((a, b) => (lastRead(a) === lastRead(b) ? 0 : lastRead(a) < lastRead(b) ? -1 : 1));
+    if (branch !== null && (due.length === 0 || branch.read < lastRead(due[0]))) {
+        await readBranch(served, branch, lines, append);
+        return false;
+    }
     if (due.length === 0) return false;
     const id = due[0];
 
+    const waiting = pulls.filter((w) => w.id === id);
+    let head = null;
     let state;
     try {
-        state = await options.readPullRequest(id);
+        if (waiting.some((w) => w.outcomes.length > 0)) {
+            head = await options.readPullRequestHead(id);
+            state = isObject(head) ? head.state : null;
+        } else {
+            state = await options.readPullRequest(id);
+        }
     } catch {
         state = null;
     }
@@ -303,7 +358,18 @@ async function readPullRequests(steps, left) {
             }
             named = pulls.filter((w) => w.id !== id);
         }
-    } else if (state !== 'OPEN') {
+    } else if (state === 'OPEN') {
+        if (head !== null && head.draft === false) {
+            const oldest = Math.min(...waiting.filter((w) => w.outcomes.includes('ready')).map((w) => w.at.getTime()));
+            if (!lines.some((l) => l.type === 'pull-request' && l.id === id && l.outcome === 'ready' && Date.parse(l.ts) >= oldest)) {
+                const refused = append({ type: 'pull-request', id, outcome: 'ready', method: 'host', commit: head.commit, check: '', detail: '' });
+                if (refused !== null) {
+                    out.problems.push(refused);
+                    stopped = true;
+                }
+            }
+        }
+    } else {
         out.problems.push('pull request read failed: ' + id);
     }
 
