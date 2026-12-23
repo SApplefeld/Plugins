@@ -22,16 +22,24 @@
 #
 # The end rule. A tree is ended only when all of these hold: -EndAfterHours was given, so a run
 # without it is report-only whatever else is bound; the root is flagged by the four clauses this
-# sweep; its seen entry carries a firstSeen from an earlier sweep;
-# at least -EndAfterHours hours have passed since firstSeen, or since lastEnded where an attempt was
-# made before, zero allowed; each pid is read again from the live table at the moment of the end
+# sweep; its seen entry carries a firstSeen and a reading of its processes' CPU seconds, both from an
+# earlier sweep;
+# at least -EndAfterHours hours have passed since the latest of firstSeen, lastEnded where an attempt
+# was made before, and lastActive where a sweep has found the tree working, zero allowed;
+# each pid is read again from the live table at the moment of the end
 # and left alone where its creation time differs from the row this sweep read, so a reused id is
 # never ended; and the sweeper's own pid, its ancestors read from the live table, and pids 0 and 4
 # are never ended whatever the rows say. Every process-ending call sits inside Stop-OrphanTree and
 # nowhere else. A survivor keeps its seen entry, with ends and lastEnded recorded, so its still
-# records keep climbing and the next attempt comes a grace after lastEnded. A member of the tree
-# whose command line carries an allowlisted token is never ended, and neither is any pid below it in
-# the tree, so a keeper started under a flagged root lives on.
+# records keep climbing and the next attempt comes a grace after lastEnded, or after a later
+# lastActive. A member of the tree whose command line carries an allowlisted token is never ended,
+# and neither is any pid below it in the tree, so a keeper started under a flagged root lives on.
+#
+# A tree is working at a sweep where its processes together used 1 CPU second or more since the sweep
+# before. The rise is taken per process, by pid and creation time: a process new to the tree counts
+# whole, one that exited counts nothing, and one the allowlist spares is left out. That sweep sets
+# lastActive, so the wait starts again. Work in a process that exits before the next sweep is not seen.
+# Zero hours leave no wait, so a run given zero ends a working tree too.
 #
 # Without -Report the lines are appended to -FindingsPath, whose directory is created where absent,
 # and the seen file beside it, <FindingsPath>.seen.json, is rewritten with the roots flagged now and
@@ -60,7 +68,8 @@ param(
     [double]$MinAgeHours = 3,
     # The switch that turns the end on. Left off the command line, the sweep is report-only. Given,
     # a root reported in an earlier sweep and still flagged is ended once this many hours have passed
-    # since it was first reported, or since the last attempt on it. Zero is allowed.
+    # since it was first reported, last attempted or last found working, whichever is latest. Zero is
+    # allowed.
     [ValidateRange(0, [double]::MaxValue)]
     [double]$EndAfterHours,
     # Hours between repeat notices for a root that lives on after its first report.
@@ -281,7 +290,17 @@ try {
         if ($null -ne $parsed) {
             foreach ($p in $parsed.PSObject.Properties) {
                 $entry = @{}
-                if ($null -ne $p.Value) { foreach ($f in $p.Value.PSObject.Properties) { $entry[[string]$f.Name] = $f.Value } }
+                if ($null -ne $p.Value) {
+                    foreach ($f in $p.Value.PSObject.Properties) {
+                        $value = $f.Value
+                        # A nested JSON object becomes a hashtable, the form Update-OrphanSeen reads.
+                        if ($value -is [System.Management.Automation.PSCustomObject]) {
+                            $value = @{}
+                            foreach ($m in $f.Value.PSObject.Properties) { $value[[string]$m.Name] = $m.Value }
+                        }
+                        $entry[[string]$f.Name] = $value
+                    }
+                }
                 $seen[$p.Name] = $entry
             }
         }

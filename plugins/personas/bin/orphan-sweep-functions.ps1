@@ -56,8 +56,11 @@ appears inside another root's tree. The walk is breadth-first from the root, so 
 first, and a visited set keeps a malformed table from looping.
 
 Returns an array of PSCustomObjects, one per flagged root, in table order: Row (the root's row),
-Tree (an int array of the subtree's process ids, root first) and CpuSeconds (KernelModeTime plus
-UserModeTime summed over the tree, in seconds). Where -Refusals is given, each refused row's
+Tree (an int array of the subtree's process ids, root first), CpuSeconds (KernelModeTime plus
+UserModeTime summed over the tree, in seconds) and MemberCpuSeconds (a hashtable of each member's
+own CPU seconds, keyed by its Get-OrphanId id, or by its pid alone where the row has no CreationDate).
+MemberCpuSeconds leaves out the members Get-OrphanAllowlistedIds spares, and CpuSeconds counts them.
+Where -Refusals is given, each refused row's
 ProcessId is set in it to the name of the clause that refused it, so a caller can tell which
 clause kept a row out.
 #>
@@ -119,10 +122,12 @@ function Select-OrphanRoots {
         $queue.Enqueue($row)
         [void]$visited.Add($id)
         $ticks = [double]0
+        $members = New-Object 'System.Collections.Generic.List[object]'
         while ($queue.Count -gt 0) {
             $node = $queue.Dequeue()
             $nodeId = [int]$node.ProcessId
             $tree.Add($nodeId)
+            $members.Add($node)
             $ticks += [double]$node.KernelModeTime + [double]$node.UserModeTime
             if ($children.ContainsKey($nodeId)) {
                 foreach ($child in $children[$nodeId]) {
@@ -130,10 +135,18 @@ function Select-OrphanRoots {
                 }
             }
         }
+        $spared = Get-OrphanAllowlistedIds -Tree $tree.ToArray() -RowsById $byPid -Allowlist $Allowlist
+        $memberCpu = @{}
+        foreach ($member in $members) {
+            if ($spared.ContainsKey([int]$member.ProcessId)) { continue }
+            if ($null -eq $member.CreationDate) { $memberId = [string][int]$member.ProcessId } else { $memberId = Get-OrphanId -Row $member }
+            $memberCpu[$memberId] = ([double]$member.KernelModeTime + [double]$member.UserModeTime) / $script:OrphanTicksPerSecond
+        }
         $roots.Add([pscustomobject]@{
-            Row        = $row
-            Tree       = $tree.ToArray()
-            CpuSeconds = $ticks / $script:OrphanTicksPerSecond
+            Row              = $row
+            Tree             = $tree.ToArray()
+            CpuSeconds       = $ticks / $script:OrphanTicksPerSecond
+            MemberCpuSeconds = $memberCpu
         })
     }
     return , $roots.ToArray()
@@ -205,8 +218,11 @@ and carries the seen set forward.
 
 .DESCRIPTION
 -Seen is a hashtable keyed by id whose values are hashtables shaped
-  @{ firstSeen; lastSeen; lastNoticed; notices; cpuSeconds; ends; lastEnded }
+  @{ firstSeen; lastSeen; lastNoticed; notices; cpuSeconds; memberCpuSeconds; lastActive; ends; lastEnded }
 each stamp ISO 8601 round-trip text, the last two absent until the wrapper records an end attempt.
+cpuSeconds is the whole tree's figure at the last notice. memberCpuSeconds is the reading the rise is
+judged from: a hashtable, the root's MemberCpuSeconds at the last sweep that flagged it. lastActive is
+the last sweep that found the tree working, absent until one does.
 A root whose id is already in it is not written again. The returned set keeps a prior entry only
 while a live row still carries its id, so an entry whose process is gone, or whose pid now names a
 later process, is dropped and the set stays the size of the live orphan set. Every root flagged now
@@ -215,12 +231,27 @@ is in the returned set with lastSeen set to -Now.
 A root reported before, one whose prior entry carries firstSeen, is due a repeat notice once
 -RepeatHours have passed since lastNoticed; its entry then takes notices plus one, lastNoticed set
 to -Now and cpuSeconds set to the tree's figure now. It is overdue an end where -EndAfterHours is
-given and that many hours have passed since firstSeen, or since lastEnded where the entry carries
-one. A root not reported before, or whose entry lacks firstSeen as entries written before the field
+given, the entry holds a reading from an earlier sweep, and that many hours have passed since the
+latest of firstSeen, lastEnded and lastActive, those the entry carries.
+
+A root not reported before, or whose entry lacks firstSeen as entries written before the field
 existed do, takes -Now as firstSeen and lastNoticed with notices 0 and the tree's cpuSeconds, so it
 is neither due nor overdue this sweep, so a root this sweep records for the first time is never
 ended in it. The seen file is the record of earlier reports, so an entry written there by hand
 can still make a root overdue with no earlier report.
+
+A tree is working at a sweep where its members' CPU seconds rose by 1 or more in all since the
+reading, and lastActive then takes -Now, so the wait before an end starts again. The rise is summed
+over the members live now. One the reading does not hold counts whole, and one whose figure fell
+counts nothing. One that exited is not in the sum, so the tree's total can fall while it works. An
+entry whose memberCpuSeconds is absent or not a hashtable has no reading, so its tree is neither
+working nor overdue at this sweep. Every flagged root's entry then takes the reading of this sweep.
+
+An empty stamp counts as absent. A value that is read and cannot be parsed throws, so the sweep
+faults and ends nothing. lastNoticed is read at every sweep of a reported root, with firstSeen in its
+place where it is empty. A figure in memberCpuSeconds is read at every sweep where its member is live.
+firstSeen, lastEnded and lastActive are read for the end only where -EndAfterHours is given and the
+entry has a reading, so without it an unparsable lastEnded or lastActive passes unseen.
 
 Returns a hashtable: Write is the array of roots not seen before, in the order given; Repeat is the
 array of PSCustomObjects for the roots due a notice, each Root, Notice (the count after this one),
@@ -249,6 +280,10 @@ function Update-OrphanSeen {
     $overdue = New-Object 'System.Collections.Generic.List[object]'
     $nowUtc = $Now.ToUniversalTime()
     $stamp = $Now.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+    # The rise in a tree's CPU seconds, summed over its members, that counts as work. The sweeper's still
+    # records hold whole-tree totals. There an idle tree uses under 1 CPU second in an hour and a
+    # working one 5 or more, so 1 between two sweeps a quarter of an hour apart separates them.
+    $activeCpuSeconds = 1
     foreach ($root in $Roots) {
         $id = Get-OrphanId -Row $root.Row
         $cpu = [double]$root.CpuSeconds
@@ -256,6 +291,17 @@ function Update-OrphanSeen {
         if ($Seen.ContainsKey($id)) { $prior = $Seen[$id] } else { $write.Add($root) }
         $entry = @{}
         if ($null -ne $prior) { foreach ($k in $prior.Keys) { $entry[[string]$k] = $prior[$k] } }
+        $reading = $entry['memberCpuSeconds']
+        $hasReading = $reading -is [hashtable]
+        if ($hasReading) {
+            $rise = [double]0
+            foreach ($member in $root.MemberCpuSeconds.Keys) {
+                # A member absent from the reading reads as null, which casts to 0, so it counts whole.
+                $rise += [Math]::Max([double]0, $root.MemberCpuSeconds[$member] - [double]$reading[$member])
+            }
+            if ($rise -ge $activeCpuSeconds) { $entry['lastActive'] = $stamp }
+        }
+        $entry['memberCpuSeconds'] = $root.MemberCpuSeconds
         $reported = $null -ne $prior -and $prior.ContainsKey('firstSeen') -and -not [string]::IsNullOrEmpty([string]$prior['firstSeen'])
         if (-not $reported) {
             $entry['firstSeen'] = $stamp
@@ -278,11 +324,16 @@ function Update-OrphanSeen {
                 $entry['lastNoticed'] = $stamp
                 $entry['cpuSeconds'] = $cpu
             }
-            if ($null -ne $EndAfterHours) {
-                $sinceText = [string]$entry['firstSeen']
-                if (-not [string]::IsNullOrEmpty([string]$entry['lastEnded'])) { $sinceText = [string]$entry['lastEnded'] }
-                $sinceHours = ($nowUtc - (ConvertFrom-OrphanStamp -Text $sinceText).ToUniversalTime()).TotalHours
-                if ($sinceHours -ge $EndAfterHours) { $overdue.Add($root) }
+            if ($null -ne $EndAfterHours -and $hasReading) {
+                # Compared as times and never as text, since two stamps can carry different UTC offsets.
+                $since = [DateTime]::MinValue
+                foreach ($field in 'firstSeen', 'lastEnded', 'lastActive') {
+                    $text = [string]$entry[$field]
+                    if ([string]::IsNullOrEmpty($text)) { continue }
+                    $at = (ConvertFrom-OrphanStamp -Text $text).ToUniversalTime()
+                    if ($at -gt $since) { $since = $at }
+                }
+                if (($nowUtc - $since).TotalHours -ge $EndAfterHours) { $overdue.Add($root) }
             }
         }
         $entry['lastSeen'] = $stamp
