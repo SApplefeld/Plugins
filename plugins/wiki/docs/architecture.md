@@ -17,7 +17,7 @@ preserve.
 
 The engine repo (this one) contains the `template/` tree, nine scripts at
 its root, four plugin-level skills separate from the four vendored into each
-KB, a `SessionStart` hook, thirteen tests, a plugin
+KB, a `SessionStart` hook, fourteen tests, a plugin
 manifest, and this `docs/` library. `new-kb.ps1` copies the template.
 `kb-create.ps1` creates a KB, `kb-trust.ps1` trusts it and `kb-registry.ps1`
 lists it. `kb-drop.ps1` writes one file into a listed KB's `inbox/`, the only
@@ -66,6 +66,10 @@ of a long comparison, the outcomes with nothing to compare, the refusals, and
 a comparison that runs no program the repository's git attributes or config
 name. Its `-MoveScript` parameter runs the checks
 against another copy of the move helper, such as one from an earlier commit.
+`tests/Test-KbHealth.ps1` drives `kb-status.ps1 -What Health` over throwaway
+KBs that hold one of each fault, links that are no fault, and a link that
+climbs out of the KB, and `-What Batch` over three throwaway git repositories
+taken through several lint runs.
 `tests/Test-KbWalk.ps1` drives the walker over throwaway KBs with the same kind
 of stub, and `tests/Test-WalkLauncher.ps1` drives the launcher against a
 temporary install and the registrar under `-WhatIf`. `tests/Test-KbDrop.ps1`
@@ -73,7 +77,7 @@ drives the drop script and the session-start hook against a temporary
 `LOCALAPPDATA` holding a list and a status file.
 `tests/Test-UnsafeTextParity.ps1` checks that the hook, `kb-registry.ps1`,
 `kb-create.ps1`, `kb-trust.ps1`, `kb-walk.ps1` and the template's
-`feed-inbox.ps1` hold
+`feed-inbox.ps1` and `kb-status.ps1` hold
 the same class of control, format, line separator and paragraph separator
 characters they strip or refuse, and sweeps every other script for a
 line that strips by category without the whole class.
@@ -82,9 +86,9 @@ line that strips by category without the whole class.
 whose quoted pattern naming the instruction files Claude Code loads equals
 `kb-commit.ps1`'s, the reference. It also fails any other line in those files
 that names `$instructionName` outside a `-match` read, lines opening with `#` aside.
-Six of the thirteen ship in the published plugin, the structure, feeder,
+Six of the fourteen ship in the published plugin, the structure, feeder,
 reconcile-gate, run, walk and launcher tests, as "Publishing to the
-marketplace" below lists them. The other seven stay in the source repository,
+marketplace" below lists them. The other eight stay in the source repository,
 so an installed copy's `tests/` folder holds six files. The source
 repository also holds the publish job, `.github/workflows/publish.yml`, and its
 scripts and their tests under `tools/publish/`. "Publishing to the marketplace"
@@ -121,7 +125,7 @@ machinery:
     settings.json the permission allowlist
     kb-move.ps1   the only sanctioned inbox-to-sources move, by handle
     kb-commit.ps1 the only sanctioned stage/commit/push, a source by -SourceHandle
-    kb-status.ps1 the read-only git status reads the skills need
+    kb-status.ps1 the read-only git, page and link reads the skills need
     kb-run.ps1    the run wrapper holding one lock per KB; granted to no agent
     feed-inbox.ps1 the repository feeder; granted to no agent
     feed.json     the feeder's sources; present only in a fed KB
@@ -256,12 +260,45 @@ before any source is read, and the run reports the name for a person to
 remove or rename.
 
 **Lint** (`wiki-lint`) is the health pass, run by the walker once a week per KB
-or by hand. It runs six checks in
-cheap-first order: `index.md` drift, orphan pages, broken relative links,
-missing reciprocal cross-references, contradictions, and unsourced claims. It
-fixes what is mechanically unambiguous, flags what needs judgment, and appends a
-lint report to `log.md`. It never writes under `sources/`. Its fixes land in one
-commit, separate from any ingest commit.
+or by hand. It works in two parts, so that a wiki too large to read whole still
+gets a finished run. First, the helper call `kb-status.ps1 -What Health` reads
+every page and reports three kinds of fault: `index.md` leaves a page out, lists
+one twice or names one that is gone; a page that neither `index.md` nor any other
+page links, called an orphan; and a relative link that leads to no file.
+
+Then the model reads one batch of pages, which `kb-status.ps1 -What Batch` picks.
+It looks for contradictions, unsourced claims, an `index.md` entry under the wrong
+category, and one-way links that need a return. A one-way link leads from one page
+to another that does not link back. The batch is taken from the pages that
+are due: new ones, and ones changed since a lint last read them. Pages no lint has
+read go first, then the due pages read longest ago. A page whose name holds a
+character the script cannot print goes last, since the model cannot open it. The
+batch ends before the
+first page that would bring it past 60 pages, 400 KB or 50 one-way links, and no
+later page fills the room left. A page over a limit by itself is a batch alone,
+and only its first 50 one-way links are listed. The rest of the due pages wait for
+a later run. After the batch the model opens at most 20 pages that the batch
+links, and compares those with it for contradictions alone. They do not count as
+read.
+
+Lint fixes what is mechanically unambiguous, such as a missing `index.md` entry,
+and flags what needs judgment, such as a contradiction no date settles. Its report
+in `log.md` gives the coverage in numbers and names the pages read. The next run
+takes those names from git, from the lines `Lint:` commits added to `log.md`. The
+commit's subject decides, not its writer. A line in a commit under any other
+subject, or in no commit, counts for nothing. A page is due
+again once a commit that the naming commit does not contain changes it, unless
+that commit is itself a `Lint:` one. A merge brings a page back only where the page
+differs from every parent of the merge. A commit with no parent, such as the edge
+of a shallow clone, counts as changing every page it holds, whatever its subject.
+Neither kind of commit can record a page as read.
+Lint never writes under `sources/`. Its fixes
+land in one commit, separate from any ingest commit.
+
+Lint does not find everything. The batch holds no per-source summary page, so lint
+looks for no contradiction and no unsourced claim on one. It finds a contradiction
+between two pages only where one run opened both. A page that nobody changes is read
+once, so a claim on it that goes out of date with time alone is not found.
 
 **Query** (`wiki-query`) is the retrieval operation, primarily interactive. It
 reads `index.md` first, opens only the relevant pages, and answers with
@@ -326,8 +363,12 @@ half-done fix on disk while it reads. Each recorded fix names the text it
 replaces or the absence it fills, and the write pass drops any fix whose
 condition no longer holds, so lint never overwrites a line another run changed
 during its checks. A lint fix can still land beside a newer edit on the same
-page, and the next lint pass catches what that leaves. A run outside the run
-lock, described in the next paragraph, has this read as its only guard. Two such
+page. That edit can then go unread by the model. Where the lint's entry names the page,
+an edit committed before the `Lint:` commit counts as read with it. An edit the
+`Lint:` commit itself carried, because the file was saved and not committed when
+lint staged it, makes no page due. A commit made after the `Lint:` commit, under
+any other subject, does. A run outside the run lock, described below, has the
+liveness read as its only guard. Two such
 runs that each make their last check before the other's first write can each see
 a clean tree and both write. For an ingest, that window opens after each
 source's commit, since the tree is clean between sources, so a lint whose write
@@ -521,7 +562,8 @@ of [threat-model.md](threat-model.md) states what the bound ends.
 git read: it reports the working tree's porcelain status, unpushed commits, a
 page's last-change date, the inbox or sources listing with a handle beside
 each file, the dirty paths written within
-the last thirty minutes, or what a source changed, and writes nothing. The
+the last thirty minutes, what a source changed, the faults in the index and the
+links, or the pages the next lint reads, and writes nothing. The
 allowlist grants exactly those three `pwsh -NoProfile -File` invocations and
 denies all of raw git (`Bash(git:*)`), plus raw `mv`, `rm`, `cp`, `curl`,
 `wget`, and `ls`. The feeder, `feed-inbox.ps1`, and the run wrapper,
@@ -1001,8 +1043,8 @@ it and starts an ingest, which snapshots the inbox, moves the file into
 pages it bears on, updates `index.md` and `log.md`, and commits that source's
 work through `kb-commit.ps1`, pushing once at run end to `origin`. The wiki, `index.md`, and `git log` are the durable
 record a human reads; `sources/` is the immutable evidence behind every cited
-claim. A lint pass keeps the wiki internally consistent, and an
-interactive query reads it back with citations. Dropping the file is the entire
+claim. A weekly lint checks the index and the links over the whole wiki and reads
+its new and changed pages in batches, and an interactive query reads it back with citations. Dropping the file is the entire
 hand-off; everything after it is automated and reviewable as a git history.
 
 ## Publishing to the marketplace

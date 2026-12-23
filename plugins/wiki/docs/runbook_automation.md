@@ -78,7 +78,69 @@ The ingest moves each original from `inbox/` into `sources/`, writes a summary
 page, revises the wiki pages the source bears on, updates `index.md` and
 `log.md`, and commits. Lint finds orphan pages, broken links, missing
 cross-references, contradictions and unsourced claims, fixes what it can, and
-commits its fixes under a `Lint:` subject.
+commits under a `Lint:` subject. A lint that finishes always adds an entry to
+`log.md` and makes that commit, even where it found nothing to fix.
+
+A helper script checks the index, the links and the orphan pages over the whole
+wiki in each run. The model reads a bounded batch of the pages that are new or changed.
+So a large wiki takes many weekly runs to read once. Each lint entry in `log.md`
+says how far it has got, in lines such as these. The second is cut short here to
+three of its 40 pages:
+
+```
+Coverage: due 240, read 40, carried 200; one-way links judged 12, fixed 9; pages 2600, missing 0, dead 0, duplicate 0, orphan 0, broken 1, one-way 500
+Pages read: wiki/acme-corp.md | wiki/jane-doe.md | wiki/pricing-model.md
+Linked pages compared: 20, left 35
+```
+
+- `due` is how many pages were new or changed since a lint last read them, before
+  this run. It never counts a per-source summary page, one whose name ends in
+  `-summary.md`, since the model does not read those.
+- `read` is how many of the due pages this run read, and `carried` is how many wait
+  for a later run.
+- A one-way link leads from one page to another that does not link back. It is a
+  fault only where the link describes a relationship. `judged` is how many the run
+  looked at, and `fixed` is how many return links it added.
+- The numbers from `pages` on are the script's, over the whole wiki, before this
+  run's fixes. `pages` counts every page, summaries included. `missing` pages have
+  no entry in `index.md`, `dead` entries name a page that is gone, and `duplicate`
+  pages have more than one entry. `orphan` pages are linked by neither `index.md`
+  nor another page, and `broken` links lead to nothing inside the KB's folder.
+  `one-way` is every one-way link between two pages that are not per-source
+  summaries, which is no count of faults. The entry lists below these lines
+  what was fixed and what is left for a person.
+- `Pages read:` names the pages. The next run takes them from the `Lint:` commit, so
+  editing the line later changes nothing.
+- `Linked pages compared:` is how many pages outside the batch the run also read to
+  their end, to look for contradictions with it. The model notes each linked page
+  about whose subject a batch page states a fact, and opens at most 20 of them.
+  `left` is how many it noted and did not compare.
+
+Read `carried` from week to week. At 0, the run left no due page unread. Lint has
+then read every page but the per-source summaries, and read each again after a
+change. Two kinds of change it does not read again: one a `Lint:` commit made or
+carried, and one committed to a page while a lint was reading it. A count that falls
+means lint is catching up. One that grows means that the wiki changes faster than
+one run a week reads it, or, where `read` stays far below what earlier runs read,
+that runs may be stopping early. One low `read` is no fault. A batch ends before the
+first page that would take it past a limit on size or on one-way links, so it can
+hold a single page. A `carried` that stays at the same small number can be a page
+whose file name holds a control or format character. The model cannot open such a
+page, so it stays due until a person renames it, and the entry names it.
+
+To read a further batch at once, run the lint by hand as the owning account, from
+the KB folder:
+
+```
+pwsh -NoProfile -File ./.claude/kb-run.ps1 -Operation Lint
+```
+
+A hand run neither ends a hold nor moves the date of the next weekly lint. An entry
+that says `health check refused` or `due unknown` means the helper script failed at
+the whole-wiki check or at picking the batch, and the entry holds its reason. Where
+both failed, or the whole-wiki check failed and no page is due, the run checked
+nothing and makes no commit, and the pass reads `skipped: no Lint: commit`. An entry with no
+`Coverage:` line was written by an engine from before the batches.
 
 A plugin update reaches every KB on the next pass. The task runs a launcher
 from a folder outside the plugin cache, and the launcher finds the installed
@@ -450,8 +512,8 @@ and never starves them. `KB_WALK_SECONDS` replaces the budget, as a whole number
 
 Inside the KB, two durable records remain:
 
-- **`log.md`.** Every ingest or lint that did work appends one dated heading
-  with a bullet per source or fix.
+- **`log.md`.** Every ingest that did work and every lint that finishes appends one
+  dated heading with a bullet per source or fix.
 - **`git log`.** Every ingested source is one commit whose subject begins
   `Ingest:`, every completed lint one `Lint:` commit, every engine update one
   `Engine:` commit, and every merge the model joined one `Merge:` commit.
@@ -655,8 +717,8 @@ A file the feeder will not feed is skipped with a warning on stderr and
 added to the refusal count. A fed name containing `..` or longer than 150 characters,
 and a file over 25 MB, are among the cases, and the header of
 `.claude/feed-inbox.ps1` lists them all. Deleted upstream files are never
-unfed: the wiki keeps what it learned, and lint's staleness check is the
-backstop.
+unfed: the wiki keeps what it learned, and nothing marks a page as resting on a
+file that is gone upstream.
 
 Every git call the feeder makes carries its own timeout, and none waits on
 git's or the credential manager's prompt. A fetch runs ssh in batch mode only
@@ -786,7 +848,7 @@ folder.
 | A file sits in `inbox/` forever | A name `kb-move.ps1` refuses, such as a leading dash, a colon or a slash, a file it refuses as a reparse point, such as a symbolic link, or a file whose name `sources/` already holds with different content. A move whose `kb-move:` line names both files leaves a copy under `sources/` beside the inbox file. A file or folder named `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json` or `.claude`, or like `CLAUDE~1`, in any letter case, does not wait on its own: each ingest first runs `kb-move.ps1 -Rename`, which renames it in place to `inbox/renamed-<name>`, and a renamed file is ingested as a document in that run. A renamed folder stays in `inbox/`, since no ingest reads a folder. Every inbox file waits only where that sweep refuses, or where the listing still holds such a name with a trailing dot or space. The sweep refuses a kept name that ends in a dot or a space, before it builds any path from it, since Windows drops either when it resolves a path and the rename would then act on another path. It also refuses an item of such a name that is a reparse point, an `inbox/renamed-<name>` that already exists, an item it could not open, such as one another program holds open or one whose access list denies the running account the right to change its attributes, and an attribute read, attribute clear or rename that fails. Each ingest then stops before reading any inbox file and reports the refusal or the name. While the file stays and the run takes no other file, the ingest step in `walk-status.json` reads `failed` with the note `kb-run.ps1 -Operation Ingest exited 0 and took no file from inbox/`, and from the fourth such pass, save the one pass a day on which the hold lets a run start, `failed` with the note `held after 3 ingest runs that took no file from inbox/` | The run's report names the file: in `walk-output.log` after a pass that ran the ingest, or in a hand run's output while the ingest is held. A person renames it to a plain leaf name not already in `sources/`, and it ingests on the next pass. A person who replaces a link with a plain copy of the file under the same name changes no name in `inbox/`, so the copy ingests on the next pass only where the ingest is not held. A held ingest waits out its hold unless the person runs the ingest by hand, as the row for the `took no file from inbox/` notes says. The same holds for each fix below that changes no file name in `inbox/`, and a fix that renames or removes a folder there is one of them, since only file names count. Where the sweep names an `inbox/renamed-<name>` that already exists, a person renames or removes one of the two. Where the sweep says it could not open an item, a person closes the program holding it or waits for the drop to finish, and the next pass renames it, or, where the ingest is held, the first pass after the hold ends or a hand run does. Where that line repeats on every pass that runs the ingest and ends in the system's words for Windows error 5, `Access is denied.` on an English Windows, the item usually denies the running account the right to change its attributes, so a person restores that right on the item or removes the item as the account that owns it. Where the sweep names a name ending in a dot or a space, a person removes the item. A plain path does not reach it, since Windows drops the dot or space, so the delete goes through its `\\?\` path. The report does not show a trailing space, so the path is built from the folder's listing rather than typed: in PowerShell, `foreach ($i in Get-ChildItem -LiteralPath '<wiki>\inbox' -Force) { if ($i.Name.EndsWith('.') -or $i.Name.EndsWith(' ')) { $p = '\\?\<wiki>\inbox\' + $i.Name; if ($i.PSIsContainer) { [System.IO.Directory]::Delete($p, $true) } else { [System.IO.File]::Delete($p) } } }`, with `<wiki>` the wiki's full path, removes every file or folder in `inbox/` whose name ends in a dot or a space and nothing else. A renamed folder stays until a person removes it. Where the `kb-move:` line names both files, each ingest leaves the copy under `sources/` uncommitted while `inbox/` holds the same name, and its report names the pair. Where the line says the copy failed, that copy is partial, so a person deletes `sources/<name>` as the owning account, and the inbox file moves on the next pass, or, where the ingest is held, on the first pass after the hold ends or in a hand run. Renaming the inbox file instead would leave the partial copy with no twin, and the next pass would commit it. Where the line says the delete failed, the copy is whole: the next pass removes the inbox file as a duplicate, and the pass after it commits the copy. Where the ingest is held, that starts on the first pass after the hold ends, or in a hand run. Where that duplicate delete fails too, each pass that runs the ingest stops on it, and a person removes the inbox file as the owning account. A byte-for-byte duplicate of a file already in `sources/` does not stay: the next pass removes it from `inbox/` and its report counts it. A run that stops on a handle matching no file met a file that left the inbox after the run listed it, and the next pass lists the inbox afresh. |
 | The feed reads `failed` | A refused config, such as an HTTPS or password URL or a bad glob, an unreachable remote, or an S4U run that cannot reach the SSH key | Run `pwsh -NoProfile -File .\.claude\feed-inbox.ps1 -WhatIf` by hand as the owning account and read the one-line reason on stderr. |
 | An ingest, lint or merge step reads `failed`, and its note holds `is older than 2.1.257` or `could not read the Claude Code build` | The wrapper read the Claude Code build before the run and refused to start it. A lint refused three times in a row is held, and its note then reads `held after 3 failed lints`, the next row. The build is older than 2.1.257, the read block's minimum, or the wrapper could not read it: `claude --version` could not start, did not finish in time, exited non-zero, or printed no build. Its time limit is 60 seconds, or what is left of the walker's pass where that is less. A refused merge run also leaves the KB `deferred: conflict`, and counts toward the three passes that make it stuck | As the owning account, run `claude update`, then `claude --version`, and check that it prints three dotted numbers of 2.1.257 or later at the start of its first line. The walker runs the step again on a later pass, and a held lint once its 24 hours pass. Where the note says the build could not be read, run `claude --version` as that account and read what it prints or the error it gives. |
-| A session prints `Failed: <KB> at lint: held after 3 failed lints`, and `walk-status.json` shows that KB's lint as `failed` with that note | Three lint runs in a row failed or made no `Lint:` commit, so the walker starts one lint a day in place of one an hour. Known causes, and the list is not complete: Claude Code is older than the wrapper allows, which stops ingests and merges too; the run did not finish inside the pass's time budget; the run stopped on purpose, for a file someone was editing or for a staged file; or the KB is large. The lint skill asks the run to read every page, and on large KBs run after run has ended with no `Lint:` commit. A held lint changes no page. Until a lint succeeds, contradictions and unsourced claims in the KB go unflagged | Find the cause first. In `%LOCALAPPDATA%\llm-wiki\walk.log`, read the lines that name the KB and `lint` before the hold began. A line that names the Claude Code build means the row above. Any other `failed` line gives its own reason. A line that holds `no Lint: commit` means the run ended without finishing. For that one, run the lint by hand as the owning account, from the KB folder, with `pwsh -NoProfile -File ./.claude/kb-run.ps1 -Operation Lint`, and read what it prints. If it names a staged file, take the row on a path outside the reconcile set or on a staged source. A lint that finishes always makes a `Lint:` commit, even on a clean KB. If a large KB's hand run also ends with none, this version of the engine has no known cure. Ingests and queries still work, and the line can be left. A hand run does not end the hold. The walker lints again 24 hours after its last lint started. If that lint makes its commit, the hold is over. If not, the hold runs another day. In the one pass a day that runs the lint, a lint with no commit reads `skipped`, so a session opened just after it prints no line. The fault is cured when a pass records the lint as `ran`. That shows until the next pass, and later passes read `skipped` with the note `not due`. |
+| A session prints `Failed: <KB> at lint: held after 3 failed lints`, and `walk-status.json` shows that KB's lint as `failed` with that note | Three lint runs in a row failed or made no `Lint:` commit, so the walker starts one lint a day in place of one an hour. Known causes, and the list is not complete: Claude Code is older than the wrapper allows, which stops ingests and merges too; the run did not finish inside the pass's time budget; the run stopped on purpose, for a file someone was editing or for a staged file; or the KB is large and holds a lint skill from before lint read in batches. That skill asks one run to read every page, and on large KBs run after run has ended with no `Lint:` commit. A held lint changes no page. Until a lint succeeds, contradictions and unsourced claims in the KB go unflagged | Find the cause first. In `%LOCALAPPDATA%\llm-wiki\walk.log`, read the lines that name the KB and `lint` before the hold began. A line that names the Claude Code build means the row above. Any other `failed` line gives its own reason. A line that holds `no Lint: commit` means the run ended without finishing. For that one, run the lint by hand as the owning account, from the KB folder, with `pwsh -NoProfile -File ./.claude/kb-run.ps1 -Operation Lint`, and read what it prints. If it names a staged file, take the row on a path outside the reconcile set or on a staged source. A lint that finishes makes a `Lint:` commit, even on a clean KB. If a large KB's hand run also ends with none, look in the KB's `.claude/skills/wiki-lint/SKILL.md` for `-What Batch`. A lint skill without it is the old one. Update the plugin as the owning account, and the walker brings the new engine into the KB on its next pass. The `update` step in `walk-status.json` says why where it could not. Ingests and queries work meanwhile. A hand run does not end the hold. The walker lints again 24 hours after its last lint started. If that lint makes its commit, the hold is over. If not, the hold runs another day. In the one pass a day that runs the lint, a lint with no commit reads `skipped`, so a session opened just after it prints no line. The fault is cured when a pass records the lint as `ran`. That shows until the next pass, and later passes read `skipped` with the note `not due`. |
 | `LastTaskResult` is not 0 | The launcher refused, or the walker could not read the list, take its lock or write the status, or `KB_WALK_SECONDS` or `KB_WALK_MODEL_FLOOR_SECONDS` holds a value the walker refuses | Read the last lines of `walk-launcher.log`, which name the reason or the walker's exit code and last error line. |
 | A source is in `sources/` but has no wiki page, or a lint or a query names a staged source | A run crashed after moving the file and before committing, or inside `kb-commit.ps1` after staging it | `git status --porcelain` shows the file untracked, or staged with `A` in its first column. The first ingest after its files have gone untouched for thirty minutes finishes it in its reconcile step. Until it does, a lint or a query that meets the staged file makes no further commit and reports it: a lint stops, and a query answers without filing its answer. Where more than one source is staged, every ingest stops and reports them: commit them by hand or unstage all but one, as the owning account. While they stand and `inbox/` holds a file, each ingest takes nothing, so the ingest is held after three such runs, and a held ingest waits out its hold unless the person runs the ingest by hand, as the row for the `took no file from inbox/` notes says. Otherwise no action is needed unless it persists. |
 | An ingest, lint or query stops on every run with "a path outside the reconcile set is already staged" | A path other than a `wiki/` page, `index.md` or `log.md` sits staged, such as a file a person staged by hand. A source an interrupted ingest commit left staged is the row above. `kb-commit.ps1 -Reconcile` refuses rather than commit it uncounted. While it stands and `inbox/` holds a file, the ingest step in `walk-status.json` reads `failed` with the note `kb-run.ps1 -Operation Ingest exited 0 and took no file from inbox/`, and from the fourth such pass, save the one pass a day on which the hold lets a run start, `failed` with the note `held after 3 ingest runs that took no file from inbox/` | The line names the count and the first such path: in `walk-output.log` after a pass that ran the step, or in a hand run's output while the ingest is held. Commit or unstage that path as the owning account, and the next pass reconciles. That changes no name in `inbox/`, so a held ingest waits out its hold unless the person runs the ingest by hand, as the row for the `took no file from inbox/` notes says. |

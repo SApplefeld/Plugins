@@ -3,13 +3,14 @@
 .SYNOPSIS
 Reports read-only status about a knowledge base repo: working-tree state,
 unpushed commits, a page's last-change date, the inbox listing, the dirty
-paths touched within a recent window, or the words a revision of a source
-changed.
+paths touched within a recent window, the words a revision of a source changed,
+the faults in the wiki's index and links, or the pages the next lint reads.
 
 .DESCRIPTION
 The only read-only git access a knowledge base session has. Raw git is denied
 by the permission allowlist, so this helper exposes exactly the git reads the
-skills need, plus an inbox listing, and nothing else. Each mode validates
+skills need, plus an inbox listing and checks of the wiki's pages, and nothing
+else. Each mode validates
 its own arguments and writes plain text to stdout. It only reads: it moves
 nothing, writes nothing, and commits nothing.
 
@@ -72,6 +73,63 @@ The read to perform. One of:
     inside a line that a reader can take for a line end: a carriage return with
     no line feed after it, U+0085, U+2028 and U+2029. An ordinary Windows line
     end, a carriage return and a line feed, is left alone.
+- Health: the faults in index.md, log.md and every .md file directly under
+  wiki/, each of which is a page. The first line is the summary, `pages <n>,
+  missing <n>, dead <n>, duplicate <n>, orphan <n>, broken <n>, one-way <n>`,
+  and stands alone where nothing is listed. Otherwise `part <n> of <m>` follows
+  it, then that part of the findings, at most 24,000 characters, one a line and
+  sorted by ordinal comparison within a kind. The kinds, in the order printed:
+  - `missing<tab><page>`: a page index.md does not link.
+  - `dead<tab><target>`: a link in index.md into wiki/ whose target is not on
+    disk.
+  - `duplicate<tab><page>`: a page index.md links more than once.
+  - `orphan<tab><page>`: a page that neither index.md nor any other page links.
+  - `broken<tab><file><tab><target>`: a link in log.md or a page whose target is
+    not on disk, or one in index.md whose target is outside wiki/ and not on
+    disk.
+  One-way links are counted and not listed. One is a page that links another
+  which does not link it back, where neither is a summary, a page whose name
+  ends in -summary.md. A page prints as its path from the root and a target as
+  the file spells it, less its #anchor. A control or format character in either
+  prints as U+FFFD.
+
+  A link is an inline markdown link, `[text](target)`, or an image, outside a
+  fenced code block and a code span. A target opening http:, https: or mailto:
+  is not checked. Any other is resolved from the linking file's folder, its
+  percent escapes decoded, and a folder counts as on disk. A target that leaves
+  the knowledge base, by a climb, a rooted path, a drive or a share, or that is
+  or passes a reparse point, such as a junction, is not on disk, and nothing
+  outside is opened or tested. A link whose target is longer than 4,096
+  characters is not read as a link. An index.md, log.md or page that is a
+  reparse point is refused.
+- Batch: the content pages the next lint reads, those the model has not read
+  since they last changed, as many as one run can finish. A content page is a
+  page that is no summary, both as Health has them. Batch refuses a missing
+  index.md, log.md or wiki/, one of them or a page that is a reparse point, a
+  history git cannot read, and, where any page is due, a content page it cannot
+  read. The output is:
+  - `due <n>, batch <n>`, alone where no page is due.
+  - `page<tab><bytes><tab><page>` for each page of the batch.
+  - `one-way<tab><page><tab><target>` for each one-way link from a page of the
+    batch. A page with more than 50 lists its first 50 by name, and
+    `more one-way links on this page: <n>` follows them.
+  - `Pages read: <page> | <page>`, naming the whole batch. A lint records what
+    it read by writing this line in its log.md entry, less any page it did not
+    finish.
+
+  Git holds the record: the `Pages read:` lines that commits with a subject
+  opening `Lint:` added to log.md. A line in any other commit, or not committed,
+  counts for nothing. A page is due where no such commit names it, or where a
+  commit changed it that is neither the newest one naming it nor an ancestor of
+  that one. A commit with a subject opening `Lint:` makes no page due, unless it
+  has no parent. A commit with no parent, such as the edge of a shallow clone,
+  names no page and changes every page it holds. A merge names no page, and
+  changes a page only where the page differs from every one of its parents.
+  Pages never read come first, by name, then the longest unread, and after all
+  of these each page whose name prints with U+FFFD, since a lint cannot open
+  it by the name printed. The batch ends before the first page that
+  would bring it past 60 pages, 400 KB or 50 one-way links, and holds at least
+  one page where any is due.
 
 .PARAMETER Path
 Required for PageDate and rejected by every other mode: the repo-relative path
@@ -87,8 +145,8 @@ Required for Changes and rejected by every other mode: the twelve-digit handle
 of a file under sources/, as -What Pending or -What Sources prints it.
 
 .PARAMETER Part
-Optional for Changes and rejected by every other mode: which part of the
-comparison to print, 1 or more. Defaults to 1.
+Optional for Changes and Health and rejected by every other mode: which part of
+the output to print, 1 or more. Defaults to 1.
 
 .EXAMPLE
 pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Porcelain
@@ -116,11 +174,20 @@ pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Changes -Handle '0123456789a
 
 .EXAMPLE
 pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Changes -Handle '0123456789ab' -Part 2
+
+.EXAMPLE
+pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Health
+
+.EXAMPLE
+pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Health -Part 2
+
+.EXAMPLE
+pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Batch
 #>
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('Porcelain', 'Unpushed', 'PageDate', 'Pending', 'Sources', 'Live', 'Changes')]
+    [ValidateSet('Porcelain', 'Unpushed', 'PageDate', 'Pending', 'Sources', 'Live', 'Changes', 'Health', 'Batch')]
     [string]$What,
 
     [string]$Path,
@@ -163,7 +230,7 @@ function Get-NameHandle {
     return -join ($digest[0..5] | ForEach-Object { $_.ToString('x2') })
 }
 
-# The most characters of a comparison one part holds, its line ends counted. A
+# The most characters of a long output one part holds, its line ends counted. A
 # headless run's Bash tool writes output past about 30,000 characters to a file
 # outside the knowledge base, which the run must then read in further calls.
 $partLimit = 24000
@@ -308,6 +375,50 @@ function Get-BreakIndex {
     return $Index
 }
 
+# Lines as an array of parts, each at most $partLimit characters with its line
+# ends. A line too long for a part is broken across parts, and each later piece
+# repeats its first character. No line gives one empty part.
+function Split-IntoParts {
+    param([System.Collections.Generic.List[string]]$Lines)
+    $parts = New-Object System.Collections.Generic.List[string]
+    $current = New-Object System.Text.StringBuilder
+    foreach ($line in $Lines) {
+        if ($current.Length -gt 0 -and $current.Length + $line.Length + 1 -gt $partLimit) {
+            $parts.Add($current.ToString())
+            $null = $current.Clear()
+        }
+        while ($line.Length + 1 -gt $partLimit) {
+            $cut = Get-BreakIndex $line ($partLimit - 1)
+            $parts.Add($line.Substring(0, $cut) + "`n")
+            $line = $line.Substring(0, 1) + $line.Substring($cut)
+        }
+        $null = $current.Append($line).Append("`n")
+    }
+    $parts.Add($current.ToString())
+    return $parts.ToArray()
+}
+
+# Prints the header and the part -Part names under its `part <n> of <m>` line, or
+# the header alone where there is no part. A -Part past the last is refused.
+function Write-PartedOutput {
+    param([string]$Header, [string[]]$Parts)
+    $partCount = [Math]::Max(1, $Parts.Count)
+    if ($Part -gt $partCount) {
+        Stop-WithReason "-Part $Part is past the last: the output has $partCount part(s)."
+    }
+    $output = "$Header`n"
+    if ($Parts.Count -gt 0) {
+        $output += "part $Part of $partCount`n" + $Parts[$Part - 1]
+    }
+
+    # The bytes go to stdout directly, so they are UTF-8 on both hosts
+    # whatever the console's own encoding is.
+    $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($output)
+    $stdout = [Console]::OpenStandardOutput()
+    $stdout.Write($bytes, 0, $bytes.Length)
+    $stdout.Flush()
+}
+
 # The comparison of two files, from its first @@ line, as an array of parts. One
 # empty part means the files hold the same words, and an empty array means one of
 # them is not text.
@@ -360,8 +471,7 @@ function Get-ComparisonParts {
     # end and is kept.
     $text = [regex]::Replace($diff.Text.Substring($start + 1), '\r(?!\n~\n)|[\u0085\u2028\u2029]', [string][char]0xFFFD)
 
-    $parts = New-Object System.Collections.Generic.List[string]
-    $current = New-Object System.Text.StringBuilder
+    $lines = New-Object System.Collections.Generic.List[string]
     foreach ($line in $text.TrimEnd("`n").Split("`n")) {
         # Git adds an unchanged line of the document, as a heading, after the
         # positions a hunk line holds.
@@ -373,19 +483,451 @@ function Get-ComparisonParts {
             $tail = Get-BreakIndex $line ($line.Length - 80)
             $line = $line.Substring(0, $head) + ' [...] ' + $line.Substring($tail)
         }
-        if ($current.Length -gt 0 -and $current.Length + $line.Length + 1 -gt $partLimit) {
-            $parts.Add($current.ToString())
-            $null = $current.Clear()
-        }
-        while ($line.Length + 1 -gt $partLimit) {
-            $cut = Get-BreakIndex $line ($partLimit - 1)
-            $parts.Add($line.Substring(0, $cut) + "`n")
-            $line = $line.Substring(0, 1) + $line.Substring($cut)
-        }
-        $null = $current.Append($line).Append("`n")
+        $lines.Add($line)
     }
-    $parts.Add($current.ToString())
-    return $parts.ToArray()
+    return Split-IntoParts $lines
+}
+
+# The characters that could steer a terminal or break a line, the class
+# kb-registry.ps1 defines under the same name.
+$unsafeText = '[\p{Cc}\p{Cf}\u2028\u2029]|\uDB40[\uDC00-\uDC7F]'
+
+# Text from a page or a file name as it may be printed. Each unsafe character
+# becomes U+FFFD in place of being taken out, since the rest alone could spell
+# the name of some other file.
+function Get-PrintableText {
+    param([string]$Text)
+    return [regex]::Replace($Text, $unsafeText, [string][char]0xFFFD)
+}
+
+# The one pattern Get-LinkTargets walks a file with. Each match is a whole fenced
+# block, an escaped character, a whole code span, an opening bracket, or a
+# closing bracket with the target that follows it, whichever comes first, so
+# brackets inside code never match by themselves.
+#
+# A fence closes at a line of the same character at least as long, inside the
+# same quotes and list items the fence opened in, or ends at the first line
+# outside them, or at the end of the file. So a quoted line does not close a
+# fence that stands in no quote. A code span closes at a run of as many
+# backticks and does not reach into another block, so a stray backtick hides no
+# link past its own paragraph, list item, heading or table row, with one
+# exception: a block quote directly below a paragraph is not read as a new block,
+# so a span can reach into its text. A target is <bracketed>, or holds no space
+# and balanced parentheses, with a title allowed after it. Its length is bounded,
+# which bounds the work an unclosed one costs, and the blanks before it are never
+# given back, for the same reason.
+#
+# $fenceLead is what stands before a fence on its line, and $fenceInside what a
+# later line opens with where it is still inside. They are built one quote at a
+# time, for up to five, and a deeper fence is not read as one. Group quote<n> is
+# the n-th quote mark. Group item<n> holds one capture for each character of the
+# list markers before that mark, their blanks included, and item6 those after
+# the last mark. A line is inside a list item where it is blank or its indent
+# uses up those captures, a tab counting for up to four. A tab after a list marker
+# is one capture, so it counts as one column there, and a later line indented less
+# than that tab's real width is still read as inside the item. The indent is
+# weighed in a negative lookahead, which puts the captures back for the next line.
+$fenceLead = ''
+$fenceInside = ''
+foreach ($level in 6..1) {
+    $item = "item$level"
+    $markers = "(?:(?>(?<$item>[ \t])*(?:(?:(?<$item>[-*+])|(?<$item>\d){1,9}(?<$item>[.)]))(?<$item>[ \t])+)+)|[ \t]*)"
+    $tab = "\t(?<-$item>)(?:(?<-$item>)(?:(?<-$item>)(?<-$item>)?)?)?"
+    $indented = "(?!(?!(?>(?:(?<-$item> )|$tab)*)(?($item)(?!))))"
+    if ($level -eq 6) {
+        $fenceLead = $markers
+        $fenceInside = "(?($item)(?:$indented|(?=[ \t]*(?:\n|\z))))"
+    } else {
+        $fenceLead = "(?:$markers(?<quote$level>>)(?> ?))?$fenceLead"
+        $fenceInside = "(?(quote$level)(?($item)$indented)[ \t]*>(?> ?))$fenceInside"
+    }
+}
+$fenceOpen = '(?<fence>(?<mark>[`~])\k<mark>{2,})(?!\k<mark>)(?:(?<=~)|(?=[^`\n]*(?:\n|\z)))'
+$fenceClose = '[ \t]*\k<fence>\k<mark>*[ \t]*(?:\n|\z)'
+$blockStart = '[ \t>]*(?:\n|\z|\||#{1,6}[ \t]|[-*+][ \t]|\d{1,9}[.)][ \t]|~{3}|`{3,}[^`\n]*(?:\n|\z))'
+$linkTitle = '"(?:\\[^\n]|[^"\\])*"|''(?:\\[^\n]|[^''\\])*''|\((?:\\[^\n]|[^()\\])*\)'
+$linkTarget = '<(?<target>(?:\\[^\n]|[^<>\\\n]){0,4096})>|(?!<)(?<target>(?>(?:\\[!-/:-@\[-`{-~]|[^\x00-\x20()]|(?<paren>\()|(?<-paren>\))){0,4096})(?(paren)(?!)))'
+$linkPattern = New-Object System.Text.RegularExpressions.Regex -ArgumentList (
+    "^(?>$fenceLead)$fenceOpen[^\n]*(?:\n|\z)(?>(?:$fenceInside(?!$fenceClose)(?:[^\n]*\n|[^\n]+\z))*)(?:$fenceInside$fenceClose)?" +
+    '|\\[^\n]' +
+    "|(?<!``)(?<ticks>``+)(?!``)(?>(?:[^``\n]+|\n(?!$blockStart)|(?!\k<ticks>(?!``))``+)*)\k<ticks>(?!``)" +
+    '|\[' +
+    "|\](?:\((?>\s*)(?:$linkTarget)(?:\s+(?:$linkTitle))?\s*\))?"
+), ([System.Text.RegularExpressions.RegexOptions]'Multiline, CultureInvariant, Compiled')
+
+# The targets of a markdown text's links, in order, each as the text spells it
+# less its #anchor. A target that is an anchor alone, or opens http:, https: or
+# mailto:, is left out.
+function Get-LinkTargets {
+    param([string]$Text)
+    $targets = New-Object System.Collections.Generic.List[string]
+    $open = 0
+    $Text = $Text.Replace("`r`n", "`n")
+    $match = $linkPattern.Match($Text)
+    while ($match.Success) {
+        $first = $Text[$match.Index]
+        if ($first -eq '[') {
+            $open++
+        } elseif ($first -eq ']' -and $open -gt 0) {
+            $open--
+            if ($match.Length -gt 1) {
+                $target = $match.Groups['target'].Value
+                if ($target.IndexOf('#') -ge 0) {
+                    # A # after a backslash is part of the name, not an anchor.
+                    $target = [regex]::Match($target, '\A(?:\\[!-/:-@\[-`{-~]|[^#])*').Value
+                }
+                if ($target -ne '' -and $target -notmatch '^(?:https?|mailto):') {
+                    $targets.Add($target)
+                }
+            }
+        }
+        $match = $match.NextMatch()
+    }
+    return , $targets
+}
+
+# Whether a page is a per-source summary. The name decides, never the content.
+function Test-SummaryPage {
+    param([string]$Page)
+    return $Page.EndsWith('-summary.md', [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+# What one folder of the knowledge base holds, read from disk once a run. Kinds
+# maps each name to file, folder, or link for a reparse point, and Spelling maps
+# a name in any letter case to the name on disk. $Folder is a path from the root
+# built from names already listed, never from a link's text.
+$folderListings = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+function Get-FolderListing {
+    param([string]$Folder)
+    $listing = $null
+    if ($folderListings.TryGetValue($Folder, [ref]$listing)) {
+        return $listing
+    }
+    $kinds = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+    $spelling = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::OrdinalIgnoreCase)
+    try {
+        $entries = (New-Object System.IO.DirectoryInfo (Join-Path $repoRoot $Folder)).GetFileSystemInfos()
+    } catch {
+        Stop-WithReason 'a folder of the knowledge base could not be listed.'
+    }
+    foreach ($entry in $entries) {
+        $kind = 'file'
+        if (($entry.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            $kind = 'link'
+        } elseif (($entry.Attributes -band [System.IO.FileAttributes]::Directory) -ne 0) {
+            $kind = 'folder'
+        }
+        $kinds[$entry.Name] = $kind
+        $spelling[$entry.Name] = $entry.Name
+    }
+    $listing = [pscustomobject]@{ Kinds = $kinds; Spelling = $spelling }
+    $folderListings[$Folder] = $listing
+    return $listing
+}
+
+# Where a link's target leads from a folder, which is the root as an empty string
+# or wiki. Path is the target's path from the root, in the spelling on disk as
+# far as it exists, or $null where the target leaves the knowledge base. Exists
+# is whether it is there.
+#
+# The path is worked out as text and then looked up one name at a time in the
+# listings, so a device name, a drive, a share or a file: address is a name no
+# folder holds, and none is tested on disk. A reparse point reads as not there,
+# whether the target ends at it or passes it, since what it leads to can be
+# outside and is not looked at.
+function Resolve-LinkTarget {
+    param([string]$Folder, [string]$Target)
+    $path = [regex]::Replace($Target, '\\([!-/:-@\[-`{-~])', '$1')
+    $path = [System.Uri]::UnescapeDataString($path).Replace('\', '/')
+    $names = New-Object System.Collections.Generic.List[string]
+    $outside = $path.StartsWith('/', [System.StringComparison]::Ordinal)
+    if ($Folder -ne '') {
+        $names.Add($Folder)
+    }
+    foreach ($name in $path.Split('/')) {
+        if ($name.Length -eq 0 -or [string]::Equals($name, '.', [System.StringComparison]::Ordinal)) {
+            continue
+        }
+        if (-not [string]::Equals($name, '..', [System.StringComparison]::Ordinal)) {
+            $names.Add($name)
+        } elseif ($names.Count -gt 0) {
+            $names.RemoveAt($names.Count - 1)
+        } else {
+            $outside = $true
+        }
+    }
+    if ($outside) {
+        return [pscustomobject]@{ Path = $null; Exists = $false }
+    }
+
+    $found = ''
+    $kind = 'folder'
+    for ($i = 0; $i -lt $names.Count; $i++) {
+        $name = $names[$i]
+        $nextKind = $null
+        if ($kind -eq 'folder') {
+            $listing = Get-FolderListing $found
+            if (-not $listing.Kinds.TryGetValue($name, [ref]$nextKind)) {
+                # A name listed in another letter case is the same file only
+                # where the folder ignores case, which the file system answers.
+                $listed = $null
+                if ($listing.Spelling.TryGetValue($name, [ref]$listed)) {
+                    $full = Join-Path (Join-Path $repoRoot $found) $name
+                    if ([System.IO.File]::Exists($full) -or [System.IO.Directory]::Exists($full)) {
+                        $name = $listed
+                        $nextKind = $listing.Kinds[$listed]
+                    }
+                }
+            }
+        }
+        if ($null -eq $nextKind) {
+            $rest = $names.GetRange($i, $names.Count - $i) -join '/'
+            return [pscustomobject]@{ Path = "$found/$rest".TrimStart('/'); Exists = $false }
+        }
+        $found = "$found/$name".TrimStart('/')
+        $kind = $nextKind
+    }
+    # A closing slash asks for a folder, and a file does not answer it.
+    $exists = $kind -eq 'folder' -or ($kind -eq 'file' -and -not $path.EndsWith('/', [System.StringComparison]::Ordinal))
+    return [pscustomobject]@{ Path = $found; Exists = $exists }
+}
+
+# The pages: every .md file directly under wiki/, by its path from the root.
+# A missing or linked index.md, log.md or wiki/, and a page that is a reparse
+# point, end the run.
+function Get-WikiPages {
+    $rootListing = Get-FolderListing ''
+    foreach ($needed in @(@('index.md', 'file', 'index.md'), @('log.md', 'file', 'log.md'), @('wiki', 'folder', 'wiki/'))) {
+        $listed = $null
+        $kind = $null
+        if ($rootListing.Spelling.TryGetValue($needed[0], [ref]$listed)) {
+            $kind = $rootListing.Kinds[$listed]
+        }
+        if ($kind -eq 'link') {
+            Stop-WithReason "$($needed[2]) is a reparse point, such as a symbolic link; only a plain one is read."
+        }
+        if ($kind -ne $needed[1]) {
+            Stop-WithReason "$($needed[2]) does not exist."
+        }
+    }
+
+    $pages = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+    $wikiKinds = (Get-FolderListing 'wiki').Kinds
+    foreach ($name in $wikiKinds.Keys) {
+        if (-not $name.EndsWith('.md', [System.StringComparison]::OrdinalIgnoreCase) -or $wikiKinds[$name] -eq 'folder') {
+            continue
+        }
+        if ($wikiKinds[$name] -eq 'link') {
+            Stop-WithReason 'a page under wiki/ is a reparse point, such as a symbolic link; only plain files are read.'
+        }
+        $null = $pages.Add("wiki/$name")
+    }
+    return , $pages
+}
+
+# The links of index.md, log.md or a page, in order: each target as the file
+# spells it, with the Path and Exists Resolve-LinkTarget gives. $Folder is the
+# file's own, and a target is resolved once a folder.
+$resolvedLinks = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+function Get-FileLinks {
+    param([string]$File, [string]$Folder)
+    try {
+        $text = [System.IO.File]::ReadAllText((Join-Path $repoRoot $File), [System.Text.Encoding]::UTF8)
+    } catch {
+        Stop-WithReason 'index.md, log.md or a page under wiki/ could not be read.'
+    }
+    $links = New-Object System.Collections.Generic.List[object]
+    foreach ($target in (Get-LinkTargets $text)) {
+        $link = $null
+        if (-not $resolvedLinks.TryGetValue("$Folder|$target", [ref]$link)) {
+            $result = Resolve-LinkTarget $Folder $target
+            $link = [pscustomobject]@{ Target = $target; Path = $result.Path; Exists = $result.Exists }
+            $resolvedLinks["$Folder|$target"] = $link
+        }
+        $links.Add($link)
+    }
+    return , $links
+}
+
+# The one-way links of each content page: the content pages it links that do not
+# link it back, sorted by name. $PageLinks maps each page to the set of paths it
+# links, and holds every content page.
+function Get-OneWayLinks {
+    param([System.Collections.Generic.Dictionary[string,object]]$PageLinks)
+    $oneWay = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+    foreach ($page in $PageLinks.Keys) {
+        if (Test-SummaryPage $page) {
+            continue
+        }
+        $targets = New-Object System.Collections.Generic.List[string]
+        foreach ($other in $PageLinks[$page]) {
+            if ($PageLinks.ContainsKey($other) -and -not (Test-SummaryPage $other) -and -not $PageLinks[$other].Contains($page)) {
+                $targets.Add($other)
+            }
+        }
+        $targets.Sort([System.StringComparer]::Ordinal)
+        $oneWay[$page] = $targets
+    }
+    return $oneWay
+}
+
+# The content pages a lint has still to read, in the order it takes them: those
+# no lint has named, by name, then the rest by the commit that last named them,
+# the oldest first, and by name within one commit.
+#
+# A page is named by a `Pages read:` line that a commit whose subject opens
+# `Lint:` added to log.md. It is due where no commit names it, or where a commit
+# changed it that is neither the newest one naming it nor an ancestor of that
+# one. A `Lint:` commit with a parent makes no page due.
+#
+# A merge names nothing, since its lines came from another commit, and it changes
+# a page only where the page differs from every parent. A page equal to one
+# parent's came from that side, whose own commits say whether it is due. A commit
+# with no parent names nothing and changes every page it holds, whatever its
+# subject: it can be the edge of a shallow clone, where git shows the whole of
+# log.md as added by it.
+function Get-DuePages {
+    param([string[]]$ContentPages)
+    # The settings and options here undo the configuration that would change what
+    # is listed or start a program, as in Get-EarlierRevision. --full-history and
+    # --sparse keep git from leaving out a side branch or a commit.
+    $log = '-c core.fsmonitor=false -c log.showRoot=true -c log.diffMerges=separate --no-optional-locks --no-pager log --topo-order --full-history --encoding=UTF-8 --no-color --no-show-signature --no-ext-diff --no-textconv --no-follow --no-renames --relative'
+    $history = Invoke-GitRead "$log --sparse -m --name-only -z --format=%x01%H%x20%P%x01%s -- wiki/"
+    if ($history.ExitCode -ne 0) {
+        # Exit 1 is git's answer for a branch with no commit yet, where git log
+        # fails and prints nothing.
+        $head = Invoke-GitRead '--no-optional-locks rev-parse --quiet --verify HEAD'
+        if ($head.ExitCode -ne 1) {
+            Stop-WithReason 'git log over wiki/ failed.'
+        }
+    }
+
+    # Newest commit first, and no commit before one of its descendants. The
+    # changes are matched in any letter case, since git can hold a page in
+    # another case than the disk does.
+    $commits = New-Object System.Collections.Generic.List[object]
+    $positions = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([System.StringComparer]::Ordinal)
+    $changes = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
+    foreach ($page in $ContentPages) {
+        $changes[$page] = New-Object System.Collections.Generic.List[int]
+    }
+    $commit = $null
+    $changed = $null
+    # How many parents of the commit being read each page differs from. The count
+    # is kept here because git's own list of such pages, log -c, ignores
+    # --relative.
+    $differs = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([System.StringComparer]::Ordinal)
+    foreach ($entry in $history.Text.Split([char]0)) {
+        if ($entry.Length -gt 0 -and $entry[0] -eq [char]1) {
+            # A merge opens an entry for each of its parents.
+            $fields = $entry.Split([char[]]@([char]1), 3)
+            $ids = $fields[1].Trim().Split(' ')
+            if (-not $positions.ContainsKey($ids[0])) {
+                $commit = [pscustomobject]@{
+                    Parents = @($ids | Select-Object -Skip 1)
+                    IsLint  = $fields[2].StartsWith('Lint:', [System.StringComparison]::Ordinal)
+                }
+                $positions[$ids[0]] = $commits.Count
+                $commits.Add($commit)
+                $differs.Clear()
+            }
+        } elseif ($changes.TryGetValue($entry.TrimStart("`n"), [ref]$changed) -and (-not $commit.IsLint -or $commit.Parents.Count -eq 0)) {
+            $count = 0
+            $null = $differs.TryGetValue($entry.TrimStart("`n"), [ref]$count)
+            $count++
+            $differs[$entry.TrimStart("`n")] = $count
+            if ($count -ge $commit.Parents.Count) {
+                $changed.Add($commits.Count - 1)
+            }
+        }
+    }
+
+    # A name on a line is looked up among the names as Batch prints them, so a
+    # page whose name holds an unsafe character can be named. A printed name two
+    # pages share names neither.
+    $printed = New-Object 'System.Collections.Generic.Dictionary[string,string]' ([System.StringComparer]::Ordinal)
+    foreach ($page in $ContentPages) {
+        $name = Get-PrintableText $page
+        $printed[$name] = $(if ($printed.ContainsKey($name)) { '' } else { $page })
+    }
+    # The position of the newest commit that names each page.
+    $namedAt = New-Object 'System.Collections.Generic.Dictionary[string,int]' ([System.StringComparer]::Ordinal)
+    if ($commits.Count -gt 0) {
+        $entries = Invoke-GitRead "$log --min-parents=1 --max-parents=1 --fixed-strings --grep=Lint: --patch --unified=0 --text --format=%x01%H -- log.md"
+        if ($entries.ExitCode -ne 0) {
+            Stop-WithReason 'git log over log.md failed.'
+        }
+        # A line of a patch opens with +, - or another mark, so no text in log.md
+        # can open a line with the character that opens a commit.
+        foreach ($entry in [regex]::Split($entries.Text, '(?m)^\x01')) {
+            $position = 0
+            if (-not $positions.TryGetValue($entry.Split("`n")[0], [ref]$position) -or -not $commits[$position].IsLint) {
+                continue
+            }
+            # A line the commit removed and wrote again is not its own. Git shows
+            # one so where the commit changed only the line's ending, as it does
+            # by writing below a last line that had none. Each removed line answers
+            # for one added line, since the commit can also add its own line with
+            # the same names.
+            $removed = New-Object System.Collections.Generic.List[string]
+            $lines = [regex]::Matches($entry, '(?m)^(?<mark>[-+])[ \t]*(?:(?:[-*+]|[0-9]{1,9}[.)])[ \t]+)?Pages read:(?<names>[^\n]*)')
+            foreach ($line in $lines) {
+                if ($line.Groups['mark'].Value -eq '-') {
+                    $removed.Add($line.Groups['names'].Value.Trim())
+                }
+            }
+            foreach ($line in $lines) {
+                $names = $line.Groups['names'].Value.Trim()
+                if ($line.Groups['mark'].Value -eq '-' -or $removed.Remove($names)) {
+                    continue
+                }
+                foreach ($name in $names.Split('|')) {
+                    $page = ''
+                    if ($printed.TryGetValue($name.Trim(), [ref]$page) -and $page -ne '' -and
+                        (-not $namedAt.ContainsKey($page) -or $position -lt $namedAt[$page])) {
+                        $namedAt[$page] = $position
+                    }
+                }
+            }
+        }
+    }
+
+    # For each naming commit, whether each commit is that one or its ancestor.
+    $covered = @{}
+    # Each due page after eleven digits that sort it. The first is 1 for a page
+    # whose name prints with U+FFFD. The lint skill opens no such page, so it
+    # stays due, and ahead of the others it could fill every batch. The other ten
+    # are a number, smaller the older the commit that named the page last, and
+    # zero for a page never named.
+    $due = New-Object System.Collections.Generic.List[string]
+    foreach ($page in $ContentPages) {
+        $last = $(if ((Get-PrintableText $page).IndexOf([char]0xFFFD) -lt 0) { '0' } else { '1' })
+        if (-not $namedAt.ContainsKey($page)) {
+            $due.Add("${last}0000000000$page")
+            continue
+        }
+        $position = $namedAt[$page]
+        if (-not $covered.ContainsKey($position)) {
+            $reached = New-Object bool[] $commits.Count
+            $reached[$position] = $true
+            for ($i = $position; $i -lt $commits.Count; $i++) {
+                if ($reached[$i]) {
+                    foreach ($parent in $commits[$i].Parents) {
+                        $reached[$positions[$parent]] = $true
+                    }
+                }
+            }
+            $covered[$position] = $reached
+        }
+        foreach ($change in $changes[$page]) {
+            if (-not $covered[$position][$change]) {
+                $due.Add($last + ($commits.Count - $position).ToString('D10') + $page)
+                break
+            }
+        }
+    }
+    $due.Sort([System.StringComparer]::Ordinal)
+    return @($due | ForEach-Object { $_.Substring(11) })
 }
 
 # The repo root is the parent of the .claude/ directory this script lives in.
@@ -671,34 +1213,164 @@ switch ($What) {
         if ($null -eq $previous) {
             $header = 'no earlier revision'
         } else {
-            $header = "previous: sources/$previous`n"
+            $header = "previous: sources/$previous"
             if ($source -notmatch '\.(md|txt)$') {
-                $header += 'not text: no comparison'
+                $header += "`nnot text: no comparison"
             } else {
                 $parts = @(Get-ComparisonParts $previous $source)
                 if ($parts.Count -eq 0) {
-                    $header += 'not text: no comparison'
+                    $header += "`nnot text: no comparison"
                 } elseif ($parts[0] -eq '') {
-                    $header += 'no changed words'
+                    $header += "`nno changed words"
                     $parts = @()
                 }
             }
         }
-        $partCount = [Math]::Max(1, $parts.Count)
-        if ($Part -gt $partCount) {
-            Stop-WithReason "-Part $Part is past the last: the output has $partCount part(s)."
+        Write-PartedOutput $header $parts
+    }
+    'Health' {
+        if ($pathSupplied) {
+            Stop-WithReason 'Health takes no -Path.'
         }
-        $output = "$header`n"
-        if ($parts.Count -gt 0) {
-            $output = "${header}part $Part of $partCount`n" + $parts[$Part - 1]
+        if ($minutesSupplied) {
+            Stop-WithReason 'Health takes no -Minutes.'
+        }
+        if ($handleSupplied) {
+            Stop-WithReason 'Health takes no -Handle.'
+        }
+        if ($Part -lt 1) {
+            Stop-WithReason "-Part must be 1 or more: $Part"
+        }
+        $pages = Get-WikiPages
+
+        # The kinds in the order they print. A set holds each line once.
+        $findings = [ordered]@{}
+        foreach ($kind in @('missing', 'dead', 'duplicate', 'orphan', 'broken')) {
+            $findings[$kind] = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+        }
+        $indexed = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+        $linked = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+        # The pages each page links, itself left out.
+        $pageLinks = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+
+        foreach ($file in @('index.md', 'log.md') + @($pages)) {
+            $folder = ''
+            $others = $null
+            if ($pages.Contains($file)) {
+                $folder = 'wiki'
+                $others = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+                $pageLinks[$file] = $others
+            }
+            foreach ($link in (Get-FileLinks $file $folder)) {
+                if (-not $link.Exists) {
+                    if ($file -ceq 'index.md' -and $null -ne $link.Path -and $link.Path.StartsWith('wiki/', [System.StringComparison]::Ordinal)) {
+                        $null = $findings['dead'].Add("dead`t$(Get-PrintableText $link.Target)")
+                    } else {
+                        $null = $findings['broken'].Add("broken`t$(Get-PrintableText $file)`t$(Get-PrintableText $link.Target)")
+                    }
+                } elseif ($pages.Contains($link.Path)) {
+                    if ($null -ne $others) {
+                        if (-not [string]::Equals($link.Path, $file, [System.StringComparison]::Ordinal)) {
+                            $null = $others.Add($link.Path)
+                            $null = $linked.Add($link.Path)
+                        }
+                    } elseif ($file -ceq 'index.md' -and -not $indexed.Add($link.Path)) {
+                        $null = $findings['duplicate'].Add("duplicate`t$(Get-PrintableText $link.Path)")
+                    }
+                }
+            }
         }
 
-        # The bytes go to stdout directly, so they are UTF-8 on both hosts
-        # whatever the console's own encoding is.
-        $bytes = (New-Object System.Text.UTF8Encoding($false)).GetBytes($output)
-        $stdout = [Console]::OpenStandardOutput()
-        $stdout.Write($bytes, 0, $bytes.Length)
-        $stdout.Flush()
+        foreach ($page in $pages) {
+            if (-not $indexed.Contains($page)) {
+                $null = $findings['missing'].Add("missing`t$(Get-PrintableText $page)")
+                if (-not $linked.Contains($page)) {
+                    $null = $findings['orphan'].Add("orphan`t$(Get-PrintableText $page)")
+                }
+            }
+        }
+        $oneWay = 0
+        foreach ($targets in (Get-OneWayLinks $pageLinks).Values) {
+            $oneWay += $targets.Count
+        }
+
+        $lines = New-Object System.Collections.Generic.List[string]
+        $summary = "pages $($pages.Count)"
+        foreach ($kind in $findings.Keys) {
+            $summary += ", $kind $($findings[$kind].Count)"
+            $sorted = [string[]]@($findings[$kind])
+            [System.Array]::Sort($sorted, [System.StringComparer]::Ordinal)
+            $lines.AddRange($sorted)
+        }
+        $parts = @()
+        if ($lines.Count -gt 0) {
+            $parts = @(Split-IntoParts $lines)
+        }
+        Write-PartedOutput "$summary, one-way $oneWay" $parts
+    }
+    'Batch' {
+        if ($pathSupplied) {
+            Stop-WithReason 'Batch takes no -Path.'
+        }
+        if ($minutesSupplied) {
+            Stop-WithReason 'Batch takes no -Minutes.'
+        }
+        if ($handleSupplied) {
+            Stop-WithReason 'Batch takes no -Handle.'
+        }
+        if ($partSupplied) {
+            Stop-WithReason 'Batch takes no -Part.'
+        }
+        $contentPages = @((Get-WikiPages) | Where-Object { -not (Test-SummaryPage $_) })
+        $due = @(Get-DuePages $contentPages)
+
+        $pageLinks = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::Ordinal)
+        if ($due.Count -gt 0) {
+            foreach ($page in $contentPages) {
+                $others = New-Object System.Collections.Generic.HashSet[string] (, [System.StringComparer]::Ordinal)
+                foreach ($link in (Get-FileLinks $page 'wiki')) {
+                    if ($link.Exists) {
+                        $null = $others.Add($link.Path)
+                    }
+                }
+                $pageLinks[$page] = $others
+            }
+        }
+        $oneWayLinks = Get-OneWayLinks $pageLinks
+
+        # The batch stops before the first page that would bring it past a limit,
+        # and its first page is taken whatever its size.
+        $pageLimit = 60
+        $byteLimit = 400KB
+        $linkLimit = 50
+        $names = New-Object System.Collections.Generic.List[string]
+        $pageLines = New-Object System.Collections.Generic.List[string]
+        $linkLines = New-Object System.Collections.Generic.List[string]
+        $byteCount = 0
+        $linkCount = 0
+        foreach ($page in $due) {
+            $bytes = (New-Object System.IO.FileInfo (Join-Path $repoRoot $page)).Length
+            $targets = $oneWayLinks[$page]
+            $byteCount += $bytes
+            $linkCount += $targets.Count
+            if ($names.Count -gt 0 -and ($names.Count -eq $pageLimit -or $byteCount -gt $byteLimit -or $linkCount -gt $linkLimit)) {
+                break
+            }
+            $name = Get-PrintableText $page
+            $names.Add($name)
+            $pageLines.Add("page`t$bytes`t$name")
+            for ($i = 0; $i -lt [Math]::Min($targets.Count, $linkLimit); $i++) {
+                $linkLines.Add("one-way`t$name`t$(Get-PrintableText $targets[$i])")
+            }
+            if ($targets.Count -gt $linkLimit) {
+                $linkLines.Add("more one-way links on this page: $($targets.Count - $linkLimit)")
+            }
+        }
+        $output = @("due $($due.Count), batch $($names.Count)") + $pageLines + $linkLines
+        if ($names.Count -gt 0) {
+            $output += "Pages read: $($names -join ' | ')"
+        }
+        Write-PartedOutput ($output -join "`n") @()
     }
 }
 

@@ -62,8 +62,7 @@ thirty minutes reads as finished.
 Lint also drops any fix whose target text another writer changed while lint
 was checking, whose gap another writer filled, or whose missing link target
 reappeared. So it never writes over that writer's edit. Its other fixes to the
-same page can still land beside the edit, until the next lint checks the
-result.
+same page can still land beside the edit.
 
 **Query.** Given a question, the query operation reads `index.md` first, opens
 the relevant pages, and synthesizes an answer with citations back to wiki
@@ -71,13 +70,29 @@ pages and, through them, to sources. A valuable answer can optionally be filed
 back into the wiki as a synthesis page, at which point it goes through the
 same index and cross-reference maintenance as any other page.
 
-**Lint.** The health pass. It detects orphan pages unreachable from
-`index.md`, broken relative links, missing reciprocal cross-references,
-contradictions between pages (flagged with both citations, auto-resolved only
-when one side is clearly superseded by a newer source), stale claims past the
-staleness horizon declared in the KB's `CLAUDE.md`, and drift between
-`index.md` and the actual page set. Lint fixes land as their own commits,
-separate from ingest commits, and never touch `sources/`.
+**Lint.** The health pass. A helper script checks every page in each run. It
+finds pages that `index.md` leaves out, entries whose page is gone, pages nothing
+links to, and broken relative links. Then Claude, the model that keeps the wiki,
+reads a batch of the pages that are new or changed since a lint last read them,
+as many as one run can finish, and leaves the rest for later runs. So a large wiki
+is read over many weekly runs. On those pages it looks for contradictions (flagged
+with both citations, auto-resolved only when one side is clearly superseded by a
+newer source), claims with no source, entries under the wrong category, and links
+that need one back, where page A describes a relationship to page B and B does not
+link A. A claim with no source is marked stale where its page has not changed
+within the staleness horizon, a period set in the KB's `CLAUDE.md`. Each run's
+entry in `log.md` says how many pages it read and how many wait, and
+`docs/runbook_automation.md` explains the line. Lint fixes land as their own
+commits, separate from ingest commits, and never touch `sources/`.
+
+Lint does not find everything:
+
+- On a per-source summary page it checks the links and the index entry, and looks
+  for no contradiction and no unsourced claim.
+- It finds a contradiction between two pages only where one run opened both. Besides
+  its batch, a run opens up to 20 pages that the batch links.
+- A page that nobody changes is read once. A claim on it that goes out of date with
+  time alone is not found.
 
 ## KB repo anatomy
 
