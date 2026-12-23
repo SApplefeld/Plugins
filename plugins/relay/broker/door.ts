@@ -791,8 +791,8 @@ export function createDoorRoutes(
 
   /**
    * The plans on the host. The reading is asked at each request and reuses its own reading inside
-   * its window. A reading that throws past its own hold rejects here, and is answered as any failed
-   * route is.
+   * its window, or while another request still walks it. A reading that throws past its own hold
+   * rejects here, and is answered as any failed route is.
    */
   async function plans(response: ServerResponse, listPlans: NonNullable<DoorRoutesOptions["plans"]>): Promise<void> {
     const listing = await listPlans();

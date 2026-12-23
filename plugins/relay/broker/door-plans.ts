@@ -22,14 +22,16 @@
 // branch reads for the reading, so a workdir where git hangs costs a reading one timed-out call,
 // however many plans it holds.
 //
-// A reading is reused for `DOOR_PLANS_REUSE_MS`: the roster, the queues, the status words and every
-// document read for a row. The join to the open asks is made at each listing, from one read of each
-// persona's open asks, so an ask answered leaves its row's Needs You column at the next listing. A
-// read that throws keeps the last good reading and logs once, and logs again only after that same
-// read has succeeded: the reading as a whole, one persona's asks, one plan's document, and, for a
-// workdir, every failing branch read in it, whose one line waits until each of them has succeeded
-// or is neither tried nor waiting on git. No log line carries a path, a branch or a plan name, since
-// a workdir embeds the operator's account name.
+// A reading is reused for `DOOR_PLANS_REUSE_MS` from its start: the roster, the queues, the status
+// words and every document read for a row. A listing asked for while another still walks the reading
+// shares it past that time, and a reading's documents are read one after another whichever listing
+// asks first, so no two git calls of this list run at once. The join to the open asks is made at each
+// listing, from one read of each persona's open asks, so an ask answered leaves its row's Needs You
+// column at the next listing. A read that throws keeps the last good reading and logs once, and logs
+// again only after that same read has succeeded: the reading as a whole, one persona's asks, one
+// plan's document, and, for a workdir, every failing branch read in it, whose one line waits until
+// each of them has succeeded or is no longer tried. No log line carries a path, a branch or a plan
+// name, since a workdir embeds the operator's account name.
 //
 // Every string a row carries is model-written text from this host's disk, screened here: a one-line
 // field through `visible` and cut in code points at its bound, and a brief part's text with the
@@ -59,7 +61,10 @@ import { LOCAL_READ, OVERFLOW } from "./web/git.ts";
 import type { GitRunner } from "./web/git.ts";
 import { planBranchFault } from "./web/rollout.ts";
 
-/** A listing reuses a reading at most this old, in milliseconds by the reading's clock. */
+/**
+ * How long after its start a listing reuses a reading, in milliseconds by the reading's clock. A
+ * reading that a listing still walks is shared past it.
+ */
 export const DOOR_PLANS_REUSE_MS = 30_000;
 
 /** The most rows a listing keeps whose column is not `done`. */
@@ -208,10 +213,18 @@ type Found = { parse: PlanParse; brief: Brief | null; movedAt: number };
 
 /**
  * A reading: the groups in the order their read entries were met, each group's document once read,
- * the workdirs where a branch read's git call timed out, which the reading asks no more, and the
- * plan costs read with it, or null.
+ * the workdirs where a branch read's git call timed out, which the reading asks no more, the plan
+ * costs read with it, or null, how many listings are walking it now, and the end of its latest
+ * document read, which never rejects.
  */
-type Reading = { groups: readonly Group[]; documents: Map<string, Promise<Found | null>>; stuck: Set<string>; costs: PlanCostsReading | null };
+type Reading = {
+  groups: readonly Group[];
+  documents: Map<string, Promise<Found | null>>;
+  stuck: Set<string>;
+  costs: PlanCostsReading | null;
+  walkers: number;
+  lastRead: Promise<unknown>;
+};
 
 /**
  * A branch read's answer, and how it stands: `holds` for the commit; `absent`, a plan the commit
@@ -343,15 +356,9 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   const failingBranch = new Map<string, Set<string>>();
   // The branch reads tried in each workdir while the current reading stands, each marked when its
   // read starts, before any git call. When the next reading starts, a failing read is let go where
-  // the current reading did not try it and no call of it is waiting on git, so a plan no longer
-  // read leaves no read standing that keeps its workdir's next failure from logging. A read's
-  // answer marks nothing, so a late one keeps no read for the next reading.
+  // the current reading did not try it, so a plan no longer read leaves no read standing that keeps
+  // its workdir's next failure from logging.
   let triedBranch = new Map<string, Set<string>>();
-  // For each workdir, the branch reads waiting on git, each with how many calls of it are waiting,
-  // whichever reading started them. A read is counted from the start of its call until it answers,
-  // and leaves the map at zero. A failing read counted here is never let go, so a read waiting
-  // across reading starts that fails late finds its workdir still failing and logs nothing more.
-  const waitingBranch = new Map<string, Map<string, number>>();
   // Whether each workdir is its repository's top level, asked once for each reading.
   let topLevels = new Map<string, Promise<boolean>>();
   // Brief files and branch reads, each held by the reading that last used it and the one before,
@@ -439,24 +446,24 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     branchesBefore = branches;
     branches = new Map();
     topLevels = new Map();
-    // A failing read stands where the outgoing reading tried it or a call of it is still waiting
-    // on git, and is let go otherwise.
+    // A failing read stands where the outgoing reading tried it, and is let go otherwise.
     for (const [workdir, failing] of failingBranch) {
       const tried = triedBranch.get(workdir);
-      const waiting = waitingBranch.get(workdir);
-      for (const read of failing) if (tried?.has(read) !== true && waiting?.has(read) !== true) failing.delete(read);
+      for (const read of failing) if (tried?.has(read) !== true) failing.delete(read);
       if (failing.size === 0) failingBranch.delete(workdir);
     }
     triedBranch = new Map();
-    held = { groups, documents: new Map(), stuck: new Set(), costs: costsNow() };
+    held = { groups, documents: new Map(), stuck: new Set(), costs: costsNow(), walkers: 0, lastRead: Promise.resolve() };
     return held;
   }
 
   /**
-   * The held reading, or none, where the latest reading was tried recently enough to reuse, else a
-   * new one. A reading that failed is not tried again inside that time either.
+   * The held reading while a listing still walks it, whatever its age. Otherwise the held reading,
+   * or none, where the latest reading was tried recently enough to reuse, else a new one. A reading
+   * that failed is not tried again inside that time either.
    */
   function current(): Reading | null {
+    if (held !== null && held.walkers > 0) return held;
     const at = now();
     if (triedAt !== null) {
       // An age below zero is a clock set back, and is no reading to keep listing from.
@@ -512,26 +519,6 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     const tried = triedBranch.get(workdir);
     if (tried === undefined) triedBranch.set(workdir, new Set([read]));
     else tried.add(read);
-  }
-
-  /** Counts one more call of the branch read `read` in `workdir` waiting on git. */
-  function branchWaits(workdir: string, read: string): void {
-    const waiting = waitingBranch.get(workdir);
-    if (waiting === undefined) waitingBranch.set(workdir, new Map([[read, 1]]));
-    else waiting.set(read, (waiting.get(read) ?? 0) + 1);
-  }
-
-  /** Counts one call of the branch read `read` in `workdir` as answered, dropping a count at zero. */
-  function branchAnswered(workdir: string, read: string): void {
-    const waiting = waitingBranch.get(workdir);
-    if (waiting === undefined) return;
-    const count = (waiting.get(read) ?? 0) - 1;
-    if (count > 0) {
-      waiting.set(read, count);
-      return;
-    }
-    waiting.delete(read);
-    if (waiting.size === 0) waitingBranch.delete(workdir);
   }
 
   /**
@@ -640,8 +627,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
    * the workdir until that same read succeeds or is let go. A plan read that `atCommit` answers as
    * absent gives no document and is no failing read.
    * The top-level check and the branch read are marked tried here, before the first git call, in the
-   * reading that stands when the call starts, and each is counted as waiting on git from then until
-   * it answers, the check when its answer is in and the branch read on every way out of this call.
+   * reading that stands when the call starts.
    * A ref resolution or a file read that times out adds the workdir to `stuck`, the set of the
    * reading this call reads for, and no other failure does. A call that starts in a workdir `stuck`
    * holds gives no document and reaches no git call. It stands as a failing read of a workdir that
@@ -658,65 +644,53 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     }
     branchTried(workdir, TOP_LEVEL_READ);
     branchTried(workdir, read);
-    branchWaits(workdir, TOP_LEVEL_READ);
-    branchWaits(workdir, read);
-    try {
-      let top: boolean;
-      try {
-        top = await topLevel(workdir);
-      } finally {
-        branchAnswered(workdir, TOP_LEVEL_READ);
-      }
-      if (!top) {
-        keepFiles(workdir, name);
-        branchFailed(workdir, TOP_LEVEL_READ);
-        failingBranch.get(workdir)?.add(read);
-        return null;
-      }
-      branchRead(workdir, TOP_LEVEL_READ);
-      const heads = `refs/heads/${branch}`;
-      const remote = `refs/remotes/origin/${branch}`;
-      let listing: string;
-      try {
-        listing = await git(workdir, ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(committerdate:unix)", heads, remote], LOCAL_READ);
-      } catch (error) {
-        if (kindOf(error) === "timeout") stuck.add(workdir);
-        keepFiles(workdir, name);
-        branchFailed(workdir, read);
-        return null;
-      }
-      const tips = new Map<string, { commit: string; seconds: number }>();
-      for (const line of listing.split(/\r?\n/)) {
-        const [refname = "", commit = "", seconds = ""] = line.split("\t");
-        if ((refname === heads || refname === remote) && /^[0-9a-f]{40,64}$/.test(commit)) {
-          tips.set(refname, { commit, seconds: Number(seconds) });
-        }
-      }
-      const tip = tips.get(heads) ?? tips.get(remote);
-      if (tip === undefined) {
-        branchFailed(workdir, read);
-        return null;
-      }
-      const ref = tips.has(heads) ? heads : remote;
-      const key = `${workdir}\u0000${ref}\u0000${tip.commit}\u0000${name}`;
-      let files = branches.get(key) ?? branchesBefore.get(key);
-      if (files === undefined) {
-        const movedAt = Number.isFinite(tip.seconds) ? tip.seconds * 1000 : 0;
-        files = atCommit(workdir, tip.commit, movedAt, name, stem);
-      }
-      branches.set(key, files);
-      const answer = await files;
-      if (answer.outcome !== "holds") {
-        if (branches.get(key) === files) branches.delete(key);
-        if (branchesBefore.get(key) === files) branchesBefore.delete(key);
-      }
-      if (answer.outcome === "timeout") stuck.add(workdir);
-      if (answer.outcome === "failed" || answer.outcome === "timeout") branchFailed(workdir, read);
-      else branchRead(workdir, read);
-      return answer.found;
-    } finally {
-      branchAnswered(workdir, read);
+    if (!(await topLevel(workdir))) {
+      keepFiles(workdir, name);
+      branchFailed(workdir, TOP_LEVEL_READ);
+      failingBranch.get(workdir)?.add(read);
+      return null;
     }
+    branchRead(workdir, TOP_LEVEL_READ);
+    const heads = `refs/heads/${branch}`;
+    const remote = `refs/remotes/origin/${branch}`;
+    let listing: string;
+    try {
+      listing = await git(workdir, ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(committerdate:unix)", heads, remote], LOCAL_READ);
+    } catch (error) {
+      if (kindOf(error) === "timeout") stuck.add(workdir);
+      keepFiles(workdir, name);
+      branchFailed(workdir, read);
+      return null;
+    }
+    const tips = new Map<string, { commit: string; seconds: number }>();
+    for (const line of listing.split(/\r?\n/)) {
+      const [refname = "", commit = "", seconds = ""] = line.split("\t");
+      if ((refname === heads || refname === remote) && /^[0-9a-f]{40,64}$/.test(commit)) {
+        tips.set(refname, { commit, seconds: Number(seconds) });
+      }
+    }
+    const tip = tips.get(heads) ?? tips.get(remote);
+    if (tip === undefined) {
+      branchFailed(workdir, read);
+      return null;
+    }
+    const ref = tips.has(heads) ? heads : remote;
+    const key = `${workdir}\u0000${ref}\u0000${tip.commit}\u0000${name}`;
+    let files = branches.get(key) ?? branchesBefore.get(key);
+    if (files === undefined) {
+      const movedAt = Number.isFinite(tip.seconds) ? tip.seconds * 1000 : 0;
+      files = atCommit(workdir, tip.commit, movedAt, name, stem);
+    }
+    branches.set(key, files);
+    const answer = await files;
+    if (answer.outcome !== "holds") {
+      if (branches.get(key) === files) branches.delete(key);
+      if (branchesBefore.get(key) === files) branchesBefore.delete(key);
+    }
+    if (answer.outcome === "timeout") stuck.add(workdir);
+    if (answer.outcome === "failed" || answer.outcome === "timeout") branchFailed(workdir, read);
+    else branchRead(workdir, read);
+    return answer.found;
   }
 
   /**
@@ -749,13 +723,15 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   }
 
   /**
-   * The group's document, read once for the reading. A read that throws gives none and logs once
-   * for the plan, and again only after that plan's document has read.
+   * The group's document, read once for the reading, after every document asked for before it. Two
+   * listings can meet the plans in different orders, since each joins the open asks itself, and the
+   * reading's git calls still run one at a time. A read that throws gives none and logs once for the
+   * plan, and again only after that plan's document has read.
    */
   function documentOf(reading: Reading, group: Group): Promise<Found | null> {
     let found = reading.documents.get(group.key);
     if (found === undefined) {
-      found = documentFor(group.read, reading.stuck).then(
+      found = reading.lastRead.then(() => documentFor(group.read, reading.stuck)).then(
         (document) => {
           loggedDocument.delete(group.key);
           return document;
@@ -767,6 +743,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
         },
       );
       reading.documents.set(group.key, found);
+      reading.lastRead = found.catch(() => null);
     }
     return found;
   }
@@ -831,83 +808,93 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     };
   }
 
+  /** One listing's walk of `reading`: the asks joined, the rows chosen and their documents read. */
+  async function walk(reading: Reading): Promise<DoorPlanList> {
+    const asks = asksNow(reading);
+
+    // Each group's column. A parsed reading's own status leaves an abandoned plan out here, with
+    // no read. Only a design persona's finished entry with no archived reading needs its document
+    // to say its column, so that document is read here, ahead of the cut. Every archived reading
+    // is worded `done`, so its column is `done` and the walk after the sort reads it.
+    type Placed = { group: Group; column: DoorPlanColumn; onHold: boolean; ask: DoorPlanAsk | null };
+    const placed: Placed[] = [];
+    for (const group of reading.groups) {
+      const { read } = group;
+      const from = read.reading;
+      if (from !== undefined && !from.archived && from.fromStore !== true && abandonedStatus(from.status)) continue;
+      let column: DoorPlanColumn;
+      let onHold = false;
+      if (!read.design) {
+        ({ column, onHold } = workerColumn(read.word));
+      } else if (read.word !== "done") {
+        column = "designing";
+      } else if (read.reading !== undefined && read.reading.archived) {
+        column = "done";
+      } else {
+        const found = await documentOf(reading, group);
+        if (found === null || abandoned(found)) continue;
+        column = found.parse.terminal ? "done" : "queued";
+      }
+      let ask: DoorPlanAsk | null = null;
+      if (column !== "done") {
+        ask = askFor(group, asks);
+        if (ask !== null) {
+          column = "needs-you";
+          onHold = false;
+        }
+      }
+      placed.push({ group, column, onHold, ask });
+    }
+
+    // The open columns keep the order the entries were met in; `done` is newest first by the
+    // read entry's creation, an entry without one last. The sort is stable.
+    const rank = (column: DoorPlanColumn): number => COLUMN_ORDER.indexOf(column);
+    const created = (item: Placed): number => item.group.read.entry.createdAt ?? Number.NEGATIVE_INFINITY;
+    placed.sort((left, right) => {
+      const byColumn = rank(left.column) - rank(right.column);
+      if (byColumn !== 0) return byColumn;
+      if (left.column !== "done") return left.group.read.at - right.group.read.at;
+      const leftAt = created(left);
+      const rightAt = created(right);
+      return leftAt === rightAt ? 0 : leftAt > rightAt ? -1 : 1;
+    });
+    const open = placed.filter((item) => item.column !== "done");
+    // The `done` rows, newest first, until the bound is filled. An archived reading's document is
+    // read as its row comes up, and an abandoned one takes no place, so a row past the bound is
+    // never read.
+    const done: Placed[] = [];
+    for (const item of placed) {
+      if (done.length >= MAX_DOOR_PLAN_DONE_ROWS) break;
+      if (item.column !== "done") continue;
+      const from = item.group.read.reading;
+      if (from !== undefined && from.archived && abandoned(await documentOf(reading, item.group))) continue;
+      done.push(item);
+    }
+    const kept = [...open.slice(0, MAX_DOOR_PLAN_OPEN_ROWS), ...done];
+
+    // The documents of the rows kept, read one after another, the held ones costing nothing. A
+    // document read from a branch is known only here, so its abandoned plan leaves a place empty.
+    const plans: DoorPlanRow[] = [];
+    for (const item of kept) {
+      const found = await documentOf(reading, item.group);
+      if (abandoned(found)) continue;
+      plans.push(rowOf(item.group, item.column, item.onHold, item.ask, found, reading.costs));
+    }
+    // The estimate reads the rows kept, so its sample is at most the `done` bound and reads no
+    // document of its own.
+    return { plans: withEstimates(plans), dropped: Math.max(0, open.length - MAX_DOOR_PLAN_OPEN_ROWS) };
+  }
+
   return {
     async list() {
       const reading = current();
       if (reading === null) return { plans: [], dropped: 0 };
-      const asks = asksNow(reading);
-
-      // Each group's column. A parsed reading's own status leaves an abandoned plan out here, with
-      // no read. Only a design persona's finished entry with no archived reading needs its document
-      // to say its column, so that document is read here, ahead of the cut. Every archived reading
-      // is worded `done`, so its column is `done` and the walk after the sort reads it.
-      type Placed = { group: Group; column: DoorPlanColumn; onHold: boolean; ask: DoorPlanAsk | null };
-      const placed: Placed[] = [];
-      for (const group of reading.groups) {
-        const { read } = group;
-        const from = read.reading;
-        if (from !== undefined && !from.archived && from.fromStore !== true && abandonedStatus(from.status)) continue;
-        let column: DoorPlanColumn;
-        let onHold = false;
-        if (!read.design) {
-          ({ column, onHold } = workerColumn(read.word));
-        } else if (read.word !== "done") {
-          column = "designing";
-        } else if (read.reading !== undefined && read.reading.archived) {
-          column = "done";
-        } else {
-          const found = await documentOf(reading, group);
-          if (found === null || abandoned(found)) continue;
-          column = found.parse.terminal ? "done" : "queued";
-        }
-        let ask: DoorPlanAsk | null = null;
-        if (column !== "done") {
-          ask = askFor(group, asks);
-          if (ask !== null) {
-            column = "needs-you";
-            onHold = false;
-          }
-        }
-        placed.push({ group, column, onHold, ask });
+      reading.walkers += 1;
+      try {
+        return await walk(reading);
+      } finally {
+        reading.walkers -= 1;
       }
-
-      // The open columns keep the order the entries were met in; `done` is newest first by the
-      // read entry's creation, an entry without one last. The sort is stable.
-      const rank = (column: DoorPlanColumn): number => COLUMN_ORDER.indexOf(column);
-      const created = (item: Placed): number => item.group.read.entry.createdAt ?? Number.NEGATIVE_INFINITY;
-      placed.sort((left, right) => {
-        const byColumn = rank(left.column) - rank(right.column);
-        if (byColumn !== 0) return byColumn;
-        if (left.column !== "done") return left.group.read.at - right.group.read.at;
-        const leftAt = created(left);
-        const rightAt = created(right);
-        return leftAt === rightAt ? 0 : leftAt > rightAt ? -1 : 1;
-      });
-      const open = placed.filter((item) => item.column !== "done");
-      // The `done` rows, newest first, until the bound is filled. An archived reading's document is
-      // read as its row comes up, and an abandoned one takes no place, so a row past the bound is
-      // never read.
-      const done: Placed[] = [];
-      for (const item of placed) {
-        if (done.length >= MAX_DOOR_PLAN_DONE_ROWS) break;
-        if (item.column !== "done") continue;
-        const from = item.group.read.reading;
-        if (from !== undefined && from.archived && abandoned(await documentOf(reading, item.group))) continue;
-        done.push(item);
-      }
-      const kept = [...open.slice(0, MAX_DOOR_PLAN_OPEN_ROWS), ...done];
-
-      // The documents of the rows kept, read one after another, the held ones costing nothing. A
-      // document read from a branch is known only here, so its abandoned plan leaves a place empty.
-      const plans: DoorPlanRow[] = [];
-      for (const item of kept) {
-        const found = await documentOf(reading, item.group);
-        if (abandoned(found)) continue;
-        plans.push(rowOf(item.group, item.column, item.onHold, item.ask, found, reading.costs));
-      }
-      // The estimate reads the rows kept, so its sample is at most the `done` bound and reads no
-      // document of its own.
-      return { plans: withEstimates(plans), dropped: Math.max(0, open.length - MAX_DOOR_PLAN_OPEN_ROWS) };
     },
   };
 }
