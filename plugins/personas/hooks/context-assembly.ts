@@ -22,7 +22,7 @@
 import type { AgentState, AskEntry, AutonomyLevel, GoalNode, TaskItem } from "./agent-state";
 import { ASKS_OPEN_BLOCKING_MAX, TURN_BUDGET_REASON, bracketSafeText, envNotable, hasStartableWork, headPoints, oneLine, openAskEntries, openGoals, ownerNoteLine, planHolderOf, recordShownMemory, stallPartsText } from "./agent-state";
 import { REGISTRY_CHECK_SOURCE, TURN_END_SOURCE } from "./follow-ups";
-import { DONE_HOLD_REASON, goalContextText } from "./goal-persona";
+import { DONE_HOLD_REASON, goalClaimText, goalContextText } from "./goal-persona";
 import { closingLeafLine, isClosingLeaf, planHolderLine } from "./plan-route";
 import { STRETCH_SOURCE } from "./stretch-distillation";
 
@@ -326,10 +326,14 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
           : `Nothing here starts by itself: every open entry is paused, blocked or out of the controller's reach. Ask the operator or the coordinator which to release. On the operator's or the coordinator's word, resume a paused one, or release one blocked with Max rounds reached, with goal_resume by its id, or drop one with goal_edit.`;
       // A root the controller held for its done statements waits on
       // goal_done whatever the entries do, so the queue says so above its
-      // closing line.
-      const queueHold = root?.blockedReason === DONE_HOLD_REASON
-        ? `The goal itself waits on its done statements. Once every entry here is complete or dropped and every done statement holds, complete it with goal_done naming ${root.id}, in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started.\n`
-        : "";
+      // closing line. Once goal_done has claimed the check of the statements,
+      // the root waits on the manager's verdict instead, whatever blocks it.
+      const claimPart = goalClaimText(root);
+      const queueHold = claimPart !== ""
+        ? `${claimPart}\n`
+        : root?.blockedReason === DONE_HOLD_REASON
+          ? `The goal itself waits on its done statements. Once every entry here is complete or dropped and every done statement holds, complete it with goal_done naming ${root.id}, in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started.\n`
+          : "";
       // The seeded root's done statements and turn count, as in the [GOAL
       // TREE] block, so a persona whose root the budget blocked reads the
       // count beside the queue.
@@ -355,6 +359,9 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
       // statements, goal_resume on one the turn budget blocks, and on one
       // held for any other reason, such as a failing planner or the planning
       // cap, the two calls that still end it, since no tool lifts that hold.
+      // Once goal_done has claimed the check of the statements, the manager's
+      // verdict is what moves next, so that text stands in its place, or above
+      // it where the turn budget blocks the root.
       const rootClose = root.status === "pending"
         ? `No entry is open under this goal. On its next tick the controller plans entries for a goal its planner owns, and completes a finished goal or holds it for goal_done where it carries done statements. The planner owns a goal that holds no entry directly under it but the planner's own, and it plans such a goal again after those entries are dropped. One goal_add directly under the goal makes the goal its session's, and that goal stays idle once its entries were all dropped, until goal_add adds work under it.`
         : root.blockedReason === DONE_HOLD_REASON
@@ -362,12 +369,14 @@ export async function assembleContext(trigger: ContextTrigger, situation: string
           : root.blockedReason === TURN_BUDGET_REASON
             ? `This goal's turn budget is spent and nothing under it starts. goal_resume naming ${root.id} grants the same budget again, in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started.`
             : `This goal is held, and no tool lifts the hold. goal_done naming ${root.id} completes it once an entry under it is complete, in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started, and goal_create with replace: true replaces it. Ask the operator or the coordinator which to do.`;
+      const claimPart = goalClaimText(root);
+      const rootEnd = claimPart === "" ? rootClose : root.blockedReason === TURN_BUDGET_REASON ? `${claimPart}\n${rootClose}` : claimPart;
       const goalPart = goalContextText(root);
       const rootBlock =
         `[GOAL ROOT]\n` +
         `Goal: ${root.status} ${root.kind} ${root.id} | ${bracketSafeText(oneLine(root.objective))}\n` +
         `${goalPart}` +
-        rootClose;
+        rootEnd;
       contextBlocks.push(rootBlock);
       try { log(`Agentic: [GOAL ROOT] injected for ${root.id}`); } catch { /* non-fatal */ }
     } else if (state.goals.length === 0) {

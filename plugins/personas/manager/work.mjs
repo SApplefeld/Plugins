@@ -18,6 +18,11 @@ const NAME_RE = /^[a-z0-9][a-z0-9-]*$/;
 const COMMIT_RE = /^[0-9a-f]{40}$/;
 const SCRIPT_PART_RE = /^[A-Za-z0-9._-]+$/;
 const DEFAULT_LIMIT_SECONDS = 600;
+// The most statements an exam's list holds, and the length each is under: the
+// values of GOAL_DONE_MAX in hooks/roster.ts and of FREE_TEXT_MAX in
+// hooks/text.ts, by which that roster holds a goal's done statements.
+const EXAM_STATEMENTS_MAX = 20;
+const EXAM_STATEMENT_CHARS = 2000;
 const WAIT_RE = /^[A-Za-z0-9_][A-Za-z0-9_.-]*$/;
 // A pull request's record id on either host, `<owner>/<repository>#<number>`
 // on GitHub or `<organization>/<project>/<repository>#<number>` on Azure
@@ -50,11 +55,12 @@ const CLAIM_ID_RE = /^([A-Za-z0-9_][A-Za-z0-9_-]{0,59})\.claim\.[a-z0-9][a-z0-9-
 const BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/;
 // The types a subscription names, each with the outcomes it may name.
 export const SUBSCRIPTION_OUTCOMES = {
-    'check': ['pass', 'fail', 'broken'],
+    'check': ['pass', 'fail', 'broken', 'inconclusive'],
     'pull-request': ['ready', 'head-moved']
 };
-// The outcomes a claim's subscription names, both of them and no other.
-export const CLAIM_OUTCOMES = ['fail', 'broken'];
+// The outcomes a claim's subscription names: the first two always, and the
+// third where the session that wrote it knows the word.
+export const CLAIM_OUTCOMES = ['fail', 'broken', 'inconclusive'];
 
 const nameOfLength = (x, max) => typeof x === 'string' && x.length >= 1 && x.length <= max && NAME_RE.test(x);
 export const isCheckId = (x) => nameOfLength(x, 40);
@@ -157,13 +163,15 @@ function addressProblem(address) {
 
 // `repos.json`: `{ "v": 1, "repos": { "<name>": "<address>" } }`. A bad entry
 // is left out with one problem; a bad file gives no repository, one problem and
-// `whole` true, so a caller can tell the two apart.
+// `whole` true, so a caller can tell the two apart. `names` is every name the
+// file lists, a left-out entry's among them, and is empty where the file is
+// absent or bad.
 export function reposOf(dir) {
     const read = readJson(join(dir, 'repos.json'), true);
-    if (read.absent) return { repos: {}, problems: [], whole: false };
+    if (read.absent) return { repos: {}, names: [], problems: [], whole: false };
     const doc = read.value;
     if (read.error || !isObject(doc) || doc.v !== 1 || !isObject(doc.repos)) {
-        return { repos: {}, problems: ['repos.json is unreadable: ' + (read.error || 'not the expected shape')], whole: true };
+        return { repos: {}, names: [], problems: ['repos.json is unreadable: ' + (read.error || 'not the expected shape')], whole: true };
     }
     const repos = {};
     const problems = [];
@@ -179,7 +187,7 @@ export function reposOf(dir) {
         }
         repos[name] = new URL(address).href;
     }
-    return { repos, problems, whole: false };
+    return { repos, names: Object.keys(doc.repos), problems, whole: false };
 }
 
 // Every name `repos.json` lists, a name whose address reposOf leaves out among
@@ -284,27 +292,42 @@ export function storeStateOf(file, persona) {
     };
 }
 
-// A script path of 1 to 200 characters, forward slashes only, each part of
-// safe characters and none `.` or `..`, the last ending `.mjs`. clean-copy.mjs
-// checks the path it is handed with the same rule.
-export function isScriptPath(x) {
+// A path of 1 to 200 characters, forward slashes only, each part of safe
+// characters and none `.` or `..`, the last ending `ending`.
+function isPathEnding(x, ending) {
     if (typeof x !== 'string' || x.length < 1 || x.length > 200) return false;
     const parts = x.split('/');
     for (const part of parts) {
         if (!SCRIPT_PART_RE.test(part) || part === '.' || part === '..') return false;
     }
-    return parts[parts.length - 1].endsWith('.mjs');
+    return parts[parts.length - 1].endsWith(ending);
 }
+
+// The path form of a check's script and of an exam's plan document.
+// clean-copy.mjs checks each path it is handed with the same rule.
+export const isScriptPath = (x) => isPathEnding(x, '.mjs');
+export const isPlanPath = (x) => isPathEnding(x, '.md');
 
 // A statement the judge rules on: one line of 1 to 500 characters, counted
 // by code point as the claim tool counts them.
 const isStatement = (x) => typeof x === 'string' && [...x].length >= 1 && [...x].length <= 500 && !/[\r\n]/.test(x);
 
-// `checks/<check>.json`. Six keys are read and every other key is ignored. An
+// The list of done statements an exam holds: 1 to EXAM_STATEMENTS_MAX texts,
+// each one line, not blank and under EXAM_STATEMENT_CHARS, counted as
+// goalTextProblem in hooks/roster.ts counts them.
+const isExamList = (x) => Array.isArray(x) && x.length >= 1 && x.length <= EXAM_STATEMENTS_MAX
+    && x.every((text) => typeof text === 'string' && text.trim() !== '' && text.length < EXAM_STATEMENT_CHARS && !/[\r\n\u2028\u2029]/.test(text));
+
+// `checks/<check>.json`. Eight keys are read and every other key is ignored. An
 // absent or empty `script` is kept as '': the judge rules on that declaration's
 // `statement`, which must then be one line of 1 to 500 characters. A
 // declaration with a script is read whatever its `statement` holds. The
 // returned `statement` is the key's value, or '' where the key is absent.
+// `examPlan`, a plan document's path, and `examStatements`, a list of done
+// statements, each make the declaration an exam. One declaration holds at most
+// one of them, and none beside a script. An exam's `statement` holds the same
+// form, and the judge rules on the exam and not on it. The returned declaration
+// has either key only where the file holds it.
 export function declarationOf(dir, check) {
     const none = { declaration: null, problem: 'no declaration' };
     const unreadable = { declaration: null, problem: 'declaration unreadable' };
@@ -320,7 +343,19 @@ export function declarationOf(dir, check) {
     if (!Number.isInteger(limitSeconds) || limitSeconds < 1 || limitSeconds > 1800) return unreadable;
     const statement = Object.hasOwn(doc, 'statement') ? doc.statement : '';
     if (script === '' && !isStatement(statement)) return unreadable;
-    return { declaration: { check, repo: doc.repo, commit: doc.commit, script, limitSeconds, statement }, problem: null };
+    const declaration = { check, repo: doc.repo, commit: doc.commit, script, limitSeconds, statement };
+    const plan = Object.hasOwn(doc, 'examPlan');
+    const list = Object.hasOwn(doc, 'examStatements');
+    if ((plan || list) && (script !== '' || (plan && list))) return unreadable;
+    if (plan) {
+        if (!isPlanPath(doc.examPlan)) return unreadable;
+        declaration.examPlan = doc.examPlan;
+    }
+    if (list) {
+        if (!isExamList(doc.examStatements)) return unreadable;
+        declaration.examStatements = doc.examStatements;
+    }
+    return { declaration, problem: null };
 }
 
 // Every `requests/<name>.json` whose name is a request name, oldest first by
@@ -460,7 +495,7 @@ function subscriptionFieldsOf(doc, name) {
     const at = instantAt(doc.at);
     if (at === null) return null;
     if (personaOfClaim(name) === null) return { kind: 'standing', persona, type, repo, branch, outcomes, at };
-    if (type !== 'check' || outcomes.length !== CLAIM_OUTCOMES.length || !outcomes.every((word) => CLAIM_OUTCOMES.includes(word))) return null;
+    if (type !== 'check' || !outcomes.includes('fail') || !outcomes.includes('broken') || !outcomes.every((word) => CLAIM_OUTCOMES.includes(word))) return null;
     if (!isCheckId(check) || !isCommit(commit) || name !== claimSubscriptionOf(persona, check, commit)) return null;
     return { kind: 'claim', persona, type, repo, branch, outcomes, check, commit, at };
 }

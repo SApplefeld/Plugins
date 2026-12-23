@@ -114,6 +114,13 @@ export function remoteAddressOf(address: unknown): RemoteAddress | null {
   return null;
 }
 
+// Whether two addresses, or a pull request's link and an address, name one
+// repository: the host and each name compared without regard to case.
+export function sameRepository(a: RemoteAddress, b: RemoteAddress): boolean {
+  const namesOf = (x: RemoteAddress): string => (x.host === "github" ? [x.host, x.owner, x.repo] : [x.host, x.org, x.project, x.repo]).join("/").toLowerCase();
+  return namesOf(a) === namesOf(b);
+}
+
 /**
  * The host a remote address names to the merged-pr-push guard: GitHub where
  * it holds `github.com`, else Azure DevOps where it holds `dev.azure.com` or
@@ -122,7 +129,8 @@ export function remoteAddressOf(address: unknown): RemoteAddress | null {
  * to it, so the guard keeps the reach these two tests have always given it,
  * off-form addresses such as `ssh://git@github.com/<owner>/<repository>`
  * among them. A link a person enters takes the strict parse,
- * remoteAddressOf and pullRequestLinkOf.
+ * remoteAddressOf and pullRequestLinkOf. examRepoOf in hooks/proven-record.ts
+ * reads the host of a listed address the strict parse refuses.
  */
 export function remoteHostOf(address: string): "github" | "azure" | null {
   if (/github\.com/i.test(address)) return "github";
@@ -228,6 +236,13 @@ async function outputOf(deps: PullRequestHostDeps, argv: readonly string[] | nul
   if (argv === null) return null;
   const res = await runOf(deps, argv, cwd, timeoutMs);
   return res !== null && res.exitCode === 0 && typeof res.stdout === "string" ? res.stdout : null;
+}
+
+// The address git gives for the origin of the checkout at `dir`, trimmed, or
+// null where the run fails.
+export async function readOriginAddress(deps: PullRequestHostDeps, dir: string, timeoutMs: number): Promise<string | null> {
+  const origin = await outputOf(deps, ["git", "remote", "get-url", "origin"], dir, timeoutMs);
+  return origin === null ? null : origin.trim();
 }
 
 // One run's output read as JSON, or undefined where the run gave none or it

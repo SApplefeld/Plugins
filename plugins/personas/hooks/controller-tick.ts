@@ -27,7 +27,7 @@
 // evaluates it once per process while it loads a fresh hooks/index.ts per
 // case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, linkWaitersOf, previousRoundBlocked, recordPreviousSession, releasePullRequestWaiter, releaseRecordWaiter, rootBudgetBlocked, shouldYield, switchToPlan, PULL_REQUEST_READS_PER_TICK, PULL_REQUEST_READ_EVERY_MS, PULL_REQUEST_WAIT_FALLBACK_MS, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type PullRequestRelease, type PullRequestReleaseWord, type PullRequestState, type QuietHeld, type RecordWaitLink, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, closedPlanVerdicts, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, linkWaitersOf, previousRoundBlocked, recordPreviousSession, releasePullRequestWaiter, releaseRecordWaiter, rootBudgetBlocked, shouldYield, switchToPlan, PULL_REQUEST_READS_PER_TICK, PULL_REQUEST_READ_EVERY_MS, PULL_REQUEST_WAIT_FALLBACK_MS, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type PullRequestRelease, type PullRequestReleaseWord, type PullRequestState, type QuietHeld, type RecordWaitLink, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
@@ -40,14 +40,14 @@ import { splitOf } from "./decision-journal";
 import type { drainBoxNotices as drainBoxNoticesFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainRecordWakes as drainRecordWakesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, RecordWakeMemory } from "./drains";
 import { fleetReadingOf, readFleetRows, type FleetLine, type fleetPromptText } from "./fleet";
 import type { PluginHost } from "./host";
-import { shownDoneStatement } from "./goal-persona";
+import { readyRootToClose, shownDoneStatement, workUnderRootDone } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
 import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
 import { BODY_REMOVE_MAX_NAMES, bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, handOverBodyFiles, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { isCommit, provenDoneDirOf } from "./proven-done";
-import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, THING_WAIT_FALLBACK_MS, WAIT_LIMIT_SECONDS, endOf, endingFor, failsInARow, heartbeatOf, noteFor, pullRequestIdOf, readRecordLines, thingNoteFor, verdictFor, waitIdOf, waitText, type RecordFileRead, type RecordLine, type RecordReleaseWord, type ThingEndWord, type ThingReleaseWord } from "./proven-record";
+import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, THING_WAIT_FALLBACK_MS, WAIT_LIMIT_SECONDS, claimVerdictFor, endOf, endingFor, failsInARow, heartbeatOf, noteFor, pullRequestIdOf, readRecordLines, releasedMarkOf, thingNoteFor, verdictFor, waitIdOf, waitText, type RecordFileRead, type RecordLine, type RecordReleaseWord, type ThingEndWord, type ThingReleaseWord } from "./proven-record";
 import { lookupQuote } from "./quote-lookup";
 import { nudgeSha256Hex } from "./recognition";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
@@ -81,7 +81,7 @@ type AfterDeps<F> = F extends (deps: any, ...rest: infer R) => any ? R : never;
 // pull_request_release decision. recordFiles holds the record files the
 // step last read, each with its name, its size by stat and its kept lines,
 // so a file whose size has not changed is not read again; a tick that finds
-// no waiter empties it.
+// no waiter and no root with doneClaim empties it.
 export interface PullRequestWaitMemory {
   lastReadAt: Map<string, number>;
   readFailedLogged: Set<string>;
@@ -198,6 +198,7 @@ export interface TickContext extends SharedHandlerState {
   migrateLegacyMemories: () => Promise<void>;
   completeRootUnplanned: (rootId: string) => Promise<void>;
   completeRootZeroPlans: (rootId: string) => Promise<void>;
+  completeRootOnVerdict: (rootId: string, word: "pass" | "inconclusive") => Promise<void>;
   answerBlocksOf: (answer: InboxRecordWithText, answerFollowUps: string[]) => Promise<string[] | null>;
   submitAnswerDelivery: (answer: InboxRecordWithText, askEntry: AskEntry, answerLabel: string, answerBlocks: string[], answerQuote: OperatorQuote | null) => Promise<SubmitOutcome>;
   deliveryBlocksOf: (oldest: InboxRecordWithText, deliveryFollowUps: string[]) => Promise<string[] | null>;
@@ -1713,7 +1714,7 @@ function livenessLackName(lack: LivenessLack, now: number): string {
 // record that cannot be read reads as no lines. An entry waiting on a check
 // returns to pending, in this order: on the newest check line for its id and
 // commit with a seq above its link's `after` (verdictFor), with that line's
-// outcome, pass, fail or broken; on a timed-out line for its wait id
+// outcome, pass, fail, broken or inconclusive; on a timed-out line for its wait id
 // (endingFor), as `timed out`; on a stopped heartbeat, as `manager down`; and
 // once paused RECORD_WAIT_FALLBACK_MS, as `no verdict in 25 hours`, through
 // releaseRecordWaiter with the note noteFor builds. A fail's count in a row
@@ -1759,6 +1760,18 @@ function livenessLackName(lack: LivenessLack, now: number): string {
 // pull_request_release decision says the budget holds the releases, once in
 // this memory for one block.
 //
+// The step also ends the wait of an open root that holds doneClaim, the claim
+// goal_done made of the check of its done statements, by the same read of the
+// record (claimVerdictFor). A pass or an inconclusive line completes the root
+// with its mark, once every entry under it is settled with one complete and no
+// planner call is in flight; until then the claim stands. A fail or a broken
+// line, or RECORD_WAIT_FALLBACK_MS with no line on a tick that read the record,
+// takes the claim away under one done_claim_ended decision and leaves the root
+// open. The step opens no turn for any of them: the claim's own file of one use
+// opens one on a fail or a broken line, and nothing opens one on the time. The
+// operator's [PAUSE] line and the turn budget's block hold all of this as they
+// hold a release.
+//
 // The clock does not await the tick, so two ticks can overlap. Every await in
 // the step, a file read, a wait file's write and a host read among them, is a
 // read. Each host read is marked in this memory before its await, so an
@@ -1779,16 +1792,18 @@ function livenessLackName(lack: LivenessLack, now: number): string {
 // applied during it is not seen by the undo, which puts back every field the
 // release wrote, pausedByOperatorLine among them, whatever that line did to
 // the entry meanwhile. Returns true where the tick ends here: after a
-// release, so the walk starts the entry on the next tick, and after a check
-// that failed.
+// release, so the walk starts the entry on the next tick, after the root
+// completes, and after a check that failed.
 async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
   const { sess, turnIsOpen, pullRequestWait: memory } = ctx;
   if (!sess.isOwner || turnIsOpen()) return false;
   const state = sess.state;
   const waiters = linkWaitersOf(state);
-  // With no waiter left, the last record read is dropped, so its lines are
-  // not held for a wait that may never come.
-  if (waiters.length === 0) {
+  const claimant = state.goals.find((g) => g.parentId === null && g.doneClaim !== undefined && g.status !== "complete" && g.status !== "abandoned");
+  const claim = claimant?.doneClaim;
+  // With no waiter and no claim left, the last record read is dropped, so its
+  // lines are not held for a wait that may never come.
+  if (waiters.length === 0 && claim === undefined) {
     memory.recordFiles = [];
     return false;
   }
@@ -1802,6 +1817,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
   }
 
   if (rootBudgetBlocked(state)) {
+    if (waiters.length === 0) return false;
     const root = state.goals.find((g) => g.parentId === null);
     const blockKey = `${root?.id ?? "root"}@${root?.blockedAt ?? "none"}`;
     if (memory.budgetHeldLogged.has(blockKey)) return false;
@@ -1877,22 +1893,27 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       if (prId !== null && wait !== null) recordIds.set(node, { prId, wait });
     }
   }
-  // `lines` are the two newest files' lines, which a check or pull request
-  // waiter is judged by; `wholeLines` are every file's, read only where an
-  // entry waits on a plan, a goal entry or an ask. Where that read of every
-  // file fails, the two newest are read on their own, and `wholeLines` is
-  // those lines too: a waiter on a plan, a goal entry or an ask is then judged
-  // by the two newest files' lines only, which can miss an older end but never
-  // make one up, and the heartbeat and seven-day ends still apply to it. A
-  // fault in an older file costs the check and pull request waiters nothing.
+  // `lines` are the two newest files' lines, which the root's claim and a
+  // check or pull request waiter are judged by; `wholeLines` are every file's,
+  // read only where an entry waits on a plan, a goal entry or an ask. Where that
+  // read of every file fails, the two newest are read on their own, and
+  // `wholeLines` is those lines too: a waiter on a plan, a goal entry or an ask
+  // is then judged by the two newest files' lines only, which can miss an older
+  // end but never make one up, and the heartbeat and seven-day ends still apply
+  // to it. A fault in an older file costs the check and pull request waiters
+  // nothing.
   let lines: RecordLine[] = [];
   let wholeLines: RecordLine[] = [];
-  if (dir !== null && (waiters.some((node) => node.waitsOnRecord !== undefined) || recordIds.size > 0)) {
+  // Whether the record was read, so a read that failed never ends the root's
+  // claim as one with no verdict.
+  let recordRead = false;
+  if (dir !== null && (claim !== undefined || waiters.some((node) => node.waitsOnRecord !== undefined) || recordIds.size > 0)) {
     const deps = { exists: ctx.fsExists, read: ctx.fsRead, list: (path: string) => files.listDir(path), stat: (path: string) => files.statFile(path), sha256: nudgeSha256Hex };
     const every = waiters.some((node) => node.waitsOnRecord?.type !== undefined);
     const read = await readRecordLines(deps, dir, memory.recordFiles, every);
     if (lost()) return true;
     if (read.ok) {
+      recordRead = true;
       memory.recordFiles = read.files;
       lines = read.files.slice(-2).flatMap((file) => file.lines);
       wholeLines = read.lines;
@@ -1900,6 +1921,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
       const newest = await readRecordLines(deps, dir, memory.recordFiles);
       if (lost()) return true;
       if (newest.ok) {
+        recordRead = true;
         memory.recordFiles = newest.files;
         lines = newest.lines;
         wholeLines = newest.lines;
@@ -1941,7 +1963,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
         if (lost()) return true;
         if (!stillWaits(found)) continue;
       }
-      due.push({ ...found, kind: "record", word: outcome, note: noteFor(outcome, link.id, link.commit, verdict.detail, fails, by) });
+      due.push({ ...found, kind: "record", word: outcome, note: noteFor(outcome, link.id, link.commit, verdict.detail, fails, by, verdict.method) });
       continue;
     }
     const word: RecordReleaseWord | null = endingFor(lines, "wait", link.wait, 0) !== null
@@ -1951,7 +1973,7 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
         : node.pausedAt !== undefined && now - node.pausedAt >= RECORD_WAIT_FALLBACK_MS
           ? "no verdict in 25 hours"
           : null;
-    if (word !== null) due.push({ ...found, kind: "record", word, note: noteFor(word, link.id, link.commit, "", 0, undefined) });
+    if (word !== null) due.push({ ...found, kind: "record", word, note: noteFor(word, link.id, link.commit, "", 0, undefined, undefined) });
   }
 
   // The entries waiting on a pull request the record may end: the wait file
@@ -2036,9 +2058,27 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
   // save. A [PAUSE] flag or a turn budget block that rose while a read was
   // out holds them all, and this tick's reads are forgotten so the first
   // tick after the hold lifts reads again.
+  // The root's claim is decided here too, where the root still holds the claim
+  // this step read the record for.
   const released: PullRequestRelease[] = [];
+  let closing: { root: GoalNode; word: "pass" | "inconclusive"; detail: unknown } | null = null;
   if (operatorHolds() || rootBudgetBlocked(state)) forget(marked);
   else {
+    if (claimant !== undefined && claim !== undefined && claimant.doneClaim === claim) {
+      const verdict = claimVerdictFor(lines, claim);
+      if (verdict?.word === "pass" || verdict?.word === "inconclusive") {
+        if (workUnderRootDone(state) && !ctx.planningInFlight()) closing = { root: claimant, word: verdict.word, detail: verdict.detail };
+      } else if (verdict !== null || (recordRead && now - claim.at >= RECORD_WAIT_FALLBACK_MS)) {
+        delete claimant.doneClaim;
+        decided = true;
+        state.decisions.push({
+          timestamp: now,
+          loop: "goal",
+          action: "done_claim_ended",
+          detail: `${claimant.id}: check ${claim.check} at ${claim.commit.slice(0, 12)}: ${verdict?.word ?? "no verdict in 25 hours"}; the root stays open, and goal_done claims its statements again`,
+        });
+      }
+    }
     for (const found of due) {
       if (!stillWaits(found) || released.some((done) => done.node === found.node)) continue;
       memory.lastReadAt.delete(found.key);
@@ -2054,6 +2094,12 @@ async function pullRequestReleaseStep(ctx: TickContext): Promise<boolean> {
     try {
       await ctx.persistOrRollBack(undoReleases);
     } catch { /* the store refused the write; the rollback ran and each entry is paused again */ }
+    return true;
+  }
+  if (closing !== null) {
+    readyRootToClose(closing.root, releasedMarkOf(closing.word, closing.detail));
+    await ctx.completeRootOnVerdict(closing.root.id, closing.word);
+    await ctx.persist();
     return true;
   }
   if (decided) {
@@ -3494,10 +3540,11 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   }
 
   // 2d. The link release (pullRequestReleaseStep), for an entry waiting on
-  // a pull request or a check. It runs before the active node is read
-  // below, since its reads await the host and the files, and a
-  // reading taken before them could be stale by the walk in step 4. A tick
-  // that released an entry ends here, and the walk starts it on the next.
+  // a pull request or a check, and for a root waiting on its own check. It
+  // runs before the active node is read below, since its reads await the host
+  // and the files, and a reading taken before them could be stale by the walk
+  // in step 4. A tick that released an entry or completed the root ends here,
+  // and the walk starts a released entry on the next.
   // A waiting entry is a paused descendant of the root, so neither the
   // finished-root step nor the planning gate below holds while one stands.
   if (await pullRequestReleaseStep(ctx)) return;
@@ -3516,7 +3563,12 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   // It waits while a planner call is in flight: a tree edited into the
   // finished shape during that call takes the call's own outcome, and a
   // root completed under it would receive the call's plans.
-  if (isRootFinished(sess.state) && !ctx.planningInFlight()) {
+  // A planner's root whose done statements goal_done has claimed is held the
+  // same way in place of planning: goal_resume of a spent turn budget returns
+  // it to pending, and the planner would add work under a goal that awaits its
+  // verdict.
+  const claimedRootDone = root?.doneClaim !== undefined && isPlanningDue(sess.state) && workUnderRootDone(sess.state);
+  if ((isRootFinished(sess.state) || claimedRootDone) && !ctx.planningInFlight()) {
     await ctx.completeRootUnplanned(root!.id);
     await ctx.persist();
     return;
@@ -4772,13 +4824,14 @@ export async function idleTick(ctx: TickContext): Promise<void> {
         // R3: use completeLeaf + activateNext.
         const completedId = g.id;
         const closedIds = await ctx.completeLeafReturningClosed(completedId, finalReason || "controller complete");
+        const verdicts = closedPlanVerdicts(sess.state, closedIds);
         // E2: health run at completeLeaf site (controller complete).
         await ctx.runHealth(completedId);
         sess.state.decisions.push({
           timestamp: Date.now(),
           loop: "goal",
           action: "completed_by_controller",
-          detail: `${completedId}: ${finalReason || "controller complete"}`,
+          detail: `${completedId}: ${finalReason || "controller complete"}${verdicts}`,
         });
         ctx.queueMemoryCheck(expectedTurns, completedId, g.title, closedIds);
         // R3: activate next, unless a turn opened under the health run

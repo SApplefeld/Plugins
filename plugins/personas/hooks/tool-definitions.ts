@@ -130,6 +130,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "The result names the goal that became active where there is one, and that goal is the one to carry on with, except where the plan this turn started on finishes and hands over to another plan: then report and end the turn, with no WAITING: or BLOCKED: line, and the next turn starts that plan. " +
       "nodeId completes a named entry instead, once every child it has is complete or abandoned, and leaves any other active entry active. " +
       "The root's own nodeId completes the root once every entry under it is complete or abandoned with at least one complete, in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record opened; that is how a root whose entries are all the planner's own is closed. " +
+      "A root that holds done statements takes repo and commit too. The manager then examines the statements at that commit, and the root closes by itself on a pass or an inconclusive result, so call nothing more for it until a turn tells you of a fail. " +
       "Finished work on an entry that is not active is recorded with goal_done and its nodeId, never with a drop. " +
       "nodeId naming an entry awaiting the operator's yes, or a node under one, is refused outside a turn the operator, the coordinator persona or the architect persona's [QUEUE] record started.",
     inputSchema: {
@@ -142,6 +143,14 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         nodeId: {
           type: "string",
           description: "nodeId names the entry to complete, as goal_status lists it.",
+        },
+        repo: {
+          type: "string",
+          description: "Read only for a root that holds done statements: the short name of the repository the statements hold in, as the manager's list names it.",
+        },
+        commit: {
+          type: "string",
+          description: "Read only for a root that holds done statements: the 40 characters of the pushed commit at which every statement holds.",
         },
       },
     },
@@ -230,7 +239,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "A declaration is written once, so a changed check takes a new id. " +
       "The persona that declares a check can never claim it. A tied plan waits on a pass. " +
       "The script is one .mjs file that node runs from a clean copy of the work. It exits 0 for pass and 20 for fail, and prints its reason as its last line. " +
-      "With no script, a fresh session rules on the statement from the committed files alone. It cannot run anything, and it rules fail where the files do not show the statement true. " +
+      "With no script, a fresh session rules by reading the committed files alone: pass where they show the statement true, fail where false, inconclusive where neither. " +
       "The commit must be pushed to the repository's host, and the repository listed on this machine. " +
       "The result is JSON: the check id, the declaration's file, the declaring persona and whether a script was given. Owner only.",
     inputSchema: {
@@ -258,7 +267,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         plan: {
           type: "string",
-          description: "plan is optional: a plan document's file name less .md, in lower case. That plan's entry stays open until this check's newest verdict is a pass.",
+          description: "plan is optional: a plan document's file name less .md, in lower case. That plan's entry stays open until this check's newest verdict is a pass, and inconclusive keeps it open.",
         },
         limitSeconds: {
           type: "number",
@@ -275,8 +284,8 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "Ask the manager to run a declared check on a pushed commit of your work. " +
       "Its declarer cannot claim it. " +
       "A call is refused where the manager's heartbeat is absent or over 180 seconds old. " +
-      "The manager records the verdict: pass, fail or broken. " +
-      "A fail or a broken result opens a turn for the persona whose claim wrote the request, and a pass does not. " +
+      "The manager records the verdict: pass, fail, inconclusive or broken. " +
+      "Any but a pass opens a turn for the requesting persona, if the manager serves that result. " +
       "A persona the roster does not hold is not told, and no note says so. " +
       "A judge's ruling on a check with no script is final for a commit, so change the work and claim the new commit. " +
       "A second claim while the first waits writes nothing and answers already waiting, which promises no turn. " +
@@ -304,7 +313,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "Set, remove or list your persona's standing subscriptions to the verdict record. " +
       "Each new match is a fire, and the plugin opens a [RECORD WAKE] turn for it. " +
       "The turn names ids alone, so read the pull request or the check's output yourself. " +
-      "A pull-request subscription fires on ready and head-moved, and a check subscription on pass, fail and broken. " +
+      "A pull-request subscription fires on ready and head-moved, and a check subscription on pass, fail, broken and inconclusive. " +
       "The manager reads each branch at most once in 300 seconds and serves at most 8 subscriptions on this machine. " +
       "It removes a subscription with no delivered fire in 30 days, and one line tells you. " +
       "It also removes the subscriptions of a persona the roster does not hold, or on a repository no longer listed, and no line tells you. " +
@@ -333,7 +342,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         outcomes: {
           type: "array",
           items: { type: "string" },
-          description: "outcomes is for set: the outcomes to fire on, one or more of ready and head-moved for pull-request, or of pass, fail and broken for check. ready is a pull request open and out of draft, and head-moved is a new head commit on one already reported.",
+          description: "outcomes is for set: the outcomes to fire on, one or more of ready and head-moved for pull-request, or of pass, fail, broken and inconclusive for check. ready is a pull request open and out of draft, and head-moved is a new head commit on one already reported.",
         },
         subscription: {
           type: "string",
@@ -455,7 +464,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "continues it; a pause is for stuck work that waits on someone, and queued work stays pending. A pause whose reason names exactly one open ask's id is tied to that ask, and its answered close by your own ask_close or a coordinator's answer returns the node to pending unless the operator's [PAUSE] line or an awaited yes holds it. " +
       "A pause given pullRequest, a pull request's link, waits on it: the plugin reads its state and returns the node to pending once it is merged or closed, or 24 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it; that argument is refused on any other action, off the link form, or beside a reason tied to an ask. " +
       "Given outcomes [\"ready\"] too, it also ends once the pull request is open and not a draft, and merged and closed still end it: outcomes is refused with any other value, without pullRequest, beside check, waitFor or an ask, or with no running manager that can read ready. A persona that wants each new commit subscribes. " +
-      "A pause given check and commit, after a done_claim of that check on that commit, waits on its verdict with no turn spent: the manager must be running, and the pause is refused where the record already holds the verdict, beside pullRequest or an ask, or with no claim waiting. " +
+      "A pause given check and commit, after a done_claim of that check on that commit, waits on its verdict, pass, fail, inconclusive or broken, with no turn spent: the manager must be running, and the pause is refused where the record already holds the verdict, beside pullRequest or an ask, or with no claim waiting. " +
       "The plugin returns the node to pending with a note once the verdict record holds the verdict or the wait's end, once the manager has stopped, or 25 hours after the pause, the return waiting while the operator's [PAUSE] line or the turn budget holds it. " +
       "A pause given waitFor and waitId waits on the end of a plan, or of another persona's ask or goal entry directly under its root: the manager must be running, and the pause is refused where the record holds the end, for a repository repos.json does not list, or beside check, pullRequest or an ask. " +
       "The plugin returns the node to pending with a note on that end or the wait's end, a stopped manager, or 169 hours; a wait on a deeper entry ends at once, as it leaves the store when its plan completes. repend returns a paused node to pending in place, starting nothing, and is refused on a node that is not paused, while the turn budget blocks the root, and where an entry awaiting the operator's yes sits at or above the node in a turn that may not resume it. reprioritize moves a pending node ahead of its siblings. " +

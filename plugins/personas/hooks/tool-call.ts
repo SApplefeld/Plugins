@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isPullRequestWaitOutcomes, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PERSONA_NAME_RE, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, closedPlanVerdicts, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isPullRequestWaitOutcomes, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, planVerdictSuffix, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem, type VerdictMark } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -49,8 +49,8 @@ import { putBackText, shownRecordOf } from "./record-bodies";
 import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
 import { isPlanEntry, planLeftOpenText, planStatusText, reactivateAskedEntry } from "./plan-route";
-import { claimDone, declareCheck } from "./proven-done";
-import { THING_WAIT_LIMIT_SECONDS, WAIT_LIMIT_SECONDS, judgeStateIn, managerCan, pullRequestIdOf, serveSubscription, thingWaitStartOf, waitIdOf, waitStartOf, waitText } from "./proven-record";
+import { claimDone, declareCheck, isCommit } from "./proven-done";
+import { THING_WAIT_LIMIT_SECONDS, WAIT_LIMIT_SECONDS, claimGoalExam, judgeStateIn, managerCan, pullRequestIdOf, serveSubscription, thingWaitStartOf, waitIdOf, waitStartOf, waitText, type ProvenHoldReading } from "./proven-record";
 import { printableAsciiOrNull } from "./relay-adapter";
 import type { recognitionAsk as recognitionAskFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule } from "./recall";
 import { memqGetsOf, memqTouchesOf } from "./recall-text";
@@ -63,7 +63,7 @@ import type { addGoalEntry as addGoalEntryFromModule, clearChildBlockedAncestors
 import { skillPickTool } from "./skill-pick";
 import { PULL_REQUEST_LINK_FORMS_TEXT, isPullRequestLink, pullRequestLinkOf } from "./pull-request-host";
 import { GOAL_HISTORY_SERIES_TEXT, HANDOVER_FILENAME, readPersonaStore, stateNotLoadedText } from "./store-files";
-import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, turnBudgetResumeRefusedText } from "./goal-persona";
+import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, holdsForGoalDone, readyRootToClose, turnBudgetResumeRefusedText } from "./goal-persona";
 import { markStretchApplied, noteStretchShown, stretchShownOfGet } from "./stretch-distillation";
 import { FREE_TEXT_MAX, boundedText, safeErrorText, stripBom } from "./text";
 import { isNudgeCountWork, isWorkTool } from "./turn-state-text";
@@ -294,11 +294,11 @@ export interface ToolCallContext extends SharedHandlerState {
   queueMemoryCheck: (expectedTurns: ExpectedTurn[], goalId: string, title: string, goalIds: string[]) => void;
   writeClaimDirect: () => Promise<void>;
   migrateLegacyMemories: () => Promise<void>;
-  completeLeafReturningClosed: (id: string, note: string, leftOpen?: Map<string, { status: string | null; leaf: GoalNode }>) => Promise<string[]>;
+  completeLeafReturningClosed: (id: string, note: string, leftOpen?: Map<string, { status: string | null; leaf: GoalNode }>, held?: ProvenHoldReading) => Promise<string[]>;
   // Reads plan holder `plan`'s pass hold and puts the plan to it: provenHold
   // set where the hold stands and deleted otherwise, and a skip logged where
   // `completing` is true. putProvenHold in hooks/index.ts.
-  provenHold: (plan: GoalNode, completing: boolean) => Promise<{ hold: string | null; skipped: string | null }>;
+  provenHold: (plan: GoalNode, completing: boolean) => Promise<ProvenHoldReading>;
   drainPairDraftOwed: (...args: AfterDeps<typeof drainPairDraftOwedFromModule>) => ReturnType<typeof drainPairDraftOwedFromModule>;
   guardedNext: (askRecognition?: () => Promise<void>) => Promise<{ early: ToolCallResult; refused: boolean } | { r: ToolCallResult }>;
   originIsEngine: () => boolean;
@@ -307,7 +307,13 @@ export interface ToolCallContext extends SharedHandlerState {
   appendToGoalHistory: (lines: string[]) => Promise<string>;
   addGoalEntry: (...args: AfterDeps<typeof addGoalEntryFromModule>) => ReturnType<typeof addGoalEntryFromModule>;
   readPlanDocument: (planPath: string) => Promise<{ reading: PlanRecordReading; liveDir: string | null; planDir: string | null }>;
+  // Gives an open plan holder its exam where it is due one, from the reading
+  // and the directory readPlanDocument gave. declareExam in hooks/index.ts.
+  declareExam: (plan: GoalNode, reading: PlanRecordReading, planDir: string | null) => Promise<void>;
   completeRootByGoalDone: (named: GoalNode, note: string) => Promise<void>;
+  // Blocks a root with done statements for goal_done where no other block
+  // stands on it. holdRootForGoalDone in hooks/index.ts.
+  holdRootForGoalDone: (rootId: string) => void;
   closeAsksOnCompletedNodes: (nodeIds: readonly string[], closedBy: string, now: number) => Promise<void>;
   openWorkerAsk: (...args: AfterDeps<typeof openWorkerAskFromModule>) => ReturnType<typeof openWorkerAskFromModule>;
   writeMemoryRecord: (...args: AfterDeps<typeof writeMemoryRecordFromModule>) => ReturnType<typeof writeMemoryRecordFromModule>;
@@ -440,12 +446,24 @@ export async function persistAnswering(
 // period followed by whitespace or the end. The
 // record is another persona's words, so each value is held to its shape:
 // the branch to the ref form with no `..` and no trailing `/`, the pull
-// request to one to nine digits or a pull request link of either host, and
-// a value off its shape names nothing. The record must name the add's planPath under
-// `Plan document:`: one naming another plan document is another plan's,
-// and one with no `Plan document:` names no plan, so nothing is read from
-// either. The two shapes are the store load's own, from agent-state.ts.
-export type QueueRecordFields = Pick<GoalNode, "branch" | "pullRequest" | "pullRequestUrl">;
+// request to one to nine digits or a pull request link of either host, the
+// anchor commit to the 40 characters of a commit id in lower case, and a
+// value off its shape names nothing. `labelled` says whether the record holds
+// a Branch or a Pull request label, and the anchor is read either way. The
+// record must name the add's planPath under `Plan document:`: one naming
+// another plan document is another plan's, and one with no `Plan document:`
+// names no plan, so nothing is read from either. The shapes are the store
+// load's own.
+export type QueueRecordFields = Pick<GoalNode, "branch" | "pullRequest" | "pullRequestUrl" | "anchorCommit">;
+
+// The persona that sent the record a delivery turn opened on, from the ground
+// the plugin gave the record at delivery and never from the record's text: the
+// coordinator persona's own ground, or `WORKER:<persona>`. Undefined for any
+// other ground, or a name off the store's form.
+function queueSenderOf(ground: string, coordinatorPersona: string): string | undefined {
+  const name = ground === COORDINATOR_GROUND ? coordinatorPersona : ground.startsWith("WORKER:") ? ground.slice("WORKER:".length) : "";
+  return PERSONA_NAME_RE.test(name) ? name : undefined;
+}
 
 function queueRecordLabelValue(text: string, label: string): string | undefined {
   const match = new RegExp(`(?:^|[,;(]|\\.\\s)[ \\t]*${label}:[ \\t]*([^,;(\\r\\n]*?)[ \\t]*(?:[,;(]|\\r?\\n|\\.(?=\\s|$)|$)`, "im").exec(text);
@@ -456,6 +474,8 @@ export function queueRecordFieldsOf(text: string, planPath: string): { fields: Q
   const fields: QueueRecordFields = {};
   const doc = queueRecordLabelValue(text, "Plan document");
   if (doc !== planPath) return { fields, labelled: false };
+  const anchor = queueRecordLabelValue(text, "Anchor commit");
+  if (isCommit(anchor)) fields.anchorCommit = anchor;
   const branch = queueRecordLabelValue(text, "Branch");
   const pull = queueRecordLabelValue(text, "Pull request");
   if (branch === undefined && pull === undefined) return { fields, labelled: false };
@@ -652,7 +672,7 @@ export function blankedRecordIds(text: string, ids: ReadonlySet<string>): string
 // with before the served answer's scrub, from the off-arming path to the
 // break-in scan.
 export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Promise<ToolCallResult> {
-  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, provenHold, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendToGoalHistory, addGoalEntry, readPlanDocument, completeRootByGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
+  const { log, fsExists, fsRead, fsWrite, sleep, commonsStore, liveness, host, compactionPassDeps, persist, persistOrRollBack, activate, runHealth, queueMemoryCheck, writeClaimDirect, migrateLegacyMemories, completeLeafReturningClosed, provenHold, drainPairDraftOwed, guardedNext, originIsEngine, settleRecognitionOutcomes, bankCompactionBoundary, appendToGoalHistory, addGoalEntry, readPlanDocument, declareExam, completeRootByGoalDone, holdRootForGoalDone, closeAsksOnCompletedNodes, openWorkerAsk, writeMemoryRecord, kitInstallPathOf, recognitionAsk, pushDeliveryLine, opensWithSeatLead, opensWithQueueLead, promoteOpenRecord, workdirPathOf, notePairDraftsDropped, noteMemoryWrite, clearChildBlockedAncestors, openClosingLeafOf, noteTurnToolCall, turnMayStartEffort, turnIsOperatorsOrCoordinators, turnIsWorkersRecordToArchitect, turnIsOperators, noteStandingRefusal, hookBudget, steps, COMPACT_HOLD_REMINDER_TEXT, SUPERVISOR_STOP_NOTICE_TEXT, urgentCheckMinMs, breakInAfterMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, setToolCallsThisTurn, nudgeCountWorkThisTurn, setNudgeCountWorkThisTurn, goalDoneClosedThisTurn, noteModelReplyCall, pendingCompactionBank, setPendingCompactionBank, currentTurnOriginKind, currentTurnAuthor, turnLeafId, currentTurnEntry, currentGateTurnId, compactionHeld, proposalLedgeredTurnId, setProposalLedgeredTurnId, compactionReminderAt, setCompactionReminderAt, checkpoint, checkpointPercentRead, checkpointNoteReminderAt, setCheckpointNoteReminderAt, CHECKPOINT_NOTE_REMINDER_TEXT, lastBreakInCheckAt, setLastBreakInCheckAt, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, fleetRoster, jevMode, compactionPassOption, selfReviewLessonCount, dropDecision, commonsMeta, planningInFlight, arming, setCountResetSinceNudgeOpened } = ctx;
   // An "off" session runs the guard and after-hook region around next(e)
   // and the compaction pass's rerun watch, and nothing else: no call
   // counting, no persona tool, no constraint. The watch counts a call
@@ -1390,15 +1410,17 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // takes the level's hold and record as it does for any persona.
     const unprompted = kind === "plan" && !turnIsOperatorsOrCoordinators() && !(autonomy === "propose" && turnIsWorkersRecordToArchitect());
     const awaitingYes = unprompted && autonomy === "plan-and-ask";
-    // A plan added in a [QUEUE] delivery turn takes the record's branch and
-    // pull request from its labels, read from the record in the store. The
-    // read sets fields or nothing: a record not found, one with no
-    // `Plan document:` naming this plan, or one with no Branch or Pull
-    // request label leaves the entry bare and is logged, and a store read
-    // that throws is the same as none found. The decision is pushed before
-    // the add so it rides the add's own store write, and dropped where the
-    // add is refused, so a refused add logs neither.
-    let queueFields: QueueRecordFields | undefined;
+    // A plan added in a [QUEUE] delivery turn takes the record's branch, pull
+    // request and anchor commit from its labels, read from the record in the
+    // store, and beside an anchor the persona that sent the record, whom the
+    // plan's exam names as its author. The read sets fields or nothing: a
+    // record not found or one with no `Plan document:` naming this plan leaves
+    // the entry bare, and a store read that throws is the same as none found. A
+    // record with no Branch or Pull request label is logged as
+    // one with fields missing, and its anchor is still taken. The decision is
+    // pushed before the add so it rides the add's own store write, and dropped
+    // where the add is refused, so a refused add logs neither.
+    let queueFields: (QueueRecordFields & Pick<GoalNode, "queuedBy">) | undefined;
     let queueDecision: AgentState["decisions"][number] | undefined;
     const queueEntry = currentTurnEntry();
     if (kind === "plan" && planPath !== undefined && queueEntry?.kind === "delivery" && queueEntry.queueLead
@@ -1414,14 +1436,16 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         record = undefined;
       }
       const read = record === undefined ? { fields: {}, labelled: false } : queueRecordFieldsOf(record.text, planPath);
-      queueFields = read.fields;
+      const sender = queueSenderOf(queueEntry.ground, coordinatorPersona);
+      queueFields = { ...read.fields, ...(read.fields.anchorCommit !== undefined && sender !== undefined ? { queuedBy: sender } : {}) };
+      const anchorText = `anchor commit ${read.fields.anchorCommit ?? "none"}`;
       queueDecision = {
         timestamp: Date.now(),
         loop: "goal",
         action: read.labelled ? "queue_record_fields" : "queue_record_fields_missing",
         detail: read.labelled
-          ? `${queueEntry.recordId}: branch ${read.fields.branch ?? "none"}, pull request ${read.fields.pullRequest ?? "none"}${read.fields.pullRequestUrl === undefined ? "" : ` (${read.fields.pullRequestUrl})`}`
-          : `${queueEntry.recordId}: ${record === undefined ? "record not in the store" : "no Plan document label naming this plan with a Branch or Pull request label"}`,
+          ? `${queueEntry.recordId}: branch ${read.fields.branch ?? "none"}, pull request ${read.fields.pullRequest ?? "none"}${read.fields.pullRequestUrl === undefined ? "" : ` (${read.fields.pullRequestUrl})`}, ${anchorText}`
+          : `${queueEntry.recordId}: ${record === undefined ? "record not in the store" : "no Plan document label naming this plan with a Branch or Pull request label"}, ${anchorText}`,
       };
       sess.state.decisions.push(queueDecision);
     }
@@ -2043,25 +2067,36 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // same way: provenHold reads it, and while it stands the leaf answers
     // with holdRefusalText. The walk up reads the hold again and logs a
     // skipped read, so this read logs none. Both branches below ask this
-    // before they change anything.
+    // before they change anything. Each read of the hold comes after
+    // declareExam, since a queued plan can close before any turn end has
+    // given it its exam.
     const holdRefusalText = (hold: string): string =>
-      `Not complete: this plan ${hold}. Call done_claim with that check and your pushed commit, pause this entry with goal_edit giving check and commit, and close it after the pass.`;
+      `Not complete: this plan ${hold}. Call done_claim with that check and your pushed commit, pause this entry with goal_edit giving check and commit, and close it after the pass, or for an exam after an inconclusive result.`;
     const closingLeafRefusal = async (node: GoalNode): Promise<string | null> => {
       const plan = node.parentId ? sess.state.goals.find((g) => g.id === node.parentId) : undefined;
       if (!plan || !plan.planPath || openClosingLeafOf(plan) !== node) return null;
-      const { reading } = await readPlanDocument(plan.planPath);
+      const { reading, planDir } = await readPlanDocument(plan.planPath);
       if (reading.kind === "read" && reading.status !== null && !reading.complete) {
         return `Not complete: "${node.title}" closes itself once the plan document reads Complete.${planLeftOpenText(plan, planStatusText(reading.status))}`;
       }
+      await declareExam(plan, reading, planDir);
       const held = await provenHold(plan, false);
       return held.hold !== null ? holdRefusalText(held.hold) : null;
     };
     // goal_done on a plan holder completes the whole plan, so it is refused
     // while the plan's pass hold stands. The walk up starts above the
-    // holder, so this read is the one that logs a skipped read.
+    // holder, so this read is the one that logs a skipped read, and the one
+    // the completed holder is marked from. The document is read here for the
+    // exam alone, so only for an entry that holds an anchor commit.
+    let holderReading: ProvenHoldReading | undefined;
     const planHolderRefusal = async (node: GoalNode): Promise<string | null> => {
       if (!node.planPath) return null;
+      if (node.anchorCommit !== undefined) {
+        const { reading, planDir } = await readPlanDocument(node.planPath);
+        await declareExam(node, reading, planDir);
+      }
       const held = await provenHold(node, true);
+      holderReading = held;
       return held.hold !== null ? holdRefusalText(held.hold) : null;
     };
     let target: GoalNode;
@@ -2081,38 +2116,89 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         // The tool's note is the root_complete detail,
         // the same decision the controller's own completion writes, and
         // none of the leaf follow-on below runs.
-        if (named.status === "complete" || named.status === "abandoned") {
+        const refuseRoot = (deny: string): ToolCallResult => {
           setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: `Cannot complete ${byNameId}: status is already "${named.status}".` };
+          return { deny };
+        };
+        const rootRefusal = (): string | null => {
+          if (named.status === "complete" || named.status === "abandoned") {
+            return `Cannot complete ${byNameId}: status is already "${named.status}".`;
+          }
+          const descendants = sess.state.goals.filter((g) => g.parentId !== null);
+          const openDescendant = descendants.find((g) => g.status !== "complete" && g.status !== "abandoned");
+          if (openDescendant) {
+            return `Cannot complete ${byNameId}: it is the root, status "${named.status}", and its descendant ${openDescendant.id} is "${openDescendant.status}". The root completes by name only once every entry under it is complete or abandoned; complete or drop ${openDescendant.id} first.`;
+          }
+          if (!descendants.some((g) => g.status === "complete")) {
+            return `Cannot complete ${byNameId}: it is the root, status "${named.status}", and no entry under it is complete. A root with nothing done under it is not finished; drop it with goal_create replace: true or add the work.`;
+          }
+          if (!turnMayStartEffort("goal_done_root")) {
+            noteStandingRefusal();
+            return `Cannot complete ${byNameId}: it is the root, and the root closes only in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record opened. Retry in such a turn; this turn was not one.`;
+          }
+          // A root whose entries are all the planner's own and all done is the
+          // state the planner is due in, so a planner call the last tick
+          // started can still be out. The tick's
+          // own finished-root path refuses under an in-flight call for the
+          // same reason: a call that resolves after the root closed would add
+          // plan nodes under a complete root. The planner also re-reads the
+          // root after its call, so the two guards cover both orders.
+          return planningInFlight()
+            ? `Cannot complete ${byNameId} right now: a planner call is in flight for it. Retry in a few seconds.`
+            : null;
+        };
+        const refusal = rootRefusal();
+        if (refusal !== null) return refuseRoot(refusal);
+        // A root's done statements are examined by the manager before the root
+        // closes, by claimGoalExam in hooks/proven-record.ts. Where the record
+        // holds no ruling yet, the root waits, blocked, on the claim, and the
+        // controller tick completes it.
+        let mark: VerdictMark | undefined;
+        if (holdsForGoalDone(named)) {
+          const { state } = sess;
+          const statements = named.doneWhen ?? [];
+          const waiting = named.doneClaim;
+          let home: string | undefined;
+          try {
+            home = await host().getHome();
+          } catch {
+            home = undefined;
+          }
+          const files = host();
+          const claimed = await claimGoalExam(
+            { home, now: Date.now(), exists: fsExists, read: fsRead, write: fsWrite, list: (path) => files.listDir(path), sha256: nudgeSha256Hex },
+            sess.persona, statements, (e as any).repo, (e as any).commit, waiting,
+          );
+          // The reads and writes above are awaits, so the admissions are asked
+          // again of the root as it now stands.
+          if (!sess.isOwner || sess.state !== state || !state.goals.includes(named) || named.doneWhen !== statements || named.doneClaim !== waiting) {
+            return refuseRoot(`Cannot complete ${byNameId}: the goal or its owner changed during the call. Read goal_status and call again.`);
+          }
+          const moved = rootRefusal();
+          if (moved !== null) return refuseRoot(moved);
+          if (claimed.state === "refused") return refuseRoot(`Not complete: ${claimed.reason}.`);
+          if (claimed.state === "waiting") {
+            // A repeat on a commit whose request still waits keeps the claim
+            // and its time, so the tick's 25 hours run from the first.
+            const stands = named.doneClaim;
+            if (claimed.asked || stands?.check !== claimed.claim.check || stands.commit !== claimed.claim.commit) named.doneClaim = claimed.claim;
+            holdRootForGoalDone(named.id);
+            const claimWritten = await persistAnswering(ctx, "goal_done", named.id);
+            if (claimWritten === false) return refuseRoot(`persona '${sess.persona}' is held by a live session; this write was not saved.`);
+            return { result: `Not complete yet: the manager examines the done statements of "${named.title}" at ${claimed.claim.commit} under check '${claimed.claim.check}'. The root closes by itself on a pass or an inconclusive result${named.blockedReason === TURN_BUDGET_REASON ? ", once goal_resume restarts its turn budget" : ""}. ${claimed.told ? "A turn tells you of a fail, so call nothing for it until then." : "No turn will tell you of a fail. Once the goal block no longer names the check, the wait has ended, and the verdict record holds any result."}${claimWritten === true ? "" : goalWriteFailedText(claimWritten.failed, false)}` };
+          }
+          if (claimed.state === "released") mark = claimed.mark;
+          else {
+            mark = { verdict: "unverified", verdictReason: claimed.reason };
+            sess.state.decisions.push({
+              timestamp: Date.now(),
+              loop: "goal",
+              action: "root_unverified",
+              detail: `Root ${named.id} completes with its done statements unexamined: ${claimed.reason}`,
+            });
+          }
         }
-        const descendants = sess.state.goals.filter((g) => g.parentId !== null);
-        const openDescendant = descendants.find((g) => g.status !== "complete" && g.status !== "abandoned");
-        if (openDescendant) {
-          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: `Cannot complete ${byNameId}: it is the root, status "${named.status}", and its descendant ${openDescendant.id} is "${openDescendant.status}". The root completes by name only once every entry under it is complete or abandoned; complete or drop ${openDescendant.id} first.` };
-        }
-        if (!descendants.some((g) => g.status === "complete")) {
-          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: `Cannot complete ${byNameId}: it is the root, status "${named.status}", and no entry under it is complete. A root with nothing done under it is not finished; drop it with goal_create replace: true or add the work.` };
-        }
-        if (!turnMayStartEffort("goal_done_root")) {
-          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          noteStandingRefusal();
-          return { deny: `Cannot complete ${byNameId}: it is the root, and the root closes only in a turn the operator, the coordinator persona or the architect persona's [QUEUE] record opened. Retry in such a turn; this turn was not one.` };
-        }
-        // A root whose entries are all the planner's own and all done is the
-        // state the planner is due in, so a planner call the last tick
-        // started can still be out. The tick's
-        // own finished-root path refuses under an in-flight call for the
-        // same reason: a call that resolves after the root closed would add
-        // plan nodes under a complete root. The planner also re-reads the
-        // root after its call, so the two guards cover both orders.
-        if (planningInFlight()) {
-          setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-          return { deny: `Cannot complete ${byNameId} right now: a planner call is in flight for it. Retry in a few seconds.` };
-        }
-        named.blockedReason = undefined;
-        named.lead = null;
+        readyRootToClose(named, mark);
         // The turn this call runs in is the goal's closing turn, which the
         // turn's own end cannot count on a complete root, so the total takes
         // it here, before the completion builds the record that states it.
@@ -2123,7 +2209,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
           return { deny: `persona '${sess.persona}' is held by a live session; this write was not saved.` };
         }
-        return { result: `Complete: "${named.title}" (the root). Every entry under it was complete or abandoned; the goal tree is finished.${rootWritten === true ? "" : goalWriteFailedText(rootWritten.failed, false)}` };
+        return { result: `Complete: "${named.title}" (the root). Every entry under it was complete or abandoned; the goal tree is finished.${planVerdictSuffix(named)}${rootWritten === true ? "" : goalWriteFailedText(rootWritten.failed, false)}` };
       }
       if (named.status === "complete" || named.status === "abandoned") {
         setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
@@ -2185,7 +2271,8 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const completedTitle = target.title;
     const statusBefore = new Map(sess.state.goals.map((g) => [g.id, g.status]));
     const leftOpen = new Map<string, { status: string | null; leaf: GoalNode }>();
-    const closedIds = await completeLeafReturningClosed(completedId, note || "goal_done", leftOpen);
+    const closedIds = await completeLeafReturningClosed(completedId, note || "goal_done", leftOpen, holderReading);
+    const verdicts = closedPlanVerdicts(sess.state, closedIds);
     for (const id of closedIds) goalDoneClosedThisTurn().set(id, nudgeCountWorkThisTurn());
     if (byNameId) {
       target.blockedReason = undefined;
@@ -2210,7 +2297,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       timestamp: Date.now(),
       loop: "goal",
       action: "done",
-      detail: `${completedId} "${headPoints(completedTitle, 50)}" marked complete${byNameId ? " by name" : ""}${note ? `: ${headPoints(note, 80)}` : ""}`,
+      detail: `${completedId} "${headPoints(completedTitle, 50)}" marked complete${byNameId ? " by name" : ""}${note ? `: ${headPoints(note, 80)}` : ""}${verdicts}`,
     });
     queueMemoryCheck(expectedTurns, completedId, completedTitle, closedIds);
     // A completion by name can finish a blocked child, so the ancestors it
@@ -3213,7 +3300,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
       const foldedText = folded > 0 ? ` (${folded} child${folded === 1 ? "" : "ren"} folded)` : "";
       const stalled = n.status === "paused" || n.status === "blocked";
       const stallText = stalled ? `${n.blockedReason ? ` | ${headPoints(oneLine(n.blockedReason), 60)}` : ""}${stallPartsText(n, statusNow, sess.state.asks)}` : "";
-      return `[${n.status}] ${n.id} (${n.kind}) "${n.title}"${foldedText}${stallText}`;
+      return `[${n.status}] ${n.id} (${n.kind}) "${n.title}"${foldedText}${stallText}${planVerdictSuffix(n)}`;
     };
     // An entry below the root holding an owner note prints it on the line
     // under its own, at its children's indent, through the helper every

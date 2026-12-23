@@ -194,6 +194,13 @@ export interface GoalNode {
   roadmapPath?: string; // root only: the roadmap file path
   doneWhen?: string[]; // root only: the statements that must hold for the
                        // goal to be done, from the roster entry's goal block
+  doneClaim?: DoneClaim; // open root with done statements only: the check
+                       // goal_done claimed for them, whose verdict the
+                       // controller tick waits on. goal_done writes it; the
+                       // tick deletes it at the verdict or after 25 hours,
+                       // and an adoption of other statements deletes it.
+                       // Load drops a value isDoneClaim refuses, and drops
+                       // it from any other entry
   turnBudget?: number; // root only: the completed turns the goal may spend
                        // before the root blocks with "Turn budget reached"
   turnsSpent?: number; // root only: the completed turns counted against
@@ -318,6 +325,16 @@ export interface GoalNode {
                       // is the link form, absent for the number form, and
                       // set by the plan's own ready from the host's link.
                       // Load drops a value isPullRequestLink refuses.
+  anchorCommit?: string; // Plan node only: the commit that holds the plan's
+                      // document as its author wrote it, from the record's
+                      // `Anchor commit:` field, written by the same goal_add.
+                      // The plan is examined on that text. Load drops a value
+                      // that is not 40 lower-case hexadecimal characters.
+  queuedBy?: string; // Plan node only: the persona that sent that record, by
+                      // the label the plugin gave it at delivery, written
+                      // beside anchorCommit. It is the author the plan's exam
+                      // names. Absent where the label names no sender. Load
+                      // drops a value off PERSONA_NAME_RE.
   pausedByOperatorLine?: true; // Set on each node an operator's [PAUSE] line
                       // paused, the plan holder and its active leaf, and on
                       // each node it held while waiting on a pull request or a check.
@@ -374,7 +391,8 @@ export interface GoalNode {
   provenHold?: string; // Plan holder only: why the plan may not complete
                       // yet, `needs a pass from check '<check>'`, while the
                       // check tied to the plan by its declaration's `plan`
-                      // key has no pass as its newest verdict on the record.
+                      // key has no pass as its newest verdict on the record,
+                      // and, for an exam, no inconclusive result either.
                       // Set and deleted by provenHold's callers in
                       // hooks/index.ts, hooks/tool-call.ts and
                       // hooks/turn-complete.ts wherever the plan could
@@ -382,6 +400,27 @@ export interface GoalNode {
                       // closing sentences in hooks/plan-route.ts read it.
                       // Load drops a value that is not a non-empty string,
                       // and drops it from an entry with no planPath.
+  verdict?: "pass" | "unverified"; // Complete plan holder, or complete root
+                      // with done statements, only: whether the check tied
+                      // to the plan had a pass as its newest verdict on the
+                      // record as the plan completed, or the check of the
+                      // root's statements a pass on the claimed commit. Set
+                      // by completeLeafReturningClosed in hooks/index.ts for
+                      // a plan and by readyRootToClose in
+                      // hooks/goal-persona.ts for the root, and printed by
+                      // planVerdictSuffix. An entry that completed with no
+                      // mark carries neither field. Load drops another
+                      // value, and drops it from an entry that is not
+                      // complete.
+  verdictReason?: string; // Why `verdict` is unverified: one of
+                      // PLAN_VERDICT_REASONS, or `inconclusive: <detail>`
+                      // with the detail of the record's line. An open plan
+                      // holder carries `repository not listed` with no
+                      // `verdict` while its exam cannot name its repository
+                      // (declareExam in hooks/index.ts), and its completion
+                      // keeps it. Load drops a value isPlanVerdictReason
+                      // refuses, and drops it from an entry that is not
+                      // complete, so each turn end stores an open one again.
   waitsOnRecord?: RecordWaitLink; // What a paused node waits on through the
                       // verdict record, a check's verdict or the end of a
                       // plan, a goal entry or an ask, and the wait file that
@@ -511,6 +550,29 @@ export function isRecordWaitLink(value: unknown): value is RecordWaitLink {
     && typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit)
     && Number.isSafeInteger(after) && (after as number) >= 0
     && waitOk;
+}
+
+// A claim of the check that examines a root's done statements: the check's
+// id, the repository's short name, the claimed commit, and the time of the
+// claim in milliseconds since the epoch.
+export interface DoneClaim {
+  check: string;
+  repo: string;
+  commit: string;
+  at: number;
+}
+
+// Whether a stored value is a DoneClaim in its forms: `goal-` and 12
+// lower-case hexadecimal characters, a repository name, a whole commit id and
+// a whole time. The tick and the context blocks read the fields as stored, so
+// the load holds them here.
+export function isDoneClaim(value: unknown): value is DoneClaim {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
+  const { check, repo, commit, at } = value as Record<string, unknown>;
+  return typeof check === "string" && /^goal-[0-9a-f]{12}$/.test(check)
+    && typeof repo === "string" && isRecordRepoName(repo)
+    && typeof commit === "string" && /^[0-9a-f]{40}$/.test(commit)
+    && Number.isSafeInteger(at) && (at as number) >= 0;
 }
 
 // The longest an owner note runs, in code points.
@@ -2884,13 +2946,25 @@ function enforceInvariants(state: AgentState): void {
     if (hold !== undefined && !(typeof hold === "string" && hold !== "" && typeof g.planPath === "string")) delete g.provenHold;
   }
 
-  // The queue record's two text fields and the operator line's flag, each
+  // The mark of a completed plan or root, each of its two fields kept only in its form and
+  // only on a complete entry. The reason an open plan holder carries is
+  // dropped too, and the next turn end that visits the holder decides it anew.
+  for (const g of state.goals) {
+    const raw = g as { verdict?: unknown; verdictReason?: unknown };
+    if (g.status !== "complete" || (raw.verdict !== "pass" && raw.verdict !== "unverified")) delete g.verdict;
+    if (g.status !== "complete" || !isPlanVerdictReason(raw.verdictReason)) delete g.verdictReason;
+  }
+
+  // The queue record's four text fields and the operator line's flag, each
   // kept only in its shape, the same rule: a branch off QUEUE_BRANCH_FORM,
   // holding "..", or ending in "/" names none, a link isPullRequestLink
-  // refuses names none, and a flag that is not true
+  // refuses names none, an anchor that is not a whole commit id names none, a
+  // sender off PERSONA_NAME_RE names none, and a flag that is not true
   // marks nothing.
   for (const g of state.goals) {
-    const raw = g as { branch?: unknown; pullRequestUrl?: unknown; pausedByOperatorLine?: unknown };
+    const raw = g as { branch?: unknown; pullRequestUrl?: unknown; anchorCommit?: unknown; queuedBy?: unknown; pausedByOperatorLine?: unknown };
+    if (raw.anchorCommit !== undefined && !(typeof raw.anchorCommit === "string" && /^[0-9a-f]{40}$/.test(raw.anchorCommit))) delete g.anchorCommit;
+    if (raw.queuedBy !== undefined && !(typeof raw.queuedBy === "string" && PERSONA_NAME_RE.test(raw.queuedBy))) delete g.queuedBy;
     if (raw.branch !== undefined && !(typeof raw.branch === "string" && QUEUE_BRANCH_FORM.test(raw.branch)
       && !raw.branch.includes("..") && !raw.branch.endsWith("/"))) delete g.branch;
     if (raw.pullRequestUrl !== undefined && !isPullRequestLink(raw.pullRequestUrl)) delete g.pullRequestUrl;
@@ -2945,12 +3019,14 @@ function enforceInvariants(state: AgentState): void {
 
   // The seeded root's four fields, each kept only in the shape the seed
   // writes: doneWhen an array of strings, turnBudget a positive integer,
-  // turnsSpent and turnsTotal each a whole number. A value of another shape
+  // turnsSpent and turnsTotal each a whole number. The claim beside them is
+  // kept in its form on an open root whose statements stand. A value of another shape
   // is dropped rather than defaulted, so a root never gains a budget or a
   // total that counts from a value the seed did not write.
   for (const g of state.goals) {
     const raw = g as { doneWhen?: unknown; turnBudget?: unknown; turnsSpent?: unknown; turnsTotal?: unknown };
     if (raw.doneWhen !== undefined && !(Array.isArray(raw.doneWhen) && raw.doneWhen.every((s) => typeof s === "string"))) delete g.doneWhen;
+    if (g.doneClaim !== undefined && !(g.parentId === null && g.status !== "complete" && g.status !== "abandoned" && (g.doneWhen?.length ?? 0) > 0 && isDoneClaim(g.doneClaim))) delete g.doneClaim;
     if (raw.turnBudget !== undefined && !(Number.isInteger(raw.turnBudget) && (raw.turnBudget as number) > 0)) delete g.turnBudget;
     if (raw.turnsSpent !== undefined && !(Number.isInteger(raw.turnsSpent) && (raw.turnsSpent as number) >= 0)) delete g.turnsSpent;
     if (raw.turnsTotal !== undefined && !(Number.isInteger(raw.turnsTotal) && (raw.turnsTotal as number) >= 0)) delete g.turnsTotal;
@@ -3142,6 +3218,45 @@ export function completeLeaf(state: AgentState, id: string, note: string, openPl
   // completeLeaf never touches the root.
 
   clearSettledAwaiting(state);
+}
+
+// The fixed reasons a plan or a root completes unverified: no check is tied to it, the
+// check tied to it had not released it, its repository is not one this machine
+// lists, the running manager cannot examine a plan, or the pass hold's read
+// was skipped.
+export const PLAN_VERDICT_REASONS = ["no exam", "check not passed", "repository not listed", "manager cannot examine", "manager down", "the record could not be read"] as const;
+export type PlanVerdictReason = (typeof PLAN_VERDICT_REASONS)[number];
+// What the reason of an exam ruled inconclusive opens with, before the
+// detail of the record's line, and the bound on the whole.
+export const INCONCLUSIVE_REASON = "inconclusive: ";
+export const PLAN_VERDICT_REASON_MAX = 80;
+
+function isPlanVerdictReason(x: unknown): x is string {
+  if (typeof x !== "string") return false;
+  return (PLAN_VERDICT_REASONS as readonly string[]).includes(x)
+    || (x.startsWith(INCONCLUSIVE_REASON) && headPoints(x, PLAN_VERDICT_REASON_MAX) === x && bracketSafeText(oneLine(x)) === x);
+}
+
+// The mark a completed plan or root carries.
+export type VerdictMark = { verdict: "pass" } | { verdict: "unverified"; verdictReason: string };
+
+// What the mark of a completed plan or root adds to a line that names the entry:
+// ` | verified`, or ` | unverified: ` and the reason. The empty string for an
+// entry that carries no mark.
+export function planVerdictSuffix(g: Pick<GoalNode, "verdict" | "verdictReason">): string {
+  if (g.verdict === undefined) return "";
+  return g.verdict === "pass" ? " | verified" : ` | unverified${g.verdictReason === undefined ? "" : `: ${g.verdictReason}`}`;
+}
+
+// What a close adds to the end of its decision: the mark of the entry closed,
+// the first of `closedIds`, and then the id and the mark of each plan the walk
+// up completed with it. The empty string where none carries a mark.
+export function closedPlanVerdicts(state: Pick<AgentState, "goals">, closedIds: readonly string[]): string {
+  return closedIds.map((id, i) => {
+    const goal = state.goals.find((g) => g.id === id);
+    const mark = goal === undefined ? "" : planVerdictSuffix(goal);
+    return mark === "" || i === 0 ? mark : `; ${id}${mark}`;
+  }).join("");
 }
 
 // A settled child is one the walk up and the fold both read as finished.

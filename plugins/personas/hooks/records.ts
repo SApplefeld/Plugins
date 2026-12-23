@@ -627,7 +627,7 @@ export async function addGoalEntry(
     architectPersona: string;
     // The fields goal_add read from a [QUEUE] record's labels, on the node
     // before its first store write; absent where the turn carried no record.
-    queueFields?: Pick<GoalNode, "branch" | "pullRequest" | "pullRequestUrl">;
+    queueFields?: Pick<GoalNode, "branch" | "pullRequest" | "pullRequestUrl" | "anchorCommit" | "queuedBy">;
   },
 ): Promise<GoalEntryAdd> {
   const { kind, parentId, root, planPath, unprompted, awaitingYes, coordinatorPersona, architectPersona } = a;

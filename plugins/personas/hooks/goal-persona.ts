@@ -9,7 +9,7 @@
 // readGoalFile takes a GoalHost the caller builds from `$`, so this module
 // loads without the engine's loader following `$` across the import.
 import { goalProblem } from "./roster";
-import { TURN_BUDGET_REASON, bracketSafeText, headPoints, oneLine, type AgentState, type GoalNode } from "./agent-state";
+import { TURN_BUDGET_REASON, bracketSafeText, headPoints, oneLine, type AgentState, type GoalNode, type VerdictMark } from "./agent-state";
 import { safeErrorText } from "./text";
 
 export type GoalHost = { readFile(path: string): Promise<string> };
@@ -42,12 +42,32 @@ export const ROSTER_SOURCE = "roster";
 // where it would otherwise complete the root itself: step 3a's unplanned
 // completion and the planner's zero-plan reply. Nothing in the controller
 // judges whether the statements hold, so the root waits, blocked, for
-// goal_done naming it, the one route that completes it.
+// goal_done naming it. That call completes the root, or claims the check
+// that examines the statements and leaves the root blocked with doneClaim,
+// and the controller tick then completes it on the manager's verdict.
 export const DONE_HOLD_REASON = "Done statements await goal_done";
 
 // Whether the root carries done statements, which hold it for goal_done.
 export function holdsForGoalDone(root: GoalNode): boolean {
   return Array.isArray(root.doneWhen) && root.doneWhen.length > 0;
+}
+
+// Readies a root for its completion, by goal_done or by the controller tick:
+// its block, its lead and its claim go, and the mark, where its done
+// statements were judged or could not be, is set.
+export function readyRootToClose(root: GoalNode, mark?: VerdictMark): void {
+  root.blockedReason = undefined;
+  root.lead = null;
+  delete root.doneClaim;
+  if (mark !== undefined) Object.assign(root, mark);
+}
+
+// Whether the work under the root is done: every descendant is complete or
+// abandoned, with at least one complete.
+export function workUnderRootDone(state: Pick<AgentState, "goals">): boolean {
+  const descendants = state.goals.filter((g) => g.parentId !== null);
+  return descendants.some((g) => g.status === "complete")
+    && descendants.every((g) => g.status === "complete" || g.status === "abandoned");
 }
 
 // Reads goal.json to its block, or to the reason it seeds nothing: a file
@@ -211,6 +231,14 @@ export function shownDoneStatement(statement: string): string {
   const text = safeText(statement);
   const head = headPoints(text, DONE_STATEMENT_SHOWN_MAX);
   return head === text ? text : `${headPoints(text, DONE_STATEMENT_SHOWN_MAX - 1)}…`;
+}
+
+// The line the [GOAL QUEUE] and [GOAL ROOT] blocks carry while the root holds
+// doneClaim, whatever block it is under, and the empty string otherwise.
+export function goalClaimText(root: GoalNode | undefined): string {
+  if (root?.doneClaim === undefined) return "";
+  const waits = `This goal awaits the manager's verdict on check '${root.doneClaim.check}'. Once every entry under it is complete or dropped, it closes by itself on a pass or an inconclusive result. A fail, a check that could not run or 25 hours with no result ends the wait, and this block then no longer names the check. Until then, call nothing to complete the goal.`;
+  return root.blockedReason === TURN_BUDGET_REASON ? `${waits} While the turn budget is spent no verdict closes it, and goal_resume naming ${root.id} is what lets one.` : waits;
 }
 
 export function goalContextText(root: GoalNode | undefined): string {

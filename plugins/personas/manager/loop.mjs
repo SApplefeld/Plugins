@@ -53,7 +53,7 @@ import { fileURLToPath } from 'node:url';
 import { hashOf, lastWholeLine, readRecord, recordDirOf } from './record.mjs';
 import { appendLine, retireOld } from './record-append.mjs';
 import { declarationOf, reposOf, requestsOf, rosterOf, storeFileOf, storeStateOf, subscriptionsCountOf } from './work.mjs';
-import { discard, dropUnlisted, planTextOf, prepare, trunkOf } from './clean-copy.mjs';
+import { NO_EXAM_REASONS, discard, dropUnlisted, planTextOf, prepare, trunkOf } from './clean-copy.mjs';
 import { endTree, runCheck } from './run-check.mjs';
 import { JUDGE_MAX_STARTS, judgeProgramOf, judgeStateOf, runJudge } from './judge.mjs';
 import { planStatusOf, sweep } from './waits.mjs';
@@ -87,10 +87,13 @@ const MIB = 1024 * 1024;
 export const MIN_FREE_BYTES = 2048 * MIB;
 // What this manager can read, as the heartbeat's `can` names it. The word
 // `pull-request-outcomes` says that a pull request's wait may name the
-// outcomes that end it, and `subscriptions` that it serves the files of
-// `subscriptions/`.
-const CAPABILITIES = ['pull-request-outcomes', 'subscriptions'];
+// outcomes that end it, `subscriptions` that it serves the files of
+// `subscriptions/`, `inconclusive` that a judged check may end with that
+// outcome, and `exam` that a declaration may hold `examPlan` or
+// `examStatements`.
+const CAPABILITIES = ['pull-request-outcomes', 'subscriptions', 'inconclusive', 'exam'];
 const NO_JUDGE = 'no judge program on this machine';
+const NO_RULING = 'no ruling in ' + JUDGE_MAX_STARTS + ' starts';
 const USAGE = 'usage: node plugins/personas/manager/loop.mjs [--once] [--dir <folder>] [--interval <seconds>]';
 
 // The name forms of work.mjs. A name read from running.json is checked here
@@ -270,9 +273,10 @@ function waitsCountOf(dir) {
 // The seven fields of a verdict line. With a known repository and check, the
 // id is `<repository>/<check>`; otherwise it is `request/<request name>`, and
 // `check` and `commit` carry the request's values where each has its form.
-// A line written from what runJudge returned, or from a lost judge's marker,
-// carries the method `judge`; a line the loop writes before it calls runJudge
-// carries `script`.
+// A line written from what runJudge returned or from a lost judge's marker, and
+// the `inconclusive` line of a commit whose starts gave no ruling, carry the
+// method `judge`. A line the loop writes before it calls runJudge, `broken` or
+// the `inconclusive` of an exam that cannot be read, carries `script`.
 function knownFields(repo, check, commit, outcome, detail, method = 'script') {
     return { type: 'check', id: repo + '/' + check, outcome, method, commit: isCommit(commit) ? commit : '', check, detail };
 }
@@ -535,6 +539,42 @@ async function passSteps(dir, now, options, hb) {
         if (left) noteOnce(hb.problems, left);
     };
 
+    // The record's sound lines as step 5 reads them, kept from one request to
+    // the next. The lines step 5 writes before its one check are `broken` or
+    // `inconclusive` with the method `script`, which changes no pass and no
+    // count of starts, or the `inconclusive` line of judgeStanding, which
+    // drops this read.
+    let sound;
+    const soundOnce = () => {
+        if (sound === undefined) sound = soundLinesOf(dir);
+        return sound;
+    };
+
+    // Where a judged check stands for one commit, by the record's sound
+    // `lines`. 'ruled' where a ruling stands, and 'open' where none does and
+    // the judge may start again. Where JUDGE_MAX_STARTS starts gave no ruling,
+    // it writes the one `inconclusive` line that ends them, and the answer is
+    // 'ruled', or 'refused' where the record refused the line. 'unread' where
+    // the record's two reads disagree: the starts cannot be counted, so no line
+    // is written and the heartbeat's problems say so. On 'refused' and 'unread'
+    // the caller leaves the request for a later pass, which counts again.
+    const judgeStanding = (lines, repo, check, commit) => {
+        if (lines === null) {
+            noteOnce(hb.problems, 'record reads disagree');
+            return 'unread';
+        }
+        const state = judgeStateOf(lines, repo + '/' + check, commit);
+        if (state.ruling !== null) return 'ruled';
+        if (state.starts < JUDGE_MAX_STARTS) return 'open';
+        const res = appendLine(dir, knownFields(repo, check, commit, 'inconclusive', NO_RULING, 'judge'), instantOf(now));
+        if (!res.ok) {
+            hb.record = res.reason;
+            return 'refused';
+        }
+        sound = undefined;
+        return 'ruled';
+    };
+
     // 1. Heartbeat.
     hb.beat('starting');
 
@@ -578,7 +618,7 @@ async function passSteps(dir, now, options, hb) {
             // A judge whose line the record refused left its ruling in the
             // marker, and that ruling is the line written, so the same commit
             // is not judged a second time.
-            const ruled = method === 'judge' && ['pass', 'fail', 'broken'].includes(marker.outcome) && typeof marker.detail === 'string';
+            const ruled = method === 'judge' && ['pass', 'fail', 'inconclusive', 'broken'].includes(marker.outcome) && typeof marker.detail === 'string';
             const fields = isRepoName(marker.repo) && isCheckId(marker.check)
                 ? knownFields(marker.repo, marker.check, marker.commit, ruled ? marker.outcome : 'broken', ruled ? marker.detail : detail, method)
                 : requestFields(markerName, marker.check, marker.commit, 'broken', detail);
@@ -588,14 +628,24 @@ async function passSteps(dir, now, options, hb) {
                 return hb.beat('idle');
             }
             // The marker goes first, so a stop during the clean-up leaves none
-            // for a check whose line is written. The request is deleted only
+            // for a check whose line is written. A judge's broken line may be
+            // its commit's last start, and the request stays until the line
+            // that ends those starts is written. No earlier read tells which
+            // start this one is, so a request kept where the record's two reads
+            // disagree may start the judge again, inside the limit of
+            // JUDGE_MAX_STARTS. The request is deleted only
             // where its time is still the marker's `modified`; a marker without
             // it takes the file's time now. The clean-up writes the heartbeat
             // before each of its steps.
             removeFile(join(dir, 'running.json'));
-            const modified = typeof marker.modified === 'number' ? marker.modified : modifiedOf(requestFile(dir, markerName));
-            removeRequest(markerName, modified);
+            const standing = fields.method === 'judge' && fields.outcome === 'broken'
+                ? judgeStanding(soundLinesOf(dir), marker.repo, marker.check, marker.commit) : 'ruled';
+            if (standing === 'ruled' || standing === 'open') {
+                const modified = typeof marker.modified === 'number' ? marker.modified : modifiedOf(requestFile(dir, markerName));
+                removeRequest(markerName, modified);
+            }
             discard(dir, marker.repo, markerName, () => hb.beat());
+            if (standing === 'refused') return hb.beat('idle');
         }
     }
 
@@ -615,19 +665,11 @@ async function passSteps(dir, now, options, hb) {
         return true;
     };
     const fetchFailed = new Set();
-    // The record's sound lines, read once a pass where a request needs them.
-    // Every line step 5 writes before its one check is `broken` with the
-    // method `script`, so the passes and the judge's starts this one read
-    // gives hold for the whole step.
-    let sound;
-    const soundOnce = () => {
-        if (sound === undefined) sound = soundLinesOf(dir);
-        return sound;
-    };
     let passes = null;
     for (const request of requestsOf(dir)) {
         const age = instantOf(now).getTime() - request.modified;
-        const broken = (detail) => written(requestFields(request.name, request.check, request.commit, 'broken', detail), request);
+        const asked = (outcome, detail) => written(requestFields(request.name, request.check, request.commit, outcome, detail), request);
+        const broken = (detail) => asked('broken', detail);
 
         const answered = answeredRule(dir, request);
         if (answered !== null) {
@@ -646,29 +688,36 @@ async function passSteps(dir, now, options, hb) {
             continue;
         }
         if (!Object.hasOwn(repos.repos, declaration.repo)) {
-            if (!broken('repository not listed')) break;
+            // An exam on a repository no person has listed says nothing of
+            // the work, so its line is `inconclusive`, and the heartbeat names
+            // the repository to list. An absent repos.json lists none. A
+            // repos.json that will not read, which reposOf marks `whole`, or
+            // one that holds the name with an address reposOf refused, is a
+            // fault a person mends, so its line is `broken`, as for any other
+            // check.
+            const exam = !repos.whole && !repos.names.includes(declaration.repo)
+                && (Object.hasOwn(declaration, 'examPlan') || Object.hasOwn(declaration, 'examStatements'));
+            if (exam) noteOnce(hb.problems, 'repository not listed: ' + declaration.repo);
+            if (!asked(exam ? 'inconclusive' : 'broken', 'repository not listed')) break;
             continue;
         }
 
         const { repo, check } = declaration;
         const known = (outcome, detail) => written(knownFields(repo, check, request.commit, outcome, detail), request);
         // A check with no script goes to the judge. A ruling is final for its
-        // check and commit, and a commit whose judge has started
-        // JUDGE_MAX_STARTS times is not judged again: the request goes with no
-        // line, since the record already holds the answer. Where the record's
-        // two reads disagree, the starts cannot be counted, the request stays
-        // for a later pass and the heartbeat's problems say so. A line this
-        // pass writes before it calls runJudge, or for a judge that runJudge
-        // reports with no process, carries the method `script`, so it is not
-        // counted as a start.
+        // check and commit, so the request of a commit that holds one goes with
+        // no line. A commit whose judge has started JUDGE_MAX_STARTS times
+        // with no ruling is not judged again: judgeStanding writes its
+        // `inconclusive` line, and the request goes. Neither needs a judge
+        // program. A line this pass writes before it calls runJudge, or for a
+        // judge that runJudge reports with no process, carries the method
+        // `script`, so it is not counted as a start.
         const judged = declaration.script === '';
         if (judged) {
-            if (soundOnce() === null) {
-                noteOnce(hb.problems, 'record reads disagree');
-                continue;
-            }
-            const state = judgeStateOf(soundOnce(), repo + '/' + check, request.commit);
-            if (state.ruling !== null || state.starts >= JUDGE_MAX_STARTS) {
+            const standing = judgeStanding(soundOnce(), repo, check, request.commit);
+            if (standing === 'refused') break;
+            if (standing === 'unread') continue;
+            if (standing === 'ruled') {
                 removeRequest(request.name, request.modified);
                 continue;
             }
@@ -724,6 +773,7 @@ async function passSteps(dir, now, options, hb) {
             workCommit: request.commit,
             authorCommit: declaration.commit,
             script: declaration.script,
+            examPlan: declaration.examPlan,
             runName: request.name,
             onStep: () => hb.beat('preparing')
         });
@@ -735,7 +785,7 @@ async function passSteps(dir, now, options, hb) {
                 if (fetchLost() === 'stop') break;
                 continue;
             }
-            if (!known('broken', prep.reason)) break;
+            if (!known(NO_EXAM_REASONS.includes(prep.reason) ? 'inconclusive' : 'broken', prep.reason)) break;
             continue;
         }
 
@@ -762,6 +812,8 @@ async function passSteps(dir, now, options, hb) {
                 repo,
                 commit: request.commit,
                 statement: declaration.statement,
+                planText: prep.planText,
+                examStatements: declaration.examStatements,
                 limitSeconds: declaration.limitSeconds,
                 outputFile,
                 onSlice
@@ -795,8 +847,17 @@ async function passSteps(dir, now, options, hb) {
         const res = appendLine(dir, fields, instantOf(now));
         if (res.ok || !startedJudge) removeFile(join(dir, 'running.json'));
         else if (!writeWhole(dir, 'running.json', { ...markerValue, outcome: result.outcome, detail: result.detail })) hb.problems.push('running.json not written');
-        if (res.ok) removeRequest(request.name, request.modified);
-        else hb.record = res.reason;
+        if (res.ok) {
+            // Where the starts read before the judge ran make this broken line
+            // the commit's last start, they are counted again from a read that
+            // holds it. An earlier start's request goes with its line.
+            const lastStart = startedJudge && result.outcome === 'broken'
+                && judgeStateOf(soundOnce(), repo + '/' + check, request.commit).starts + 1 >= JUDGE_MAX_STARTS;
+            const standing = lastStart ? judgeStanding(soundLinesOf(dir), repo, check, request.commit) : 'ruled';
+            if (standing === 'ruled' || standing === 'open') removeRequest(request.name, request.modified);
+        } else {
+            hb.record = res.reason;
+        }
         discard(dir, repo, request.name, () => hb.beat());
         hb.running = '';
         break;

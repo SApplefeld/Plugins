@@ -5,8 +5,8 @@
 // The folder is `<home>/.claude/proven-done`. A declaration is
 // `checks/<check>.json` and a request is `requests/<name>.json`, each one JSON
 // object on one line. A claim also writes `subscriptions/<id>.json`, a
-// subscription of one use, by which the manager tells the claimant of a fail
-// or a broken result. The manager's reader, work.mjs in the manager's folder,
+// subscription of one use, by which the manager tells the claimant of a fail,
+// a broken or an inconclusive result. The manager's reader, work.mjs in the manager's folder,
 // reads the three files. Session code never imports a manager module, so the
 // forms below are this module's own copy of the forms that reader holds, and
 // test-personas/proven-done-tools-test.mjs writes files here and reads them
@@ -17,7 +17,12 @@
 // Two declarations of one id within a few milliseconds can both pass the look,
 // and the later one replaces the earlier after the earlier's read back.
 //
-// Both acts take their file calls in `deps` and make no engine call. Neither
+// The module also holds the text and the write of the declarations the plugin
+// makes itself: the exam of a queued plan, whose conditions declarePlanExam in
+// hooks/proven-record.ts reads, and the exam of a goal's done statements,
+// which claimGoalExam there claims.
+//
+// Each act takes its file calls in `deps` and makes no engine call. None
 // throws to its caller: a file call that rejects becomes a reason. The module
 // writes only `checks/<check>.json`, `requests/<name>.json` and a claim's
 // `subscriptions/<id>.json`, and deletes and renames nothing.
@@ -30,9 +35,11 @@ const COMMIT_PATTERN = /^[0-9a-f]{40}$/;
 const SCRIPT_PART_PATTERN = /^[A-Za-z0-9._-]+$/;
 
 const NAME_MAX = 40;
-const SCRIPT_MAX = 200;
+const PATH_MAX = 200;
 const STATEMENT_MAX = 500;
 const LIMIT_SECONDS_MAX = 1800;
+const EXAM_LIMIT_SECONDS = 1200;
+const EXAM_ID_CHARS = 12;
 const REQUEST_COMMIT_CHARS = 12;
 const HEARTBEAT_FRESH_MS = 180_000;
 const ERROR_TEXT_MAX = 100;
@@ -57,17 +64,22 @@ export function isCommit(x: unknown): x is string {
   return typeof x === "string" && COMMIT_PATTERN.test(x);
 }
 
-// A script path: 1 to 200 characters, forward slashes, each part of safe
-// characters and none `.` or `..`, the last ending `.mjs`. An empty part
+// A path of 1 to 200 characters, forward slashes, each part of safe
+// characters and none `.` or `..`, the last ending `ending`. An empty part
 // matches no part.
-export function isScriptPath(x: unknown): x is string {
-  if (typeof x !== "string" || x.length < 1 || x.length > SCRIPT_MAX) return false;
+function isPathEnding(x: unknown, ending: string): x is string {
+  if (typeof x !== "string" || x.length < 1 || x.length > PATH_MAX) return false;
   const parts = x.split("/");
   for (const part of parts) {
     if (!SCRIPT_PART_PATTERN.test(part) || part === "." || part === "..") return false;
   }
-  return parts[parts.length - 1].endsWith(".mjs");
+  return parts[parts.length - 1].endsWith(ending);
 }
+
+// The path of a check's script, and of an exam's plan document from the root
+// of its repository.
+export const isScriptPath = (x: unknown): x is string => isPathEnding(x, ".mjs");
+export const isExamPlanPath = (x: unknown): x is string => isPathEnding(x, ".md");
 
 // A request's name: the check id, a hyphen, and the first 12 characters of
 // the commit.
@@ -80,8 +92,10 @@ export function isMailboxPersona(x: unknown): x is string {
   return typeof x === "string" && x.length <= PERSONA_MAX && PERSONA_NAME_RE.test(x);
 }
 
-// The results a claim's subscription asks for. A pass opens no turn.
-export const CLAIM_OUTCOMES = ["fail", "broken"] as const;
+// The results a claim's subscription can ask for. A pass opens no turn. A
+// claim asks for `inconclusive` only of a manager that names the word, since
+// an older one takes the file with the other two alone.
+export const CLAIM_OUTCOMES = ["fail", "broken", "inconclusive"] as const;
 
 // The id of the subscription of one use for a persona's claim of a check on a
 // commit, `<persona>.claim.<request name>`, or null for a persona name no
@@ -89,6 +103,12 @@ export const CLAIM_OUTCOMES = ["fail", "broken"] as const;
 // forms first.
 export function claimSubscriptionOf(persona: string, check: string, commit: string): string | null {
   return isMailboxPersona(persona) ? `${persona}.claim.${requestNameOf(check, commit)}` : null;
+}
+
+// The path of the file of one use a claim's subscription id names, in the
+// manager's folder `dir`.
+export function claimSubscriptionFileOf(dir: string, subscription: string): string {
+  return `${dir}/subscriptions/${subscription}.json`;
 }
 
 // The folder under a home folder, joined with forward slashes as
@@ -109,8 +129,9 @@ export type ProvenDoneDeps = {
 };
 
 // What the record holds of the judge for one record id and commit: the
-// oldest pass or fail ruling, or null, and the count of the judge's lines.
-export type JudgeState = { ruling: "pass" | "fail" | null; starts: number };
+// oldest pass, fail or inconclusive ruling, or null, and the count of the
+// judge's lines.
+export type JudgeState = { ruling: "pass" | "fail" | "inconclusive" | null; starts: number };
 
 export type ClaimDoneDeps = ProvenDoneDeps & {
   // The judge's state for a record id and commit over every record file in
@@ -124,7 +145,8 @@ export type ClaimDoneDeps = ProvenDoneDeps & {
 export type ProvenDoneOutcome<T> = { ok: true; result: T } | { ok: false; reason: string };
 
 export type DeclareResult = { check: string; file: string; by: string; script: boolean };
-// `note` is present only where no turn will tell the claimant of a fail.
+// `note` is present only where no turn will tell the claimant of a result
+// other than a pass.
 export type ClaimResult = { request: string; check: string; commit: string; state: "waiting" | "already waiting"; note?: string };
 
 const CHECK_REASON = "check must be 1 to 40 characters of a to z, 0 to 9 and the hyphen, and must not open with a hyphen";
@@ -140,7 +162,7 @@ const HEARTBEAT_REASON = "the manager's heartbeat is absent or more than 180 sec
 // hooks/proven-record.ts.
 export const RECORD_REASON = "the verdict record could not be read, so the judge's earlier rulings are not known";
 const JUDGE_MAX_STARTS = 3;
-const UNTOLD_NOTE = "no turn will tell you of a fail or a broken result, so pause on this check and commit with goal_edit to be told";
+const UNTOLD_NOTE = "no turn will tell you of a result other than a pass, so pause on this check and commit with goal_edit to be told";
 
 const refused = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
@@ -164,7 +186,7 @@ function homeOf(home: unknown): string | null {
 // leading byte order mark is dropped first, since a person's editor may write
 // one into repos.json. The manager's reader drops it from that file alone, so
 // the files the tools and the manager write are read with no drop.
-async function objectAt(deps: ProvenDoneDeps, path: string, bom = false): Promise<Record<string, unknown> | null> {
+async function objectAt(deps: Pick<ProvenDoneDeps, "read">, path: string, bom = false): Promise<Record<string, unknown> | null> {
   try {
     const text = String(await deps.read(path));
     const value: unknown = JSON.parse(bom ? stripBom(text) : text);
@@ -175,7 +197,7 @@ async function objectAt(deps: ProvenDoneDeps, path: string, bom = false): Promis
 }
 
 // Whether the path exists, or the reason the look failed.
-async function existsAt(deps: ProvenDoneDeps, path: string, name: string): Promise<boolean | { reason: string }> {
+async function existsAt(deps: Pick<ProvenDoneDeps, "exists">, path: string, name: string): Promise<boolean | { reason: string }> {
   try {
     return (await deps.exists(path)) === true;
   } catch (err) {
@@ -186,6 +208,122 @@ async function existsAt(deps: ProvenDoneDeps, path: string, name: string): Promi
 // The time a file carries, `YYYY-MM-DDTHH:MM:SS.mmmZ`.
 function timeOf(now: Date): string {
   return now.toISOString();
+}
+
+// What a declaration's write came to: written, the file of its id already
+// standing with the author it names, or failed with a reason.
+export type DeclarationWrite = { state: "written" } | { state: "stands"; by: string } | { state: "failed"; reason: string };
+
+// The author a declaration names, as writeDeclaration gives it. The name comes
+// from a file any process can write, so record brackets are made harmless and
+// it is one line, cut to 40 characters.
+export const authorTextOf = (by: string): string => headPoints(bracketSafeText(oneLine(by)), AUTHOR_TEXT_MAX);
+
+// Writes the declaration of `check` once, as `text`: a look, a write and a
+// read back. An id whose declaration the manager set aside in checks/old is
+// still taken, and a file that stands is left as it is. Never throws.
+export async function writeDeclaration(deps: Pick<ProvenDoneDeps, "exists" | "read" | "write">, dir: string, check: string, text: string): Promise<DeclarationWrite> {
+  const failed = (reason: string): DeclarationWrite => ({ state: "failed", reason });
+  const file = `checks/${check}.json`;
+  for (const taken of [file, `checks/old/${check}.json`]) {
+    const found = await existsAt(deps, `${dir}/${taken}`, taken);
+    if (typeof found !== "boolean") return failed(found.reason);
+    if (!found) continue;
+    const prior = await objectAt(deps, `${dir}/${taken}`);
+    return { state: "stands", by: prior !== null && typeof prior.by === "string" ? authorTextOf(prior.by) : "unknown" };
+  }
+  try {
+    await deps.write(`${dir}/${file}`, text);
+  } catch (err) {
+    return failed(`the declaration was not written: ${errorTextOf(err)}`);
+  }
+  let back: string;
+  try {
+    back = String(await deps.read(`${dir}/${file}`));
+  } catch (err) {
+    return failed(`${file} could not be read: ${errorTextOf(err)}`);
+  }
+  return back === text ? { state: "written" } : failed(`another declaration of '${check}' was written at the same moment, and this one did not stay`);
+}
+
+// The exam of the plan of `stem`, whose document sits at `path`, as its
+// author wrote it at commit `anchor`: the check's id, which that stem and that
+// commit fix, and the declaration's text. `by` is the persona that queued the
+// plan. The caller holds each value to its form first.
+export function planExamOf(sha256: (text: string) => string, exam: { stem: string; anchor: string; path: string; repo: string; by: string; now: Date }): { check: string; text: string } {
+  const check = `plan-${sha256(`${exam.stem}\n${exam.anchor}`).slice(0, EXAM_ID_CHARS)}`;
+  return {
+    check,
+    text: JSON.stringify({
+      v: 1,
+      check,
+      repo: exam.repo,
+      commit: exam.anchor,
+      script: "",
+      limitSeconds: EXAM_LIMIT_SECONDS,
+      statement: `Plan exam: ${exam.path}`,
+      plan: exam.stem,
+      examPlan: exam.path,
+      by: exam.by,
+      at: timeOf(exam.now),
+    }),
+  };
+}
+
+// The author the exam of a goal's done statements names: the roster wrote the
+// statements.
+export const GOAL_EXAM_AUTHOR = "roster";
+
+// The done statements as an exam holds them, each folded to one line.
+const examStatementsOf = (statements: readonly string[]): string[] => statements.map((statement) => oneLine(statement));
+
+// The id of the check that examines a goal's done statements, which the
+// persona, the repository and the statements fix.
+export function goalExamIdOf(sha256: (text: string) => string, persona: string, repo: string, statements: readonly string[]): string {
+  return `goal-${sha256([persona.toLowerCase(), repo, ...examStatementsOf(statements)].join("\n")).slice(0, EXAM_ID_CHARS)}`;
+}
+
+// The exam of a goal's done statements, at least one: the check's id, by
+// goalExamIdOf, and the declaration's text. Each statement is one line in both,
+// since the manager's reader takes no line break in one. The caller holds the
+// repository and the commit to their forms first.
+export function goalExamOf(sha256: (text: string) => string, exam: { persona: string; repo: string; commit: string; statements: readonly string[]; now: Date }): { check: string; examStatements: string[]; text: string } {
+  const examStatements = examStatementsOf(exam.statements);
+  const check = goalExamIdOf(sha256, exam.persona, exam.repo, exam.statements);
+  return {
+    check,
+    examStatements,
+    text: JSON.stringify({
+      v: 1,
+      check,
+      repo: exam.repo,
+      commit: exam.commit,
+      script: "",
+      limitSeconds: EXAM_LIMIT_SECONDS,
+      statement: `Goal exam: ${examStatements.length}`,
+      examStatements,
+      by: GOAL_EXAM_AUTHOR,
+      at: timeOf(exam.now),
+    }),
+  };
+}
+
+// Writes a goal's exam once, and gives null where the claim may follow, or the
+// reason it may not. A file that stands under the exam's id is used as it is
+// where it is that exam: any process of the account can write one there, and a
+// verdict on another text says nothing of the statements. A file that does not
+// read, or that the manager set aside, gives null, since claimDone refuses
+// both.
+export async function declareGoalExam(deps: Pick<ProvenDoneDeps, "exists" | "read" | "write">, dir: string, repo: string, exam: ReturnType<typeof goalExamOf>): Promise<string | null> {
+  const { check, examStatements } = exam;
+  const written = await writeDeclaration(deps, dir, check, exam.text);
+  if (written.state === "failed") return written.reason;
+  if (written.state === "written") return null;
+  const standing = await objectAt(deps, `${dir}/checks/${check}.json`);
+  if (standing === null) return null;
+  const same = standing.by === GOAL_EXAM_AUTHOR && standing.repo === repo && standing.script === ""
+    && !Object.hasOwn(standing, "examPlan") && JSON.stringify(standing.examStatements) === JSON.stringify(examStatements);
+  return same ? null : `check '${check}' is already declared by ${written.by}, and that declaration is not the exam of these statements`;
 }
 
 // Declares a check: the steps of check_declare, in order, stopping at the
@@ -204,8 +342,10 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
   const statementPoints = [...folded].length;
   if (statementPoints < 1 || statementPoints > STATEMENT_MAX) return refused(STATEMENT_REASON);
   // A plan ties the check to the plan document of that stem: its entry stays
-  // open until the check's newest verdict is a pass (provenHoldOf in
-  // hooks/proven-record.ts). The manager's reader ignores the key.
+  // open until the check's newest verdict is a pass, and an inconclusive result
+  // releases it only from an exam, which no check declared here is
+  // (provenHoldOf in hooks/proven-record.ts). The manager's reader ignores the
+  // key.
   if (plan !== undefined && !isPlanStem(plan)) return refused(PLAN_REASON);
   const home = homeOf(deps.home);
   if (home === null) return refused(HOME_REASON);
@@ -216,21 +356,7 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
   const listed = repos !== null && isObject(repos.repos) && Object.hasOwn(repos.repos, repo) && typeof repos.repos[repo] === "string";
   if (!listed) return refused(`repository '${repo}' is not listed on this machine`);
 
-  // An id whose declaration the manager set aside in checks/old is still taken.
-  // The author's name comes from a file any process can write, so it is
-  // printed with record brackets made harmless, on one line, cut to 40
-  // characters.
-  const file = `checks/${check}.json`;
-  for (const taken of [file, `checks/old/${check}.json`]) {
-    const found = await existsAt(deps, `${dir}/${taken}`, taken);
-    if (typeof found !== "boolean") return refused(found.reason);
-    if (!found) continue;
-    const prior = await objectAt(deps, `${dir}/${taken}`);
-    const by = prior !== null && typeof prior.by === "string" ? headPoints(bracketSafeText(oneLine(prior.by)), AUTHOR_TEXT_MAX) : "unknown";
-    return refused(`check '${check}' is already declared by ${by}, and a declaration is written once, so a changed check takes a new id`);
-  }
-
-  const text = JSON.stringify({
+  const written = await writeDeclaration(deps, dir, check, JSON.stringify({
     v: 1,
     check,
     repo,
@@ -241,20 +367,10 @@ export async function declareCheck(deps: ProvenDoneDeps, input: Record<string, u
     ...(plan !== undefined ? { plan } : {}),
     by: deps.persona,
     at: timeOf(deps.now),
-  });
-  try {
-    await deps.write(`${dir}/${file}`, text);
-  } catch (err) {
-    return refused(`the declaration was not written: ${errorTextOf(err)}`);
-  }
-  let back: string;
-  try {
-    back = String(await deps.read(`${dir}/${file}`));
-  } catch (err) {
-    return refused(`${file} could not be read: ${errorTextOf(err)}`);
-  }
-  if (back !== text) return refused(`another declaration of '${check}' was written at the same moment, and this one did not stay`);
-  return { ok: true, result: { check, file, by: deps.persona, script: typeof script === "string" && script !== "" } };
+  }));
+  if (written.state === "stands") return refused(`check '${check}' is already declared by ${written.by}, and a declaration is written once, so a changed check takes a new id`);
+  if (written.state === "failed") return refused(written.reason);
+  return { ok: true, result: { check, file: `checks/${check}.json`, by: deps.persona, script: typeof script === "string" && script !== "" } };
 }
 
 // Asks the manager to run a declared check: the steps of done_claim, in
@@ -292,14 +408,20 @@ export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unkno
   const heartbeat = await objectAt(deps, `${dir}/heartbeat.json`);
   const beatAt = heartbeat !== null && typeof heartbeat.ts === "string" ? Date.parse(heartbeat.ts) : NaN;
   if (heartbeat === null || Number.isNaN(beatAt) || Math.abs(deps.now.getTime() - beatAt) > HEARTBEAT_FRESH_MS) return refused(HEARTBEAT_REASON);
+  const can: unknown[] = Array.isArray(heartbeat.can) ? heartbeat.can : [];
 
   // A check with no script is ruled by the manager's judge. A ruling is final
   // for its check and commit, and the judge starts at most three times for
-  // one, so a claim the manager would only delete is refused here. A
-  // declaration with a script passes unread, so a heartbeat with no judge key
-  // refuses only a check with no script.
+  // one, so a claim the manager would only delete is refused here. A manager
+  // whose `can` names `inconclusive` ends three starts with no ruling by that
+  // line once it holds a request, so there the claim is taken. A declaration
+  // with a script passes unread, so a heartbeat with no judge key refuses only
+  // a check with no script.
   if (typeof declaration.script !== "string" || declaration.script === "") {
-    if (heartbeat.judge !== true) return refused(`check '${check}' has no script, and the manager on this machine has no judge`);
+    // Closing three starts by the `inconclusive` line needs no judge, so a
+    // manager that names the word is refused for want of one only below them.
+    const noJudge = `check '${check}' has no script, and the manager on this machine has no judge`;
+    if (heartbeat.judge !== true && !can.includes("inconclusive")) return refused(noJudge);
     let judged: JudgeState | null;
     try {
       judged = await deps.judgeState(dir, `${declaration.repo}/${check}`, commit);
@@ -311,7 +433,11 @@ export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unkno
       return refused(`the judge ruled fail on check '${check}' at this commit, and a ruling is final for a commit; change the work and claim the new commit`);
     }
     if (judged.ruling === "pass") return refused(`the judge ruled pass on check '${check}' at this commit`);
-    if (judged.starts >= JUDGE_MAX_STARTS) {
+    if (judged.ruling === "inconclusive") {
+      return refused(`the judge ruled inconclusive on check '${check}' at this commit, and a ruling is final for a commit; a plan whose exam this is closes unverified`);
+    }
+    if (heartbeat.judge !== true && judged.starts < JUDGE_MAX_STARTS) return refused(noJudge);
+    if (judged.starts >= JUDGE_MAX_STARTS && !can.includes("inconclusive")) {
       return refused(`the judge was started 3 times on check '${check}' at this commit and gave no ruling; read the last start's output in the record's folder, and claim a new commit`);
     }
   }
@@ -336,21 +462,22 @@ export async function claimDone(deps: ClaimDoneDeps, input: Record<string, unkno
 
   // The subscription carries the request's own time, so a verdict written
   // before this second write still counts for it.
-  const told = Array.isArray(heartbeat.can) && heartbeat.can.includes("subscriptions")
-    && await subscribeClaim(deps, dir, declaration.repo, check, commit, at);
+  const outcomes = CLAIM_OUTCOMES.filter((word) => word !== "inconclusive" || can.includes(word));
+  const told = can.includes("subscriptions")
+    && await subscribeClaim(deps, dir, declaration.repo, check, commit, at, outcomes);
   return { ok: true, result: { request, check, commit, state: "waiting", ...(told ? {} : { note: UNTOLD_NOTE }) } };
 }
 
-// Writes the claim's subscription of one use. True where it was written, and
-// false where the repository or the persona is off its form or the write
-// rejects.
-async function subscribeClaim(deps: ProvenDoneDeps, dir: string, repo: unknown, check: string, commit: string, at: string): Promise<boolean> {
+// Writes the claim's subscription of one use to `outcomes`. True where it was
+// written, and false where the repository or the persona is off its form or
+// the write rejects.
+async function subscribeClaim(deps: ProvenDoneDeps, dir: string, repo: unknown, check: string, commit: string, at: string, outcomes: readonly string[]): Promise<boolean> {
   const { persona } = deps;
   const subscription = claimSubscriptionOf(persona, check, commit);
   if (subscription === null || !isRepoName(repo)) return false;
   try {
-    await deps.write(`${dir}/subscriptions/${subscription}.json`, JSON.stringify({
-      v: 1, subscription, persona, type: "check", repo, branch: "", outcomes: CLAIM_OUTCOMES, check, commit, at,
+    await deps.write(claimSubscriptionFileOf(dir, subscription), JSON.stringify({
+      v: 1, subscription, persona, type: "check", repo, branch: "", outcomes, check, commit, at,
     }));
     return true;
   } catch {

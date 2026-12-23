@@ -6,10 +6,11 @@
 // engine calls, the two model calls with their scrub, the reply backstop's
 // submit and the register-scope values behind closures, so this module
 // never receives the engine object and holds no state of its own.
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, reapTurnRecords, stampAskBriefTurnEnd, takeFreeTurn, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, closedPlanVerdicts, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, planVerdictSuffix, reapTurnRecords, stampAskBriefTurnEnd, takeFreeTurn, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { meterSessionKnown } from "./beat";
 import type { ChannelSender, ExpectedTurn, SubmitOutcome } from "./channel-text";
+import type { ProvenHoldReading } from "./proven-record";
 import { CHECKPOINT_FLOOR_PERCENT, CHECKPOINT_REQUEST_DETAIL_PREFIX, checkpointPromptsHeld, decideCheckpointRestart, type CheckpointMemory } from "./checkpoint-restart";
 import type { CommonsStore } from "./commons";
 import type { CompactionPassState } from "./compaction-pass";
@@ -79,12 +80,14 @@ export interface TurnCompleteContext extends SharedHandlerState {
   persist: (rollBackOnYield?: () => void) => Promise<boolean>;
   activate: (nextId: string | null, reason: string) => void;
   runHealth: (forNodeId: string | null) => Promise<void>;
-  completeLeafReturningClosed: (id: string, note: string) => Promise<string[]>;
+  // `held` is the pass-hold reading that released `id`, where `id` is a plan
+  // holder, and its mark is taken from it.
+  completeLeafReturningClosed: (id: string, note: string, held?: ProvenHoldReading) => Promise<string[]>;
   // Reads plan holder `plan`'s pass hold and puts the plan to it: provenHold
   // set where the hold stands and deleted otherwise, and a skip logged where
   // `completing` is true. putProvenHold in hooks/index.ts, with the turn-end
   // pass's memory of the files it read.
-  provenHold: (plan: GoalNode, completing: boolean) => Promise<{ hold: string | null; skipped: string | null }>;
+  provenHold: (plan: GoalNode, completing: boolean) => Promise<ProvenHoldReading>;
   queueMemoryCheck: (expectedTurns: ExpectedTurn[], goalId: string, title: string, goalIds: string[]) => void;
   // Whether queueMemoryCheck, called now for these goals, would submit a
   // check: this session owns the persona and records are shown under them.
@@ -93,6 +96,9 @@ export interface TurnCompleteContext extends SharedHandlerState {
   // turned back; hooks/index.ts holds its text and its submit.
   queueBlockedTurnBack: (expectedTurns: ExpectedTurn[], entryId: string) => void;
   readPlanDocument: (planPath: string) => Promise<{ reading: PlanRecordReading; liveDir: string | null; planDir: string | null }>;
+  // Gives an open plan holder its exam where it is due one, from the reading
+  // and the directory readPlanDocument gave. declareExam in hooks/index.ts.
+  declareExam: (plan: GoalNode, reading: PlanRecordReading, planDir: string | null) => Promise<void>;
   readPlanCheckout: (dir: string) => Promise<{ upstream: boolean; ahead: number; dirty: number } | null>;
   // Whether the host reads the pull request of the plan whose document sits
   // in `dir` as an open draft; false wherever the read cannot answer.
@@ -243,7 +249,7 @@ function memoryCheckHeldDecision(goalId: string): AgentState["decisions"][number
 // before its `next(e)`, from the delete of the turn's open entry to the
 // completion drain it fires after itself.
 export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnCompleteInput): Promise<void> {
-  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, provenHold, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, takeTurnAskLines, takePageAnswers, closePageAnswers, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
+  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, provenHold, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, declareExam, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, takeTurnAskLines, takePageAnswers, closePageAnswers, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
   // The answer with its secrets hidden, scanned once here and read by
   // these copies this handler sends or stores: the reply backstop's
   // direct reply and its fallback re-prompt, the memory queue's answer head
@@ -1266,13 +1272,14 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
             // not from this classifier's label.
             const completedId = g.id;
             const closedIds = await completeLeafReturningClosed(completedId, "scorer complete");
+            const verdicts = closedPlanVerdicts(sess.state, closedIds);
             // E2: health run at completeLeaf site (scorer complete).
             await runHealth(completedId);
             sess.state.decisions.push({
               timestamp: Date.now(),
               loop: "goal",
               action: "complete",
-              detail: `${completedId}: Goal completed in ${g.completedRounds} rounds`,
+              detail: `${completedId}: Goal completed in ${g.completedRounds} rounds${verdicts}`,
             });
             queueMemoryCheckAtClose(completedId, g.title, closedIds);
             const nextId = activateNext(sess.state, completedId);
@@ -1494,7 +1501,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // activation is held, an activeGoalId naming an entry this close
   // completed is cleared, so no pointer is left on a node the closing
   // write can fold away.
-  const completeByDocument = async (holder: GoalNode, docPath: string, reading: Exclude<PlanRecordReading, { kind: "unreadable" }>, onlyWhenIdle: boolean): Promise<void> => {
+  const completeByDocument = async (holder: GoalNode, docPath: string, reading: Exclude<PlanRecordReading, { kind: "unreadable" }>, onlyWhenIdle: boolean, held: ProvenHoldReading): Promise<void> => {
     const completedId = holder.id;
     const cause = reading.kind === "archived"
       ? `plan document ${docPath} is archived at ${reading.at}`
@@ -1525,7 +1532,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
         detail: `${descendant.id}: completed under ${completedId}, ${cause}`,
       });
     }
-    for (const id of await completeLeafReturningClosed(completedId, "plan document complete")) {
+    for (const id of await completeLeafReturningClosed(completedId, "plan document complete", held)) {
       if (!closedHere.includes(id)) closedHere.push(id);
     }
     // A holder blocked over a child ("Child task blocked") ends
@@ -1537,7 +1544,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       timestamp: Date.now(),
       loop: "goal",
       action: "complete",
-      detail: `${completedId}: ${cause}`,
+      detail: `${completedId}: ${cause}${planVerdictSuffix(holder)}`,
     });
     queueMemoryCheckAtClose(completedId, holder.title, closedHere);
     // Each open ask on an entry this completion closed is settled as
@@ -1577,6 +1584,9 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       } else if (planDir !== null) {
         planRecordDirResolvedLogged.delete(holder.id);
       }
+      // Ahead of either read of the pass hold, so a holder whose document
+      // already reads Complete is held for its exam at this turn end.
+      if (!holderClosed && !settledNow(holder)) await declareExam(holder, reading, planDir);
       if (reading.kind === "unreadable") {
         // The pass hold is read for an open holder whatever its document
         // reads, so its [GOAL TREE] line names a hold that stands.
@@ -1636,7 +1646,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
         const released = documentComplete && open && !(await heldByCheckout(holder, planPath, planDir)) && !settledNow(holder);
         const held = open && !settledNow(holder) ? await provenHold(holder, released) : null;
         if (released && held !== null && held.hold === null && !settledNow(holder)) {
-          await completeByDocument(holder, planPath, reading, false);
+          await completeByDocument(holder, planPath, reading, false, held);
           planCompletedByDocument = true;
         }
       }
@@ -1680,13 +1690,14 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     for (const plan of leftOpen) {
       try {
         const { reading, planDir } = await readPlanDocument(plan.planPath!);
+        if (!settledNow(plan)) await declareExam(plan, reading, planDir);
         if (plan.status === "complete" || plan.status === "abandoned") continue;
         const documentComplete = reading.kind === "archived" || (reading.kind === "read" && reading.complete);
         const released = documentComplete && !(await heldByCheckout(plan, plan.planPath!, planDir)) && !settledNow(plan);
         const held = await provenHold(plan, released);
         // The plan's status is read again after the awaited reads.
         if (!released || held.hold !== null || settledNow(plan)) continue;
-        await completeByDocument(plan, plan.planPath!, reading, true);
+        await completeByDocument(plan, plan.planPath!, reading, true, held);
       } catch (err) {
         sess.state.decisions.push({
           timestamp: Date.now(),

@@ -66,6 +66,7 @@ The goal-holder skill states how the goal persona reads a done statement and wha
 - **It names a state that holds or does not, never an activity.**
 - **It holds one state.**
 - **It names the evidence that shows it.** The goal persona can gather a pull request that merged or landed by a push, a command a worker or the coordinator reported with its exit code, and a file at a path. A state only the operator can see is written as the operator's own confirmation, and says so.
+- **The files of one repository can show it.** The manager, the persona plugin's own program, examines every statement at one pushed commit of one repository, and reads nothing but its files. Where no file can show a state, its statement may rest on a pull request, a command's exit code or the operator's confirmation alone, and the goal then closes unverified at best.
 - **It states the outcome, never the mechanism.** Name one only where it is itself the product.
 - **A number carries its unit, its threshold and the source that measures it.**
 - **It is inside the fleet's reach.** A state that needs an outside party's act names the party, and the operator accepts that wait before the epic starts.

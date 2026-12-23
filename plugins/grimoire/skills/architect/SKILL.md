@@ -38,7 +38,7 @@ A draft whose plan holds a Chapter, or whose branch holds a file outside the pla
 
 ## Plans Written, Never Run
 
-The seat writes plans for a worker and never executes one it wrote. The seat queues a plan to the target repository's worker as a record opening with `[QUEUE]` and naming the plan's branch, its pull request, the plan document's path, the commit the plan is read at, its anchor commit, and its base, the trunk the seat cut the plan from, in the form the coordinator skill's Dispatch and Redirect Rule states. No other record the seat sends opens with `[QUEUE]`, since the plugin admits an effort on that lead alone.
+The seat writes plans for a worker and never executes one it wrote. The seat queues a plan to the target repository's worker as a record opening with `[QUEUE]` and naming the plan's branch, its pull request, the plan document's path, its anchor commit as the full 40-character id, in lower case, of the commit the plan is read at, and its base, the trunk the seat cut the plan from, in the form the coordinator skill's Dispatch and Redirect Rule states. A shorter id draws no exam, so a plan with no declared check closes unverified. No other record the seat sends opens with `[QUEUE]`, since the plugin admits an effort on that lead alone.
 
 An ask whose product is a file in a repository is worked in that repository, under the clone and worktree rules below. A file ask that names no repository is worked under the seat's own directory, outside every worktree.
 

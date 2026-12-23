@@ -18,7 +18,7 @@ import { join } from 'node:path';
 // The closed table of things and their outcomes. `true` marks an outcome that
 // ends the thing: nothing further will happen to it.
 const TABLE = {
-    'check': { 'pass': true, 'fail': false, 'broken': false },
+    'check': { 'pass': true, 'fail': false, 'inconclusive': false, 'broken': false },
     'pull-request': { 'merged': true, 'closed': true, 'ready': false, 'head-moved': false },
     'plan': { 'landed': true, 'abandoned': true },
     'goal-entry': { 'complete': true, 'abandoned': true },

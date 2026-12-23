@@ -1,5 +1,6 @@
 // The manager's own copy of each listed repository, the folder a check runs
-// in, and the read of a plan document on the default branch's tip.
+// in, the read of an exam's plan document at its author's commit, and the read
+// of a plan document on the default branch's tip.
 //
 // `dir` is the record's folder, passed by the caller. Each repository has a
 // bare mirror at `mirrors/<repo>.git`, filled from the host alone. A check runs
@@ -29,7 +30,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isScriptPath } from './work.mjs';
+import { isPlanPath, isScriptPath } from './work.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const GIT_TIMEOUT_MS = 120000;
@@ -46,6 +47,13 @@ const isCommit = (x) => typeof x === 'string' && COMMIT_RE.test(x);
 // from a wait. It forms a path inside a commit, so it is checked here again.
 const isStem = (x) => typeof x === 'string' && x.length >= 1 && x.length <= 100 && /^[a-z0-9][a-z0-9_.-]*$/.test(x);
 const PLAN_MAX_BYTES = 1048576;
+// The most bytes of a plan's kept text that prepare returns for an exam.
+const EXAM_MAX_BYTES = 262144;
+// The two reasons prepare gives where a plan is no exam. Each is the detail of
+// the `inconclusive` line the loop writes for it.
+const NO_PLAN = 'no plan document at the anchor commit';
+const PLAN_TOO_LONG = 'plan document over the bound';
+export const NO_EXAM_REASONS = [NO_PLAN, PLAN_TOO_LONG];
 
 // A path nothing creates, so git finds no hooks to run.
 const NO_HOOKS = join(tmpdir(), 'proven-done-no-hooks-' + randomUUID());
@@ -185,15 +193,56 @@ function scriptEntry(onStep, mirror, authorCommit, script) {
     return { answered: true, oid: match && match[3] === script ? match[2] : null };
 }
 
+// The one entry of `commit` at a plan document's `path`, listed with its size
+// by ls-tree: `{ oid, size }`, null where git says no plain file is there, or
+// false where the call failed or gave no answer. ls-tree exits 0 and prints
+// nothing for an absent path, so an absent path is told apart from a call that
+// failed.
+function planEntry(onStep, mirror, commit, path) {
+    const listed = git(onStep, [gitDir(mirror), 'ls-tree', '-z', '-l', commit, '--', path]);
+    if (!listed.ok) return false;
+    const entries = listed.stdout.toString('utf8').split('\0').filter((e) => e !== '');
+    const match = entries.length === 1 && /^(100644|100755) blob ([0-9a-f]{40,64}) +(\d+)\t(.*)$/.exec(entries[0]);
+    return match && match[4] === path ? { oid: match[2], size: Number(match[3]) } : null;
+}
+
+// The exam a plan document gives: its text at `commit` above the last line
+// that reads exactly `## Chapters`, or the whole text where no line does. An
+// earlier such line may stand in a code block above a section the judge must
+// see, and a text kept too long only holds parts the judge does not rule on.
+// A plan with no real heading, whose only such line is a quoted one, is cut at
+// that line.
+// `{ planText }`, or `{ reason }` where there is none: one of NO_EXAM_REASONS,
+// or `copy failed` where a git call failed. The bound is on the kept bytes. A
+// file past git's own output limit cannot be read, and is over the bound too.
+// Each byte is one character of the latin1 text, so the match's place there is
+// its place in the bytes.
+function examTextOf(onStep, mirror, commit, path) {
+    const entry = planEntry(onStep, mirror, commit, path);
+    if (entry === false) return { reason: 'copy failed' };
+    if (entry === null) return { reason: NO_PLAN };
+    if (entry.size > MAX_OUTPUT_BYTES) return { reason: PLAN_TOO_LONG };
+    const blob = git(onStep, [gitDir(mirror), 'cat-file', 'blob', entry.oid]);
+    if (!blob.ok) return { reason: 'copy failed' };
+    let end = blob.stdout.length;
+    for (const line of blob.stdout.toString('latin1').matchAll(/^## Chapters$/gm)) end = line.index;
+    const kept = blob.stdout.subarray(0, end);
+    return kept.length > EXAM_MAX_BYTES ? { reason: PLAN_TOO_LONG } : { planText: kept.toString('utf8') };
+}
+
 // Fetches the remote's branches into the mirror, then makes the run folder:
 // the work commit's own repository and the author's script. Returns
 // `{ ok: true, workDir, scriptFile }` or `{ ok: false, reason }`. A `script`
-// that is the empty string is a check the judge rules on: no author commit is
-// looked for, no script is copied, and `scriptFile` is null.
+// that is the empty string is a check the judge rules on: no script is copied,
+// `scriptFile` is null, and no author commit is looked for unless `examPlan`
+// is given. `examPlan` is the path of a plan document in the author's commit,
+// and the result then holds its `planText` as examTextOf reads it.
 export function prepare(dir, input) {
-    const { repo, remote, workCommit, authorCommit, script, runName, onStep } = input || {};
+    const { repo, remote, workCommit, authorCommit, script, examPlan, runName, onStep } = input || {};
     const judged = script === '';
-    if (typeof dir !== 'string' || !isRepoName(repo) || !isRunName(runName) || (!judged && !isScriptPath(script))) {
+    const exam = examPlan !== undefined;
+    if (typeof dir !== 'string' || !isRepoName(repo) || !isRunName(runName) || (!judged && !isScriptPath(script))
+        || (exam && (!judged || !isPlanPath(examPlan)))) {
         return { ok: false, reason: 'copy failed' };
     }
     const root = resolve(dir);
@@ -212,9 +261,10 @@ export function prepare(dir, input) {
 
     // 2. Each commit, asked for by id once where the branches did not bring it.
     // A commit is absent only where git ran and said so; a call that gave no
-    // answer is a failed copy. A judged check has no author commit to find.
+    // answer is a failed copy. A judged check has an author commit to find
+    // only where it is a plan's exam.
     const wanted = [[workCommit, 'commit not on the host']];
-    if (!judged) wanted.push([authorCommit, 'author commit not on the host']);
+    if (!judged || exam) wanted.push([authorCommit, 'author commit not on the host']);
     for (const [commit, reason] of wanted) {
         if (!isCommit(commit)) return { ok: false, reason };
         const first = hasCommit(onStep, mirror, commit);
@@ -226,7 +276,11 @@ export function prepare(dir, input) {
         if (!second.ok) return { ok: false, reason };
     }
 
-    // 3. A fresh run folder, whose work folder is a repository of its own. A
+    // 3. The exam's text, before any copy is made for a plan that gives none.
+    const read = exam ? examTextOf(onStep, mirror, authorCommit, examPlan) : {};
+    if (read.reason) return fail(read.reason);
+
+    // 4. A fresh run folder, whose work folder is a repository of its own. A
     // shared clone reads the mirror's objects in place and copies none, so it
     // reads any commit the mirror holds, and it has its own config, attributes
     // and refs. The `-c` writes line-ending conversion off into the clone's own
@@ -251,8 +305,8 @@ export function prepare(dir, input) {
         if (!git(onStep, args).ok) return fail('copy failed');
     }
 
-    // 4. The script's bytes from the author's commit, for a check with a script.
-    if (judged) return { ok: true, workDir, scriptFile: null };
+    // 5. The script's bytes from the author's commit, for a check with a script.
+    if (judged) return { ok: true, workDir, scriptFile: null, ...read };
     const entry = scriptEntry(onStep, mirror, authorCommit, script);
     if (!entry.answered) return fail('copy failed');
     if (!entry.oid) return fail('script not in the author commit');
@@ -291,25 +345,22 @@ export function trunkOf(dir, repo, remote, onStep) {
 
 // The plan document's text at `commit` in the mirror: `docs/plans/<stem>.md`,
 // or `docs/archive/<stem>.md` where git says that path is absent, as the
-// committed bytes. Each path is first listed with ls-tree, which exits 0 and
-// prints nothing for an absent path, so an absent path is told apart from a
-// call that failed. Null where neither is a file there, where the file is past
-// PLAN_MAX_BYTES, or where an argument is off its form. False where a git
-// call failed or gave no answer, such as a missing commit or a time-out, so
-// the caller can read again later. An optional `onStep` runs before each git
-// call, as in the module's other functions.
+// committed bytes, each path first listed by planEntry. Null where neither is
+// a file there, where the file is past PLAN_MAX_BYTES, or where an argument is
+// off its form. False where a git call failed or gave no answer, such as a
+// missing commit or a time-out, so the caller can read again later. An
+// optional `onStep` runs before each git call, as in the module's other
+// functions.
 export function planTextOf(dir, repo, commit, stem, onStep) {
     if (typeof dir !== 'string' || !isRepoName(repo) || !isCommit(commit) || !isStem(stem)) return null;
     const mirror = mirrorOf(resolve(dir), repo);
     for (const folder of ['docs/plans/', 'docs/archive/']) {
         const path = folder + stem + '.md';
-        const listed = git(onStep, [gitDir(mirror), 'ls-tree', '-z', '-l', commit, '--', path]);
-        if (!listed.ok) return false;
-        const entries = listed.stdout.toString('utf8').split('\0').filter((e) => e !== '');
-        const match = entries.length === 1 && /^(100644|100755) blob ([0-9a-f]{40,64}) +(\d+)\t(.*)$/.exec(entries[0]);
-        if (!match || match[4] !== path) continue;
-        if (Number(match[3]) > PLAN_MAX_BYTES) return null;
-        const blob = git(onStep, [gitDir(mirror), 'cat-file', 'blob', match[2]]);
+        const entry = planEntry(onStep, mirror, commit, path);
+        if (entry === false) return false;
+        if (entry === null) continue;
+        if (entry.size > PLAN_MAX_BYTES) return null;
+        const blob = git(onStep, [gitDir(mirror), 'cat-file', 'blob', entry.oid]);
         if (!blob.ok) return false;
         return blob.stdout.length > PLAN_MAX_BYTES ? null : blob.stdout.toString('utf8');
     }

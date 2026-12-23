@@ -3,7 +3,9 @@
 // a wait, and builds the text of a wait file and of the note a release leaves
 // on the entry. It holds the three acts of the `subscription` tool, which
 // serve standing subscriptions, and the reader of a mailbox line,
-// `wakes/<persona>.jsonl`, which takes a claim's line too.
+// `wakes/<persona>.jsonl`, which takes a claim's line too. It also holds the
+// act that gives a queued plan its exam, and the act by which goal_done claims
+// the exam of a goal's done statements.
 //
 // The folder is `<home>/.claude/proven-done`. The manager writes the record,
 // `record-YYYY-MM.jsonl`, one JSON object a line, and deletes a wait file,
@@ -27,9 +29,9 @@
 // The module makes no engine call: each read takes its file calls from its
 // caller. No exported function throws to its caller.
 
-import { OWNER_NOTE_MAX, PERSONA_NAME_RE, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type PullRequestWaitOutcomes, type RecordThingType } from "./agent-state";
-import { CLAIM_OUTCOMES, RECORD_REASON, claimSubscriptionOf, isCheckId, isCommit, isMailboxPersona, isRepoName, provenDoneDirOf, requestNameOf, type ProvenDoneOutcome } from "./proven-done";
-import { pullRequestRecordIdOf, remoteAddressOf } from "./pull-request-host";
+import { INCONCLUSIVE_REASON, OWNER_NOTE_MAX, PERSONA_NAME_RE, PLAN_VERDICT_REASON_MAX, RECORD_THING_TYPES, bracketSafeText, headPoints, isPlanStem, isRecordThingId, oneLine, type DoneClaim, type GoalNode, type PlanVerdictReason, type PullRequestWaitOutcomes, type RecordThingType, type VerdictMark } from "./agent-state";
+import { CLAIM_OUTCOMES, RECORD_REASON, authorTextOf, claimDone, claimSubscriptionFileOf, claimSubscriptionOf, declareGoalExam, goalExamIdOf, goalExamOf, isCheckId, isCommit, isExamPlanPath, isMailboxPersona, isRepoName, planExamOf, provenDoneDirOf, requestNameOf, writeDeclaration, type JudgeState, type ProvenDoneOutcome } from "./proven-done";
+import { pullRequestLinkOf, pullRequestRecordIdOf, remoteAddressOf, remoteHostOf, sameRepository, type RemoteAddress } from "./pull-request-host";
 import { safeErrorText } from "./text";
 
 const LINE_KEYS = ["v", "seq", "ts", "type", "id", "outcome", "method", "commit", "check", "detail", "prev", "hash"] as const;
@@ -64,9 +66,9 @@ export const THING_WAIT_LIMIT_SECONDS = 604_800;
 // hour past the wait file's limit, so the manager's timed-out line comes first.
 export const THING_WAIT_FALLBACK_MS = 169 * 60 * 60_000;
 
-export const RECORD_VERDICT_WORDS = ["pass", "fail", "broken"] as const;
+export const RECORD_VERDICT_WORDS = ["pass", "fail", "broken", "inconclusive"] as const;
 export type RecordVerdictWord = (typeof RECORD_VERDICT_WORDS)[number];
-// The six words a waiter on a check wakes with.
+// The seven words a waiter on a check wakes with.
 export type RecordReleaseWord = RecordVerdictWord | "timed out" | "manager down" | "no verdict in 25 hours";
 
 // The outcomes that end a plan, a goal entry and an ask, as the manager's
@@ -166,6 +168,29 @@ export function verdictFor(lines: readonly RecordLine[], id: string, commit: str
     if ((line.id === id && line.commit === commit) || line.id === requestId) return line;
   }
   return null;
+}
+
+// The line that decides a claim of a goal's exam, as its word and its detail,
+// or null. `lines` are oldest first. The judge's oldest pass, fail or
+// inconclusive line for the check's record id and the commit is final, so it
+// counts whenever it was written, as in judgeStateFor. Where there is none,
+// the newest other line written at or after the claim counts, so a broken line
+// of an earlier claim ends no new one. A line under the request's id counts as
+// in verdictFor, but never where it names another commit: the id holds 12
+// characters of the commit alone.
+export function claimVerdictFor(lines: readonly RecordLine[], claim: DoneClaim): { word: RecordVerdictWord; detail: unknown } | null {
+  const id = `${claim.repo}/${claim.check}`;
+  const requestId = `request/${requestNameOf(claim.check, claim.commit)}`;
+  let other: { word: RecordVerdictWord; detail: unknown } | null = null;
+  for (const line of lines) {
+    const word = RECORD_VERDICT_WORDS.find((w) => w === line.outcome);
+    if (line.type !== "check" || word === undefined) continue;
+    const named = line.id === id && line.commit === claim.commit;
+    if (named && line.method === "judge" && word !== "broken") return { word, detail: line.detail };
+    const asked = line.id === requestId && (line.commit === claim.commit || line.commit === "");
+    if ((named || asked) && typeof line.ts === "string" && Date.parse(line.ts) >= claim.at) other = { word, detail: line.detail };
+  }
+  return other;
 }
 
 // How many of the newest kept check lines for the id carry fail, counted back
@@ -270,15 +295,22 @@ function dataText(x: unknown): string {
 // quoted under a label naming it the check's printed data; a
 // broken check or a third fail in a row adds a sentence telling the worker to
 // tell the check's author, named where `by` has a persona name's form and 60
-// characters or fewer. The other three words say no verdict was read. A note
-// past OWNER_NOTE_MAX is cut in its detail alone, so the closing sentence
-// stays whole.
-export function noteFor(word: RecordReleaseWord, id: string, commit: string, detail: unknown, fails: number, by: unknown): string {
+// characters or fewer. An inconclusive line adds what the word means and
+// names no author, since neither the check nor its author is at fault: the
+// judge's own, by `method`, is a ruling and final, and any other says the
+// manager could not examine the work. The other three words say no verdict was
+// read. A note past OWNER_NOTE_MAX is cut in its detail alone, so the closing
+// sentence stays whole.
+export function noteFor(word: RecordReleaseWord, id: string, commit: string, detail: unknown, fails: number, by: unknown, method: unknown): string {
   const head = `check ${id} at ${String(commit).slice(0, COMMIT_SHOWN)}: ${word}`;
-  if (word !== "pass" && word !== "fail" && word !== "broken") return `${head}, so no verdict was read`;
+  if (!(RECORD_VERDICT_WORDS as readonly string[]).includes(word)) return `${head}, so no verdict was read`;
   const counted = word === "fail" ? `${head}, fail ${fails} in a row` : head;
   const author = typeof by === "string" && by.length <= AUTHOR_MAX && PERSONA_NAME_RE.test(by) ? by : "named in its declaration";
-  const tail = word === "broken" || (word === "fail" && fails >= 3) ? ` Tell the check's author, ${author}.` : "";
+  const tail = word === "inconclusive"
+    ? method === "judge"
+      ? " The files did not settle the statement, and the ruling is final for this commit."
+      : " The manager could not examine the work, and a new claim on this commit is taken once the cause is gone."
+    : word === "broken" || (word === "fail" && fails >= 3) ? ` Tell the check's author, ${author}.` : "";
   // The detail is a check script's own text, read from a folder any process
   // of the account writes, so the note quotes it under a label that names it
   // the check's printed data, never the owner's own words. dataText makes
@@ -362,16 +394,16 @@ export async function readRecordLines(deps: RecordReadDeps, dir: string, last: r
 // What the record holds of the judge for one record id and commit, the rule
 // the manager's judgeStateOf in judge.mjs states: `starts` counts the check
 // lines of the method `judge` for that id and commit, and `ruling` is the
-// outcome of the oldest of them that is `pass` or `fail`, or null. `lines`
-// are oldest first.
-export function judgeStateFor(lines: readonly RecordLine[], id: string, commit: string): { ruling: "pass" | "fail" | null; starts: number } {
-  let ruling: "pass" | "fail" | null = null;
+// outcome of the oldest of them that is `pass`, `fail` or `inconclusive`, or
+// null. `lines` are oldest first.
+export function judgeStateFor(lines: readonly RecordLine[], id: string, commit: string): JudgeState {
+  let ruling: JudgeState["ruling"] = null;
   let starts = 0;
   for (const line of lines) {
     if (!isObject(line)) continue;
     if (line.type !== "check" || line.method !== "judge" || line.id !== id || line.commit !== commit) continue;
     starts += 1;
-    if (ruling === null && (line.outcome === "pass" || line.outcome === "fail")) ruling = line.outcome;
+    if (ruling === null && (line.outcome === "pass" || line.outcome === "fail" || line.outcome === "inconclusive")) ruling = line.outcome;
   }
   return { ruling, starts };
 }
@@ -380,15 +412,22 @@ export function judgeStateFor(lines: readonly RecordLine[], id: string, commit: 
 // only the two newest readRecordLines reads, so a claim sees each ruling the
 // manager's readRecord sees. A folder with no record file, or no folder, is an
 // empty record. Null where a list or read rejects.
-export async function judgeStateIn(deps: Pick<RecordReadDeps, "exists" | "list" | "read" | "sha256">, dir: string, id: string, commit: string): Promise<{ ruling: "pass" | "fail" | null; starts: number } | null> {
+export async function judgeStateIn(deps: Pick<RecordReadDeps, "exists" | "list" | "read" | "sha256">, dir: string, id: string, commit: string): Promise<JudgeState | null> {
+  const lines = await everyLineIn(deps, dir);
+  return lines === null ? null : judgeStateFor(lines, id, commit);
+}
+
+// The kept lines of every record file in `dir`, oldest file first, or null
+// where a list or read rejects.
+async function everyLineIn(deps: Pick<RecordReadDeps, "exists" | "list" | "read" | "sha256">, dir: string): Promise<RecordLine[] | null> {
   try {
-    if ((await deps.exists(dir)) !== true) return judgeStateFor([], id, commit);
+    if ((await deps.exists(dir)) !== true) return [];
     const listed = await deps.list(dir);
     const lines: RecordLine[] = [];
     for (const name of recordFileNames(listed.map((entry) => entry.name))) {
       for (const line of parseRecord(String(await deps.read(`${dir}/${name}`)), deps.sha256)) lines.push(line);
     }
-    return judgeStateFor(lines, id, commit);
+    return lines;
   } catch {
     return null;
   }
@@ -585,20 +624,31 @@ export async function thingWaitStartOf(deps: WaitStartDeps, waitFor: unknown, wa
 // A plan's pass hold. An author ties a check to a plan by the `plan` key of
 // the check's declaration, the plan document's file name less `.md` in lower
 // case, and the plan's entry stays open until that check's newest verdict on
-// the record is a pass. Each place an entry could complete asks
-// readProvenHold first, and the entry carries the hold's text as provenHold
-// while it stands.
+// the record is a pass. A declaration that holds `examPlan` or
+// `examStatements` is an exam, whose plan an inconclusive result releases too.
+// Each place an entry could complete asks readProvenHold first, and the entry
+// carries the hold's text as provenHold while it stands.
 
 // The skip words: the manager's heartbeat is stopped, or the declarations or
 // the record could not be read. A skipped hold holds nothing.
-export const PROVEN_HOLD_MANAGER_DOWN = "manager down";
-export const PROVEN_HOLD_UNREAD = "the record could not be read";
+export const PROVEN_HOLD_MANAGER_DOWN: PlanVerdictReason = "manager down";
+export const PROVEN_HOLD_UNREAD: PlanVerdictReason = "the record could not be read";
+// Why a plan closed under a tied check that has not released it is unverified.
+const CHECK_NOT_PASSED: PlanVerdictReason = "check not passed";
 // The most names the read takes over the listings of checks/ and checks/old/.
 const DECLARATION_NAMES_MAX = 2000;
 
-// What the hold rule returns: at most one of the two is a text.
-export type ProvenHold = { hold: string | null; skipped: string | null };
-const NO_HOLD: ProvenHold = { hold: null, skipped: null };
+// What the hold rule returns: at most one of `hold` and `skipped` is a text.
+// `unverified` is why a plan released now was not proven: `inconclusive: ` and
+// the detail of an exam's ruling, the skip words, or, for an abandoned plan
+// whose tied check has no pass, CHECK_NOT_PASSED, and null in every other case.
+export type ProvenHold = { hold: string | null; skipped: string | null; unverified: string | null };
+const NO_HOLD: ProvenHold = { hold: null, skipped: null, unverified: null };
+const skippedHold = (skipped: PlanVerdictReason): ProvenHold => ({ hold: null, skipped, unverified: skipped });
+// The hold as readProvenHold reads it, with whether a check is tied to the
+// plan and its newest line on the record is a pass. The hold alone answers the
+// same for that plan and for one with no tied check.
+export type ProvenHoldReading = ProvenHold & { passed: boolean };
 
 // The plan stem of a planPath: its file name less `.md`, in lower case, since
 // goal_add admits a path in any case and Windows reads one document under
@@ -612,15 +662,19 @@ export function planStemOf(planPath: unknown): string | null {
   return isPlanStem(stem) ? stem : null;
 }
 
+// A check tied to a plan, `exam` being whether its declaration holds
+// `examPlan` or `examStatements`.
+export type TiedCheck = { check: string; repo: string; exam: boolean };
+
 // The check tied to the plan of `stem`: the newest declaration by its `at`
 // among those whose `plan` equals the stem, whose `check` and `repo` have
 // their forms, and whose `by` is a name other than `persona`, compared
 // without regard to case. A worker's own declaration therefore never stands
 // in for its author's. An `at` Date.parse cannot read counts as the oldest.
 // Null where none qualifies.
-export function tiedCheckOf(declarations: readonly unknown[], stem: string, persona: string): { check: string; repo: string } | null {
+export function tiedCheckOf(declarations: readonly unknown[], stem: string, persona: string): TiedCheck | null {
   const own = String(persona).toLowerCase();
-  let tied: { check: string; repo: string } | null = null;
+  let tied: TiedCheck | null = null;
   let tiedAt = -Infinity;
   for (const d of declarations) {
     if (!isObject(d) || d.plan !== stem || !isCheckId(d.check) || !isRepoName(d.repo)) continue;
@@ -628,82 +682,87 @@ export function tiedCheckOf(declarations: readonly unknown[], stem: string, pers
     const parsed = typeof d.at === "string" ? Date.parse(d.at) : NaN;
     const at = Number.isNaN(parsed) ? -Infinity : parsed;
     if (tied === null || at > tiedAt) {
-      tied = { check: d.check, repo: d.repo };
+      tied = { check: d.check, repo: d.repo, exam: Object.hasOwn(d, "examPlan") || Object.hasOwn(d, "examStatements") };
       tiedAt = at;
     }
   }
   return tied;
 }
 
+// The newest kept check line of `tied`, or null where there is none. Its id is
+// the check's record id, or `request/<check>-` and 12 characters of a commit,
+// which the manager gives a line where it could not read the check's
+// repository.
+function newestLineOf(lines: readonly RecordLine[], tied: TiedCheck): RecordLine | null {
+  const request = `request/${tied.check}-`;
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const { type, id } = lines[i];
+    if (type !== "check" || typeof id !== "string") continue;
+    if (id === `${tied.repo}/${tied.check}` || (id.startsWith(request) && /^[0-9a-f]{12}$/.test(id.slice(request.length)))) return lines[i];
+  }
+  return null;
+}
+
+// Why a plan or a goal released by an inconclusive line is unverified: the
+// line's detail, made safe for a model's context and cut to the reason's bound.
+const inconclusiveReasonOf = (detail: unknown): string => headPoints(`${INCONCLUSIVE_REASON}${bracketSafeText(dataText(detail))}`, PLAN_VERDICT_REASON_MAX);
+
+// The mark of a goal its exam's line releases: a pass, or an inconclusive line
+// and its detail.
+export const releasedMarkOf = (word: "pass" | "inconclusive", detail: unknown): VerdictMark =>
+  word === "pass" ? { verdict: "pass" } : { verdict: "unverified", verdictReason: inconclusiveReasonOf(detail) };
+
 // The hold rule, pure. With no tied check, nothing. With a stopped
-// heartbeat, the skip `manager down`. Where the newest kept check line of the
-// tied check's record id is a pass, nothing. Otherwise the hold
-// `needs a pass from check '<check>'`. A pass followed by a later fail holds
-// again, so a pass on an early commit covers no later claimed work.
+// heartbeat, the skip `manager down`. Where the newest line of the tied check
+// is a pass, nothing. Where it is inconclusive and the check is an exam,
+// nothing, with the ruling's detail as `unverified`. Otherwise the hold
+// `needs a pass from check '<check>'`. A release followed by a later fail
+// holds again, so a ruling on an early commit covers no later claimed work.
 export function provenHoldOf(input: { stem: string; persona: string; declarations: readonly unknown[]; lines: readonly RecordLine[]; heartbeat: "fresh" | "stopped" | "neither" }): ProvenHold {
   const tied = tiedCheckOf(input.declarations, input.stem, input.persona);
   if (tied === null) return NO_HOLD;
-  if (input.heartbeat === "stopped") return { hold: null, skipped: PROVEN_HOLD_MANAGER_DOWN };
-  const id = `${tied.repo}/${tied.check}`;
-  let newest: RecordLine | null = null;
-  for (let i = input.lines.length - 1; i >= 0 && newest === null; i--) {
-    if (input.lines[i].type === "check" && input.lines[i].id === id) newest = input.lines[i];
-  }
+  if (input.heartbeat === "stopped") return skippedHold(PROVEN_HOLD_MANAGER_DOWN);
+  const newest = newestLineOf(input.lines, tied);
   if (newest !== null && newest.outcome === "pass") return NO_HOLD;
-  return { hold: `needs a pass from check '${tied.check}'`, skipped: null };
+  if (newest !== null && newest.outcome === "inconclusive" && tied.exam) {
+    return { ...NO_HOLD, unverified: inconclusiveReasonOf(newest.detail) };
+  }
+  return { ...NO_HOLD, hold: `needs a pass from check '${tied.check}'` };
 }
 
 // One declaration file as last read: its path, its size by stat and its
 // value, null where it is not one JSON object.
 export type DeclarationRead = { path: string; size: number; value: Record<string, unknown> | null };
 // The session's memory of its last read: a file whose path, or name,
-// and size by stat match one here is not read again.
+// and size by stat match one here is not read again, save a declaration whose
+// value is null, since a mended file can keep its size.
 export type ProvenHoldMemory = { declarations: DeclarationRead[]; recordFiles: RecordFileRead[] };
 
-// The hold of the plan of `stem` for the session's `persona`, read through
-// the caller's file calls. Where the home folder is not known or checks/ is
-// absent it reads nothing more and holds nothing. It lists checks/ and
-// checks/old/, the folder the manager's daily step moves an unused
-// declaration to, and reads each file whose name is a check id with `.json`;
-// a file that reads and is not one JSON object is no declaration.
-// With a tied check, a plan whose document `abandoned` reads as abandoned
-// holds nothing, since its check can never pass; the heartbeat is read as
-// the release step reads it; and the record is read from every record file,
-// as the judge claim reads it. A declaration whose stat rejects or gives no
-// size counts as one whose read rejects, so it fails that file alone. More
-// than 2,000 names over the two listings, a listing that rejects, or a record file that
-// does not read while a tied check exists, gives the skip PROVEN_HOLD_UNREAD.
-// A failed declaration read gives that skip too where no tied check is found
-// among the files that read, or where the tied check found has a pass, since
-// the unread file could be a newer declaration for the plan. A failed read
-// leaves in place the hold of a tied check with no pass, the nothing of an
-// abandoned plan and the skip `manager down`. With `memory`, a file whose
-// size matches its last read is not read again, and the memory takes this
-// read, less any declaration that did not read, so the next pass reads it
-// again. Never throws.
-export async function readProvenHold(deps: WaitStartDeps, stem: string | null, persona: string, abandoned: () => Promise<boolean>, memory?: ProvenHoldMemory): Promise<ProvenHold> {
-  if (stem === null) return NO_HOLD;
-  const home = typeof deps.home === "string" && deps.home.trim() !== "" ? deps.home.trim() : null;
-  if (home === null) return NO_HOLD;
-  const dir = provenDoneDirOf(home);
+// Every declaration in `dir`, from checks/ and checks/old/, the folder the
+// manager's daily step moves an unused declaration to: each file whose name is
+// a check id with `.json`. An absent checks/ holds none. `failed` is true
+// where a file's read rejects, or its stat rejects or gives no size, and that
+// file is left out. `torn` is true where a file reads and is not one JSON
+// object, which is no declaration. Null for more than 2,000 names over the two
+// listings, or a listing that rejects. With `memory`, a file whose size
+// matches its last read is not read again unless it was torn, and the memory
+// takes this read, less any file that did not read. Never throws.
+async function readDeclarationsIn(deps: Pick<RecordReadDeps, "exists" | "list" | "stat" | "read">, dir: string, memory?: ProvenHoldMemory): Promise<{ declarations: Record<string, unknown>[]; failed: boolean; torn: boolean } | null> {
   const checks = `${dir}/checks`;
-  const unread: ProvenHold = { hold: null, skipped: PROVEN_HOLD_UNREAD };
   // Undefined where the read rejects, which is not a file that holds no
   // declaration: it marks the read failed and keeps the file out of the
   // memory.
-  let readFailed = false;
+  let failed = false;
   const readObject = async (path: string): Promise<Record<string, unknown> | null | undefined> => {
     try {
       return isWholeObject(await deps.read(path));
     } catch {
-      readFailed = true;
+      failed = true;
       return undefined;
     }
   };
-
-  let declarations: Record<string, unknown>[];
   try {
-    if ((await deps.exists(checks)) !== true) return NO_HOLD;
+    if ((await deps.exists(checks)) !== true) return { declarations: [], failed: false, torn: false };
     // Every name the two listings return counts toward the cap, and only a
     // declaration's name is read.
     const paths: string[] = [];
@@ -717,7 +776,7 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
         if (typeof name === "string" && name.endsWith(".json") && isCheckId(name.slice(0, -".json".length))) paths.push(`${folder}/${name}`);
       }
     }
-    if (names > DECLARATION_NAMES_MAX) return unread;
+    if (names > DECLARATION_NAMES_MAX) return null;
     const kept: DeclarationRead[] = [];
     for (const path of paths) {
       // A stat that rejects, as it does for a file moved between the listing
@@ -731,12 +790,12 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
           stated = undefined;
         }
         if (typeof stated !== "number" || !Number.isFinite(stated)) {
-          readFailed = true;
+          failed = true;
           continue;
         }
         size = stated;
       }
-      const known = memory?.declarations.find((d) => d.path === path && d.size === size);
+      const known = memory?.declarations.find((d) => d.value !== null && d.path === path && d.size === size);
       if (known !== undefined) {
         kept.push(known);
         continue;
@@ -745,18 +804,57 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
       if (value !== undefined) kept.push({ path, size, value });
     }
     if (memory !== undefined) memory.declarations = kept;
-    declarations = kept.flatMap((d) => (d.value === null ? [] : [d.value]));
+    return { declarations: kept.flatMap((d) => (d.value === null ? [] : [d.value])), failed, torn: kept.some((d) => d.value === null) };
   } catch {
-    return unread;
+    return null;
   }
-  if (tiedCheckOf(declarations, stem, persona) === null) return readFailed ? unread : NO_HOLD;
+}
+
+// The hold of the plan of `stem` for the session's `persona`, read through
+// the caller's file calls. Where the home folder is not known or checks/ is
+// absent it reads nothing more and holds nothing. readDeclarationsIn gives the
+// declarations, and a file that is not one JSON object is none.
+// With a tied check, the record is read from every record file, as the judge
+// claim reads it; a plan whose document `abandoned` reads as abandoned holds
+// nothing, since its check can never pass; and the heartbeat is read as the
+// release step reads it. `passed` is read for a plan that is abandoned and
+// under a stopped heartbeat too, and is false where a declaration or the
+// record did not read. A declaration whose stat rejects or gives no
+// size counts as one whose read rejects, so it fails that file alone. More
+// than 2,000 names over the two listings, a listing that rejects, or a record
+// file that does not read while a tied check exists, gives the skip
+// PROVEN_HOLD_UNREAD.
+// A failed declaration read gives that skip too where no tied check is found
+// among the files that read, or where the tied check found releases the plan,
+// since the unread file could be a newer declaration for the plan. A failed
+// read leaves in place the hold of a tied check, the nothing of an abandoned
+// plan and the skip `manager down`. With `memory`, a file whose
+// size matches its last read is not read again, and the memory takes this
+// read. The next pass reads again a declaration that did not read or is not
+// one JSON object. Never throws.
+export async function readProvenHold(deps: WaitStartDeps, stem: string | null, persona: string, abandoned: () => Promise<boolean>, memory?: ProvenHoldMemory): Promise<ProvenHoldReading> {
+  const nothing: ProvenHoldReading = { ...NO_HOLD, passed: false };
+  if (stem === null) return nothing;
+  const home = typeof deps.home === "string" && deps.home.trim() !== "" ? deps.home.trim() : null;
+  if (home === null) return nothing;
+  const dir = provenDoneDirOf(home);
+  const unread: ProvenHoldReading = { ...skippedHold(PROVEN_HOLD_UNREAD), passed: false };
+  const found = await readDeclarationsIn(deps, dir, memory);
+  if (found === null) return unread;
+  const { declarations, failed: readFailed } = found;
+  const tied = tiedCheckOf(declarations, stem, persona);
+  if (tied === null) return readFailed ? unread : nothing;
+  const read = await readRecordLines(deps, dir, memory?.recordFiles ?? [], true);
+  if (read.ok && memory !== undefined) memory.recordFiles = read.files;
+  const lines = read.ok ? read.lines : [];
+  const passed = !readFailed && newestLineOf(lines, tied)?.outcome === "pass";
   let isAbandoned = false;
   try {
     isAbandoned = (await abandoned()) === true;
   } catch {
     isAbandoned = false;
   }
-  if (isAbandoned) return NO_HOLD;
+  if (isAbandoned) return { ...nothing, unverified: passed ? null : readFailed || !read.ok ? PROVEN_HOLD_UNREAD : CHECK_NOT_PASSED, passed };
 
   // The heartbeat as the release step reads it: an absent file is stopped,
   // and a file that exists and will not read is neither fresh nor stopped.
@@ -769,16 +867,258 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
     try { text = String(await deps.read(beatPath)); } catch { beatUnread = true; }
   }
   const heartbeat = beatUnread ? "neither" : heartbeatOf(text, deps.now);
-  if (heartbeat === "stopped") return provenHoldOf({ stem, persona, declarations, lines: [], heartbeat });
-
-  const read = await readRecordLines(deps, dir, memory?.recordFiles ?? [], true);
-  if (!read.ok) return unread;
-  if (memory !== undefined) memory.recordFiles = read.files;
-  const held = provenHoldOf({ stem, persona, declarations, lines: read.lines, heartbeat });
-  // A pass on the tied check found closes nothing while a declaration failed
-  // to read, since the unread file could be a newer declaration for the plan.
+  if (!read.ok && heartbeat !== "stopped") return unread;
+  const held = provenHoldOf({ stem, persona, declarations, lines, heartbeat });
+  // A release by the tied check found closes nothing while a declaration
+  // failed to read, since the unread file could be a newer declaration for the
+  // plan.
   if (readFailed && held.hold === null && held.skipped === null) return unread;
-  return held;
+  return { ...held, passed };
+}
+
+// Whether the manager of a fresh heartbeat, given as its text or null, names a
+// judge and names `exam` under `can`.
+function canExamine(text: string | null): boolean {
+  const beat = isWholeObject(text);
+  return beat?.judge === true && Array.isArray(beat.can) && beat.can.includes("exam");
+}
+
+// What a queued plan's exam came to in one call: `declared` with the check,
+// where this call's write landed; `notDeclared` with the reason, where a file
+// that did not read, a write that failed or a file that is not the exam
+// stopped it, in words safe for a decision; `repository not listed`, where no
+// name can stand for the plan's repository in a declaration; `not needed`,
+// where a check another persona declared is tied to the plan, or the exam
+// itself stands; or null, where nothing was decided.
+export type PlanExamOutcome = { declared: string } | { notDeclared: string } | "repository not listed" | "not needed" | null;
+const EXAM_CHECKS_UNREAD = { notDeclared: "a declaration in the checks folder did not read, and it could be the author's own check" };
+const EXAM_REPOS_UNREAD = { notDeclared: "repos.json did not read as a list, and it could name the repository" };
+
+export type PlanExamDeps = WaitStartDeps & {
+  write: (path: string, text: string) => Promise<void>;
+  // The address of the origin of the checkout that holds the plan's document,
+  // or null where it cannot be read. Called only where the entry holds no pull
+  // request link.
+  origin: () => Promise<string | null>;
+  // Whether the plan's document reads as abandoned. Left out, it is not.
+  abandoned?: () => Promise<boolean>;
+};
+
+// The addresses in `repos.json` as repoAddressesIn reads them, with an absent
+// file listing none. Null where the file exists and does not read as a list.
+async function reposListedIn(deps: Pick<RecordReadDeps, "exists" | "read">, dir: string): Promise<Record<string, unknown> | null> {
+  try {
+    if ((await deps.exists(`${dir}/repos.json`)) !== true) return {};
+  } catch {
+    return null;
+  }
+  return repoAddressesIn(deps, dir);
+}
+
+// The repository a listed address names, or null. An https address is read in
+// the form the manager fetches, the URL parser's own, less its closing
+// slashes, so a written `:443` or closing slash still names its repository.
+function listedAddressOf(address: unknown): RemoteAddress | null {
+  if (typeof address !== "string") return null;
+  let fetched = address;
+  try {
+    const url = new URL(address);
+    if (url.protocol === "https:") fetched = url.href.replace(/\/+$/, "");
+  } catch { /* no URL, as git@host:path is, so it is read as written */ }
+  return remoteAddressOf(fetched);
+}
+
+// The name an exam gives the repository at `place`: the first key of `repos`
+// whose address names it, or else its own name in lower case, where that has a
+// repository name's form and is no key. The own name stands too as a key whose
+// address does not read here and is on the same host. The manager answers
+// `broken` for such an address where it refuses it, which releases no plan,
+// and fetches one it takes. Any other key of that name is another
+// repository's. Null where neither stands.
+function examRepoOf(place: RemoteAddress | null, repos: Record<string, unknown>): string | null {
+  if (place === null) return null;
+  for (const [name, address] of Object.entries(repos)) {
+    const listed = isRepoName(name) ? listedAddressOf(address) : null;
+    if (listed !== null && sameRepository(listed, place)) return name;
+  }
+  const own = place.repo.toLowerCase();
+  if (!isRepoName(own)) return null;
+  if (!Object.hasOwn(repos, own)) return own;
+  const held = repos[own];
+  return typeof held === "string" && listedAddressOf(held) === null && remoteHostOf(held) === place.host ? own : null;
+}
+
+// Declares the exam of a plan queued with an anchor commit, once. The plan's
+// own persona never queues its exam, a path off the form an exam's plan holds
+// gets none, and a check another persona tied to the plan stands in its place,
+// this act's own declaration among them. A declaration or a `repos.json` that
+// exists and does not read ends the call with nothing written, since the first
+// could be the author's own check and the second could name the repository. A
+// file that stands under the exam's id is the exam where its author is the
+// persona that queued the plan, and is left as it is whoever wrote it. The
+// running manager must be fresh, name a judge and name `exam` under `can`:
+// an older build would rule on the declaration's one-line statement. A plan
+// whose document reads as abandoned gets none, and a document that does not
+// read is not abandoned, as in readProvenHold. Each read comes after every
+// cheaper condition holds. Never throws.
+export async function declarePlanExam(deps: PlanExamDeps, plan: Pick<GoalNode, "planPath" | "anchorCommit" | "queuedBy" | "pullRequestUrl">, persona: string, memory?: ProvenHoldMemory): Promise<PlanExamOutcome> {
+  const { planPath: path, anchorCommit: anchor, queuedBy: by, pullRequestUrl: link } = plan;
+  const stem = planStemOf(path);
+  const dir = recordDirOf(deps.home);
+  if (stem === null || dir === null || !isCommit(anchor) || by === undefined || sameName(by, persona) || !isExamPlanPath(path)) return null;
+  const found = await readDeclarationsIn(deps, dir, memory);
+  if (found === null) return EXAM_CHECKS_UNREAD;
+  if (tiedCheckOf(found.declarations, stem, persona) !== null) return "not needed";
+  if (found.failed || found.torn) return EXAM_CHECKS_UNREAD;
+  if (!canExamine(await freshBeatIn(deps, dir))) return null;
+  if (await deps.abandoned?.().catch(() => false)) return null;
+  const repos = await reposListedIn(deps, dir);
+  if (repos === null) return EXAM_REPOS_UNREAD;
+  let place: RemoteAddress | null = pullRequestLinkOf(link);
+  if (link === undefined) {
+    const origin = await deps.origin().catch(() => null);
+    if (origin === null) return null;
+    place = remoteAddressOf(origin);
+  }
+  const repo = examRepoOf(place, repos);
+  if (repo === null) return "repository not listed";
+  const { check, text } = planExamOf(deps.sha256, { stem, anchor, path, repo, by, now: new Date(deps.now) });
+  const written = await writeDeclaration(deps, dir, check, text);
+  if (written.state === "written") return { declared: check };
+  if (written.state === "failed") return { notDeclared: written.reason };
+  return sameName(written.by, authorTextOf(by)) ? "not needed" : { notDeclared: `check '${check}' is already declared by ${written.by}` };
+}
+
+// What goal_done's claim on a root's done statements came to: `unexamined`
+// with the reason, where the manager has stopped or cannot examine them;
+// `refused` with a reason in words safe for a model's context; `released` with
+// the mark, where the record already holds a pass, or an inconclusive ruling with
+// no later fail; or `waiting` with the claim, `asked` being whether this call
+// wrote the request and `told` whether a turn will tell the persona of a fail.
+export type GoalClaimOutcome =
+  | { state: "unexamined"; reason: PlanVerdictReason }
+  | { state: "refused"; reason: string }
+  | { state: "released"; mark: VerdictMark }
+  | { state: "waiting"; claim: DoneClaim; asked: boolean; told: boolean };
+
+export type GoalClaimDeps = Omit<WaitStartDeps, "stat"> & { write: (path: string, text: string) => Promise<void> };
+
+const GOAL_EXAM_ARGUMENTS = "a root with done statements closes on the manager's verdict, so give repo, the repository's short name, and commit, the 40 characters of the pushed commit at which every statement holds";
+const GOAL_EXAM_FAILED = "the judge ruled fail on the done statements at this commit, and a ruling is final for a commit; change the work, push it, and call goal_done with the new commit";
+const GOAL_EXAM_BEAT_UNSURE = "the manager's heartbeat is late or did not read, or the manager still writes the record, so it has not surely stopped; call goal_done again in a few minutes";
+const CANNOT_EXAMINE: PlanVerdictReason = "manager cannot examine";
+
+// The newest of the judge's lines on these done statements of this persona
+// whose outcome is one of `outcomes`, under any repository name, or null. The
+// check's id holds the repository, so it is made again from each line's own.
+function goalRulingIn(lines: readonly RecordLine[], outcomes: readonly string[], sha256: (text: string) => string, persona: string, statements: readonly string[]): { id: string; commit: string; outcome: string } | null {
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const { type, method, outcome, id, commit } = lines[i];
+    if (type !== "check" || method !== "judge" || typeof outcome !== "string" || !outcomes.includes(outcome) || typeof id !== "string" || !isCommit(commit)) continue;
+    const repo = id.slice(0, id.indexOf("/"));
+    if (isRepoName(repo) && id === `${repo}/${goalExamIdOf(sha256, persona, repo, statements)}`) return { id, commit, outcome };
+  }
+  return null;
+}
+
+// Declares the exam of a root's done statements and claims it at `commit`, in
+// order: whether the running manager can examine, the two arguments, the
+// record, the declaration, and the steps of claimDone. The record is read at
+// most once a call, from every record file, as claimDone's own caller reads it.
+// `waiting` is the claim the root holds, where it holds one.
+//
+// `manager down` closes a goal for good, so it needs proof that the manager
+// has stopped: a heartbeat that is absent or HEARTBEAT_STOPPED_MS old, and no
+// record line within that time of now, since the manager writes the two apart.
+// Any other heartbeat that is not fresh refuses the call, one that will not
+// read or carries no time among them. `manager cannot examine` closes it on a
+// fresh heartbeat that does not name the exam. Neither closes it where the
+// judge's newest ruling on these statements is a fail, or where the record does
+// not read.
+//
+// After any fail on these statements, and while `waiting` stands, a repository
+// repos.json does not list, or one a repos.json that does not read cannot show,
+// is refused before anything is written: it draws an inconclusive line, which
+// would close the goal over the fail or ahead of the exam already asked for.
+//
+// A commit the record already rules is not claimed again. A pass there closes
+// the goal, whatever came after it. An inconclusive ruling closes it only where
+// no fail on these statements, under any repository name, is a later line of the
+// record, and a ruling after that fail does not change this. Never throws.
+export async function claimGoalExam(deps: GoalClaimDeps, persona: string, statements: readonly string[], repo: unknown, commit: unknown, waiting: DoneClaim | undefined): Promise<GoalClaimOutcome> {
+  const dir = recordDirOf(deps.home);
+  const refused = (reason: string): GoalClaimOutcome => ({ state: "refused", reason });
+  if (dir === null) return refused(HOME_REASON);
+  let beat: string | null = null;
+  try {
+    if ((await deps.exists(`${dir}/heartbeat.json`)) === true) beat = String(await deps.read(`${dir}/heartbeat.json`));
+  } catch {
+    return refused(GOAL_EXAM_BEAT_UNSURE);
+  }
+  const heartbeat = heartbeatOf(beat, deps.now);
+  const torn = beat !== null && Number.isNaN(Date.parse(String(isWholeObject(beat)?.ts)));
+  if (heartbeat === "neither" || torn) return refused(GOAL_EXAM_BEAT_UNSURE);
+  if (heartbeat === "stopped" || !canExamine(beat)) {
+    const written = await everyLineIn(deps, dir);
+    if (written === null) return refused(RECORD_REASON);
+    const newest = goalRulingIn(written, ["pass", "fail", "inconclusive"], deps.sha256, persona, statements);
+    if (newest?.outcome === "fail") {
+      return refused(`the judge ruled fail on these done statements in check '${newest.id}' at ${newest.commit}, and no manager can examine them now; change the work, push it, and call goal_done with the new commit once a manager that can examine runs`);
+    }
+    if (heartbeat !== "stopped") return { state: "unexamined", reason: CANNOT_EXAMINE };
+    const recent = written.some(({ ts }) => typeof ts === "string" && Math.abs(deps.now - Date.parse(ts)) <= HEARTBEAT_STOPPED_MS);
+    return recent ? refused(GOAL_EXAM_BEAT_UNSURE) : { state: "unexamined", reason: PROVEN_HOLD_MANAGER_DOWN };
+  }
+  if (!isRepoName(repo) || !isCommit(commit)) return refused(GOAL_EXAM_ARGUMENTS);
+  const lines = await everyLineIn(deps, dir);
+  if (lines === null) return refused(RECORD_REASON);
+  const failed = goalRulingIn(lines, ["fail"], deps.sha256, persona, statements);
+  if (failed !== null || waiting !== undefined) {
+    const repos = await reposListedIn(deps, dir);
+    if (repos === null || !Object.hasOwn(repos, repo)) {
+      const unlisted = `repos.json does not show '${repo}' as a listed repository`;
+      return refused(waiting !== undefined
+        ? `check '${waiting.check}' at ${waiting.commit} already waits for the manager's verdict on these done statements, and ${unlisted}; wait for that verdict, or call goal_done with a listed repository and its pushed commit`
+        : `the judge ruled fail on these done statements in check '${failed?.id}' at ${failed?.commit}, and ${unlisted}; change the work, push it, and call goal_done with a listed repository and the new commit`);
+    }
+  }
+  const now = new Date(deps.now);
+  const exam = goalExamOf(deps.sha256, { persona, repo, commit, statements, now });
+  const undeclared = await declareGoalExam(deps, dir, repo, exam);
+  if (undeclared !== null) return refused(undeclared);
+  const claim: DoneClaim = { check: exam.check, repo, commit, at: deps.now };
+  // claimDone refuses any commit that holds a ruling, and its refusal carries
+  // no detail, so the ruling's own is read from the lines. They count only
+  // where claimDone judged by them: a refusal it makes before that, as of a
+  // declaration that does not read, releases nothing.
+  let judged = false;
+  const claimed = await claimDone({
+    home: deps.home, exists: deps.exists, read: deps.read, write: deps.write, persona, now,
+    judgeState: async (_folder, id, at) => {
+      judged = true;
+      return judgeStateFor(lines, id, at);
+    },
+  }, { check: exam.check, commit });
+  if (claimed.ok) {
+    const asked = claimed.result.state === "waiting";
+    // A request that already waited says nothing of this persona's file of one
+    // use, which the manager may have taken away or another claimant's call
+    // never wrote.
+    const subscription = asked ? null : claimSubscriptionOf(persona, exam.check, commit);
+    const stands = subscription !== null && await deps.exists(claimSubscriptionFileOf(dir, subscription)).catch(() => false) === true;
+    return { state: "waiting", claim, asked, told: asked ? claimed.result.note === undefined : stands };
+  }
+  const ruled = judged ? judgeStateFor(lines, `${repo}/${exam.check}`, commit).ruling : null;
+  if (ruled === "fail") return refused(`${GOAL_EXAM_FAILED} (check '${exam.check}')`);
+  if (ruled === null) return refused(claimed.reason);
+  if (ruled === "inconclusive") {
+    const at = lines.findIndex((line) => line.type === "check" && line.method === "judge" && line.id === `${repo}/${exam.check}` && line.commit === commit && line.outcome === "inconclusive");
+    const later = goalRulingIn(lines.slice(at + 1), ["fail"], deps.sha256, persona, statements);
+    if (later !== null) {
+      return refused(`the judge ruled fail on these done statements in check '${later.id}' at ${later.commit}, after its inconclusive ruling at the commit you gave; change the work, push it, and call goal_done with the new commit`);
+    }
+  }
+  return { state: "released", mark: releasedMarkOf(ruled, claimVerdictFor(lines, claim)?.detail) };
 }
 
 // A standing subscription. The session writes `subscriptions/<id>.json`, the
@@ -793,7 +1133,7 @@ export async function readProvenHold(deps: WaitStartDeps, stem: string | null, p
 
 // The types a subscription names, each with the outcomes it may name.
 const SUBSCRIPTION_OUTCOMES = {
-  "check": ["pass", "fail", "broken"],
+  "check": ["pass", "fail", "broken", "inconclusive"],
   "pull-request": ["ready", "head-moved"],
 } as const satisfies Record<string, readonly string[]>;
 type SubscriptionType = keyof typeof SUBSCRIPTION_OUTCOMES;
@@ -810,6 +1150,10 @@ const WAKE_KEYS = ["v", "id", "subscription", "type", "repo", "thing", "outcome"
 const SUBSCRIPTION_REASONS = {
   heartbeat: "the manager's heartbeat is absent or more than 180 seconds old, so nothing would serve the subscription",
   cannot: "the running manager is an older build that serves no subscriptions",
+};
+const INCONCLUSIVE_REASONS = {
+  ...SUBSCRIPTION_REASONS,
+  cannot: "the running manager is an older build that gives no inconclusive result, and it would delete a subscription that names one",
 };
 const SUBSCRIPTION_FOLDER_REASON = "the subscriptions folder will not list, so the subscriptions it holds are not known";
 
@@ -965,6 +1309,10 @@ async function setSubscription(deps: SubscriptionDeps, input: Record<string, unk
 
   const can = await managerCan(deps, "subscriptions", SUBSCRIPTION_REASONS);
   if (!can.ok) return can;
+  if (outcomes.includes("inconclusive")) {
+    const named = await managerCan(deps, "inconclusive", INCONCLUSIVE_REASONS);
+    if (!named.ok) return named;
+  }
   const { dir } = can;
   const repos = await repoAddressesIn(deps, dir);
   if (repos === null) return refusal(REPOS_REASON);

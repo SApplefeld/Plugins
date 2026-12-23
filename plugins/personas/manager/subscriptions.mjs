@@ -480,9 +480,12 @@ export function checkPass(ctx, lines) {
 // Rules one claim's subscription by the first verdict on its check and commit
 // at or after its start. The line may stand under the repository and the check
 // at the claim's commit, or under the request's name, whatever commit that line
-// holds, since a request that would not read gives none. A fail or a broken
-// result is told and then the file goes, so a stop between the two finds the
-// line's id standing. A pass goes untold.
+// holds, since a request that would not read gives none. An outcome the file
+// names, a fail, a broken or an inconclusive result, is told and then the file
+// goes, so a stop between the two finds the line's id standing. Any other, a
+// pass among them, goes untold. Where the first is a broken line and the file
+// names `inconclusive`, a line of that outcome is told in its place, since the
+// manager writes both on a last start and that one closes the claim's plan.
 //
 // With no verdict, the file goes once CLAIM_KEPT_MS have passed since its start
 // or its write, whichever is earlier, so an `at` ahead of the write cannot hold
@@ -492,8 +495,10 @@ export function checkPass(ctx, lines) {
 // files will not read, the other's lines are ruled alone.
 function claimPass(ctx, sub, lines) {
     const request = requestNameOf(sub.check, sub.commit);
-    const verdict = lines.find((l) => l.type === 'check' && Date.parse(l.ts) >= sub.at.getTime()
+    const verdicts = lines.filter((l) => l.type === 'check' && Date.parse(l.ts) >= sub.at.getTime()
         && ((l.id === sub.repo + '/' + sub.check && l.commit === sub.commit) || l.id === 'request/' + request));
+    const isEnded = verdicts[0]?.outcome === 'broken' && sub.outcomes.includes('inconclusive');
+    const verdict = (isEnded ? verdicts.find((l) => l.outcome === 'inconclusive') : undefined) ?? verdicts[0];
     if (verdict !== undefined) {
         const isTold = !sub.outcomes.includes(verdict.outcome)
             || deliver(ctx, sub, sub.name + '.' + verdict.seq, { type: 'check', thing: sub.check, outcome: verdict.outcome, commit: sub.commit });
