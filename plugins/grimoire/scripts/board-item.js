@@ -272,6 +272,7 @@ const path = require('path');
 const { spawnSync } = require('child_process');
 const { neutralize } = require('./kit-endpoint-lib.js');
 const { gitOutput } = require('../hooks/kit-git-lib.js');
+const { TREE_END_BOUND_MS } = require('./run-with-limit.js');
 const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE } = require('./plan-contract.js');
 
 // The labels a section note and the final note hold, which the usage text
@@ -322,6 +323,11 @@ const COMMENT_CAP = 1000;
 const NOTE_CAP = 8000;
 const STATE_SHOWN_CAP = 64;
 const CALL_TIMEOUT_MS = 60000;
+// How much longer than an az call's own limit the wait on its runner is: the
+// longest the runner takes to end the call's processes, and 5 seconds for the
+// runner to start and exit. A shorter wait could end the runner before it ends
+// the call, and the call would run on.
+const RUNNER_GRACE_MS = TREE_END_BOUND_MS + 5000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
 
 // The Azure DevOps resource a token is asked for, and the media type of a
@@ -413,6 +419,7 @@ const CMD_RUNNABLE_PATH = /^[^%"&^@<>|\x00-\x1f]+$/;
 
 const WINDOWS = process.platform === 'win32';
 const MEMQ_SCRIPT = path.join(__dirname, 'memq.js');
+const LIMIT_SCRIPT = path.join(__dirname, 'run-with-limit.js');
 
 const result = (code, line, reason, extra) => ({ code, line, reason, ...extra });
 const usage = (reason) => result(4, 'board: usage', reason + '; ' + USAGE);
@@ -878,10 +885,10 @@ function targetState(states, word) {
 }
 
 // A function that runs az with the given words and answers like spawnSync,
-// or null where az cannot be started here. It is the runner of
-// plugins/grimoire/scripts/landing-protection.js, whose header and azRunner
-// comment state what its cmd.exe line closes. On Windows az is a `.cmd` shim
-// that only cmd.exe starts, so the line is written here whole:
+// or null where az cannot be started here. Its word check and its command line
+// are those of plugins/grimoire/scripts/landing-protection.js, whose header and
+// azRunner comment state what the cmd.exe line closes. On Windows az is a
+// `.cmd` shim that only cmd.exe starts, so the line is written here whole:
 //
 //   cmd.exe /d /s /c ""<az path>" <word> "<text>" ..."
 //
@@ -889,7 +896,18 @@ function targetState(states, word) {
 // value of a TEXT_FLAGS flag, an assignee or a `<field>=<row>` pair among
 // them, passes AZ_TEXT instead and is always quoted. A word that passes
 // neither starts nothing.
-function azRunner() {
+//
+// The program is started by plugins/grimoire/scripts/run-with-limit.js, run by
+// this node with no shell. At `limitMs` that runner ends the program and every
+// process under it, less the cases its header names, and exits non-zero, which
+// azJson reads as a failed call, so az does not go on to finish a request
+// after the script printed the owed line. A request the server took before the
+// limit still counts there. The wait on the runner is RUNNER_GRACE_MS longer.
+// A runner that outlasts it, or output past MAX_OUTPUT_BYTES, is ended by
+// spawnSync, which on Windows leaves what cmd.exe started, az itself, running.
+function azRunner(limitMs = CALL_TIMEOUT_MS) {
+    const start = (program, args) => spawnRead(process.execPath, [LIMIT_SCRIPT, String(limitMs), program, ...args],
+        { timeout: limitMs + RUNNER_GRACE_MS });
     const quoted = (words) => {
         const out = [];
         for (let i = 0; i < words.length; i++) {
@@ -901,7 +919,7 @@ function azRunner() {
     };
     if (!WINDOWS) {
         const az = resolveOnPath('az', ['']);
-        return az === null ? null : (words) => (quoted(words) === null ? null : spawnRead(az, words));
+        return az === null ? null : (words) => (quoted(words) === null ? null : start(az, words));
     }
     const root = process.env.SystemRoot;
     const cmd = root ? root.replace(/[\\/]+$/, '') + '\\System32\\cmd.exe' : resolveOnPath('cmd', ['.com', '.exe']);
@@ -911,7 +929,7 @@ function azRunner() {
         const q = quoted(words);
         if (q === null) return null;
         const line = ['"' + az + '"'].concat(q).join(' ');
-        return spawnRead(cmd, ['/d', '/s', '/c', '"' + line + '"'], { windowsVerbatimArguments: true });
+        return start(cmd, ['/d', '/s', '/c', '"' + line + '"']);
     };
 }
 
