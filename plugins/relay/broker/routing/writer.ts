@@ -38,12 +38,16 @@ export type ThreadWriter = {
    * run's first message alone and left off everywhere else, so a reply pings exactly the members
    * the broker resolved and a reply naming nobody carries no mention field at all, as it always
    * has. The outbound router is the one caller that passes it, under its own per-thread window.
+   *
+   * `nonce` is passed by a caller that may post the same message again, so that Discord drops the
+   * repeat of one it already made.
    */
   reply: (
     threadId: string,
     text: string,
     file?: { name: string; data: Uint8Array; contentType: string },
     mentionUserIds?: readonly string[],
+    nonce?: string,
   ) => Promise<CallOutcome<{ messageId: string | null }>>;
   /**
    * Rewrites a message this writer posted. Spends its own budget, separate from `reply`, `notice`,
@@ -165,6 +169,7 @@ export function createThreadWriter(options: ThreadWriterOptions): ThreadWriter {
     text: string,
     mentionUserIds: readonly string[] = [],
     file?: { name: string; data: Uint8Array; contentType: string },
+    nonce?: string,
   ): Promise<CallOutcome<{ messageId: string | null }>> {
     return withBudget(postBudget, "a post", threadId, async () => {
       const body = neutralize(text);
@@ -177,6 +182,7 @@ export function createThreadWriter(options: ThreadWriterOptions): ThreadWriter {
         ...(mentionUserIds.length === 0 ? {} : { mentionUserIds: [...mentionUserIds] }),
         // Likewise left off unless a reply named a file, so a plain post never becomes multipart.
         ...(file === undefined ? {} : { file }),
+        ...(nonce === undefined ? {} : { nonce }),
       });
     });
   }
@@ -202,7 +208,8 @@ export function createThreadWriter(options: ThreadWriterOptions): ThreadWriter {
   }
 
   return {
-    reply: (threadId, text, file, mentionUserIds = []) => post(threadId, text, mentionUserIds, file),
+    reply: (threadId, text, file, mentionUserIds = [], nonce) =>
+      post(threadId, text, mentionUserIds, file, nonce),
     edit,
 
     async notice(threadId, text) {

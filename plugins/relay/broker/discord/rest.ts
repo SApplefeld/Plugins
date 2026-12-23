@@ -1,7 +1,8 @@
 // The one file that touches discord.js. Everything above it works against `RawRequest`, so the
 // surfaces, the budget, and the wire shapes are all testable without the library, a token, or a
 // network.
-import { DiscordAPIError, REST, RateLimitError, RequestMethod } from "discord.js";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { DefaultRestOptions, DiscordAPIError, REST, RateLimitError, RequestMethod } from "discord.js";
 import { usableWaitMs } from "./adapter.ts";
 import type { RawRequest, RawResult } from "./adapter.ts";
 
@@ -13,6 +14,28 @@ import type { RawRequest, RawResult } from "./adapter.ts";
  */
 export function describe(error: unknown): string {
   return error instanceof Error ? error.message : "unknown transport error";
+}
+
+/**
+ * What the tries of one request have come to so far. The client sends one request up to four times
+ * and reports the last try alone, so a post Discord took on the first try can end in an error that
+ * says the connection never opened. The store is per request, so requests in flight together never
+ * mark each other.
+ */
+const tries = new AsyncLocalStorage<{ unanswered: boolean }>();
+
+/**
+ * True when a try's connection never opened, so Discord cannot have taken anything: the name did
+ * not resolve, or the connect itself failed or timed out. Everything else counts as sent, because
+ * the error does not say how far the request got. That takes in a failed TLS handshake, on the side
+ * that has nobody resend words already in a thread. A host with several addresses reports one error
+ * holding one per address, and it never opened only where none of them did.
+ */
+function neverOpened(error: unknown): boolean {
+  if (typeof error !== "object" || error === null) return false;
+  const { code, syscall, errors } = error as { code?: unknown; syscall?: unknown; errors?: unknown };
+  if (Array.isArray(errors) && errors.length > 0) return errors.every(neverOpened);
+  return syscall === "connect" || syscall === "getaddrinfo" || code === "UND_ERR_CONNECT_TIMEOUT";
 }
 
 async function readBody(response: { text: () => Promise<string> }): Promise<unknown> {
@@ -93,26 +116,52 @@ export function queueInputOf(input: Parameters<RawRequest>[0]) {
  * the library's own default where absent. A caller that waits on one answer within a bound of its
  * own builds its request with 0, so one call sends one request. `timeout` is how many milliseconds
  * the client lets one request run before it cancels it, the library's own default where absent.
+ *
+ * A request that did not succeed carries `unanswered` where Discord may have acted on it all the
+ * same: a try was sent and got no answer, a try was answered with a 5xx, or a success's body was
+ * lost on the way.
  */
 export function createRestRequest(token: string, options: { retries?: number; timeout?: number } = {}): RawRequest {
+  const send = DefaultRestOptions.makeRequest;
   const rest = new REST({
     version: "10",
     rejectOnRateLimit: () => true,
+    makeRequest: async (url, init) => {
+      const tried = tries.getStore();
+      try {
+        const response = await send(url, init);
+        if (tried !== undefined && response.status >= 500) tried.unanswered = true;
+        return response;
+      } catch (error) {
+        if (tried !== undefined && !neverOpened(error)) tried.unanswered = true;
+        throw error;
+      }
+    },
     ...(options.retries === undefined ? {} : { retries: options.retries }),
     ...(options.timeout === undefined ? {} : { timeout: options.timeout }),
   }).setToken(token);
 
   return async ({ route, method, body, files }) => {
+    const tried = { unanswered: false };
     try {
-      const response = await rest.queueRequest(queueInputOf({ route, method, body, files }));
+      const response = await tries.run(tried, () =>
+        rest.queueRequest(queueInputOf({ route, method, body, files })),
+      );
+      // The client throws a 4xx and a last 5xx, so this is a success or, rarely, a redirect. The mark
+      // of an earlier try is kept for the redirect alone. A body that fails to read from here on is
+      // that of a request Discord answered.
+      const redirected = response.status >= 300 && tried.unanswered;
+      tried.unanswered = true;
       return {
         kind: "response",
         status: response.status,
         header: (name) => response.headers.get(name),
         body: await readBody(response),
+        ...(redirected ? { unanswered: true } : {}),
       };
     } catch (error) {
-      return outcomeOfError(error);
+      const outcome = outcomeOfError(error);
+      return tried.unanswered ? { ...outcome, unanswered: true } : outcome;
     }
   };
 }

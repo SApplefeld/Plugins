@@ -76,7 +76,8 @@ export type VerdictHandler = (verdict: PermissionVerdict) => void;
  * part or not at all. The relay gives it where the broker's 200 came and no readable answer after
  * it, since the broker writes that 200 before it posts, and where the broker was silent for the whole
  * idle window, since a silent broker may still post what it was sent. The broker gives it where its
- * own run threw. A connection refused or lost before the 200 is taken as having posted nothing and
+ * own run threw, and where Discord may have taken the reply's first message and its answer was lost
+ * or was a 5xx. A connection refused or lost before the 200 is taken as having posted nothing and
  * stays `failed`.
  */
 export type ReplyStatus =

@@ -36,6 +36,7 @@ import {
 } from "../security/permission.ts";
 import { resolveMentions } from "../security/senders.ts";
 import type { MemberNameLookup, SenderGate } from "../security/senders.ts";
+import { postNonce } from "../discord/adapter.ts";
 import type { CallOutcome } from "../discord/transport.ts";
 import type { TalkFile, TalkInput, TalkTap } from "../web/talk.ts";
 
@@ -312,21 +313,35 @@ export type PostClock = { now: () => number; sleep: (ms: number) => Promise<void
 
 /**
  * Makes one post through `post`, waiting out each rate-limited refusal and going again with the
- * same call, under the cap on how long one run's waiting may total. Rate limiting is the one
- * refusal class where nothing landed and the same call will be accepted later, so the retry cannot
- * double-post. Answers the first outcome that is not such a refusal, with `waited`, the run's
- * waiting so far, grown by what the retries cost, or a null outcome for a refusal whose wait would
- * pass the cap, with `waited` as it stood. Every path that posts to a thread under the writer's
- * pacing goes through here, the router's runs and the voice's lines alike, so the wait, the floor
- * and the cap cannot drift between them.
+ * same message, under the cap on how long one run's waiting may total. Rate limiting is the one
+ * refusal class where the same call will be accepted later. Every try is handed the one `nonce`,
+ * because a refusal does not prove nothing landed: the REST client repeats a post whose answer was
+ * lost, and the refusal can answer that repeat. With the nonce kept, Discord drops a second copy
+ * sent within its window of a few minutes. So a `post` that sends a message sends it under the nonce
+ * it is handed. The `nonce` parameter is for a caller that already posted the message once, and is
+ * left off otherwise. Answers the first outcome
+ * that is not such a refusal, with `waited`, the run's waiting so far, grown by what the retries
+ * cost, or a null outcome for a refusal whose wait would pass the cap, with `waited` as it stood.
+ * Every path that posts to a thread under the writer's pacing goes through here, the router's runs
+ * and the voice's lines alike, so the wait, the floor and the cap cannot drift between them.
+ *
+ * `unanswered` is true where the message did not land and any try of it may have reached Discord
+ * all the same, an earlier try before a rate limit included.
  */
 export async function postThroughRateLimits<T>(
-  post: () => Promise<CallOutcome<T>>,
+  post: (nonce: string) => Promise<CallOutcome<T>>,
   waited: number,
   clock: PostClock,
-): Promise<{ outcome: Exclude<CallOutcome<T>, { status: "rate-limited" }> | null; waited: number }> {
-  let outcome = await post();
+  nonce: string = postNonce(),
+): Promise<{
+  outcome: Exclude<CallOutcome<T>, { status: "rate-limited" }> | null;
+  waited: number;
+  unanswered: boolean;
+}> {
+  let outcome = await post(nonce);
+  let unanswered = false;
   while (outcome.status === "rate-limited") {
+    unanswered ||= outcome.unanswered === true;
     const reported = outcome.rate.retryAfterMs;
     // A wait this run can act on is a finite positive number of milliseconds, floored so that
     // a refusal naming a sliver of one is a pause rather than a request storm. Anything else
@@ -342,7 +357,7 @@ export async function postThroughRateLimits<T>(
         : BLIND_RETRY_MS;
     // Stopping rather than waiting past the cap: the caller decides what a post it could not make
     // means for the rest of its run.
-    if (waited + wait > MAX_RUN_WAIT_MS) return { outcome: null, waited };
+    if (waited + wait > MAX_RUN_WAIT_MS) return { outcome: null, waited, unanswered };
     const before = clock.now();
     await clock.sleep(wait);
     // The greater of what the wait asked for and what it actually cost. The request alone
@@ -350,9 +365,13 @@ export async function postThroughRateLimits<T>(
     // so a run whose waits overrun would sit past the cap; the elapsed time alone would
     // advance nothing against a clock that does not move. Both together bound both.
     waited += Math.max(clock.now() - before, wait);
-    outcome = await post();
+    outcome = await post(nonce);
   }
-  return { outcome, waited };
+  return {
+    outcome,
+    waited,
+    unanswered: outcome.status !== "ok" && (unanswered || outcome.unanswered === true),
+  };
 }
 
 /** How long a run of the same drop line for the same session is aggregated before its next flush. */
@@ -576,7 +595,23 @@ export type ReplyResult =
       landed?: number;
       total?: number;
     }
+  /**
+   * On the reply tool's own result alone: nothing is known to have landed, and Discord may have
+   * taken the first message, since an answer for it was lost or was a 5xx.
+   */
+  | { status: "unconfirmed"; error: string }
   | { status: "file-refused"; reason: string; cause: ReplyFileCause };
+
+/** What one run of messages came to. */
+type Run = {
+  landed: number;
+  error: string | null;
+  lastMessageId: string | null;
+  /** True where the message the run stopped at may have reached Discord all the same. */
+  unanswered: boolean;
+  /** The nonce the run's first message went out under, for a caller that posts the run again. */
+  firstNonce: string;
+};
 
 /**
  * What a noted close came to, in the terms the relay reports back to Claude: the messages the turn
@@ -902,9 +937,9 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
    * Posts one rendered run of messages, in order, paced so the whole run lands.
    *
    * A run is spaced by `RUN_PACE_MS` between consecutive posts, and a post refused for rate
-   * limiting waits out the refusal and goes again with the same message, under a per-run cap on
-   * how long the waiting may total. Rate limiting is the one refusal class where nothing landed
-   * and the same call will be accepted later, so a retry cannot double-post; every other refusal
+   * limiting waits out the refusal and goes again with the same message and the same nonce, under
+   * a per-run cap on how long the waiting may total. Rate limiting is the one refusal class where
+   * the same call will be accepted later, and the nonce keeps it one message; every other refusal
    * stops the run where it got to, because the rest posted around a hole reads as text the author
    * never wrote and a route refusing the request itself refuses the next one identically. A run
    * that exhausts the cap stops the same way.
@@ -932,13 +967,17 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
    * one: that is the message the renderer drew the pills on, and the transport whitelists exactly
    * those IDs for it. Every other message of the run, and every run from any other caller, carries
    * no mention list at all.
+   *
+   * `firstNonce` is passed by a run that repeats an earlier one, so the first message goes out
+   * under the nonce it had there. Every other message takes a fresh one.
    */
   async function postRun(
     threadId: string,
     messages: string[],
     file?: ReplyFile,
     mentionUserIds?: readonly string[],
-  ): Promise<{ landed: number; error: string | null; lastMessageId: string | null }> {
+    firstNonce: string = postNonce(),
+  ): Promise<Run> {
     let landed = 0;
     let lastMessageId: string | null = null;
     let waited = 0;
@@ -956,24 +995,37 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
       const mentioned = index === 0 ? mentionUserIds : undefined;
       // The waiting is the run's: what one message's refusals cost counts against the next's.
       const attempt = await postThroughRateLimits(
-        () => options.mirrorWriter.reply(threadId, message, attached, mentioned),
+        (nonce) => options.mirrorWriter.reply(threadId, message, attached, mentioned, nonce),
         waited,
         { now, sleep },
+        index === 0 ? firstNonce : undefined,
       );
       waited = attempt.waited;
       // Stopped rather than waiting past the cap. The run reports the count it reached, which is
       // what the callers log, and the messages it did not reach are dropped.
       if (attempt.outcome === null) {
-        return { landed, error: "rate limited", lastMessageId: null };
+        return {
+          landed,
+          error: "rate limited",
+          lastMessageId: null,
+          unanswered: attempt.unanswered,
+          firstNonce,
+        };
       }
       const outcome = attempt.outcome;
       if (outcome.status !== "ok") {
-        return { landed, error: outcome.error, lastMessageId: null };
+        return {
+          landed,
+          error: outcome.error,
+          lastMessageId: null,
+          unanswered: attempt.unanswered,
+          firstNonce,
+        };
       }
       landed += 1;
       lastMessageId = outcome.value.messageId;
     }
-    return { landed, error: null, lastMessageId };
+    return { landed, error: null, lastMessageId, unanswered: false, firstNonce };
   }
 
   /**
@@ -996,8 +1048,9 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
     threadId: string,
     messages: string[],
     landedWhole?: () => void,
-  ): Promise<{ landed: number; error: string | null; lastMessageId: string | null }> {
-    return inOrder(threadId, () => postInTask(threadId, messages, landedWhole));
+    firstNonce?: string,
+  ): Promise<Run> {
+    return inOrder(threadId, () => postInTask(threadId, messages, landedWhole, firstNonce));
   }
 
   /**
@@ -1012,9 +1065,10 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
     threadId: string,
     messages: string[],
     landedWhole?: () => void,
-  ): Promise<{ landed: number; error: string | null; lastMessageId: string | null }> {
+    firstNonce?: string,
+  ): Promise<Run> {
     narration.delete(threadId);
-    const run = await postRun(threadId, messages);
+    const run = await postRun(threadId, messages, undefined, undefined, firstNonce);
     if (run.error === null) landedWhole?.();
     return run;
   }
@@ -1068,6 +1122,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
     landed: number;
     error: string | null;
     lastMessageId: string | null;
+    unanswered: boolean;
     total: number;
     pinged: boolean;
     quieted: boolean;
@@ -1228,6 +1283,9 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
    * thread's chain. The mirror runs its first run and this retry inside one chain task and passes
    * `postInTask`, so the retry posts before that task settles. `landedWhole` is handed to `post`,
    * so it runs inside whichever chain task carries the retry.
+   *
+   * `first` is the failed run. Its first message may have landed with the answer lost, so the retry
+   * sends that message under the same nonce and Discord keeps it to one.
    */
   async function retryDeferredRun(
     threadId: string,
@@ -1237,22 +1295,23 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
     slot: EchoSlot,
     reclaim: () => void,
     subject: string,
-    firstError: string,
+    first: { error: string; firstNonce: string | undefined },
     landedWhole?: () => void,
     post: (
       threadId: string,
       messages: string[],
       landedWhole?: () => void,
-    ) => Promise<{ landed: number; error: string | null; lastMessageId: string | null }> = deliver,
-  ): Promise<{ landed: number; error: string | null; lastMessageId: string | null }> {
+      firstNonce?: string,
+    ) => Promise<Run> = deliver,
+  ): Promise<Run> {
     // Re-claimed with no await between the release that reported the deferral and this line: the
     // other path consults the memory on its own schedule, and a gap here is that path posting its
     // own copy beside the retry below.
     reclaim();
-    const retry = await post(threadId, messages, landedWhole);
+    const retry = await post(threadId, messages, landedWhole, first.firstNonce);
     if (retry.landed > 0) {
       log(
-        `routing: the ${subject} from session ${sessionId} landed nothing (${firstError}) with the ` +
+        `routing: the ${subject} from session ${sessionId} landed nothing (${first.error}) with the ` +
           `other path already deferred to it; its one retry posted ${retry.landed} of ` +
           `${messages.length} messages`,
       );
@@ -1261,7 +1320,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
     options.echo?.release(sessionId, text, slot);
     log(
       `routing: the ${subject} from session ${sessionId} reached the thread by neither path: the ` +
-        `run the other path deferred to landed nothing (${firstError}) and its one retry landed ` +
+        `run the other path deferred to landed nothing (${first.error}) and its one retry landed ` +
         `nothing (${retry.error ?? "nothing landed"})`,
     );
     return retry;
@@ -1461,7 +1520,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
         claim.slot,
         claim.claim,
         peerSubject(traffic),
-        run.error,
+        { error: run.error, firstNonce: run.firstNonce },
       );
       if (retry.error === null) {
         claim.settle?.();
@@ -1626,8 +1685,13 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
       // The counts ride back to the relay too, because the model reads what the relay makes of this
       // result and decides whether to try again: a bare error invites resending the whole answer,
       // and the first `landed` messages would post a second time. A run that landed nothing is safe
-      // to resend and reports the plain error with no counts.
-      if (run.landed === 0) return { status: "failed", error: run.error };
+      // to resend and reports the plain error with no counts, unless an answer for its first
+      // message was lost or was a 5xx: that one may be in the thread, so nobody knows. A run
+      // that lost an answer further on reports its counts, whose sentence already leaves the rest
+      // unconfirmed.
+      if (run.landed === 0) {
+        return { status: run.unanswered ? "unconfirmed" : "failed", error: run.error };
+      }
       return {
         status: "failed",
         error: `stopped after ${run.landed} of ${run.total} messages: ${run.error}`,
@@ -1972,7 +2036,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
             claimed.slot,
             () => claimed.claim(),
             `mirrored ${kind}`,
-            first.error,
+            { error: first.error, firstNonce: first.firstNonce },
             answeredMark,
             postInTask,
           );
@@ -2042,7 +2106,12 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
       // the chunk posts fresh below whatever cleared it.
       const run = await inOrder(
         threadId,
-        async (): Promise<{ landed: number; total: number; error: string | null }> => {
+        async (): Promise<{
+          landed: number;
+          total: number;
+          error: string | null;
+          firstNonce: string | undefined;
+        }> => {
           const tail = narration.get(threadId);
           if (tail !== undefined) {
             const merged = appendNarration(tail.content, text);
@@ -2054,7 +2123,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
                 // the entry, and a map write here would resurrect state for a message that is no
                 // longer the thread's newest.
                 tail.content = merged;
-                return { landed: 1, total: 1, error: null };
+                return { landed: 1, total: 1, error: null, firstNonce: undefined };
               }
               // A refused edit is never retried, and the state clears before the fallback so
               // this chunk and every later one post fresh: the fail direction of coalescing is
@@ -2073,7 +2142,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
           // Nothing visible once the invisible class is stripped. Nothing posts, nothing in the
           // thread changes, so whatever narration state is held stays valid.
           if (messages.length === 0) {
-            return { landed: 0, total: 0, error: "the message was empty" };
+            return { landed: 0, total: 0, error: "the message was empty", firstNonce: undefined };
           }
 
           // These posts are about to be newer than any remembered narration message: a chunk the
@@ -2120,7 +2189,12 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
               });
             }
           }
-          return { landed: posted.landed, total: messages.length, error: posted.error };
+          return {
+            landed: posted.landed,
+            total: messages.length,
+            error: posted.error,
+            firstNonce: posted.firstNonce,
+          };
         },
       );
       if (run.error === null) return { status: "sent" };
@@ -2141,7 +2215,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
           "interim",
           () => options.echo?.noteInterim(sessionId, text),
           "interim narration",
-          run.error,
+          { error: run.error, firstNonce: run.firstNonce },
         );
         if (retry.error === null) return { status: "sent" };
         return { status: "failed", error: retry.error };
@@ -2396,7 +2470,7 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
           "prompt-tailer",
           () => options.echo?.notePrompt(sessionId, text, "tailer"),
           "transcript-read prompt",
-          run.error,
+          { error: run.error, firstNonce: run.firstNonce },
         );
         if (retry.error === null) {
           // The retry's reclaimed record settles on the same rule as the first-run success above.

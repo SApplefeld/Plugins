@@ -3,6 +3,7 @@
 // This file holds the wire shape: routes, request bodies, and the header parsing that turns a
 // response into a rate-limit observation. It deliberately imports no Discord library, so the shape
 // of every outgoing write is testable without a token, a network, or a gateway connection.
+import { randomBytes } from "node:crypto";
 import type {
   CallOutcome,
   ChannelPins,
@@ -21,8 +22,13 @@ import type {
 } from "./transport.ts";
 import { HISTORY_PAGE_SIZE, NO_RATE_INFO } from "./transport.ts";
 
-/** What one HTTP attempt produced. A refusal for rate limiting is its own result, never an error. */
-export type RawResult =
+/**
+ * What one HTTP request produced. A refusal for rate limiting is its own result, never an error.
+ *
+ * `unanswered` is present on a request that did not succeed and that Discord may have acted on all
+ * the same, since a try of it was sent and its answer was lost or was a 5xx.
+ */
+export type RawResult = (
   | {
       kind: "response";
       status: number;
@@ -32,7 +38,8 @@ export type RawResult =
       body: unknown;
     }
   | { kind: "rate-limited"; retryAfterMs: number }
-  | { kind: "failed"; error: string };
+  | { kind: "failed"; error: string }
+) & { unanswered?: true };
 
 export type RawRequest = (input: {
   route: string;
@@ -64,6 +71,20 @@ const NO_MENTIONS = { parse: [] as string[] };
  * host the name named. Suppressing embeds keeps a card from reaching out to an attacker's server.
  */
 const SUPPRESS_EMBEDS = 4;
+
+/**
+ * A fresh nonce for one thread message: 24 random hex characters, inside the 25 Discord allows.
+ *
+ * Discord answers a post whose nonce it has seen in the past few minutes with the message it already
+ * made. So a post sent again under its first nonce, because its answer was lost, makes one message
+ * inside that time. The REST client's repeats always keep it, and so do the repeats that go through
+ * `postThroughRateLimits` and the router's one retry of a run that landed nothing. A caller that
+ * posts again with no nonce makes a second message. Two messages never share one, since Discord
+ * would drop the second.
+ */
+export function postNonce(): string {
+  return randomBytes(12).toString("hex");
+}
 
 /**
  * The longest wait any layer above this file can act on.
@@ -295,8 +316,15 @@ function refusalCode(body: unknown): number | undefined {
   return typeof code === "number" ? code : undefined;
 }
 
-/** Folds one attempt into an outcome, leaving the caller to read the body of a successful one. */
+/** Folds one request into an outcome, leaving the caller to read the body of a successful one. */
 function classify(result: RawResult): CallOutcome<unknown> {
+  const outcome = classifyAnswer(result);
+  return outcome.status !== "ok" && result.unanswered === true
+    ? { ...outcome, unanswered: true }
+    : outcome;
+}
+
+function classifyAnswer(result: RawResult): CallOutcome<unknown> {
   if (result.kind === "failed") {
     return { status: "failed", error: result.error, rate: NO_RATE_INFO };
   }
@@ -480,6 +508,7 @@ export function createDiscordTransport(
       text,
       mentionUserIds,
       file,
+      nonce = postNonce(),
     }): Promise<CallOutcome<{ messageId: string | null }>> => {
       const posted = await write(
         `/channels/${threadId}/messages`,
@@ -499,6 +528,11 @@ export function createDiscordTransport(
               ? NO_MENTIONS
               : { ...NO_MENTIONS, users: [...mentionUserIds] },
           flags: SUPPRESS_EMBEDS,
+          // Built into the body once, so every repeat the REST client makes of this request carries
+          // the same one. A repeat of a message Discord already made comes back as a 2xx with that
+          // message, which reads here as landed.
+          nonce,
+          enforce_nonce: true,
         },
         file,
       );

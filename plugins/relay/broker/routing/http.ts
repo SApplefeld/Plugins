@@ -27,8 +27,9 @@
 //        response with no early head and no heartbeat, since it waits on no post
 //     -> 200 {"status": "sent" | "no-session" | "no-thread" | "failed" | "file-refused" |
 //        "unconfirmed"}, with the head written before the run starts and a newline heartbeat
-//        every REPLY_HEARTBEAT_MS until it resolves. An unconfirmed body means the run threw, so
-//        part of the reply may have posted. A file-refused body carries the "reason" sentence the
+//        every REPLY_HEARTBEAT_MS until it resolves. An unconfirmed body means the run threw, or
+//        Discord may have taken the reply's first message and its answer was lost or was a 5xx, so
+//        some of it may have posted. A file-refused body carries the "reason" sentence the
 //        relay shows the model and the "cause" word it was refused for, and means nothing was
 //        posted. A sent body may
 //        carry "unresolved", the mentions that matched no single roster member, and "quieted": true where the
@@ -483,7 +484,7 @@ export function createRelayRoutes(
       // line must never print.
       if (response.writableEnded || response.destroyed) {
         const cause =
-          result.status === "failed"
+          result.status === "failed" || result.status === "unconfirmed"
             ? `: ${result.error}`
             : result.status === "file-refused"
               ? `: ${result.cause}`

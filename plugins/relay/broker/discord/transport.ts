@@ -30,13 +30,19 @@ export const NO_RATE_INFO: RateLimitObservation = {
   retryAfterMs: null,
 };
 
+/**
+ * What one call came to. `unanswered`, on an outcome that is not `ok`, says that Discord may have
+ * acted on the call all the same: the client sends a call more than once, and a try of this one was
+ * sent and its answer was lost or was a 5xx.
+ */
 export type CallOutcome<T> =
   | { status: "ok"; value: T; rate: RateLimitObservation }
-  | { status: "rate-limited"; rate: RateLimitObservation }
+  | { status: "rate-limited"; rate: RateLimitObservation; unanswered?: true }
   | {
       status: "failed";
       error: string;
       rate: RateLimitObservation;
+      unanswered?: true;
       /**
        * True when the credential itself was rejected. Retrying cannot fix it, and the REST client
        * discards the token on a 401, so every later call would fail with a message about a missing
@@ -153,6 +159,11 @@ export type ThreadMessenger = {
      * resolved list names on that reply's first message. Left unset on every other write.
      */
     mentionUserIds?: readonly string[];
+    /**
+     * The nonce Discord knows this message by, passed by a caller that keeps it for its own repeats
+     * of the message. Left unset, the post makes a fresh one.
+     */
+    nonce?: string;
   }) => Promise<CallOutcome<{ messageId: string | null }>>;
   /**
    * Rewrites a message this bot posted into the thread. Never re-posts it.

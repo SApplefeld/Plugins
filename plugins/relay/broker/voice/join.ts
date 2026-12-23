@@ -52,7 +52,13 @@ export type VoiceJoinOptions = {
   /** The mirror writer: the floored notice, and the paced reply post every voice line rides. */
   writer: {
     notice: (threadId: string, text: string) => Promise<boolean>;
-    reply: (threadId: string, text: string) => Promise<CallOutcome<unknown>>;
+    reply: (
+      threadId: string,
+      text: string,
+      file?: undefined,
+      mentionUserIds?: undefined,
+      nonce?: string,
+    ) => Promise<CallOutcome<unknown>>;
   };
   /** `CHANNEL_MIRROR`. */
   mirror: boolean;
@@ -105,9 +111,11 @@ export function voiceJoin(
    * class, and a wait that would pass the cap, answer false, and the caller logs the one line.
    */
   function paced(threadId: string, message: string): Promise<boolean> {
-    return postThroughRateLimits(() => options.writer.reply(threadId, message), 0, clock).then(
-      ({ outcome }) => outcome !== null && outcome.status === "ok",
-    );
+    return postThroughRateLimits(
+      (nonce) => options.writer.reply(threadId, message, undefined, undefined, nonce),
+      0,
+      clock,
+    ).then(({ outcome }) => outcome !== null && outcome.status === "ok");
   }
 
   /**
