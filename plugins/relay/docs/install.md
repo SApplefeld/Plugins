@@ -14,10 +14,9 @@ do not ship in the public folder.
 The operator's own fleet runs on three hosts, called HOST-A, HOST-B and HOST-C here, and a client host is one more ("A
 client host is its own server, bot and broker" below). HOST-A and HOST-B are organization-owned; HOST-C is
 a personal Max account with no organization. Steps 1 through 4 are identical on every host with
-Discord. The only
-thing that differs between them is the channel flag the launch wrapper passes, which is decided by whether that
-host's managed settings allowlist the relay, not by which kind of account pays for the session. A host with no Discord skips step 1 and passes
-`-NoDiscord` in step 2.
+Discord. Every host launches its sessions with plain `--channels`, unless that machine's
+`CHANNEL_LAUNCH_FLAG` says otherwise, as [The launch dialog](#the-launch-dialog) below explains. A
+host with no Discord skips step 1 and passes `-NoDiscord` in step 2.
 
 ## 1. Create the Discord application
 
@@ -36,11 +35,14 @@ takes down one machine rather than all of them.
    threads reaches a session.
 4. Under **OAuth2 > URL Generator**, select the `bot` scope and these permissions: View Channels,
    Send Messages, Send Messages in Threads, Create Public Threads, Manage Threads, Read Message
-   History, Add Reactions. Add Reactions carries the stage marks on each person's message: without
-   it every mark is refused, logged once per five minutes and dropped, and delivery is unaffected.
+   History, Add Reactions, Attach Files. Add Reactions carries the stage marks on each person's
+   message: without it every mark is refused, logged once per five minutes and dropped, and delivery
+   is unaffected.
    Read Message History is how the broker finds a thread's older restart lines to clear them: without
    it those lines stay, and each restart logs one line naming the thread. Deleting the bot's own
-   restart lines needs no further permission.
+   restart lines needs no further permission. Attach Files lets the bot upload the file a session's
+   reply carries. When Discord refuses that message, the session is told that the reply did not post,
+   or that only part of it did.
    **Pin Messages** is optional and buys one thing: the channel's pin list becomes the
    sessions that are running. Grant it as a channel-level override on the broker's own channel
    rather than server-wide, since the broker pins only there and the grant lets the bot pin and
@@ -171,11 +173,7 @@ which needs `CHANNEL_BOARD_ROSTER`) lists every open ask the roster's personas h
 ask to the card's thread. That message carries the ask's question, up to 1,000 code points and as
 its worker wrote it. Once the ask's entry carries the decision brief the kit drafts from the
 worker's transcript, the brief follows the ask's message as one message per part the kit wrote, at most three.
-TypeSafe's classifier, reached
-under the optional step "The Jev key file" below, is the one host other than Discord this broker
-reaches unless the voice is on, and the response gate described above sends it a gated thread's
-lines. The voice, when on, ranks its spoken turns with the same key and also reaches Inworld, Cartesia
-and Anthropic, as "The voice's key files and commands" below describes. All three cards are configured in `broker.env` and
+All three cards are configured in `broker.env` and
 documented in `operations.md`; a value tuned by hand there survives a re-install.
 Two of the paths the cards read belong to the host. `CHANNEL_USAGE_CACHE_ROOT` is where the usage
 card reads the usage cache and account list. `CHANNEL_BOARD_EVENTS_PATH` is the events file the
@@ -185,6 +183,42 @@ only where its files live elsewhere, and never copies the first host's value.
 
 Create Public Threads and Manage Threads are the two that fail quietly if missed: the broker posts a
 starter message successfully and then cannot open a thread on it.
+
+### What the broker contacts
+
+This is the list for a firewall or a client's network team. It covers the running broker and the
+programs it runs, with the voice off. It does not cover the rest of the host: Claude Code's own
+sessions, the installer, Tailscale, and the Duet server where it is on. The host opens each of these
+connections itself, on port 443 over https or wss unless the entry says otherwise.
+
+- **Discord**, on a host with Discord: `discord.com`, `gateway.discord.gg` for live messages, and
+  `cdn.discordapp.com` and `media.discordapp.net` for the files people attach.
+- **TypeSafe's classifier**, called Jev, at `api.typesafe.ai`, only where `CHANNEL_RESPONSE_GATE` is
+  `shadow` or `live`. What it is sent is stated with that setting above.
+- **Each repository's git remote**, where the web surface is on, for the repositories its pages show
+  and no more than every five minutes. The broker runs git to fetch their branches and tags. It
+  writes there in one case only: an operator's tap on Mark rolled out pushes one tag. Git uses the
+  sign-in and settings of the account the broker runs as, so a sign-in helper or a proxy set there
+  can add a host. With git older than 2.45, a host whose local door is at operator standing can also
+  fetch from the remote of a partial clone a persona works in.
+- **Each sibling sandbox**, where the web surface is on: another Channels host on your tailnet, at the
+  address and port `CHANNEL_WEB_SIBLINGS` names, over http, to read its summary.
+- **Anthropic, through claude-swap**, the tool that switches a host between Claude accounts, at
+  `api.anthropic.com` and `platform.claude.com`. This applies where the tool is installed at
+  `%USERPROFILE%\.local\bin\cswap.exe`, the usage card or the web surface is on, and
+  `CHANNEL_USAGE_CACHE_ROOT` is unset. The broker runs `cswap list --json` at its start and every 30
+  minutes, and claude-swap decides whether that run needs an account's usage, plan or sign-in from
+  Anthropic.
+- **The npm registry**, `registry.npmjs.org`, when the broker starts and no installed or stored
+  packages match its lockfile. A session's relay makes the same check when it launches.
+- **A network share**, where a path the broker reads or writes is on one, such as a path in
+  `broker.env`.
+
+With the voice on, the broker also contacts Discord's voice servers, over wss and UDP, at addresses
+Discord gives for each call. It contacts each of these where its key file is set: `api.inworld.ai`,
+`api.cartesia.ai`, `api.anthropic.com` for the quick voice helper, and `api.typesafe.ai` for each
+spoken turn, whatever the response gate's mode. "The voice's key files and commands" below describes
+them.
 
 ## The one-command install
 
