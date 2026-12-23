@@ -51,6 +51,7 @@ import { liveByLineage } from "../registry.ts";
 import type { Registry, SessionRecord } from "../registry.ts";
 import { MAX_ATTACHMENTS_PER_MESSAGE, acceptedSource, reducedName, rootPrefix } from "./attachments.ts";
 import type { AttachmentIntake, InboundAttachment, RefusalCause } from "./attachments.ts";
+import { consoleCommand } from "./console-commands.ts";
 import { writeSnapshot } from "../persistence.ts";
 import {
   HOLD_FULL_NOTICE,
@@ -1512,6 +1513,14 @@ export const TRUNCATED_NOTICE =
   "the session received only the beginning. The rest was not delivered: resend it as its own " +
   "message.";
 
+/** Posted when an operator's message opens with one of Claude Code's own commands. */
+function consoleCommandNotice(name: string): string {
+  return (
+    `Claude Code did not run /${name}. A message in this thread reaches the session as words, so ` +
+    "a command sent here never runs. Type it at the session's console."
+  );
+}
+
 /**
  * Why a file on a message was not delivered: the intake's own causes, and `consumed`, which is the
  * router's. A message one of the readings in front of delivery takes as an answer to a prompt is
@@ -1624,6 +1633,21 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
       }
     } catch (error) {
       log(`routing: could not announce a truncation in thread ${threadId}: ` + String(error));
+    }
+  }
+
+  /**
+   * Tells a thread that the command its operator typed did not run. Posted as a reply, outside the
+   * notice floor, for the reason `announceCut` gives, and bounded the same way.
+   */
+  async function announceConsoleCommand(threadId: string, name: string): Promise<void> {
+    try {
+      const outcome = await options.writer.reply(threadId, consoleCommandNotice(name));
+      if (outcome.status !== "ok") {
+        log(`routing: could not announce a command that did not run in thread ${threadId}: ` + outcome.status);
+      }
+    } catch (error) {
+      log(`routing: could not announce a command that did not run in thread ${threadId}: ` + String(error));
     }
   }
 
@@ -1787,13 +1811,14 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
    * a Discord round trip is routed before that round trip returns: an announcement awaited between
    * two writes would let a later message's event reach the pipe ahead of an earlier one's, and the
    * session would read the thread out of order. A pipe that took nothing earns the unreachable
-   * notice per delivery, counting what that delivery lost.
+   * notice per delivery, counting what that delivery lost. Resolves to the messages the pipe did not
+   * take, which is empty where there was no delivery.
    */
   async function handOverBuffers(
     record: SessionRecord,
     threadId: string,
     deliveries: readonly BufferDelivery[],
-  ): Promise<void> {
+  ): Promise<readonly BufferedMessage[]> {
     // Read once for the whole batch, and before the writes: every message this call hands over
     // lands in the pipe in the same back-to-back pass below, so they are delivered at the same
     // instant as far as a stage reaction is concerned, and the tailer places a message injected
@@ -1835,6 +1860,7 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
         if (message.truncated) await announceCut(threadId);
       }
     }
+    return outcomes.flatMap(({ delivery, written }) => (written ? [] : delivery.messages));
   }
 
   /**
@@ -2171,9 +2197,10 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
 
   /**
    * Hands one admitted message to the session, or to its thread's buffer where the gate is live,
-   * and returns what follows the write: the receipts, the cut announcement and
-   * the refusal notice. Everything up to the pipe write runs before this returns, with nothing
-   * awaited, which is what lets the caller close the thread's turn on the write.
+   * and returns what follows the write: the receipts, the cut announcement, the notice for
+   * `command`, the console command the message opens with, and the refusal notice. Everything up to
+   * the pipe write runs before this returns, with nothing awaited, which is what lets the caller
+   * close the thread's turn on the write.
    */
   function deliverTaken(
     record: SessionRecord,
@@ -2181,8 +2208,11 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
     buffered: BufferedMessage,
     addressed: { mentionsBot: boolean; repliesToBot: boolean },
     refusals: readonly NoticeRefusal[],
+    command: string | null,
   ): Promise<void> {
-    return deliverTakenWritten(record, message, buffered, addressed, refusals).then(() => undefined);
+    return deliverTakenWritten(record, message, buffered, addressed, refusals, false, command).then(
+      () => undefined,
+    );
   }
 
   /**
@@ -2196,6 +2226,10 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
    * one included: it is a control line the plugin acts on alone, and one held behind the gate would
    * reach the session late and as one attributed line among several. A buffer already held for the
    * thread stays held and delivers on its own trigger, without the act in it.
+   *
+   * A `command` is announced once the pipe took the message or the message joined the buffer: it
+   * will not run whenever the buffer goes down. Where the pipe refused it, the unreachable notice
+   * stands alone. Only a thread message brings one: a line from the page or the door passes none.
    */
   function deliverTakenWritten(
     record: SessionRecord,
@@ -2204,6 +2238,7 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
     addressed: { mentionsBot: boolean; repliesToBot: boolean },
     refusals: readonly NoticeRefusal[],
     boardAct = false,
+    command: string | null = null,
   ): Promise<boolean> {
     if (gate === null || simulated || boardAct) {
       // Shadow: the message joins the simulated buffer here, before the delivery below awaits
@@ -2226,6 +2261,7 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
           markDelivered(message.threadId, message.messageId, deliveredAt);
           // Announced only here, after the truncated text reached a live session.
           if (buffered.truncated) await announceCut(message.threadId);
+          if (command !== null) await announceConsoleCommand(message.threadId, command);
         }
         await announceRefusals(message.threadId, refusals);
         return taken;
@@ -2243,7 +2279,9 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
     // written in order, so the session reads the thread in the order it was written.
     const written = handOverBuffers(record, message.threadId, deliveries);
     return (async () => {
-      await written;
+      const lost = await written;
+      // The pipe can refuse an older buffer this message pushed out while the message itself is held.
+      if (command !== null && !lost.includes(buffered)) await announceConsoleCommand(message.threadId, command);
       await announceRefusals(message.threadId, refusals);
       return true;
     })();
@@ -2487,7 +2525,7 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
           repliesToBot: index === lines.length - 1 && anyOwn,
         }),
       );
-      return { after: handOverBuffers(record, threadId, deliveries) };
+      return { after: handOverBuffers(record, threadId, deliveries).then(() => undefined) };
     });
     await after;
   }
@@ -3719,7 +3757,9 @@ export function createInboundRouter(options: InboundRouterOptions): InboundRoute
         if (buffered.text === "" && (buffered.attachments?.length ?? 0) === 0) {
           return { after: announceRefusals(message.threadId, refusals) };
         }
-        return { after: deliverTaken(record, message, buffered, addressed, refusals) };
+        // Only an operator is told: a participant has no console to run the command at.
+        const command = operator ? consoleCommand(text) : null;
+        return { after: deliverTaken(record, message, buffered, addressed, refusals, command) };
       });
       await after;
     },
