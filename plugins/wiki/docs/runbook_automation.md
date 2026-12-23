@@ -639,6 +639,18 @@ per new revision, and an unchanged file is never fed again. The feeder decides
 this from the names already in `inbox/` and `sources/`, so it keeps no state
 file.
 
+An ingest compares each new revision with the one git added before it, and its
+report names the changes it carried and the pages they went to. To see the same
+comparison by hand, run this from the KB folder, with the handle
+`kb-status.ps1 -What Sources` prints beside the file's name:
+
+```
+pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Changes -Handle '<handle>'
+```
+
+A comparison in more than one part opens with `part 1 of <m>`, under the line
+that names the earlier revision. Add `-Part 2` and so on for the rest.
+
 A file the feeder will not feed is skipped with a warning on stderr and
 added to the refusal count. A fed name containing `..` or longer than 150 characters,
 and a file over 25 MB, are among the cases, and the header of

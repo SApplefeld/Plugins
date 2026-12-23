@@ -60,7 +60,11 @@ It also drives the move helper's refusals of a symbolic link, of an entry
 another process holds open, its hold on the entry while it runs, its move of
 a hard link into a fresh file the outside name does not reach, and its
 answer to a name `sources/` already holds: an identical inbox copy deleted, a copy of different content refused, and
-nothing deleted under `-WhatIf`. Its `-MoveScript` parameter runs the checks
+nothing deleted under `-WhatIf`. It drives `kb-status.ps1 -What Changes`: the
+earlier revision chosen by git's order against names and file times, the parts
+of a long comparison, the outcomes with nothing to compare, the refusals, and
+a comparison that runs no program the repository's git attributes or config
+name. Its `-MoveScript` parameter runs the checks
 against another copy of the move helper, such as one from an earlier commit.
 `tests/Test-KbWalk.ps1` drives the walker over throwaway KBs with the same kind
 of stub, and `tests/Test-WalkLauncher.ps1` drives the launcher against a
@@ -226,7 +230,25 @@ headless execution. It snapshots `inbox/` once at run start (files arriving
 mid-run wait for the next run), and for each source in order it moves
 the original to `sources/`, reads it there, writes a per-source summary page, revises the
 handful of wiki pages the source genuinely touches, updates `index.md`, appends
-a `log.md` entry, and makes exactly one commit. It pushes once at run end, and
+a `log.md` entry, and makes exactly one commit. A fed document that changes
+upstream arrives as a new source beside its earlier revisions. Before the run
+revises a page, it calls `kb-status.ps1 -What Changes`. The call prints the
+words that differ from the revision before. Otherwise it says that there is no
+earlier revision, that no words changed, or that the files are not text. The run takes each change to the
+pages it bears on, or judges that it bears on none. A change replaces a page's
+statement only where this source is dated later than every source the statement
+cites, and nothing is carried where the earlier file is the later-dated one. The
+run reads a date only from the header line of a fed source whose name ends in
+`.md` or `.txt`. Any other source's date counts as missing, and a missing date is
+never later. Where two files with such names come back as not text, the report
+names the source, since a git attribute can switch the comparison off. A
+long comparison comes in parts, each holding up to 24,000 characters of it. The run reads at most
+ten, and its report says how many it left. The source is still committed, and no
+later run reads the parts that were left. Where `index.md` is larger than one
+Read call returns, the run reads it in parts down to the `## Source Summaries`
+heading, and finds the place for the new summary's entry below that with short
+reads. Where an interrupted run already left the summary page, it reads that whole
+section first, so the page is not listed twice. It pushes once at run end, and
 a KB with no remote named `origin` pushes nothing. An
 empty inbox produces no commit and a clean exit. Before its snapshot the run calls `kb-move.ps1 -Rename`, which renames each inbox file or folder whose name Claude Code loads as instructions, such as `CLAUDE.md`, in place to `inbox/renamed-<name>` without reading it, so a renamed file is listed and ingested as a document in the same run. A sweep that refuses stops the whole run before anything under `inbox/` is read, and the run reports the refusal. A snapshot that still lists such a name,
 one the sweep's exact list leaves, such as `CLAUDE.md.` with a trailing dot, stops the whole run
@@ -422,7 +444,9 @@ every command that starts `git` followed by a space, just as `Bash(git *)`
 would. Claude Code splits a chained command at `&&`, `||`, `;`, `|`, `|&`, `&`
 and line breaks. It runs the chain without asking only where every part is
 allowed, and a deny rule refuses the chain where any part matches it. So a
-helper call with `git push` chained after it is refused for its second part.
+helper call with `git push` chained after it is refused for its second part. The
+ingest and lint skills therefore tell a run to make each helper call through the
+Bash tool, alone in its call.
 `Read`, `Glob` and `Grep` are Claude Code's own file tools, not shell
 commands: `Read` opens one file, `Glob` lists the paths that match a pattern,
 and `Grep` searches the contents of files. No `Bash(...)` rule covers them.
@@ -496,13 +520,34 @@ of [threat-model.md](threat-model.md) states what the bound ends.
 `kb-status.ps1` is the only
 git read: it reports the working tree's porcelain status, unpushed commits, a
 page's last-change date, the inbox or sources listing with a handle beside
-each file, or the dirty paths written within
-the last thirty minutes, and writes nothing. The
+each file, the dirty paths written within
+the last thirty minutes, or what a source changed, and writes nothing. The
 allowlist grants exactly those three `pwsh -NoProfile -File` invocations and
 denies all of raw git (`Bash(git:*)`), plus raw `mv`, `rm`, `cp`, `curl`,
 `wget`, and `ls`. The feeder, `feed-inbox.ps1`, and the run wrapper,
 `kb-run.ps1`, are two more scripts in `.claude/` that no allow rule grants, so
 no agent runs either. A scheduled task or an operator's hand runs them.
+
+**A source is compared with its earlier revision by one read.**
+`kb-status.ps1 -What Changes` takes a source's handle and finds the earlier
+revision itself. The feeder names a file
+`<source>--<path>--<7 hexadecimal digits>.<ext>`, and the digits are the start of
+the upstream file's git hash. So two files whose names differ in those digits alone
+are two revisions of one document. The earlier one is the revision git added
+last before the source, or last of all while the source is not committed, which
+is its state when an ingest asks. A clone sets every file time alike, so the
+times are not read. The read prints the removed and added words with the
+unchanged words around them, long unchanged runs cut short. A carriage return with
+no line feed after it, U+0085, U+2028 and U+2029 each print as the replacement
+character, U+FFFD. A reader can take each for a line end, and the words after it
+for a line of the comparison. An ordinary Windows line end, a carriage return and
+a line feed, is left alone. `-Part` picks a part
+by number. A part is kept small enough to reach the run as text. Past about 30,000
+characters, Claude Code saves a headless run's output to a file outside the wiki,
+as runs on builds from 2.1.337 to 2.1.354 showed, and the run must read that file
+in further calls. Only names ending in `.md` or `.txt` are compared. The settings
+refuse the Read tool some files by the shape of their names, such as `*.pem`, and
+no such rule names either ending.
 
 **The agent cannot edit its own guard rails.** Writes are denied under
 `sources/`, `inbox/`, `.git/`, and `.claude/`. The instruction-file names
@@ -566,8 +611,9 @@ the KB to an outside folder was refused with the line, and a Glob listing of
 an outside folder was refused. A run in a folder not yet trusted was refused
 the outside file too. A run started in the KB's `wiki\` subfolder was refused
 the KB's own `index.md` by Claude Code's permission prompt, so the block's
-part there is unobserved. Whether a run can read a large tool result that
-Claude Code saves to a file is unobserved too. Inside the KB, files were read
+part there is unobserved. A large tool result that Claude Code saves to a file
+under `~/.claude/projects/` stays readable to the run it belongs to: scheduled
+runs with the line in place read such files on builds from 2.1.337 to 2.1.354. Inside the KB, files were read
 and an ingest completed with the line, as without it. Reach on a build from
 2.1.257 to 2.1.321 rests on the vendor's statement.
 
@@ -612,9 +658,13 @@ ignores letter case. It ran the same call with the line withheld or with the
 a quoted argument naming an existing file under a read-denied folder is
 refused is unobserved. The mechanism is inferred from those runs, not read
 from Claude Code's source. So the listing's value is `Pending`, and no helper
-value is named for a read-denied folder. No lint, merge or query run was made
-under the block. Their helper calls take values and argument shapes the ingest
-and the status calls ran, so that they pass is inferred.
+value is named for a read-denied folder. The lint runs of four wikis
+made 72 helper calls under the block, on builds from 2.1.337 to 2.1.354, and none
+was refused. No merge or query run was made under it. Their helper calls take
+values and argument shapes the ingest, the lint and the status calls ran, so that
+they pass is inferred. The `Changes` call passed
+under the block on Claude Code 2.1.354, in a run that asked for two parts and in an
+ingest.
 
 The structure test pins the line as the JSON boolean `true`. The row Outside
 read probe of the source repository's `docs/verification.md`, which the
