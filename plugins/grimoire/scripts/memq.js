@@ -2390,8 +2390,8 @@ function breakablePayload(lockPath) {
 // ('wx' fails on an existing file), with a unique token in its JSON payload;
 // a holder that died leaves its lock behind, so a lock older than staleMs is
 // broken and taken. The break is atomic: the stale file is renamed aside
-// first, and the rename admits exactly one winner among racing breakers, so
-// a loser can never delete the fresh lock the winner goes on to create.
+// first, and the rename admits exactly one winner among racing breakers, and
+// a breaker that set aside a lock it may not break tries to put it back.
 // Contention is polled until waitMs elapses, then reported as held.
 //
 // Only a path ending in '.lock' is accepted, and the payload gate above runs
@@ -2447,25 +2447,38 @@ function acquireLock(lockPath, options) {
                     broke = true;
                 } catch { /* another breaker won, or the holder released: re-evaluate */ }
                 if (broke) {
-                    // A window opens at the payload read: a rival can break
-                    // the same stale lock and acquire before this rename
-                    // fires, leaving a fresh live lock at the path, which
-                    // the rename above would then steal. So the break is
-                    // confirmed against the payload it judged (every lock
-                    // payload carries a unique token, so equal bytes means
-                    // the same lock) before anything is deleted. On a
-                    // mismatch the live lock is renamed back and the attempt
-                    // counts as contention, never acquisition. A rival
-                    // arriving inside the much narrower rename-to-restore
-                    // window is the accepted residue of having only rename
-                    // as an atomic primitive.
+                    // A rival can break the same stale lock and acquire at
+                    // any point before this rename fires, leaving a fresh
+                    // live lock at the path, which the rename above then
+                    // steals. So the break is confirmed on the set-aside
+                    // file before anything is deleted, by two checks over
+                    // two gaps. A rename keeps the modified time, so the age
+                    // catches a fresh lock taken in either gap, the one
+                    // before the payload read included, where the bytes are
+                    // the rival's own both times. Every lock payload carries
+                    // a unique token, so the bytes catch any other file
+                    // that landed between the payload read and the rename,
+                    // one past the limit included. Where either check fails,
+                    // the file is renamed back and the attempt counts as
+                    // contention, never acquisition. The much narrower
+                    // rename-to-restore window is the accepted residue of
+                    // having only rename as an atomic primitive: a lock a
+                    // rival takes inside it is overwritten by the restore,
+                    // and one its holder releases inside it comes back and
+                    // stands until it goes stale. A restore that fails
+                    // leaves the path empty, so the next acquirer takes the
+                    // lock beside a rival that still holds it.
                     let renamedRaw = null;
-                    try { renamedRaw = fs.readFileSync(breaker, 'utf8'); } catch { /* mismatch below */ }
-                    if (renamedRaw === stale.raw) {
+                    let renamedMtimeMs = Infinity;
+                    try {
+                        renamedRaw = fs.readFileSync(breaker, 'utf8');
+                        renamedMtimeMs = fs.statSync(breaker).mtimeMs;
+                    } catch { /* a check fails below */ }
+                    if (renamedRaw === stale.raw && Date.now() - renamedMtimeMs > staleMs) {
                         try { fs.unlinkSync(breaker); } catch { /* a leftover breaker file is inert */ }
                         continue;
                     }
-                    try { fs.renameSync(breaker, lockPath); } catch { /* the path was re-taken; the copy aside is inert */ }
+                    try { fs.renameSync(breaker, lockPath); } catch { /* a failed restore: the residue named above */ }
                 }
             }
         }
