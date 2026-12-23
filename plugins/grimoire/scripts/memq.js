@@ -5360,8 +5360,9 @@ function usage(problem) {
         + '       memq db-curate [--unapplied <days>] [--superseded] [--orphans]\n'
         + '       memq jev-calibration [--since <n>d]\n'
         + '       memq plan-cost <plan path>\n'
-        + '                (the path ends in docs/plans/<name>.md or docs/archive/<name>.md; prices the plan\'s\n'
-        + '                 metered tokens at API list prices, and exits 2 where it cannot)\n'
+        + '                (the path ends in docs/plans/<name>.md, docs/archive/<name>.md or\n'
+        + '                 docs/archive/plans/<name>.md; prices the plan\'s metered tokens at API list\n'
+        + '                 prices, and exits 2 where it cannot)\n'
         + '       memq plan-costs\n'
         + '                (prices every plan into ~/.claude/kit-plan-costs.json, at most every five minutes,\n'
         + '                 and exits 2 where it cannot)\n'
@@ -15214,14 +15215,14 @@ function cmdJevCalibration(argv, options) {
 // the vendor's API list prices, read from mem.usp_GetPlanUsage through
 // memoryDatabase.planUsage and priced from token-prices.js.
 //
-// The argument is a path ending in docs/plans/<name>.md or
-// docs/archive/<name>.md, with either slash. No file is read: the verb asks for
-// docs/plans/<name>.md with forward slashes in both cases, the form a goal
-// entry holds and the meter writes, since the entry keeps that path after the
-// finishing pass moves the document to the archive. Any other argument, a
-// second one or none is a usage fault that starts no call. A plan path the
-// client cannot send, one memoryDatabase.planPathHolds refuses, is not
-// measured with exit 2 and starts no call, the drain's included: a file name
+// The argument is a path ending in docs/plans/<name>.md,
+// docs/archive/<name>.md or docs/archive/plans/<name>.md, with either slash. No
+// file is read: the verb asks for docs/plans/<name>.md with forward slashes in
+// every case, the form a goal entry holds and the meter writes, since the entry
+// keeps that path after the finishing pass moves the document to the archive.
+// Any other argument, a second one or none is a usage fault that starts no call.
+// A plan path the client cannot send, one memoryDatabase.planPathHolds refuses,
+// is not measured with exit 2 and starts no call, the drain's included: a file name
 // holding a single quote or a character outside printable ASCII, or a path past
 // the procedure's width. The argument has the right shape, so this is no usage
 // fault, and the screen runs first so a finish never records "refused" for a
@@ -15279,7 +15280,7 @@ function cmdJevCalibration(argv, options) {
 // where the price table is past its age bound.
 // `options` is the client's own, passed through, which is how a test supplies
 // the boundary seams and the meter folder.
-const PLAN_COST_ARG_RE = /(?:^|[\\/])docs[\\/](?:plans|archive)[\\/]([^\\/]+\.md)$/;
+const PLAN_COST_ARG_RE = /(?:^|[\\/])docs[\\/](?:plans|archive(?:[\\/]plans)?)[\\/]([^\\/]+\.md)$/;
 const PLAN_COST_NAME_CAP = 120;
 const PLAN_COST_DAY_MS = 86400000;
 const PLAN_COST_MODEL_RE = /^claude-[a-z]{1,16}(?:-[0-9]{1,8})*$/;
@@ -15314,7 +15315,7 @@ function planCostCents(v) {
 function cmdPlanCost(argv, options) {
     const opts = options || {};
     const m = argv.length === 1 ? PLAN_COST_ARG_RE.exec(argv[0]) : null;
-    if (m === null) return usage('plan-cost takes one plan path ending in docs/plans/<name>.md or docs/archive/<name>.md');
+    if (m === null) return usage('plan-cost takes one plan path ending in docs/plans/<name>.md, docs/archive/<name>.md or docs/archive/plans/<name>.md');
     const planPath = 'docs/plans/' + m[1];
     const notMeasured = (reason) => {
         process.stdout.write('plan-cost: not measured (' + reason + ')\n');

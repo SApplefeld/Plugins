@@ -274,6 +274,11 @@ const { neutralize } = require('./kit-endpoint-lib.js');
 const { gitOutput } = require('../hooks/kit-git-lib.js');
 const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE } = require('./plan-contract.js');
 
+// The labels a section note and the final note hold, which the usage text
+// states and runNote checks.
+const SECTION_LABELS = ['Delivered:', 'Changed from the plan:', 'Concerns:'];
+const FINAL_LABELS = ['Delivered:', 'How to test:', 'Follow-up:', 'Steps:', 'Cost:'];
+
 const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--link <address>] [--area <WORD>] [--title "<words>"] [--print]'
     + ' | sync <plan> [--repo <name>] [--area <WORD>] [--title "<words>"] | link <plan> --text <address> [--area <WORD>] [--title "<words>"]'
     + ' | comment <plan> --file <path> [--section <n>] | comment <plan>|--item "<board> <id>" --text <text>'
@@ -281,7 +286,10 @@ const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--l
     + ' | check <plan>|--item "<board> <id>" --expect <word>'
     + ' | attach <plan> --file <path> --label <label> | attach <plan> --file <path> --check-only [--label <label>]'
     + '; a word is started, ready, landed, abandoned or reopened'
-    + '; a label is Technical document or User guide, for a .md file, QA test guide, for a file named qa-guide.md, or Explainer video, for a .mp4 file';
+    + '; an attach label is Technical document or User guide, for a .md file, QA test guide, for a file named qa-guide.md, or Explainer video, for a .mp4 file'
+    + '; a section note, for comment --section, holds the labels ' + SECTION_LABELS.join(', ') + ', each opening a line and followed by text'
+    + '; a final note, for move --notes, holds the labels ' + FINAL_LABELS.join(', ') + ', each opening a line and followed by text,'
+    + ' and under Steps: one line for each section, opening with the section\'s number and a period';
 
 const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check', 'attach'];
 const WORDS = ['started', 'ready', 'landed', 'abandoned', 'reopened'];
@@ -310,11 +318,8 @@ const API_VERSION = '7.1';
 
 const TITLE_CAP = 120;
 const COMMENT_CAP = 1000;
-// A note file's cap in characters, and the labels a section note and the
-// final note hold.
+// A note file's cap in characters.
 const NOTE_CAP = 8000;
-const SECTION_LABELS = ['Delivered:', 'Changed from the plan:', 'Concerns:'];
-const FINAL_LABELS = ['Delivered:', 'How to test:', 'Follow-up:', 'Steps:', 'Cost:'];
 const STATE_SHOWN_CAP = 64;
 const CALL_TIMEOUT_MS = 60000;
 const MAX_OUTPUT_BYTES = 4 * 1024 * 1024;
@@ -1997,7 +2002,7 @@ async function run(argv, deps) {
     return act(a, deps);
 }
 
-module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP, FEATURE_PACK_KEY, FEATURE_PACK_YES };
+module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP, SECTION_LABELS, FINAL_LABELS, FEATURE_PACK_KEY, FEATURE_PACK_YES };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);
