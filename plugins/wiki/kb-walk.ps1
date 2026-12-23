@@ -179,9 +179,10 @@ recorded and the pass moving on as each step states:
      held", "skipped: budget", "skipped: engine update failed" or a failed
      HEAD or log read, leaves both as they were. A due lint whose count is 3
      or more starts no run while lastLintAttemptAt is under 24 hours old, a
-     time later than now reading as absent: it records "skipped: held after
-     3 failed lints", and the log says until when
-     the run is held.
+     time later than now reading as absent: it records failed with the note
+     "held after 3 failed lints", and the log says until when the run is
+     held. A held lint is listed under failures, since the session-start hook
+     prints failures and no skipped step.
   7. Push. Where origin exists: with an upstream set, git push origin HEAD where
      kb-status.ps1 -What Unpushed prints anything; with none, git push -u origin HEAD.
 
@@ -257,7 +258,8 @@ not a whole number of seconds from 1 to 99999,
 or it could not read the list, take the lock or write the status.
 
 A wiki that becomes stuck is reported in walk-notices.jsonl beside the status
-file, which a session on the account reads. The walker appends one JSON line
+file. The walker only writes that file, for a reader the account's owner
+supplies, and sends no notice anywhere. It appends one JSON line
 with id, text, paths on a stuck or still-stuck line, source (the string
 wiki-walk) and at, written before the state
 and the status, and never rewrites a line. The state written after each visit
@@ -1711,7 +1713,8 @@ function Get-LastLintAttemptAt {
 #
 # A lint that failed 3 or more times in a row is held, as a stuck wiki's merge
 # run is: it starts no run until a day after the last failed run started, so a
-# lint that cannot finish costs one run a day rather than one an hour. A run
+# lint that cannot finish costs one run a day rather than one an hour. A held
+# lint reads failed, since the session-start hook prints no skipped step. A run
 # whose child did not exit 0, or that made no Lint: commit, is a failure; a
 # lint that reached no verdict, live, lock held, refused for budget, skipped
 # for a failed engine update or failed on a HEAD or log read, counts nothing.
@@ -1732,7 +1735,7 @@ function Invoke-LintStep {
         if ($null -ne $lastAttempt -and $lastAttempt -gt [DateTime]::UtcNow.AddHours(-24)) {
             $heldUntil = $lastAttempt.AddHours(24)
             Write-Log "$($Wiki.name) lint has failed $failures times in a row, so its run is held until $($heldUntil.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture))"
-            Add-Step $Wiki 'lint' 'skipped' 'held after 3 failed lints' $startedAt
+            Add-Step $Wiki 'lint' 'failed' 'held after 3 failed lints' $startedAt
             return
         }
     }

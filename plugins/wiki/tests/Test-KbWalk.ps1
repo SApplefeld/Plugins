@@ -50,8 +50,9 @@ wrapper's lock-held prefix on a later line and the lint still recorded
 `run`; a due lint whose run made only a Reconcile: commit,
 and one whose run made none, each recorded skipped: no Lint: commit with no
 stamp; a due lint with no Lint: commit on three passes in a row counting
-lintFailures to 3, its fourth pass inside the day held as skipped: held
-after 3 failed lints with no stub call and the log naming when the hold ends,
+lintFailures to 3, its fourth pass inside the day held as failed: held
+after 3 failed lints, listed once under failures, with no stub call and the
+log naming when the hold ends,
 a fifth pass with the last attempt 25 hours back calling the stub again and
 counting 4, and a sixth pass a day on whose lint commits under Lint: stamped
 with both fields gone, and a seventh with the count at 3 and the last
@@ -986,7 +987,7 @@ try {
     # The lint hold. aleph's due lint makes no Lint: commit on three passes in
     # a row, so its state counts lintFailures 1, 2 and 3. Its stamp stays
     # eight days old, so the fourth pass, inside the day, is held by the hold
-    # and not by the seven-day gate: it starts no stub, records skipped: held
+    # and not by the seven-day gate: it starts no stub, records failed: held
     # after 3 failed lints, and the log names the time the hold ends, a day
     # after the third run started. With that start moved 25 hours back, a
     # fifth pass runs the stub again and counts a fourth failure; with it
@@ -1012,7 +1013,8 @@ try {
     Clear-Stub
     $r = Invoke-Walker
     $status = Read-Status
-    Test-Check 'a due lint with no Lint: commit on three passes in a row calls the stub once a pass and counts lintFailures 1, 2 and 3, and a fourth pass inside the day starts no stub, records skipped: held after 3 failed lints, and the log names the time the hold ends' ($alephPassesOk -and $alephAttempted -and (-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and (@(Get-StubRecords).Count -eq 0) -and ((Get-Step $status 'aleph' 'lint') -ceq 'skipped: held after 3 failed lints') -and ([System.IO.File]::ReadAllText($walkLog).Contains("aleph lint has failed 3 times in a row, so its run is held until $alephHeldUntil")))
+    $alephFailures = @(@($status['failures']) | Where-Object { $_['name'] -ceq 'aleph' })
+    Test-Check 'a due lint with no Lint: commit on three passes in a row calls the stub once a pass and counts lintFailures 1, 2 and 3, and a fourth pass inside the day starts no stub, records failed: held after 3 failed lints, is listed once under failures with that note, and the log names the time the hold ends' ($alephPassesOk -and $alephAttempted -and (-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and (@(Get-StubRecords).Count -eq 0) -and ((Get-Step $status 'aleph' 'lint') -ceq 'failed: held after 3 failed lints') -and ($alephFailures.Count -eq 1) -and ($alephFailures[0]['step'] -ceq 'lint') -and ($alephFailures[0]['note'] -ceq 'held after 3 failed lints') -and ([System.IO.File]::ReadAllText($walkLog).Contains("aleph lint has failed 3 times in a row, so its run is held until $alephHeldUntil")))
     $state = Read-State
     $state['wikis']['aleph']['lastLintAttemptAt'] = [DateTime]::UtcNow.AddHours(-25).ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
     [System.IO.File]::WriteAllText($statePath, (ConvertTo-Json -InputObject $state -Depth 6), (New-Object System.Text.UTF8Encoding($false)))

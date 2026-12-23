@@ -811,9 +811,9 @@ takes seven steps: trust, engine update, pull, feed, ingest, lint and push.
   after the last of them started. Each held pass starts no run and reads
   `failed` with the note
   `held after 3 ingest runs that took no file from inbox/`, and `walk.log`
-  names when the hold ends. A held ingest reads `failed`, where a held lint
-  reads `skipped`, since the session-start hook prints no skipped step and a
-  held inbox holds documents nobody has read. A file added to `inbox/`,
+  names when the hold ends. A held ingest reads `failed`, since the
+  session-start hook prints failures and no skipped step, and a held inbox
+  holds documents nobody has read. A file added to `inbox/`,
   renamed there or removed from it starts the count again and ends any hold
   on the next pass, and so does a run that takes a file. Only file names
   count, so a folder in `inbox/` changes nothing. A run that reaches no
@@ -822,12 +822,20 @@ takes seven steps: trust, engine update, pull, feed, ingest, lint and push.
 - **Lint** runs where the KB's last successful lint is absent or more than
   seven days old. It is stamped done only where the run exits 0 and a `Lint:`
   commit landed. A lint that fails, or ends with no `Lint:` commit, three times
-  in a row is held for a day after its last attempt and reads
-  `skipped: held after 3 failed lints`, as a stuck KB's merge run is held.
+  in a row is held for a day after its last attempt, as a stuck KB's merge run
+  is held. Each held pass starts no run and reads `failed` with the note
+  `held after 3 failed lints`, which the session-start hook prints. When the
+  day ends one lint runs. A run that exits 0 and lands a `Lint:` commit clears
+  the count, and any other run that counts as a failure holds the lint for
+  another day. A single lint with no `Lint:`
+  commit reads `skipped: no Lint: commit` and is not printed. A run that stops
+  for a live edit ends the same way, and one such stop is no fault. It still
+  counts toward the three.
   A recorded attempt time later than now holds nothing, so a bad clock or a
   hand edit cannot hold the lint for longer than a day. A lint that reaches no
-  verdict, live, lock held, refused for budget or after a failed engine
-  update, counts nothing.
+  verdict counts nothing: one that the walker itself defers for a live file, that
+  finds the run lock held, that is refused for budget, that is skipped after a
+  failed engine update, or whose read of the KB's commits failed.
 - **Push** pushes where `origin` exists and the remote lacks a commit, and
   pushes with `-u` where the branch has no upstream yet.
 
