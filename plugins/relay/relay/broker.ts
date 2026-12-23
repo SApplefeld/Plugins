@@ -79,7 +79,9 @@ export type ReplyStatus = "sent" | "no-session" | "no-thread" | "failed" | "file
  * sentence for a refusal, each present only where one was written. On a sent reply that named
  * people, `unresolved` holds the names the broker matched to nobody on this host's allowlist, as
  * the session sent them, and `quieted` is set where the thread's ping window quieted every ping;
- * both are left off a reply whose names all pinged, and off any reply that named nobody.
+ * both are left off a reply whose names all pinged, and off any reply that named nobody. On a failed
+ * reply that stopped partway, `landed` is how many of its `total` messages are in the conversation.
+ * Both are left off a reply of which nothing landed.
  */
 export type ReplyOutcome = {
   status: ReplyStatus;
@@ -87,6 +89,8 @@ export type ReplyOutcome = {
   reason?: string;
   unresolved?: readonly string[];
   quieted?: true;
+  landed?: number;
+  total?: number;
 };
 
 /**
@@ -670,6 +674,8 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
     reason?: string;
     unresolved?: string[];
     quieted?: true;
+    landed?: number;
+    total?: number;
     statusCode?: number;
   }> {
     if (replyKey === null) {
@@ -691,6 +697,8 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
         reason?: string;
         unresolved?: string[];
         quieted?: true;
+        landed?: number;
+        total?: number;
         statusCode?: number;
       }): void => {
         if (settled) return;
@@ -732,14 +740,29 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
                 reason?: unknown;
                 unresolved?: unknown;
                 quieted?: unknown;
+                landed?: unknown;
+                total?: unknown;
               };
               // `error` is why a request failed and `reason` is why a decided one was refused.
               // The restart route and a reply whose file was refused give a reason, and it is
               // carried as the broker wrote it, since the model reads it as the answer. A sent
               // reply's `unresolved` names and `quieted` flag are carried on the same terms, and
               // only in the shape the broker writes them, a list of strings and a literal true;
-              // anything else is read as absent.
+              // anything else is read as absent. A failed reply's `landed` and `total` are carried
+              // only as a pair that can describe a reply stopped partway, since the model skips the
+              // messages they count.
               const unresolved = parsed.unresolved;
+              const { landed, total } = parsed;
+              const partial =
+                parsed.status === "failed" &&
+                typeof landed === "number" &&
+                typeof total === "number" &&
+                Number.isInteger(landed) &&
+                Number.isInteger(total) &&
+                0 < landed &&
+                landed < total
+                  ? { landed, total }
+                  : {};
               finish({
                 status: typeof parsed.status === "string" ? parsed.status : "failed",
                 error: typeof parsed.error === "string" ? parsed.error : undefined,
@@ -749,6 +772,7 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
                     ? (unresolved as string[])
                     : undefined,
                 quieted: parsed.quieted === true ? true : undefined,
+                ...partial,
                 statusCode: response.statusCode,
               });
             } catch {
@@ -814,6 +838,7 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
         ...(answer.reason === undefined ? {} : { reason: answer.reason }),
         ...(answer.unresolved === undefined ? {} : { unresolved: answer.unresolved }),
         ...(answer.quieted === undefined ? {} : { quieted: answer.quieted }),
+        ...(answer.landed === undefined ? {} : { landed: answer.landed, total: answer.total }),
       };
     },
 

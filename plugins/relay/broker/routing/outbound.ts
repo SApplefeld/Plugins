@@ -565,7 +565,17 @@ export type ReplyResult =
     }
   | { status: "no-session" }
   | { status: "no-thread" }
-  | { status: "failed"; error: string }
+  | {
+      status: "failed";
+      error: string;
+      /**
+       * On the reply tool's own result, how many of the reply's messages landed and how many it
+       * made. Both are present only where at least one landed. No other path sets them, so their
+       * absence says nothing about a mirrored, narrated or peer message.
+       */
+      landed?: number;
+      total?: number;
+    }
   | { status: "file-refused"; reason: string; cause: ReplyFileCause };
 
 /**
@@ -1613,16 +1623,16 @@ export function createOutboundRouter(options: OutboundRouterOptions): OutboundRo
         `routing: the reply from session ${located.sessionId} stopped after ` +
           `${run.landed} of ${run.total} messages: ${run.error}`,
       );
-      // The count rides back to the relay too, because the model reads this result and decides
-      // whether to try again: a bare error invites resending the whole answer, and the first
-      // `landed` messages would post a second time. A run that landed nothing is safe to resend
-      // and reports the plain error.
+      // The counts ride back to the relay too, because the model reads what the relay makes of this
+      // result and decides whether to try again: a bare error invites resending the whole answer,
+      // and the first `landed` messages would post a second time. A run that landed nothing is safe
+      // to resend and reports the plain error with no counts.
+      if (run.landed === 0) return { status: "failed", error: run.error };
       return {
         status: "failed",
-        error:
-          run.landed === 0
-            ? run.error
-            : `stopped after ${run.landed} of ${run.total} messages: ${run.error}`,
+        error: `stopped after ${run.landed} of ${run.total} messages: ${run.error}`,
+        landed: run.landed,
+        total: run.total,
       };
     },
 

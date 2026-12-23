@@ -79,20 +79,26 @@ const REPLY_FAILURES: Record<string, string> = {
  *
  * Held apart from the server wiring so the mapping can be driven on its own: what a status becomes
  * is the whole of this tool's model-facing behavior, and `isError` is the load-bearing half of it.
- * An error is the signal that invites another attempt, so it is set on every outcome that had
- * nowhere to land and withheld from the one that may already be part-way into the conversation.
+ * An error is the signal that something is still owed, so it is set on every outcome that had
+ * nowhere to land and on a reply that stopped partway, and withheld from `still-posting`, whose
+ * messages may all be on their way.
  *
  * `report` is what the broker said about a sent reply's names: the ones that matched no single
  * account on this host's allowlist, and whether the conversation's ping window quieted the rest. Each adds one
  * sentence after the sent sentence and never an error, since the message is in the conversation and an
  * error would have the model send it again. An unresolved name is the model's own word handed
  * back, quoted as a JSON string so a name with spaces reads whole and any control character in
- * it is escaped rather than written into the result.
+ * it is escaped rather than written into the result. On a failed reply it holds how many of the
+ * reply's messages landed, where any did, and the words ask for the missing part alone. The rest is
+ * called unconfirmed rather than missing, because a post whose answer was lost may have landed. The
+ * model never sees where the broker split its text, so the answer says how it splits and the safe
+ * direction to be wrong in. A size alone would mislead: the broker breaks at paragraphs first, so a
+ * message is often far shorter than its limit.
  */
 export function replyToolResult(
   status: ReplyStatus,
   reason?: string,
-  report?: { unresolved?: readonly string[]; quieted?: boolean },
+  report?: { unresolved?: readonly string[]; quieted?: boolean; landed?: number; total?: number },
 ): CallToolResult {
   if (status === "sent") {
     const sentences = ["Sent to this session's conversation."];
@@ -128,6 +134,15 @@ export function replyToolResult(
       typeof reason === "string"
         ? `Not sent: the file was not attached: ${reason}. Nothing was posted.`
         : "Not sent: the file was not attached. Nothing was posted.";
+    return { content: [{ type: "text", text }], isError: true };
+  }
+  if (status === "failed" && report?.landed !== undefined && report.total !== undefined) {
+    const text =
+      `Partly sent: the first ${String(report.landed)} of ${String(report.total)} messages of this reply are in ` +
+      "this session's conversation. The broker could not confirm the rest, which includes any attached file. " +
+      "Do not send the whole reply again. Send on from where it stopped. The broker breaks a reply between " +
+      "paragraphs where it can, so a message is often much shorter than its limit of about 1,900 characters. " +
+      "Start from the earliest paragraph that could be missing, since repeated words cost less than lost ones.";
     return { content: [{ type: "text", text }], isError: true };
   }
   // Own properties only. `status` is a string off the wire, so a plain lookup would resolve
@@ -257,7 +272,12 @@ export async function replyToolCall(
   // Whatever chat_id was passed is left where it is. The broker routes by session, which is what
   // lets an unprompted reply, sent with no chat_id at all, still reach the right conversation.
   const result: ReplyOutcome = await reply(message, file, mentions);
-  return replyToolResult(result.status, result.reason, { unresolved: result.unresolved, quieted: result.quieted });
+  return replyToolResult(result.status, result.reason, {
+    unresolved: result.unresolved,
+    quieted: result.quieted,
+    landed: result.landed,
+    total: result.total,
+  });
 }
 
 /** What the model is told when the restart tool was called by a session no broker watches. */
