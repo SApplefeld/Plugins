@@ -72,6 +72,8 @@ const REPLY_FAILURES: Record<string, string> = {
   "no-session": noSessionSentence("Not sent"),
   "no-thread": "Not sent: this session's conversation has not been opened yet.",
   failed: "Not sent: the broker could not post the message.",
+  "too-large":
+    "Not sent: this reply is too large for the broker to take. Nothing was posted. Send it again in shorter parts.",
   unconfirmed:
     "Not confirmed: the broker did not confirm what became of this reply, so it may be in this session's " +
     "conversation in whole, in part or not at all. Do not send the whole reply again. " +

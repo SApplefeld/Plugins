@@ -66,10 +66,10 @@ export type VerdictHandler = (verdict: PermissionVerdict) => void;
 /**
  * What one reply came to. `sent` is the only success.
  *
- * All but `still-posting` and most `unconfirmed` are the broker's own words for the outcome, read
- * out of the response body; `file-refused` is a reply whose named file the broker would not attach,
- * so nothing posted, and it carries the broker's reason. `still-posting` is the relay's alone and never arrives on the
- * wire: it is what a reply comes to when the broker was still answering at the ceiling on one
+ * All but `too-large`, `still-posting` and most `unconfirmed` are the broker's own words for the
+ * outcome, read out of the response body; `file-refused` is a reply whose named file the broker would
+ * not attach, so nothing posted, and it carries the broker's reason. `still-posting` is the relay's
+ * alone and never arrives on the wire: it is what a reply comes to when the broker was still answering at the ceiling on one
  * reply, so the run may be part-way up the thread and the answer must not be sent again.
  *
  * `unconfirmed` is a reply nobody can say the outcome of: it may be in the conversation in whole, in
@@ -79,6 +79,9 @@ export type VerdictHandler = (verdict: PermissionVerdict) => void;
  * own run threw, and where Discord may have taken the reply's first message and its answer was lost
  * or was a 5xx. A connection refused or lost before the 200 is taken as having posted nothing and
  * stays `failed`.
+ *
+ * `too-large` is the relay's word for the broker's 413: the reply's request is over the broker's
+ * body limit, so nothing was posted.
  */
 export type ReplyStatus =
   | "sent"
@@ -86,6 +89,7 @@ export type ReplyStatus =
   | "no-thread"
   | "failed"
   | "file-refused"
+  | "too-large"
   | "still-posting"
   | "unconfirmed";
 
@@ -669,14 +673,16 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
    *
    * The outcome is read out of the body and never off the status line, because the reply route
    * commits its 200 before its run starts and cannot know the outcome yet; a route that refuses the
-   * request outright still answers a non-2xx, and its body carries the reason the same way.
+   * request outright still answers a non-2xx, and its body carries the reason the same way. The one
+   * exception is a reply answered 413, which the reply's caller names `too-large` by that status.
    *
    * `idleMs` is silence on the socket rather than elapsed time, and the waits are the caller's:
    * the two routes cost different work on the broker's side, and only a reply, which is answered
    * across a whole paced run, also carries an absolute ceiling.
    *
    * `statusCode` is the answer's HTTP status, present once a whole response arrived and absent
-   * where none did. It is for the one caller whose route an older broker does not know.
+   * where none did. It is for the announcement, whose route an older broker does not know, and for the
+   * reply's 413.
    *
    * `outcomeUnknown` is set beside `failed` where no readable answer came and the broker may have done
    * the work all the same: its 200 had arrived, or it was silent for the whole idle window. It is for
@@ -863,8 +869,11 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
       if (file !== undefined) body.file = file;
       if (mentions !== undefined) body.mentions = mentions;
       const answer = await post("/relay/reply", body, replyIdleMs, replyCeilingMs);
+      let status = answer.status as ReplyStatus;
+      if (answer.outcomeUnknown === true) status = "unconfirmed";
+      else if (answer.statusCode === 413) status = "too-large";
       return {
-        status: answer.outcomeUnknown === true ? "unconfirmed" : (answer.status as ReplyStatus),
+        status,
         error: answer.error,
         ...(answer.reason === undefined ? {} : { reason: answer.reason }),
         ...(answer.unresolved === undefined ? {} : { unresolved: answer.unresolved }),

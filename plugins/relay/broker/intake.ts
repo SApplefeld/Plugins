@@ -851,12 +851,13 @@ const DRAIN_LIMIT_FACTOR = 4;
  * the drain limit the connection is destroyed instead. Only the byte count comes back on the
  * over-ceiling paths: the caller logs the count, never the text.
  *
- * The hook intake's two routes and the local door's post routes read through this one function.
- * Their ceilings differ, and nothing else about the read does. For the hook routes the drain keeps
- * the quiet answer: a post over either ceiling is a post from an installed hook that fires in every
- * session on the machine, and refusing one puts a visible error inside that session at the end of
- * exactly its longest turns. For the door the drain is what keeps its 413 readable. For every caller
- * the drain limit bounds what an oversized body costs.
+ * The hook intake's two routes, the relay's post routes, the quote lookup and the local door's post
+ * routes read through this one function. Their ceilings differ, and nothing else about the read does.
+ * For the hook routes the drain keeps the quiet answer: a post over either ceiling is a post from an
+ * installed hook that fires in every session on the machine, and refusing one puts a visible error
+ * inside that session at the end of exactly its longest turns. For the others the drain is what keeps
+ * a 413 readable. The drain limit bounds what an oversized body read here costs. A body a route
+ * refuses on its declared length never reaches this function, so that limit does not bound it.
  */
 export async function readCappedBody(
   request: IncomingMessage,

@@ -15,6 +15,10 @@
 //        and then the end of the response, when this token already holds a pipe or the broker is
 //        at its relay ceiling.
 //
+//   Every POST route below refuses a declared length past the cap with a 413 before it reads, and
+//   reads any other body through `readCappedBody`: one past the cap is a 413, and one past four times
+//   the cap has its connection dropped with no answer.
+//
 //   POST /relay/reply
 //     X-Channel-Process-Token: the same token
 //     X-Channel-Reply-Key:     the key the stream's `hello` carried
@@ -98,7 +102,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { RestartAnswer } from "../index.ts";
 import { isMentionList } from "../../relay/protocol.ts";
-import { isAllowedHost, isLoopback, requestHeaders, sessionIdentity } from "../intake.ts";
+import { isAllowedHost, isLoopback, readCappedBody, requestHeaders, sessionIdentity } from "../intake.ts";
 import type { AnnounceResult } from "../intake.ts";
 import type { PermissionDesk } from "../security/permission.ts";
 import type { OutboundRouter } from "./outbound.ts";
@@ -175,18 +179,6 @@ function header(request: IncomingMessage, name: string): string | null {
   if (typeof raw !== "string") return null;
   const trimmed = raw.trim();
   return trimmed === "" ? null : trimmed;
-}
-
-async function readBody(request: IncomingMessage, maxBodyBytes: number): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of request) {
-    const buffer = chunk as Buffer;
-    size += buffer.length;
-    if (size > maxBodyBytes) return null;
-    chunks.push(buffer);
-  }
-  return Buffer.concat(chunks).toString("utf8");
 }
 
 /** The held-open response, as the hub sees it. */
@@ -297,12 +289,23 @@ export function createRelayRoutes(
       return true;
     }
 
+    // A declared length past the cap is refused before any read, and Node then discards the body.
+    // The relay declares every length and posts over kept-alive connections, so a refusal that left
+    // the body unread would hold up its next post and lose it.
+    const declared = request.headers["content-length"];
+    if (declared !== undefined && Number(declared) > options.maxBodyBytes) {
+      send(response, 413, { error: "body too large" });
+      return true;
+    }
+
     void (async () => {
-      const body = await readBody(request, options.maxBodyBytes);
-      if (body === null) {
-        send(response, 413, { error: "body too large" });
+      const read = await readCappedBody(request, options.maxBodyBytes);
+      if (!("body" in read)) {
+        // Past the reader's drain limit the connection is gone, and there is no one to answer.
+        if (!read.destroyed) send(response, 413, { error: "body too large" });
         return;
       }
+      const { body } = read;
 
       if (route === "/relay/restart") {
         // The body is read and dropped above rather than parsed: the request carries nothing, and
