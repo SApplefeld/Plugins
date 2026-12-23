@@ -25,10 +25,12 @@
 //        every message picked up and not yet answered or noted, and posts nothing
 //     -> 200 {"status": "noted" | "no-session" | "no-thread"} for a noted body, as one finished
 //        response with no early head and no heartbeat, since it waits on no post
-//     -> 200 {"status": "sent" | "no-session" | "no-thread" | "failed" | "file-refused"}, with the
-//        head written before the run starts and a newline heartbeat every REPLY_HEARTBEAT_MS until
-//        it resolves. A file-refused body carries the "reason" sentence the relay shows the model
-//        and the "cause" word it was refused for, and means nothing was posted. A sent body may
+//     -> 200 {"status": "sent" | "no-session" | "no-thread" | "failed" | "file-refused" |
+//        "unconfirmed"}, with the head written before the run starts and a newline heartbeat
+//        every REPLY_HEARTBEAT_MS until it resolves. An unconfirmed body means the run threw, so
+//        part of the reply may have posted. A file-refused body carries the "reason" sentence the
+//        relay shows the model and the "cause" word it was refused for, and means nothing was
+//        posted. A sent body may
 //        carry "unresolved", the mentions that matched no single roster member, and "quieted": true where the
 //        thread's ping window quieted the pings; each is left off when it has nothing to say.
 //        The outcome rides the body alone, because the status line is on the wire long before the
@@ -441,9 +443,8 @@ export function createRelayRoutes(
 
       // The head goes out before the run does. A reply waits on its thread's ordering chain and
       // nothing bounds what is queued ahead of it, so a route that wrote nothing until the run
-      // resolved would leave the relay's timer measuring that queue: the reply is reported failed
-      // while its messages are still going up, and a model told its reply failed sends the whole
-      // answer again over the top of what landed. What this costs is the status line, which is
+      // resolved would leave the relay's timer measuring that queue: the reply is reported
+      // unconfirmed while its messages are still going up. What this costs is the status line, which is
       // committed before the outcome is known, so every outcome from here on rides the body.
       // Skipped whole when the caller is already gone. A destroyed response has emitted its `close`
       // already, so there is nothing left for a head to reach and nothing the listener below could
@@ -499,10 +500,11 @@ export function createRelayRoutes(
       // waits out its whole ceiling on a request that is already over. Which shape the answer takes
       // depends on whether the head has gone: the reply route commits its 200 before the run, so
       // its failures ride the body the way the run's own do, and a route that has written nothing
-      // yet still reports a 500.
+      // yet still reports a 500. A run that threw may have posted some of the reply first, so its
+      // answer is `unconfirmed` rather than `failed`, which would have the session send it all again.
       if (!response.writableEnded && !response.destroyed) {
         if (response.headersSent) {
-          response.end(JSON.stringify({ status: "failed", error: "the request failed" }));
+          response.end(JSON.stringify({ status: "unconfirmed", error: "the request failed" }));
         } else {
           send(response, 500, { error: "the request failed" });
         }

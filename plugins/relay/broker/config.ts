@@ -464,7 +464,7 @@ export const RELAY_RESTART_GRACE_MS = 3 * RELAY_MAX_RECONNECT_DELAY_MS;
 
 /**
  * How long the relay waits with no byte at all on a reply's response before it presumes the broker
- * has stopped answering and reports the reply as failed.
+ * has stopped answering and reports the reply as unconfirmed.
  *
  * Exported for the reason the read timeout above is: the value is read in relay/broker.ts, in the
  * other process, and the two cannot see each other's constants.
@@ -482,9 +482,9 @@ export const RELAY_REPLY_IDLE_MS = 30 * 1000;
  *
  * Derived rather than chosen, because the two numbers live in different processes and nothing at
  * runtime would report them as crossed: a heartbeat slower than the relay's idle window means every
- * reply that outlasts one window is reported failed while its messages are still going up, and what
- * a model does with a bare failure is send the answer again over the top of what landed. A third of
- * the window leaves room for one heartbeat lost to scheduling before the reply pays for it.
+ * reply that outlasts one window is reported unconfirmed while its messages are still going up, and
+ * a reader is then told that a reply they can read whole may be cut short. A third of the window
+ * leaves room for one heartbeat lost to scheduling before the reply pays for it.
  */
 export const REPLY_HEARTBEAT_MS = Math.floor(RELAY_REPLY_IDLE_MS / 3);
 

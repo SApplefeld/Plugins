@@ -67,11 +67,15 @@ function noSessionSentence(opening: string): string {
   );
 }
 
-/** What the model is told when a reply had nowhere to land. */
+/** What the model is told when a reply had nowhere to land, or when nobody knows whether it landed. */
 const REPLY_FAILURES: Record<string, string> = {
   "no-session": noSessionSentence("Not sent"),
   "no-thread": "Not sent: this session's conversation has not been opened yet.",
   failed: "Not sent: the broker could not post the message.",
+  unconfirmed:
+    "Not confirmed: the broker did not confirm what became of this reply, so it may be in this session's " +
+    "conversation in whole, in part or not at all. Do not send the whole reply again. " +
+    "Send one short message that says the reply before it may be cut short, and offer to repeat it.",
 };
 
 /**
@@ -80,8 +84,8 @@ const REPLY_FAILURES: Record<string, string> = {
  * Held apart from the server wiring so the mapping can be driven on its own: what a status becomes
  * is the whole of this tool's model-facing behavior, and `isError` is the load-bearing half of it.
  * An error is the signal that something is still owed, so it is set on every outcome that had
- * nowhere to land and on a reply that stopped partway, and withheld from `still-posting`, whose
- * messages may all be on their way.
+ * nowhere to land, on a reply that stopped partway and on one nobody can confirm, and withheld from
+ * `still-posting`, whose messages may all be on their way.
  *
  * `report` is what the broker said about a sent reply's names: the ones that matched no single
  * account on this host's allowlist, and whether the conversation's ping window quieted the rest. Each adds one
@@ -90,7 +94,7 @@ const REPLY_FAILURES: Record<string, string> = {
  * back, quoted as a JSON string so a name with spaces reads whole and any control character in
  * it is escaped rather than written into the result. On a failed reply it holds how many of the
  * reply's messages landed, where any did, and the words ask for the missing part alone. The rest is
- * called unconfirmed rather than missing, because a post whose answer was lost may have landed. The
+ * called not confirmed rather than missing, because a post whose answer was lost may have landed. The
  * model never sees where the broker split its text, so the answer says how it splits and the safe
  * direction to be wrong in. A size alone would mislead: the broker breaks at paragraphs first, so a
  * message is often far shorter than its limit.

@@ -66,13 +66,27 @@ export type VerdictHandler = (verdict: PermissionVerdict) => void;
 /**
  * What one reply came to. `sent` is the only success.
  *
- * All but `still-posting` are the broker's own words for the outcome, read out of the response
- * body; `file-refused` is a reply whose named file the broker would not attach, so nothing posted,
- * and it carries the broker's reason. `still-posting` is the relay's alone and never arrives on the
+ * All but `still-posting` and most `unconfirmed` are the broker's own words for the outcome, read
+ * out of the response body; `file-refused` is a reply whose named file the broker would not attach,
+ * so nothing posted, and it carries the broker's reason. `still-posting` is the relay's alone and never arrives on the
  * wire: it is what a reply comes to when the broker was still answering at the ceiling on one
  * reply, so the run may be part-way up the thread and the answer must not be sent again.
+ *
+ * `unconfirmed` is a reply nobody can say the outcome of: it may be in the conversation in whole, in
+ * part or not at all. The relay gives it where the broker's 200 came and no readable answer after
+ * it, since the broker writes that 200 before it posts, and where the broker was silent for the whole
+ * idle window, since a silent broker may still post what it was sent. The broker gives it where its
+ * own run threw. A connection refused or lost before the 200 is taken as having posted nothing and
+ * stays `failed`.
  */
-export type ReplyStatus = "sent" | "no-session" | "no-thread" | "failed" | "file-refused" | "still-posting";
+export type ReplyStatus =
+  | "sent"
+  | "no-session"
+  | "no-thread"
+  | "failed"
+  | "file-refused"
+  | "still-posting"
+  | "unconfirmed";
 
 /**
  * What one reply comes back as. `error` is why a request failed and `reason` is the broker's
@@ -153,7 +167,7 @@ export type BrokerClientOptions = {
   readTimeoutMs?: number;
   /**
    * How long a reply's response may go with no byte on it before the broker is presumed to have
-   * stopped answering and the reply is reported as failed. The default is shared with the broker,
+   * stopped answering and the reply is reported as unconfirmed. The default is shared with the broker,
    * which writes a heartbeat under it while a run is in flight.
    */
   replyIdleMs?: number;
@@ -178,13 +192,13 @@ export type BrokerClientOptions = {
 export type BrokerClient = {
   /**
    * How long this client lets a reply's response stay silent before it reports the reply as
-   * failed, as resolved from the option or from the default shared with the broker.
+   * unconfirmed, as resolved from the option or from the default shared with the broker.
    *
    * Readable because what has to hold is a relation to the broker's heartbeat rather than any
    * number chosen here: the broker feeds a reply's response while its run is in flight, so this
    * fires only on a broker that has genuinely stopped answering, and a client impatient enough to
-   * beat the heartbeat would tell the model an answer failed while its messages were still going
-   * up.
+   * beat the heartbeat would tell the model nobody knows what became of a reply whose messages
+   * were still going up.
    */
   replyIdleMs: number;
   /**
@@ -662,6 +676,10 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
    *
    * `statusCode` is the answer's HTTP status, present once a whole response arrived and absent
    * where none did. It is for the one caller whose route an older broker does not know.
+   *
+   * `outcomeUnknown` is set beside `failed` where no readable answer came and the broker may have done
+   * the work all the same: its 200 had arrived, or it was silent for the whole idle window. It is for
+   * the reply, the one caller a repeat of the work costs.
    */
   function post(
     path: string,
@@ -677,6 +695,7 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
     landed?: number;
     total?: number;
     statusCode?: number;
+    outcomeUnknown?: true;
   }> {
     if (replyKey === null) {
       // No pipe, so no standing to write. Reported locally rather than attempted, because the
@@ -700,12 +719,23 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
         landed?: number;
         total?: number;
         statusCode?: number;
+        outcomeUnknown?: true;
       }): void => {
         if (settled) return;
         settled = true;
         if (ceiling !== null) clearTimeout(ceiling);
         resolve(result);
       };
+      // Every settle where no JSON answer came goes through here, save the ceiling's.
+      let accepted = false;
+      let silent = false;
+      const lost = (error: string, statusCode?: number): void =>
+        finish({
+          status: "failed",
+          error,
+          statusCode,
+          ...(accepted || silent ? { outcomeUnknown: true } : {}),
+        });
 
       const payload = Buffer.from(JSON.stringify(body), "utf8");
       const pending = http.request(
@@ -722,16 +752,15 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
           },
         },
         (response) => {
+          accepted = response.statusCode === 200;
           let raw = "";
           response.setEncoding("utf8");
           response.on("data", (chunk: string) => {
             raw += chunk;
           });
-          response.on("error", (error) => finish({ status: "failed", error: error.message }));
-          response.on("aborted", () => finish({ status: "failed", error: "the broker hung up" }));
-          response.on("close", () =>
-            finish({ status: "failed", error: "the broker closed the connection" }),
-          );
+          response.on("error", (error) => lost(error.message));
+          response.on("aborted", () => lost("the broker hung up"));
+          response.on("close", () => lost("the broker closed the connection"));
           response.on("end", () => {
             try {
               const parsed = JSON.parse(raw) as {
@@ -774,13 +803,11 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
                 quieted: parsed.quieted === true ? true : undefined,
                 ...partial,
                 statusCode: response.statusCode,
+                // A 200 that names no status says as little about the work as no answer.
+                ...(accepted && typeof parsed.status !== "string" ? { outcomeUnknown: true } : {}),
               });
             } catch {
-              finish({
-                status: "failed",
-                error: "the broker's answer was not JSON",
-                statusCode: response.statusCode,
-              });
+              lost("the broker's answer was not JSON", response.statusCode);
             }
           });
         },
@@ -788,7 +815,10 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
       // Silence on the socket, not elapsed time: the timer is reset by any byte the broker sends,
       // so what it covers is a peer that accepted the connection and then stopped answering
       // without closing it, and a broker still feeding the response keeps its wait.
-      pending.setTimeout(idleMs, () => pending.destroy());
+      pending.setTimeout(idleMs, () => {
+        silent = true;
+        pending.destroy();
+      });
       if (ceilingMs !== undefined) {
         // Settled before the socket goes, so the outcome is this ceiling's own rather than the
         // hang-up the destroy produces. A broker that was answering right up to here is a broker
@@ -801,8 +831,8 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
           pending.destroy();
         }, ceilingMs);
       }
-      pending.on("error", (error) => finish({ status: "failed", error: error.message }));
-      pending.on("close", () => finish({ status: "failed", error: "the request was not answered" }));
+      pending.on("error", (error) => lost(error.message));
+      pending.on("close", () => lost("the request was not answered"));
       pending.end(payload);
     });
   }
@@ -833,7 +863,7 @@ export function createBrokerClient(options: BrokerClientOptions): BrokerClient {
       if (mentions !== undefined) body.mentions = mentions;
       const answer = await post("/relay/reply", body, replyIdleMs, replyCeilingMs);
       return {
-        status: answer.status as ReplyStatus,
+        status: answer.outcomeUnknown === true ? "unconfirmed" : (answer.status as ReplyStatus),
         error: answer.error,
         ...(answer.reason === undefined ? {} : { reason: answer.reason }),
         ...(answer.unresolved === undefined ? {} : { unresolved: answer.unresolved }),
