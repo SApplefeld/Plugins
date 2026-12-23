@@ -79,8 +79,7 @@ holds any of those four keys, or whose state root holds discord-token.txt, is re
 is written: this script moves no host off Discord, and removing those settings is a step a person
 takes by hand. The state root is still hardened, and its announce folder takes the token file's place:
 it is hardened as the token file is, and the state root's access list is verified through it.
--SkipAcl is refused beside the switch, since it would leave that state root neither hardened nor
-verified. Such a host carries a conversation only where broker.env names CHANNEL_DOOR_KEY_FILE or
+Such a host carries a conversation only where broker.env names CHANNEL_DOOR_KEY_FILE or
 CHANNEL_WEB_BIND. It holds a tool approval for a person to settle only where CHANNEL_DOOR_STANDING is
 operator, through the door, or where CHANNEL_WEB_BIND is set, through an operator the web page
 admits; otherwise each approval goes to the console's own dialog. This script writes no door
@@ -105,14 +104,6 @@ so a test never writes to the operator's real settings file.
 Where the config file, token file, and (once the broker runs) its state and log files live, and the
 root -BotTokenFile must resolve inside. Defaults to Get-ChannelStateRoot
 (%LOCALAPPDATA%\sapplefeld-channels). Overridable for the same reason as -SettingsPath.
-
-.PARAMETER SkipAcl
-Skips every ACL hardening step, and the verification that reads those paths back. Refuses to run at
-all when a token is being provisioned (from either
--BotToken or -BotTokenFile), because a credential file this installer chose not to protect is worse
-than one it never touched. Refused beside -NoDiscord too, whose state root is verified only by the
-step this skips. For a test run against a fixture tree with no token involved, where hardening the
-fixture's own ACL is not the thing under test.
 
 .PARAMETER SkipNpmCi
 Skips installing the dependencies, which install/ensure-dependencies.mjs does with `npm ci`. For a
@@ -172,7 +163,7 @@ where one exists. Then runs `tailscale funnel --bg --https=443` forwarding the n
 the Duet port and reads `tailscale funnel status` back. Where `tailscale status` shows the node
 without the `https` capability or the `funnel` attribute the command is not run, and a refusal is
 a warning, since the operator enables both in the admin console. Requires CHANNEL_WEB_BIND, given
-here or recorded, since the approval page binds there, and cannot be combined with -SkipAcl.
+here or recorded, since the approval page binds there.
 Omitted, no Duet key is written and no Funnel command runs.
 
 .PARAMETER DuetPublicUrl
@@ -222,8 +213,6 @@ param(
     [string]$SettingsPath = (Join-Path $HOME '.claude\settings.json'),
 
     [string]$StateRoot,
-
-    [switch]$SkipAcl,
 
     [switch]$SkipNpmCi,
 
@@ -304,20 +293,6 @@ if (-not $NoDiscord -and -not $AllowedUserId -and -not ($senderEntries -clike '*
 
 if ($BotToken -and $BotTokenFile) {
     throw "Install-Host: pass -BotToken or -BotTokenFile, not both."
-}
-if ($SkipAcl -and ($BotToken -or $BotTokenFile)) {
-    throw "Install-Host: -SkipAcl cannot be combined with a token. A credential file this " +
-        "installer left unprotected is worse than one it never wrote; run without -SkipAcl, or " +
-        "without a token for a dry run against a fixture tree."
-}
-if ($SkipAcl -and $NoDiscord) {
-    throw "Install-Host: -SkipAcl cannot be combined with -NoDiscord. A -NoDiscord host's state root " +
-        "is verified through its announce folder, and -SkipAcl would leave that root neither hardened " +
-        "nor verified. Run without -SkipAcl."
-}
-if ($SkipAcl -and $Duet) {
-    throw "Install-Host: -SkipAcl cannot be combined with -Duet, which writes the web reader key file, " +
-        "a credential this installer protects as it protects the token file."
 }
 
 if (-not $StateRoot) { $StateRoot = Get-ChannelStateRoot }
@@ -467,16 +442,23 @@ if (-not $NoDiscord -and -not $BotToken -and -not $BotTokenFile) {
     $BotToken = Read-Host -AsSecureString -Prompt 'Discord bot token'
 }
 
-# The token file. Written and hardened back to back, with nothing else run in between: a comment
-# claiming there is no window between the write and the guard is only true if nothing actually runs
-# there, so nothing does. A pre-existing file named by -BotTokenFile is hardened where it is, once
-# that location is confirmed to be inside the root this installer owns. A -NoDiscord host has none,
-# and every step below that reads it is skipped.
+# The token file. A token this run is given goes only into a file that is new and already hardened,
+# so a file this account cannot protect never holds it, and a refusal further down leaves it safe. A
+# pre-existing file named by -BotTokenFile is hardened with the rest below, once its location is
+# confirmed to be inside the root this installer owns. A -NoDiscord host has none, and every step
+# below that reads it is skipped.
 $tokenFile = $null
 if (-not $NoDiscord) {
     $tokenFile = if ($BotTokenFile) { $BotTokenFile } else { Join-Path $StateRoot 'discord-token.txt' }
 }
 if ($BotToken) {
+    # Removed rather than written over: writing keeps an old file's owner, its links and any handle
+    # another account holds on it, and a new access list undoes none of those.
+    if (Test-Path -LiteralPath $tokenFile -PathType Leaf) {
+        Remove-Item -LiteralPath $tokenFile -Force -ErrorAction Stop
+    }
+    Set-Utf8NoBomFile -Path $tokenFile -Content ''
+    Protect-ChannelPath -Path $tokenFile
     # Converted to plain text only for the instant it takes to write the file. SecureString does not
     # make the token unrecoverable in memory, but it does keep it off the command line, out of
     # PSReadLine's history, and out of a transcript, which a [string] parameter cannot.
@@ -496,7 +478,7 @@ if ($tokenFile) {
     $tokenDirectory = Split-Path -Parent (Resolve-Path -LiteralPath $tokenFile).ProviderPath
     $insideStateRoot = $tokenDirectory -eq $resolvedStateRoot -or
         $tokenDirectory.StartsWith("$resolvedStateRoot\", [StringComparison]::OrdinalIgnoreCase)
-    if (-not $SkipAcl -and -not $insideStateRoot) {
+    if (-not $insideStateRoot) {
         throw "Install-Host: the token file '$tokenFile' is outside the state root " +
             "'$resolvedStateRoot'. Hardening an operator-chosen directory outside the root this " +
             "installer owns is how a token file at a drive root strips the whole drive's ACL down to " +
@@ -625,123 +607,121 @@ if ($Duet -and -not (Test-Path -LiteralPath $readerKeyFile)) {
     Protect-ChannelPath -Path $readerKeyFile
 }
 
-if (-not $SkipAcl) {
-    # The whole execution surface a scheduled task and a Bypass-executed hook depend on: the hook
-    # script and the wrapper (Chapter 3/4), and now install/ and broker/ too, since Register-
-    # BrokerTask.ps1 points a scheduled task at install/Start-Broker.ps1, which runs broker/index.ts,
-    # and neither was hardened before. Directories are hardened as containers so a file added to
-    # either tree later inherits the same three-trustee grant rather than arriving open.
-    Protect-ChannelPath -Path $hooksDir
-    # relay/ joins them: the merged settings file names relay\index.ts as an MCP server command, so
-    # Claude Code executes it at the start of every session on the machine.
-    Protect-ChannelPath -Path $relayDir
-    Protect-ChannelPath -Path $wrapperDir
-    Protect-ChannelPath -Path $installDir
-    Protect-ChannelPath -Path $brokerDir
-    if ($Duet) {
-        Protect-ChannelPath -Path $duetDir
-        # The Duet state file holds every client's token hashes, so it takes the same grant the token file
-        # does, in its own right rather than through the state root's inheritance alone. The server
-        # creates it at its first sign-in, so a first install finds none and the root's grant covers
-        # the file once written.
-        if (Test-Path -LiteralPath $duetStateFile) { Protect-ChannelPath -Path $duetStateFile }
-        Protect-ChannelPath -Path $readerKeyFile
-    }
-    # The path the verification below reads for the state root: the token file, or on a -NoDiscord
-    # host, which has none, the announce folder. Hardened here with the token file's own call, so the
-    # installer owns what it verifies. Protect-ChannelPath takes ownership as this account, and a
-    # folder an elevated process created is owned by Administrators, whose inherited grant to this
-    # account the check reads as foreign. The folder keeps the three-trustee grant every hardened
-    # path carries, which reaches what the session hooks and the broker write under it.
-    $stateRootTarget = if ($tokenFile) { $tokenFile } else { $announceDir }
-    Protect-ChannelPath -Path $stateRootTarget
-    # The state root unconditionally, not only "the token's parent directory": with -BotTokenFile
-    # pointed elsewhere inside the root, or with no token at all, broker.env, the broker's state
-    # file, and its log file still live here and are still worth the same three-trustee grant.
-    Protect-ChannelPath -Path $resolvedStateRoot
-
-    # Hardening is read back rather than assumed, by the same check broker/discord/credentials.ts
-    # runs at every broker start. This script's last line prints success and an operator acts on it,
-    # so a path left open here is an execution surface the whole install reported as closed: hooks/
-    # is run under -ExecutionPolicy Bypass at the start of every session on the machine, and
-    # install/ and broker/ are what a scheduled task executes at every start of the task.
-    #
-    # Every file and subdirectory under each hardened tree, not one file standing in for its tree.
-    # Protect-ChannelPath grants a directory an inheritable list, which reaches a child only while
-    # that child still inherits: a file whose inheritance was detached keeps whatever explicit
-    # entries it carries, gains nothing from the parent's grant, and is exactly what a check of one
-    # representative per tree would miss. The files that matter are the ordinary ones, not the
-    # representatives, since Start-Broker.ps1 and Install-Functions.ps1 are what the scheduled task
-    # executes at every start of the task and settings-fragment.json is merged into machine-wide settings.
-    #
-    # Passed from inside each tree rather than as the tree root. The check reads a path and the
-    # directory holding it, so each entry covers its own parent, and every tree root is covered by
-    # its direct children; passing a tree root itself would instead check the checkout's root, a
-    # directory this installer does not harden and has no business hardening.
-    # The state root is verified through the token file alone, not by walking what is under it. The
-    # check's rule is owner-relative: it permits a grant to the path's own owner, to Administrators,
-    # and to SYSTEM, which is the right standard for a credential. The state root holds runtime
-    # artifacts instead, written by the broker and the launch wrapper, so each one is owned by
-    # whichever process created it. A state file owned by Administrators that correctly inherits the
-    # three-trustee list therefore reads as granting a foreign account, and refusing the install over
-    # it would be refusing a path that is exactly as protected as it should be. What the state root
-    # needs proven is its own list, and the token file's check covers that as its parent where the
-    # token file sits directly in the root, as the default does, which is also precisely the check
-    # the broker itself runs at every start. A token file in a subfolder of the root has that
-    # subfolder as its parent, so the root's own list is hardened above and not read back.
-    #
-    # A -NoDiscord host has no token file, and its state root is where the door's key is kept, so the
-    # announce folder stands in for the token file: it exists under the root from the step above that
-    # creates it where missing, it was hardened above as the token file is, and it is read with the
-    # root as its parent, the same pair the token file gives.
-    $verifyTargets = @($stateRootTarget)
-    # The reader key file, and the Duet state file holding hashed client tokens where one exists,
-    # are read back as the token file is. The check reads each file's access list, never its
-    # contents, and a refusal names the path alone.
-    if ($Duet) {
-        $verifyTargets += $readerKeyFile
-        if (Test-Path -LiteralPath $duetStateFile) { $verifyTargets += $duetStateFile }
-    }
-    $verifyTrees = @($hooksDir, $relayDir, $wrapperDir, $installDir, $brokerDir)
-    if ($Duet) { $verifyTrees += $duetDir }
-    foreach ($tree in $verifyTrees) {
-        $verifyTargets += @(Get-ChildItem -LiteralPath $tree -Recurse -Force | ForEach-Object { $_.FullName })
-    }
-    try {
-        Assert-ChannelPathProtected -Path $verifyTargets -NodePath $nodePath `
-            -CredentialsScriptPath $credentialsScript
-    } catch {
-        # The token file was written earlier in this run and holds the bot token in plain text. If
-        # this install wrote it, it is removed here rather than left behind at a path just reported
-        # as reachable by other accounts. A pre-existing file named by -BotTokenFile is the
-        # operator's and is named instead, since deleting it would destroy a credential this run did
-        # not create.
-        $residue = ''
-        if ($BotToken) {
-            Remove-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
-            $residue = " The token file this run wrote at '$tokenFile' has been deleted rather than " +
-                "left in plain text under a path this check just refused."
-        } elseif ($tokenFile) {
-            $residue = " The token file at '$tokenFile' holds the bot token in plain text and is " +
-                "still there; move or revoke it if the path it sits under is reachable by other " +
-                "accounts."
-        } else {
-            $residue = " With -NoDiscord there is no token file, so the state root " +
-                "'$resolvedStateRoot' is verified through '$stateRootTarget' in its place."
-        }
-        # The remedy names both shapes, because the likelier one is not the ownership case. Hardening
-        # applies to each tree's root and is inherited by what sits under it, so a child whose
-        # inheritance was detached earlier keeps its own grants and is not repaired by re-running:
-        # that path has to have its extra grants removed, or inheritance re-enabled, by hand.
-        throw "Install-Host: hardening did not hold. $($_.Exception.Message).$residue Nothing here " +
-            "is provisioned against an execution surface another account on this machine can still " +
-            "write to. If the named path is a file or directory inside one of the hardened trees, " +
-            "remove the grants it carries or re-enable inheritance on it, since re-running hardens " +
-            "the trees rather than their children. If it is a tree root, take ownership of it as " +
-            "the account running this install. Then re-run."
-    }
-    Write-Host "Verified $($verifyTargets.Count) hardened path(s) under the execution surface."
+# The whole execution surface a scheduled task and a Bypass-executed hook depend on: the hook
+# script and the wrapper (Chapter 3/4), and now install/ and broker/ too, since Register-
+# BrokerTask.ps1 points a scheduled task at install/Start-Broker.ps1, which runs broker/index.ts,
+# and neither was hardened before. Directories are hardened as containers so a file added to
+# either tree later inherits the same three-trustee grant rather than arriving open.
+Protect-ChannelPath -Path $hooksDir
+# relay/ joins them: the merged settings file names relay\index.ts as an MCP server command, so
+# Claude Code executes it at the start of every session on the machine.
+Protect-ChannelPath -Path $relayDir
+Protect-ChannelPath -Path $wrapperDir
+Protect-ChannelPath -Path $installDir
+Protect-ChannelPath -Path $brokerDir
+if ($Duet) {
+    Protect-ChannelPath -Path $duetDir
+    # The Duet state file holds every client's token hashes, so it takes the same grant the token file
+    # does, in its own right rather than through the state root's inheritance alone. The server
+    # creates it at its first sign-in, so a first install finds none and the root's grant covers
+    # the file once written.
+    if (Test-Path -LiteralPath $duetStateFile) { Protect-ChannelPath -Path $duetStateFile }
+    Protect-ChannelPath -Path $readerKeyFile
 }
+# The path the verification below reads for the state root: the token file, or on a -NoDiscord
+# host, which has none, the announce folder. Hardened here with the token file's own call, so the
+# installer owns what it verifies. Protect-ChannelPath takes ownership as this account, and a
+# folder an elevated process created is owned by Administrators, whose inherited grant to this
+# account the check reads as foreign. The folder keeps the three-trustee grant every hardened
+# path carries, which reaches what the session hooks and the broker write under it.
+$stateRootTarget = if ($tokenFile) { $tokenFile } else { $announceDir }
+Protect-ChannelPath -Path $stateRootTarget
+# The state root unconditionally, not only "the token's parent directory": with -BotTokenFile
+# pointed elsewhere inside the root, or with no token at all, broker.env, the broker's state
+# file, and its log file still live here and are still worth the same three-trustee grant.
+Protect-ChannelPath -Path $resolvedStateRoot
+
+# Hardening is read back rather than assumed, by the same check broker/discord/credentials.ts
+# runs at every broker start. This script's last line prints success and an operator acts on it,
+# so a path left open here is an execution surface the whole install reported as closed: hooks/
+# is run under -ExecutionPolicy Bypass at the start of every session on the machine, and
+# install/ and broker/ are what a scheduled task executes at every start of the task.
+#
+# Every file and subdirectory under each hardened tree, not one file standing in for its tree.
+# Protect-ChannelPath grants a directory an inheritable list, which reaches a child only while
+# that child still inherits: a file whose inheritance was detached keeps whatever explicit
+# entries it carries, gains nothing from the parent's grant, and is exactly what a check of one
+# representative per tree would miss. The files that matter are the ordinary ones, not the
+# representatives, since Start-Broker.ps1 and Install-Functions.ps1 are what the scheduled task
+# executes at every start of the task and settings-fragment.json is merged into machine-wide settings.
+#
+# Passed from inside each tree rather than as the tree root. The check reads a path and the
+# directory holding it, so each entry covers its own parent, and every tree root is covered by
+# its direct children; passing a tree root itself would instead check the checkout's root, a
+# directory this installer does not harden and has no business hardening.
+# The state root is verified through the token file alone, not by walking what is under it. The
+# check's rule is owner-relative: it permits a grant to the path's own owner, to Administrators,
+# and to SYSTEM, which is the right standard for a credential. The state root holds runtime
+# artifacts instead, written by the broker and the launch wrapper, so each one is owned by
+# whichever process created it. A state file owned by Administrators that correctly inherits the
+# three-trustee list therefore reads as granting a foreign account, and refusing the install over
+# it would be refusing a path that is exactly as protected as it should be. What the state root
+# needs proven is its own list, and the token file's check covers that as its parent where the
+# token file sits directly in the root, as the default does, which is also precisely the check
+# the broker itself runs at every start. A token file in a subfolder of the root has that
+# subfolder as its parent, so the root's own list is hardened above and not read back.
+#
+# A -NoDiscord host has no token file, and its state root is where the door's key is kept, so the
+# announce folder stands in for the token file: it exists under the root from the step above that
+# creates it where missing, it was hardened above as the token file is, and it is read with the
+# root as its parent, the same pair the token file gives.
+$verifyTargets = @($stateRootTarget)
+# The reader key file, and the Duet state file holding hashed client tokens where one exists,
+# are read back as the token file is. The check reads each file's access list, never its
+# contents, and a refusal names the path alone.
+if ($Duet) {
+    $verifyTargets += $readerKeyFile
+    if (Test-Path -LiteralPath $duetStateFile) { $verifyTargets += $duetStateFile }
+}
+$verifyTrees = @($hooksDir, $relayDir, $wrapperDir, $installDir, $brokerDir)
+if ($Duet) { $verifyTrees += $duetDir }
+foreach ($tree in $verifyTrees) {
+    $verifyTargets += @(Get-ChildItem -LiteralPath $tree -Recurse -Force | ForEach-Object { $_.FullName })
+}
+try {
+    Assert-ChannelPathProtected -Path $verifyTargets -NodePath $nodePath `
+        -CredentialsScriptPath $credentialsScript
+} catch {
+    # The token file was written earlier in this run and holds the bot token in plain text. If
+    # this install wrote it, it is removed here rather than left behind at a path just reported
+    # as reachable by other accounts. A pre-existing file named by -BotTokenFile is the
+    # operator's and is named instead, since deleting it would destroy a credential this run did
+    # not create.
+    $residue = ''
+    if ($BotToken) {
+        Remove-Item -LiteralPath $tokenFile -Force -ErrorAction SilentlyContinue
+        $residue = " The token file this run wrote at '$tokenFile' has been deleted rather than " +
+            "left in plain text under a path this check just refused."
+    } elseif ($tokenFile) {
+        $residue = " The token file at '$tokenFile' holds the bot token in plain text and is " +
+            "still there; move or revoke it if the path it sits under is reachable by other " +
+            "accounts."
+    } else {
+        $residue = " With -NoDiscord there is no token file, so the state root " +
+            "'$resolvedStateRoot' is verified through '$stateRootTarget' in its place."
+    }
+    # The remedy names both shapes, because the likelier one is not the ownership case. Hardening
+    # applies to each tree's root and is inherited by what sits under it, so a child whose
+    # inheritance was detached earlier keeps its own grants and is not repaired by re-running:
+    # that path has to have its extra grants removed, or inheritance re-enabled, by hand.
+    throw "Install-Host: hardening did not hold. $($_.Exception.Message).$residue Nothing here " +
+        "is provisioned against an execution surface another account on this machine can still " +
+        "write to. If the named path is a file or directory inside one of the hardened trees, " +
+        "remove the grants it carries or re-enable inheritance on it, since re-running hardens " +
+        "the trees rather than their children. If it is a tree root, take ownership of it as " +
+        "the account running this install. Then re-run."
+}
+Write-Host "Verified $($verifyTargets.Count) hardened path(s) under the execution surface."
 
 $envValues = [ordered]@{
     CHANNEL_HOST_NAME          = $HostName

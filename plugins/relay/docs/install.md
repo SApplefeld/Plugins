@@ -230,16 +230,14 @@ The host name is then the only required identity value. Pass `-NoDiscord` on eve
 nothing in `broker.env` records it, so a re-run without it is refused for the missing `-ChannelId` and operator.
 The run writes no Discord setting into `broker.env` and makes no bot token file. It hardens the
 state root as on any host, hardens the `announce` folder in the token file's place, and checks the
-root's access list through that folder. It refuses three mixes, each before anything is written:
+root's access list through that folder. It refuses two mixes, each before anything is written:
 
 - a Discord parameter beside the switch: `-ChannelId`, `-AllowedUserId`, `-Senders`, `-BotToken` or
   `-BotTokenFile`;
 - a host whose `broker.env` already names `CHANNEL_DISCORD_CHANNEL`, `CHANNEL_DISCORD_TOKEN_FILE`,
   `CHANNEL_ALLOWED_USER_ID` or `CHANNEL_SENDERS`, or whose state root already holds
   `discord-token.txt`. The installer moves no host off Discord; removing those settings is a step a
-  person takes by hand, after which `-NoDiscord` can run again;
-- where `Install-Host.ps1` runs alone, `-SkipAcl`, which would leave the root that holds the door's
-  key neither hardened nor verified.
+  person takes by hand, after which `-NoDiscord` can run again.
 
 A host installed this way carries nothing until `broker.env` names a surface a person reads from.
 It carries a conversation only where that file names `CHANNEL_DOOR_KEY_FILE`, the local door under
@@ -1050,7 +1048,7 @@ trigger.
 The state file, `duet-state.json` under the state root unless `CHANNEL_DUET_STATE` names another
 file there, appears when Duet first registers. It takes the state root's protection by
 inheritance, as the broker's own state file does, and a later `-Duet` run hardens and checks it
-where it already exists. The install refuses `-SkipAcl` beside `-Duet`, since `-Duet` writes the reader key file.
+where it already exists.
 
 ### Connect Duet
 
