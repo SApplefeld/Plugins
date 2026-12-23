@@ -94,6 +94,9 @@ export type LedgerReading = {
    * reads as not refused.
    */
   refused?: StoreRefusal | null;
+  /** True where this pass got nothing out of the store and hands back an earlier pass's reading: the
+   * file is refused, cut mid-save, absent or would not open. Left out of any other reading. */
+  stale?: true;
 };
 
 /** The seams the queue reader takes, narrowed to the three this reader uses, and its own stat. */
@@ -307,6 +310,7 @@ export function createLedgerReader(seams: LedgerSeams = {}): LedgerReader {
           filedInWindow: inWindow.length,
           openInWindow: inWindow.filter((stamp) => stamp.open).length,
           refused: storeRefusal(slot),
+          ...(slot.held !== null && slot.tickFailure !== null ? { stale: true as const } : {}),
         });
       }
 

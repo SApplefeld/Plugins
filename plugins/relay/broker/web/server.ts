@@ -69,7 +69,7 @@ import type { QuestionDesk, QuestionEntryView } from "../question-desk.ts";
 import { jumpLink } from "../discord/links.ts";
 import { answerableFromThread } from "../discord/question-message.ts";
 import type { Verdict } from "../security/permission.ts";
-import { askView, blockKey, blockedReasons, branchPlanView, changelogView, checkoutRepoOf, healthView, listedReview, needsMeView, planView, repoView, rootName, standupView, todayView, workersView } from "./views.ts";
+import { askNotOpen, askView, blockKey, blockedReasons, branchPlanView, changelogView, checkoutRepoOf, healthView, listedReview, needsMeView, planView, repoView, rootName, standupView, todayView, workersView } from "./views.ts";
 import type { Readings } from "./views.ts";
 import type { WatermarkStore } from "./watermarks.ts";
 import { MAX_ASK_ID_LENGTH, decidedAt, drawnOf, drawnRecommendOf, quoted } from "./ask-act.ts";
@@ -762,17 +762,19 @@ function sendJson(response: ServerResponse, body: unknown, status = 200): void {
  * caller sent in its `repo` field once `repoNameFault` has admitted it, even where no record names it.
  *
  * A refused shape answers 400 and a well-shaped request for something the readings do not hold
- * answers 404 with an empty body. The plan route alone answers a refusal with a reason body, each
- * word fixed vocabulary and never the request's text, since the gate has admitted the reader by
- * then: its three shape refusals, 400 `{"refused":"unknown-root"}`,
+ * answers 404 with an empty body. The ask route answers 503 with an empty body where it finds no ask and
+ * the readings do not show it closed, since a 404 tells the page the ask is not open. The plan
+ * route alone answers a refusal with a reason body, each word fixed vocabulary and never the
+ * request's text, since the gate has admitted the reader by then: its three shape refusals, 400
+ * `{"refused":"unknown-root"}`,
  * `{"refused":"plan-path","rule":"<rule>"}` or `{"refused":"plan-branch"}`; a branch read's 404
  * `{"refused":"<reason>"}`, the reason one of `unknown-repo`, `unknown-branch`, `too-large`,
  * `missing` and `not-a-plan`; and a branch read's 502 `{"refused":"read-failed"}`. A swept miss
  * without `branch` stays an empty 404. Every refusal the gate itself makes stays empty, as the
- * header above states. A reader failing is not a failure here: the view says which source is held
- * and serves what the pass last read. The changelog route is the one exception to the 404: a `repo`
- * no record names answers its empty list, so a filtered screen opened before the first read fills
- * on a later poll.
+ * header above states. Save on the ask route, a reader failing is not a failure here: the view says
+ * which source is held and serves what the pass last read. The changelog route answers no 404: a
+ * `repo` no record names answers its empty list, so a filtered screen opened before the first read
+ * fills on a later poll.
  *
  * The plan route is the one view that reads past the readings: with `branch`, it asks `rollout`,
  * the rollout reader, for the plan file and its brief from that plan branch of the root's
@@ -821,8 +823,9 @@ export function registerViewHandlers(
     if (repo === null || repo === "" || id === null || id === "") return empty(response, 400);
     const threadLink = (sessionId: string): string | null =>
       threads === undefined ? null : jumpLink(threads.guildId(), threads.threadFor(sessionId), null);
-    const view = askView(source(), repo, id, threadLink);
-    if (view === null) return empty(response, 404);
+    const readings = source();
+    const view = askView(readings, repo, id, threadLink);
+    if (view === null) return empty(response, askNotOpen(readings, repo, id) ? 404 : 503);
     sendJson(response, view);
   });
 

@@ -43,7 +43,7 @@ import type { DirectionReading, Heading } from "./direction.ts";
 import type { InstalledRelease } from "./plugins.ts";
 import type { BeatState, ProvenReading, RecordHealth } from "./proven.ts";
 import { SHARED_ROW_CAP, planBranchFault } from "./rollout.ts";
-import { EMPTY_MARKS, blockedHandledKey, blockedHides, handledHides, handledKey, planMarkKey, reviewEntryHandledKey, reviewHandledKey } from "./watermarks.ts";
+import { EMPTY_MARKS, answers, blockedHandledKey, blockedHides, handledHides, handledKey, planMarkKey, reviewEntryHandledKey, reviewHandledKey } from "./watermarks.ts";
 import type { BlockedReasons, HandledHow, Marks } from "./watermarks.ts";
 
 /**
@@ -2090,6 +2090,21 @@ export function askView(
     asOf: asOf(readings),
     held: readings.held,
   };
+}
+
+/**
+ * Whether the readings show that an ask they do not list open is not open: the roster names no such
+ * persona, or the persona's reading lists the ask as recently closed, or could have listed it open. An
+ * empty roster shows nothing, since the roster reader answers a file it has never read well with one. Nor
+ * does a reading held from an earlier pass, since the ask may have been opened, or opened again, after it.
+ */
+export function askNotOpen(readings: Readings, name: string, askId: string): boolean {
+  const personas = readings.roster.value ?? [];
+  if (personas.length === 0) return false;
+  if (!personas.some((persona) => persona.name === name)) return true;
+  const reading = readings.ledger.value?.find((item) => item.name === name);
+  if (reading === undefined || reading.stale === true) return false;
+  return reading.recentlyClosed.some((ask) => ask.id === askId) || answers(reading);
 }
 
 /** The view of one roster entry, or null when no entry is called `name`. */

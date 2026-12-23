@@ -357,9 +357,10 @@ function serialize(marks: Marks): string {
 /**
  * Whether a persona's reading could have listed an ask open and did not: it holds a ledger, read from a
  * good file, and its open list is under the reader's cap. The same three conditions as `answers` in
- * `broker/decisions/thread.ts`, which closes the decisions card's asks on the same question.
+ * `broker/decisions/thread.ts`, which closes the decisions card's asks on the same question. The ask
+ * route reads it too, through `askNotOpen` in `./views.ts`.
  */
-function answers(reading: LedgerReading): boolean {
+export function answers(reading: LedgerReading): boolean {
   return reading.hasLedger && reading.fileAge !== null && reading.open.length < MAX_ASKS_PER_LIST;
 }
 
