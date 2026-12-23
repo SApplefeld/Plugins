@@ -10,19 +10,45 @@
 //   <path>: whole <entry> (<reason>)  map entry or the reason that placed it
 //   <path>: unmapped
 //   targeted lane, for a fix round or a section close:
-//                                     whole on the record alone, see below
+//                                     under a whole verdict, see below
+//   no row: <path>                    one line per changed path whose tests the
+//                                     map does not name
 //   node --test --test-timeout=1800000 <test files>
-//                                     the matched rows' tests
+//                                     the `always` and matched rows' tests
 //   PERSONAS_SUITE_LIST=<suites> node --test --test-timeout=1800000 test/personas-offline.test.js
 //                                     where a row names suites, each as its
 //                                     path under test-personas/
 //
-// The two command lines print under a targeted verdict and under a whole
-// verdict whose sole reason is the daily record below. There the label line
-// prints above them, even where the lane names no test. That verdict keeps the
-// finishing gate whole, while a fix round or a section close, which take the
-// targeted lane whatever the verdict, still read the lane here. Any other
-// whole reason prints no label and no command.
+// The two command lines print under a targeted verdict and under every whole
+// verdict whose list is sound. Under a whole verdict the label line prints
+// above them, even where the lane names no test. That verdict keeps the
+// finishing gate whole. A fix round and a section close take the targeted lane
+// whatever the verdict, so they read it here.
+//
+// The list holds the `always` tests and the tests and suites of each row that
+// places a changed path. A path a `whole` entry holds, or one of the lane
+// gate's own inputs, takes the row beneath it. Where one of those inputs
+// changed, the list also holds the map's pin test, if that file is on disk.
+//
+// A `no row:` line names a path whose tests the map does not name, and the
+// reader adds the tests that read it. Two kinds of path take the line: one no
+// row places, and one a `whole` entry holds that only a folder entry places. No
+// test holds a folder row complete for a file held whole, so its tests join the
+// list and the line still prints. The map and its pin test take no line where
+// the list holds the pin test, which is their reader. Without that test they
+// follow the rule of a path a `whole` entry holds. This script always follows
+// that rule, since `gate-ledger.js` loads it too and the pin test does not run that.
+//
+// A list is unsound, and no label, `no row:` line or command prints, where:
+//   - the map is absent or unreadable
+//   - git cannot read the base, the delta or the record's location
+//   - a test or suite in the list is not a plain path under its folder
+//   - a test or suite in the list is absent and the delta did not delete it
+//   - a changed path is still on disk and the delta deletes every test and
+//     suite of its row, so the list would run nothing that reads the path
+// The last three are reasons for a whole verdict only where no changed path
+// gives one. Beside such a path they withhold the list and leave the verdict
+// line, its count included, to the paths and the record.
 //
 // Where the map holds `layers`, one line per layer follows the verdict line, in
 // the map's order, so the verdict stays the first line printed:
@@ -69,13 +95,13 @@
 // deletes leaves the printed commands, since there is nothing left to run.
 //
 // The verdict is whole where the map is absent or unreadable, where a changed
-// path is unmapped or held by `whole`, where a test or suite the lane would
-// print is not a plain path under test/ or test-personas/, where a named test
-// or suite is absent and the delta did not delete it, where a changed path
-// that still exists sits in a row whose every test and suite the delta
-// deleted, where git cannot read the base or the delta, the reason then
-// naming the failed call, and where the repository has no fresh green daily
-// trunk gate on record. That record is the newest line of
+// path is unmapped, held by `whole` or one of the lane gate's own inputs, where
+// a test or suite the lane would print is not a plain path under test/ or
+// test-personas/, where a named test or suite is absent and the delta did not
+// delete it, where a changed path that still exists sits in a row whose every
+// test and suite the delta deleted, where git cannot read the base or the
+// delta, the reason then naming the failed call, and where the repository has
+// no fresh green daily trunk gate on record. That record is the newest line of
 // .kit/trunk-gate/runs.jsonl, at the parent of the directory
 // `git rev-parse --git-common-dir` names, whose
 // outcome is green, red or did_not_run. That parent is the main checkout, so a
@@ -130,7 +156,7 @@ const GIT_TIMEOUT_MS = 30000;
 // passed over.
 const VERDICT_OUTCOMES = ['green', 'red', 'did_not_run'];
 const NO_RECORD = 'no green daily gate on record';
-// The line a whole verdict on the record alone prints above the row commands.
+// The line a whole verdict prints above its targeted lane.
 const TARGETED_LABEL = 'targeted lane, for a fix round or a section close:';
 // Ceilings on the two files read. Each sits far above its file's size, so it
 // binds only on a file nobody meant to be read, which then reads as unreadable.
@@ -148,7 +174,11 @@ const UNMEASURED = 'unmeasured';
 const CONTENTION_DIR = 'test/contention/';
 const CONTENTION_RUN = NODE_TEST + ' --test-concurrency=1';
 // The files that decide every lane, held whole ahead of the map they would size.
-const SELF = ['test/gate-lanes.json', 'plugins/grimoire/scripts/gate-lane.js', 'test/gate-lanes.test.js'];
+// The pin test reads the other two. `gate-ledger.js` loads the lane script too,
+// so the pin test is not the lane script's only reader.
+const PIN_TEST = 'test/gate-lanes.test.js';
+const LANE_SCRIPT = 'plugins/grimoire/scripts/gate-lane.js';
+const SELF = ['test/gate-lanes.json', LANE_SCRIPT, PIN_TEST];
 
 // Whether a path is prose, the one kind a row naming no test may take unlisted.
 function isProse(relPath) {
@@ -204,6 +234,12 @@ function placePath(map, relPath) {
     if (SELF.includes(relPath)) return { kind: 'whole', entry: relPath, reason: relPath + ' is the lane gate\'s own input', self: true };
     const whole = map.whole.find((w) => holds(w.path, relPath));
     if (whole) return { kind: 'whole', entry: whole.path, reason: whole.reason };
+    return placeInRows(map, relPath);
+}
+
+// One changed path against the map's rows alone, whatever `whole` or SELF holds:
+// { kind: 'row' | 'unmapped', entry, row }.
+function placeInRows(map, relPath) {
     let best = null;
     for (const row of map.rows) {
         for (const entry of row.paths) {
@@ -226,8 +262,8 @@ function classify({ map, mapProblem, changes, recordText, now, exists }) {
     const layerList = map.layers || [];
     const contention = contentionOf(map);
     const places = changes.map((p) => ({ path: p, place: placePath(map, p) }));
-    // The record is held apart from the reasons the map gives, since it alone
-    // leaves the row lists sound: it says the trunk is unproven, not the lane.
+    // The record is held apart from the reasons the paths give, since it leads
+    // the verdict text wherever it stands.
     const record = recordProblem(recordText, now);
     const reasons = [];
     for (const { path: p, place } of places) {
@@ -235,45 +271,66 @@ function classify({ map, mapProblem, changes, recordText, now, exists }) {
         else if (place.kind === 'whole') reasons.push(p + ' is held by whole entry ' + place.entry);
         else if (place.kind === 'unmapped') reasons.push(p + ' is unmapped');
     }
-    // The record leads the verdict text wherever it stands. The lists ride only
-    // on a whole verdict the record alone sends whole, marked recordOnly.
-    const whole = (lists) => {
-        const all = record ? [record].concat(reasons) : reasons;
-        const more = all.length > 1 ? ', and ' + (all.length - 1) + ' more' : '';
-        return { lane: 'whole', reason: all[0] + more, places, tests: lists ? lists.tests : [], suites: lists ? lists.suites : [],
-            layers: layerList, contention, recordOnly: Boolean(lists) };
-    };
-    if (reasons.length > 0) return whole();
+    const lists = targetedLists(map, places, exists);
+    // A fault in the lists is a reason only where no path gives one. Beside a
+    // path's reason it withholds the lists and leaves the verdict text alone.
+    if (reasons.length === 0) reasons.push(...lists.faults);
+    const listed = lists.faults.length === 0;
+    const result = { places, listed, noRow: listed ? lists.noRow : [], tests: listed ? lists.tests : [], suites: listed ? lists.suites : [],
+        layers: layerList, contention };
+    const all = record ? [record].concat(reasons) : reasons;
+    if (all.length === 0) return { lane: 'targeted', ...result };
+    const more = all.length > 1 ? ', and ' + (all.length - 1) + ' more' : '';
+    return { lane: 'whole', reason: all[0] + more, ...result };
+}
+
+// The targeted lane of a delta: the `tests` and `suites` on disk that it runs,
+// `noRow` the changed paths whose tests the map does not name, and `faults`
+// what makes the lists unsound, empty where they are sound.
+function targetedLists(map, places, exists) {
+    // A path held whole takes the row beneath the entry that holds it.
+    const rows = places.map(({ path: p, place: held }) => ({ path: p, held, place: placeInRows(map, p) }));
+    const placed = rows.filter(({ place }) => place.kind === 'row');
+    // The pin test is the reader of the map and of itself. `gate-ledger.js` loads
+    // the lane script too, so that file follows the rule of a path held whole. No test
+    // holds a folder row complete for such a path, so only an exact entry names
+    // its tests.
+    const testsNamed = ({ path: p, held, place }) => (held.self && p !== LANE_SCRIPT && exists(PIN_TEST))
+        || (place.kind === 'row' && (held.kind !== 'whole' || !place.entry.endsWith('/')));
+    const noRow = rows.filter((r) => !testsNamed(r)).map((r) => r.path);
     const tests = new Set(map.always.map((a) => a.test));
     const suites = new Set();
-    for (const { place } of places) {
+    // A repository can hold a lane map and no pin test, so the pin joins only
+    // where it is on disk.
+    if (places.some(({ place }) => place.self) && exists(PIN_TEST)) tests.add(PIN_TEST);
+    for (const { place } of placed) {
         for (const t of place.row.tests) tests.add(t);
         for (const s of place.row.suites) suites.add(s);
     }
+    const faults = [];
     for (const [kind, list] of [['tests', tests], ['suites', suites]]) {
         const under = kind === 'tests' ? 'test/' : 'test-personas/';
         for (const n of list) {
-            if (!LANE_NAME[kind].test(n) || n.split('/').includes('..')) reasons.push('map entry ' + n + ' is not a plain path under ' + under);
+            if (!LANE_NAME[kind].test(n) || n.split('/').includes('..')) faults.push('map entry ' + n + ' is not a plain path under ' + under);
         }
     }
-    if (reasons.length > 0) return whole();
+    // A name that is not a plain path never reaches the disk checks below.
+    if (faults.length > 0) return { tests: [], suites: [], noRow, faults };
     // A name the delta deletes leaves the commands. Any other absent name is a
     // map naming a file that is not there, so the lane cannot be trusted.
-    const changed = new Set(changes);
+    const changed = new Set(places.map((c) => c.path));
     const deleted = (f) => changed.has(f) && !exists(f);
     for (const n of [...tests, ...suites]) {
-        if (!exists(n) && !changed.has(n)) reasons.push('map entry ' + n + ' is not on disk');
+        if (!exists(n) && !changed.has(n)) faults.push('map entry ' + n + ' is not on disk');
     }
     // A path still on disk whose row's every test and suite the delta deletes
     // would run nothing that reads it.
-    for (const { path: p, place } of places) {
+    for (const { path: p, place } of placed) {
         const named = place.row.tests.concat(place.row.suites);
-        if (named.length > 0 && exists(p) && named.every(deleted)) reasons.push(p + ' sits in row ' + place.entry + ', whose every test and suite the delta deletes');
+        if (named.length > 0 && exists(p) && named.every(deleted)) faults.push(p + ' sits in row ' + place.entry + ', whose every test and suite the delta deletes');
     }
-    if (reasons.length > 0) return whole();
     const present = (list) => [...list].filter((f) => exists(f)).sort();
-    if (record) return whole({ tests: present(tests), suites: present(suites) });
-    return { lane: 'targeted', places, tests: present(tests), suites: present(suites), layers: layerList, contention };
+    return { tests: present(tests), suites: present(suites), noRow, faults };
 }
 
 // The printed report, one string per line. Every repository-supplied value
@@ -302,11 +359,15 @@ function render(result) {
         else if (place.kind === 'whole') lines.push(safePath(p) + ': whole ' + safePath(place.entry) + ' (' + safePath(place.reason) + ')');
         else lines.push(safePath(p) + ': unmapped');
     }
-    // A whole verdict the record alone sent whole prints the label even over an
-    // empty lane, so it never reads as a verdict the map cannot bound. The label
-    // names the moments the commands serve, so they never pass for the gate.
-    if (result.lane === 'whole' && result.recordOnly) lines.push(TARGETED_LABEL);
-    if (result.lane === 'targeted' || result.recordOnly) {
+    // `listed` marks sound lists. A result built with no map or no delta carries
+    // no such field and prints none. The label prints even over an empty lane, so
+    // that lane never reads as a list that could not be trusted. It names the
+    // moments the commands serve, so they never pass for the finishing gate.
+    if (result.listed) {
+        if (result.lane === 'whole') lines.push(TARGETED_LABEL);
+        // A targeted verdict has a row for every path and holds none whole, so it
+        // prints none of these.
+        for (const p of result.noRow) lines.push('no row: ' + safePath(p));
         if (result.tests.length > 0) lines.push(NODE_TEST + ' ' + result.tests.join(' '));
         if (result.suites.length > 0) {
             lines.push('PERSONAS_SUITE_LIST=' + result.suites.map((s) => path.posix.relative('test-personas', s)).join(',')
