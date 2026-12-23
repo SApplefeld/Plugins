@@ -17,7 +17,10 @@
 // fetched; nothing is checked out and nothing is written, and a branch name reaches git only once `planBranchFault` has
 // passed it, and only as one argument naming a fully qualified ref. A workdir is read from only where
 // git names it as its repository's top level, since git run in a plain folder inside another
-// repository reads that other repository's branches.
+// repository reads that other repository's branches. Each plan read so costs up to three git calls
+// beside the reading's one top-level check, and the first call that times out in a workdir ends its
+// branch reads for the reading, so a workdir where git hangs costs a reading one timed-out call,
+// however many plans it holds.
 //
 // A reading is reused for `DOOR_PLANS_REUSE_MS`: the roster, the queues, the status words and every
 // document read for a row. The join to the open asks is made at each listing, from one read of each
@@ -205,15 +208,17 @@ type Found = { parse: PlanParse; brief: Brief | null; movedAt: number };
 
 /**
  * A reading: the groups in the order their read entries were met, each group's document once read,
- * and the plan costs read with it, or null.
+ * the workdirs where a branch read's git call timed out, which the reading asks no more, and the
+ * plan costs read with it, or null.
  */
-type Reading = { groups: readonly Group[]; documents: Map<string, Promise<Found | null>>; costs: PlanCostsReading | null };
+type Reading = { groups: readonly Group[]; documents: Map<string, Promise<Found | null>>; stuck: Set<string>; costs: PlanCostsReading | null };
 
 /**
  * A branch read's answer, and how it stands: `holds` for the commit; `absent`, a plan the commit
- * does not hold, for this reading alone and no failure; `failed`, a failure, for this call alone.
+ * does not hold, for this reading alone and no failure; `failed`, a failure, for this call alone;
+ * `timeout`, a failure where git did not answer in time, for this call alone.
  */
-type BranchFound = { found: Found | null; outcome: "holds" | "absent" | "failed" };
+type BranchFound = { found: Found | null; outcome: "holds" | "absent" | "failed" | "timeout" };
 
 /** A field screened as one line: `visible`, then cut plainly at `limit` code points. */
 function screenedLine(value: string, limit: number): string {
@@ -351,6 +356,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   let topLevels = new Map<string, Promise<boolean>>();
   // Brief files and branch reads, each held by the reading that last used it and the one before,
   // so a file or a commit that has not moved is not read again and one no longer named is let go.
+  // `keepFiles` holds a branch read on through readings that do not learn its branch's commit.
   let briefs = new Map<string, BriefHold>();
   let briefsBefore = new Map<string, BriefHold>();
   let branches = new Map<string, Promise<BranchFound>>();
@@ -442,7 +448,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       if (failing.size === 0) failingBranch.delete(workdir);
     }
     triedBranch = new Map();
-    held = { groups, documents: new Map(), costs: costsNow() };
+    held = { groups, documents: new Map(), stuck: new Set(), costs: costsNow() };
     return held;
   }
 
@@ -551,6 +557,16 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   }
 
   /**
+   * Keeps the files held for the plan `name` in `workdir` for the next reading, where this one could
+   * not learn which commit the plan's branch is at.
+   */
+  function keepFiles(workdir: string, name: string): void {
+    for (const [key, files] of branchesBefore) {
+      if (key.startsWith(`${workdir}\u0000`) && key.endsWith(`\u0000${name}`) && !branches.has(key)) branches.set(key, files);
+    }
+  }
+
+  /**
    * Whether git names `workdir` as its repository's top level, asked once for each reading. A plain
    * folder inside another repository is not one, and neither is a folder in no repository. The top
    * level git prints is compared with the real path the git runner hands git, the way the event
@@ -597,7 +613,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       const kind = kindOf(error);
       if (kind === "exit 128") return { found: null, outcome: "absent" };
       if (kind === OVERFLOW) return { found: null, outcome: "holds" };
-      return { found: null, outcome: "failed" };
+      return { found: null, outcome: kind === "timeout" ? "timeout" : "failed" };
     }
     if (Buffer.byteLength(plan, "utf8") > MAX_PLAN_FILE_BYTES) return { found: null, outcome: "holds" };
     const parse = parsePlan(plan);
@@ -608,7 +624,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       brief = Buffer.byteLength(text, "utf8") > MAX_BRIEF_FILE_BYTES ? null : parseBrief(text);
     } catch (error) {
       const kind = kindOf(error);
-      if (kind !== "exit 128" && kind !== OVERFLOW) return { found: { parse, brief: null, movedAt }, outcome: "failed" };
+      if (kind !== "exit 128" && kind !== OVERFLOW) return { found: { parse, brief: null, movedAt }, outcome: kind === "timeout" ? "timeout" : "failed" };
     }
     return { found: { parse, brief, movedAt }, outcome: "holds" };
   }
@@ -619,15 +635,27 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
    * `for-each-ref` that also gives the commit's time, and then the files at that commit. A commit
    * already read is not read again, so a branch that has not moved costs the one ref resolution
    * beside the reading's one top-level check of the workdir. A workdir that is not its repository's
-   * top level reaches no ref read. It, a failed git call and a ref that is absent give no document,
-   * and each is a failing branch read of the workdir until that same read succeeds or is let go. A
-   * plan read that `atCommit` answers as absent gives no document and is no failing read.
+   * top level reaches no ref read, and the branch read stands as failing beside the check. It, a
+   * failed git call and a ref that is absent give no document, and each is a failing branch read of
+   * the workdir until that same read succeeds or is let go. A plan read that `atCommit` answers as
+   * absent gives no document and is no failing read.
    * The top-level check and the branch read are marked tried here, before the first git call, in the
    * reading that stands when the call starts, and each is counted as waiting on git from then until
    * it answers, the check when its answer is in and the branch read on every way out of this call.
+   * A ref resolution or a file read that times out adds the workdir to `stuck`, the set of the
+   * reading this call reads for, and no other failure does. A call that starts in a workdir `stuck`
+   * holds gives no document and reaches no git call. It stands as a failing read of a workdir that
+   * has one, with no line of its own, so a workdir where git hangs on another plan at each reading
+   * logs once. Where the branch's commit is not learned, the files held for the plan stay held.
    */
-  async function onBranch(workdir: string, branch: string, name: string, stem: string): Promise<Found | null> {
+  async function onBranch(workdir: string, branch: string, name: string, stem: string, stuck: Set<string>): Promise<Found | null> {
     const read = `${branch}\u0000${name}`;
+    if (stuck.has(workdir)) {
+      branchTried(workdir, read);
+      failingBranch.get(workdir)?.add(read);
+      keepFiles(workdir, name);
+      return null;
+    }
     branchTried(workdir, TOP_LEVEL_READ);
     branchTried(workdir, read);
     branchWaits(workdir, TOP_LEVEL_READ);
@@ -640,7 +668,9 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
         branchAnswered(workdir, TOP_LEVEL_READ);
       }
       if (!top) {
+        keepFiles(workdir, name);
         branchFailed(workdir, TOP_LEVEL_READ);
+        failingBranch.get(workdir)?.add(read);
         return null;
       }
       branchRead(workdir, TOP_LEVEL_READ);
@@ -649,7 +679,9 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
       let listing: string;
       try {
         listing = await git(workdir, ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(committerdate:unix)", heads, remote], LOCAL_READ);
-      } catch {
+      } catch (error) {
+        if (kindOf(error) === "timeout") stuck.add(workdir);
+        keepFiles(workdir, name);
         branchFailed(workdir, read);
         return null;
       }
@@ -678,7 +710,8 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
         if (branches.get(key) === files) branches.delete(key);
         if (branchesBefore.get(key) === files) branchesBefore.delete(key);
       }
-      if (answer.outcome === "failed") branchFailed(workdir, read);
+      if (answer.outcome === "timeout") stuck.add(workdir);
+      if (answer.outcome === "failed" || answer.outcome === "timeout") branchFailed(workdir, read);
       else branchRead(workdir, read);
       return answer.found;
     } finally {
@@ -691,9 +724,9 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
    * from the live folder, else the archived one. An archived reading's file is read here, under the
    * plan file cap, with its brief from the archived folder, else the live one. A reading from the
    * store alone, or none, is read from the entry's plan branch where `planBranchFault` passes its
-   * name, and gives no document otherwise.
+   * name, and gives no document otherwise. `stuck` is the reading's set of stuck workdirs.
    */
-  async function documentFor(met: Met): Promise<Found | null> {
+  async function documentFor(met: Met, stuck: Set<string>): Promise<Found | null> {
     const { reading } = met;
     const { workdir } = met.persona;
     const stem = planStem(met.name);
@@ -712,7 +745,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
     }
     const { branch } = met.entry;
     if (branch === undefined || planBranchFault(branch) !== null) return null;
-    return onBranch(workdir, branch, met.name, stem);
+    return onBranch(workdir, branch, met.name, stem, stuck);
   }
 
   /**
@@ -722,7 +755,7 @@ export function createDoorPlans(options: DoorPlansOptions): DoorPlans {
   function documentOf(reading: Reading, group: Group): Promise<Found | null> {
     let found = reading.documents.get(group.key);
     if (found === undefined) {
-      found = documentFor(group.read).then(
+      found = documentFor(group.read, reading.stuck).then(
         (document) => {
           loggedDocument.delete(group.key);
           return document;
