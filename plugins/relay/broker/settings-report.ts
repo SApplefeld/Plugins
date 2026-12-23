@@ -95,17 +95,20 @@ function report(text: string): string {
   return lines.join("\n");
 }
 
+// Each refusal sets the exit code and lets node end by itself, since a forced exit straight after a
+// write to stderr can abort node on Windows and lose the code.
 const file = process.argv[2];
 if (file === undefined || process.argv.length !== 3) {
   console.error("settings-report: expected one argument, the path to a broker.env");
-  process.exit(2);
+  process.exitCode = 2;
+} else {
+  let text: string | undefined;
+  try {
+    text = readFileSync(file, "utf8");
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
+    console.error(`settings-report: cannot read ${file} (${code})`);
+    process.exitCode = 1;
+  }
+  if (text !== undefined) console.log(report(text));
 }
-let text: string;
-try {
-  text = readFileSync(file, "utf8");
-} catch (error) {
-  const code = (error as NodeJS.ErrnoException).code ?? "unreadable";
-  console.error(`settings-report: cannot read ${file} (${code})`);
-  process.exit(1);
-}
-console.log(report(text));
