@@ -56,7 +56,7 @@ import { routineDue, scheduleWords } from "./routines";
 import { activeLeafHolderOf, hourLineHeld, hourLineOwed, hourLineSince, hourLineText, hourLineTurnShowsWork, hourPositionOf, isWorkerSession, releaseHourLineMark, runLineTitleOf, sendHourLine, sendStallLine, stallLineOwed, stallLineText, stallSince, stallSpanPassed, takeHourLineMark, threadLineAt, type HourLineMark } from "./run-lines";
 import { FINDING_COOLOFF_MS, FINDING_UNROUTABLE_AFTER_MS, buildSelfReviewInput, dedupeSelfReview, evictSelfReview, isClosureTimingLesson, isSelfScoringLesson, reviewOwnRecord, shouldSelfReview } from "./self-review";
 import type { SessionState } from "./session-state";
-import { readPersonaStore, writePersonaStore } from "./store-files";
+import { copyPersonaStoreIfDue, readPersonaStore, storedTreeText, writePersonaStore } from "./store-files";
 import { safeErrorText } from "./text";
 import { AGENT_HOLD_REPORT_MS } from "./turn-state-text";
 import { openAskBy, ownAskStands } from "./worker-ask";
@@ -135,6 +135,7 @@ export interface TickContext extends SharedHandlerState {
   fsExists: (path: string) => Promise<boolean>;
   fsRead: (path: string) => Promise<string>;
   fsWrite: (path: string, text: string) => Promise<void>;
+  fsStat: (path: string) => Promise<{ mtimeMs: number }>;
   // The engine's clock wait, for the store reader's second read of an empty
   // store file.
   sleep: (ms: number) => Promise<void>;
@@ -400,6 +401,12 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
   // checks below can return from the tick and never awaited, so a host
   // that stalls never delays this session's yield.
   try { ctx.meterDrainStep(at); } catch { /* the meter never fails a tick */ }
+  // The store's kept copy, for every session, owner or reader, started
+  // ahead of the ownership checks and never awaited, so a file call that
+  // stalls holds nothing below. A session makes none where its start ended on
+  // a lost store beside a copy that may hold the tree, or where it is armed as
+  // reader and met a lost store, so the copies stay for the next owner.
+  if (!sess.storeCopiesHeld) copyPersonaStoreIfDue({ exists: ctx.fsExists, read: ctx.fsRead, stat: ctx.fsStat, write: ctx.fsWrite }, sess.storePath, at).catch(() => { /* a copy never fails a tick */ });
   // The open-turn reading's drop, for every armed session, ahead of the
   // compaction pass's step and the cache clock's tick, which both read
   // whether a turn is open, and ahead of the beat below, which publishes the
@@ -663,6 +670,21 @@ export async function heartbeatTick(ctx: TickContext): Promise<void> {
         sess.state.persona = sess.persona;
       } else {
         sess.state = createDefaultState(sess.persona, sess.mySessionId);
+      }
+      // This session's start restored the store and then joined as a reader.
+      // The decision records that write, so it goes onto the restored
+      // persona's state once. The waiting [STORE RESTORED] line is true only
+      // while that persona's stored tree is the one the restore wrote, so a
+      // newer tree drops it, as a promotion on another persona does. A [STORE
+      // LOST] line stands.
+      const restored = sess.restoredWhilePassive;
+      if (restored !== null) {
+        const samePersona = restored.persona === sess.persona;
+        if (samePersona) {
+          sess.state.decisions.push(restored.decision);
+          sess.restoredWhilePassive = null;
+        }
+        if (ctx.startStoreProblem()?.restored && !(samePersona && storedTreeText(existing) === restored.tree)) ctx.setStartStoreProblem(null);
       }
       // The count this session held before it yielded counted answers
       // on a tree it no longer holds, so it does not carry into this one.
@@ -2128,9 +2150,11 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   // the same line and queue a second [STORE LOST] turn beside the first. A
   // refused submit puts the line back and records why, so the next idle
   // tick says it again rather than the session going quiet. Where the
-  // plugin holds its prompts the line stands uncleared. No await stands
-  // between the tick's own check and this one, so it holds the same
-  // reading; it is kept here so the line is never cleared under a hold.
+  // plugin holds its prompts the line stands uncleared. A start that
+  // restored this persona's entry from a kept copy takes the same path with
+  // a [STORE RESTORED] turn. No await stands between the tick's own check
+  // and this one, so it holds the same reading; it is kept here so the line
+  // is never cleared under a hold.
   if (!(sess.persona === coordinatorPersona && fleetRoster !== "")) {
     const storeLostLine = ctx.startStoreProblem();
     if (storeLostLine !== null && !ctx.promptsHeld()) {
@@ -2142,7 +2166,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           timestamp: Date.now(),
           loop: "monitor",
           action: "store_lost_prompt_failed",
-          detail: headPoints(`the [STORE LOST] turn was ${storeLostOutcome.how}, so the line stands for the next idle tick: ${storeLostOutcome.reason}`, 200),
+          detail: headPoints(`the [${storeLostLine.restored ? "STORE RESTORED" : "STORE LOST"}] turn was ${storeLostOutcome.how}, so the line stands for the next idle tick: ${storeLostOutcome.reason}`, 200),
         });
         // Attempted rather than depended on, as at the [FLEET] submit below:
         // the store may be the thing refusing, and the line waits in memory.

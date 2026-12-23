@@ -563,13 +563,15 @@ function fleetLadderDueToReset(nextDelaySeconds: number | null, lastEndMs: numbe
 // prompt tells apart by a line's own opening: `composed` is the plugin's own
 // sentence and `carried` is text a file supplied, which rides on a quoted line
 // beneath the sentence rather than inside it, and is null where the line
-// carries none.
+// carries none. `restored` marks the start-up store line of a session whose
+// own entry came back from a kept copy, which picks the form of the turn it
+// opens.
 // The two are kept apart all the way to the reader because a name spliced into
 // the sentence would ride the composed line, and the roster is a file every
 // persona of this fleet can write: an entry named
 // "x' has no row. - zeta: healthy -> held (action held; enabled yes" would
 // otherwise compose a class change for a persona that is in no roster at all.
-export type FleetLine = { composed: string; carried: string | null };
+export type FleetLine = { composed: string; carried: string | null; restored?: true };
 
 // One whole fleet reading: the roster path that was read, one row per named
 // roster entry, and whatever could not be read. `problem` stands in place of
@@ -1669,13 +1671,13 @@ export function fleetReadingOf(
   // The store this session came up on, where it was empty or could not be
   // read. For the coordinator persona watching a roster, the one session
   // this reading runs for, it rides the first [FLEET] prompt that goes out;
-  // every other session says it in a [STORE LOST] turn of its own, which
-  // the controller tick submits. Here it is a note rather than a compared
-  // reading: there is one of them per session and no later reading to
-  // compare it against. In the tick, the [FLEET] carrier clears it once its
-  // prompt is submitted, and the [STORE LOST] carrier clears it ahead of its
-  // submit and restores it on a refusal, so a prompt that never went out
-  // leaves the line for the next tick.
+  // every other session says it in a [STORE LOST] or [STORE RESTORED] turn
+  // of its own, which the controller tick submits. Here it is a note rather
+  // than a compared reading: there is one of them per session and no later
+  // reading to compare it against. In the tick, the [FLEET] carrier clears
+  // it once its prompt is submitted, and that turn's carrier clears it ahead
+  // of its submit and restores it on a refusal, so a prompt that never went
+  // out leaves the line for the next tick.
   if (startStoreProblem !== null) notes.push(startStoreProblem);
   // The reconciliation block's own refused write, carried here for the
   // reason the line above is: it is composed on a tick that has already

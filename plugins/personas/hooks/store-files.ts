@@ -4,7 +4,7 @@
 //
 // No import of the engine handle: every function takes what it reads as
 // arguments. The tick harness loads a fresh hooks/index.ts per case but not
-// this module, so its cases share one thing here: writePersonaStore's chain
+// this module, so its cases share one thing here: queueStoreWrite's chain
 // of writes per path. Once a case's writes have settled, the chain carries
 // nothing into the next case. A write that never settles does carry over,
 // and it holds the next case's writes to the same path.
@@ -23,9 +23,10 @@ export const STATE_NOT_LOADED_STORE_CAUSE = "the store file could not be read, s
 // The two phrases session.start composes into its start-up store line, one for
 // a store that would not read and one for a store that was empty, shared with
 // the store_empty_at_start decision line and with the tests that tell the two
-// starts apart. The line has two carriers: a note on the first [FLEET] prompt
-// for the coordinator persona watching a roster, and a [STORE LOST] turn of
-// its own for every other session.
+// starts apart. The line of a start that restored its store from a kept copy
+// uses the first phrase for either loss. The line has two carriers: a note on
+// the first [FLEET] prompt for the coordinator persona watching a roster, and
+// a [STORE LOST] or [STORE RESTORED] turn of its own for every other session.
 export const STORE_UNREADABLE_AT_START = "could not be read when this session started";
 export const STORE_EMPTY_AT_START = "was empty when this session started";
 
@@ -40,13 +41,14 @@ export function stateNotLoadedText(cause: string): string {
 }
 
 // The persona store's text parsed and shape-checked, for readPersonaStore
-// below, which every read of the store in hooks/ goes through. A parse
-// that returns is not a store that read. JSON.parse("null") returns null, and
-// an array, a number and a string all parse as cleanly, but none of them holds
-// a persona entry to load or an object a claim can be written into: a lookup
-// on null throws a TypeError, and a claim written into an array serializes
-// back as the array with the entry dropped. So anything but an object throws
-// here, the same refusal as a file that would not parse at all.
+// below, which every read in hooks/ that loads a persona's state goes
+// through, and for holdsStoreEntry, which the kept copies go through. A
+// parse that returns is not a store that read. JSON.parse("null") returns
+// null, and an array, a number and a string all parse as cleanly, but none of
+// them holds a persona entry to load or an object a claim can be written
+// into: a lookup on null throws a TypeError, and a claim written into an array
+// serializes back as the array with the entry dropped. So anything but an
+// object throws here, the same refusal as a file that would not parse at all.
 export function parsePersonaStore(text: string): Record<string, unknown> {
   const parsed: unknown = JSON.parse(text);
   if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
@@ -220,6 +222,173 @@ function queueStoreWrite(path: string, task: () => Promise<void>): Promise<void>
 export async function writePersonaStore(fs: PersonaStoreWriteFs, path: string, store: Record<string, unknown>): Promise<void> {
   const text = JSON.stringify(store, null, 2);
   await queueStoreWrite(path, () => fs.write(path, text));
+}
+
+// The two kept copies of a persona store, beside it: the store path with its
+// final .json replaced by .copy-a.json and by .copy-b.json.
+export function personaStoreCopyPaths(storePath: string): [string, string] {
+  const stem = storePath.replace(/\.json$/, "");
+  return [`${stem}.copy-a.json`, `${stem}.copy-b.json`];
+}
+
+// How old the newer copy must be before the older one is replaced. An unclean
+// machine stop can lose a file written seconds before it, so the interval
+// keeps one copy that was written long enough ago to be on the disk.
+export const STORE_COPY_EVERY_MS = 120_000;
+
+export type PersonaStoreCopyFs = PersonaStoreWriteFs & Pick<PersonaStoreReadFs, "exists" | "read"> & { stat(path: string): Promise<{ mtimeMs: number }> };
+
+// Whether the whole of `text` parses to a store with at least one entry. This
+// is the one rule for what a readable copy is.
+function holdsStoreEntry(text: string): boolean {
+  try {
+    return Object.keys(parsePersonaStore(text)).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+// The text of a store or of a kept copy where holdsStoreEntry holds of it, or
+// null where it does not or the read rejects.
+async function readableStoreText(fs: Pick<PersonaStoreReadFs, "read">, path: string): Promise<string | null> {
+  try {
+    const text = await fs.read(path);
+    return holdsStoreEntry(text) ? text : null;
+  } catch {
+    return null;
+  }
+}
+
+// The store's text copied over one of its two copies, where the newer one is
+// at least STORE_COPY_EVERY_MS old at `now`. An absent copy is written first.
+// Where both exist the older one is replaced, unless the newer one is not
+// readable: a stop or a full disk can leave the newer one zeroed or empty, and
+// the older one is then the only good copy, so the newer one is replaced. Of
+// two copies with one modified time, copy-b is replaced where it is not
+// readable, and copy-a otherwise. Answers the copy path written, or null where
+// no copy was. The spacing is read from the files' modified times and nothing
+// is held between calls, since two sessions can share one store and each runs
+// its own tick. The text is copied as read, and only where readableStoreText
+// answers it, so a store a full disk emptied or a write caught midway never
+// replaces a good copy. Any rejection answers null, since a copy must never
+// fail the tick that asks for it.
+export async function copyPersonaStoreIfDue(fs: PersonaStoreCopyFs, storePath: string, now: number): Promise<string | null> {
+  try {
+    const [copyA, copyB] = personaStoreCopyPaths(storePath);
+    // An absent copy reads as older than any file.
+    const modifiedAt = async (path: string) => (await fs.exists(path)) ? (await fs.stat(path)).mtimeMs : -Infinity;
+    const aAt = await modifiedAt(copyA);
+    const bAt = await modifiedAt(copyB);
+    if (Math.max(aAt, bAt) > now - STORE_COPY_EVERY_MS) return null;
+    if (!(await fs.exists(storePath))) return null;
+    const text = await readableStoreText(fs, storePath);
+    if (text === null) return null;
+    const [older, newer] = bAt < aAt ? [copyB, copyA] : [copyA, copyB];
+    const bothExist = Math.min(aAt, bAt) !== -Infinity;
+    const target = bothExist && (await readableStoreText(fs, newer)) === null ? newer : older;
+    await queueStoreWrite(target, () => fs.write(target, text));
+    return target;
+  } catch {
+    return null;
+  }
+}
+
+// The goals and asks of one persona's store entry as one text, for telling
+// whether an entry still holds the tree a restore wrote. It takes the entry as
+// read from the store, ahead of parseState, which can rewrite both.
+export function storedTreeText(entry: unknown): string {
+  const { goals, asks } = (entry ?? {}) as { goals?: unknown; asks?: unknown };
+  return JSON.stringify([goals, asks]);
+}
+
+// How long the restore waits between its two looks at a lost store. After a
+// machine stop every session on a shared store starts together, and one of
+// them restores first. The wait gives that restore time to land, and the
+// second look is what finds it.
+export const STORE_RESTORE_SETTLE_MS = 1_000;
+
+export type PersonaStoreRestoreFs = PersonaStoreReadFs & PersonaStoreWriteFs & { stat(path: string): Promise<{ size: number; mtimeMs: number }> };
+
+// `copyPath` is the newest usable copy and `writtenAt` its modified time, ISO
+// 8601 UTC. Every outcome lists the copies that may hold a tree: each usable
+// one, and the path of each one that could not be read. An absent copy and a
+// copy that was read and holds no entry are in neither list.
+export type PersonaStoreRestore = { usable: { path: string; writtenAt: string }[]; unread: string[] } & (
+  | { outcome: "restored"; copyPath: string; writtenAt: string }
+  | { outcome: "failed"; copyPath: string; writtenAt: string; error: unknown }
+  | { outcome: "changed" }
+  | { outcome: "none" }
+);
+
+type KeptStoreCopy = { path: string; text: string; mtimeMs: number; writtenAt: string };
+
+// A copy the restore can use, "absent", "damaged" where its text was read and
+// holds no entry, or "unread" where its exists, read or stat rejects or its
+// modified time is no date. An unread copy may be whole, so it is never
+// written over.
+async function keptStoreCopy(fs: PersonaStoreRestoreFs, path: string): Promise<KeptStoreCopy | "absent" | "damaged" | "unread"> {
+  try {
+    if (!(await fs.exists(path))) return "absent";
+    const text = await fs.read(path);
+    if (!holdsStoreEntry(text)) return "damaged";
+    const { mtimeMs } = await fs.stat(path);
+    return { path, text, mtimeMs, writtenAt: new Date(mtimeMs).toISOString() };
+  } catch {
+    return "unread";
+  }
+}
+
+// The newest readable copy written back over a store that session.start found
+// empty or could not read. `changed` means the store moved or became readable
+// during the wait, so another session is writing it and nothing is written
+// here. `none` means no restore was tried: the store is absent, and then no
+// copy is read, or no copy is usable, though one listed as unread may be
+// whole. `failed` means a usable copy stands and a call on the store rejected,
+// its exists, stat, read or write. The engine empties a file before it writes,
+// so a refused write, here or in another session, can leave the store empty.
+// A caller whose start ends on a lost store must keep the listed copies from
+// being replaced, whatever the outcome. The copies are read ahead of the wait,
+// so a start with no usable copy does not wait. After a restore, a copy whose
+// text was read and holds no entry is rewritten too, so it never stands as the
+// newer copy. That write is queued and not awaited, so one that never settles
+// holds no start, and one that rejects leaves the store restored. It never
+// throws, since a failed restore must leave the start no worse than the loss
+// did.
+export async function restorePersonaStoreFromCopy(fs: PersonaStoreRestoreFs, storePath: string): Promise<PersonaStoreRestore> {
+  const kept: KeptStoreCopy[] = [];
+  const damaged: string[] = [];
+  const unread: string[] = [];
+  let existsRefusal: { error: unknown } | null = null;
+  try {
+    if (!(await fs.exists(storePath))) return { outcome: "none", usable: [], unread };
+  } catch (error) {
+    // The copies are still looked at, so the caller learns which ones stand.
+    existsRefusal = { error };
+  }
+  for (const path of personaStoreCopyPaths(storePath)) {
+    const copy = await keptStoreCopy(fs, path);
+    if (copy === "damaged") damaged.push(path);
+    else if (copy === "unread") unread.push(path);
+    else if (copy !== "absent") kept.push(copy);
+  }
+  const usable = kept.map(({ path, writtenAt }) => ({ path, writtenAt }));
+  if (kept.length === 0) return { outcome: "none", usable, unread };
+  const { path: copyPath, text, writtenAt } = kept.reduce((newest, copy) => copy.mtimeMs > newest.mtimeMs ? copy : newest);
+  if (existsRefusal !== null) return { outcome: "failed", copyPath, writtenAt, error: existsRefusal.error, usable, unread };
+  try {
+    const before = await fs.stat(storePath);
+    await fs.sleep(STORE_RESTORE_SETTLE_MS);
+    const after = await fs.stat(storePath);
+    const storeText = await fs.read(storePath);
+    if (after.size !== before.size || after.mtimeMs !== before.mtimeMs || holdsStoreEntry(storeText)) return { outcome: "changed", usable, unread };
+    await queueStoreWrite(storePath, () => fs.write(storePath, text));
+  } catch (error) {
+    return { outcome: "failed", copyPath, writtenAt, error, usable, unread };
+  }
+  for (const path of damaged) {
+    queueStoreWrite(path, () => fs.write(path, text)).catch(() => { /* the store is restored whether or not this copy is */ });
+  }
+  return { outcome: "restored", copyPath, writtenAt, usable, unread };
 }
 
 // The reader's repair of a store whose text held a stray tail: the clean

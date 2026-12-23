@@ -194,6 +194,25 @@ export interface SessionState {
   // writes and gives the persona up to whatever session the stored entry
   // names, so a stored tree is not a session's to destroy by writing over it.
   stateNotLoaded: string | null;
+  // Whether this session's heartbeat leaves the store's kept copies alone. It
+  // is set where session.start ended on a store that was empty or would not
+  // read while a copy stood that was usable or could not be read, since the
+  // session then saves the state it came up on, and a copy of that state would
+  // replace the tree the copies may still hold. A copy that was read and holds
+  // no entry does not set it. A session armed as reader sets it on any store
+  // that was empty or would not read, since it leaves the restore, and the
+  // copies a restore needs, to the next owner's start. Never cleared, and read
+  // by heartbeatTick alone. Session memory, never persisted.
+  storeCopiesHeld: boolean;
+  // What a start that restored the store and then joined as a passive reader
+  // owes the state it is promoted onto, or null where nothing is owed. A
+  // passive session saves no state, and a promotion replaces the one it holds.
+  // `persona` is the persona the start ran as, since agentic_identity can
+  // change the session's persona before a promotion. `tree` is storedTreeText
+  // of that persona's entry as restored, and `decision` the
+  // persona_store_restored line. Set by session.start, and taken by
+  // heartbeatTick's promotion of that persona. Session memory, never persisted.
+  restoredWhilePassive: { persona: string; tree: string; decision: AgentState["decisions"][number] } | null;
   // The one `untracked_work` decision this session keeps in the log: the
   // timestamp of the line it last pushed, and how many turns that line
   // counts. Both are unset until the turn.complete backstop first fires in
