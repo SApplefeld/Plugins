@@ -2314,7 +2314,7 @@
    * that the ring has not carried back yet, each drawn after the ring's lines until a poll brings
    * its own copy. A line of files alone has no words to draw, so its echo is held and never shown.
    */
-  const talk = { lineage: null, lines: [], echoes: [], nextSeq: 0, ringStart: null, plan: null, draft: "", picked: [], sending: false, sends: 0, status: null, acting: false, pendingStatus: null, drawn: new Set(), seeded: false, waiting: false };
+  const talk = { lineage: null, moves: 0, lines: [], echoes: [], nextSeq: 0, ringStart: null, plan: null, draft: "", picked: [], sending: false, sends: 0, status: null, acting: false, pendingStatus: null, drawn: new Set(), seeded: false, waiting: false };
 
   /** A size in the short form a file chip shows: 512 B, 40 KB, 3.2 MB. */
   function byteSize(n) {
@@ -2611,9 +2611,13 @@
     notice.hidden = true;
   }
 
-  /** Points the talk state at a lineage and drops what was held for the last one: its lines, echoes, ring, statuses and plan. */
+  /**
+   * Points the talk state at a lineage and drops what was held for the last one: its lines, echoes, ring, statuses and plan.
+   * `moves` counts these calls, so a reading's failure can tell whether the lineage it was for has been left, come back to or not.
+   */
   function resetTalk(lineage) {
     talk.lineage = lineage;
+    talk.moves += 1;
     talk.lines = [];
     talk.echoes = [];
     talk.nextSeq = 0;
@@ -2632,16 +2636,22 @@
    * Points the page at another lineage: the drawn lines go, and the whole ring is fetched. The
    * address and the place the shell holds move together, so a later link to either lineage is told
    * apart from the screen drawn. The entry keeps its state, so Close still steps back where `closesBack` says so.
+   * A notice about the lineage left goes with it. A failed reading is said only while the page is on the
+   * same screen visit and no pill has been tapped since, so its words never stand over another reading.
    */
   async function retarget(lineage) {
     if (lineage === talk.lineage) return;
+    const here = visit;
     resetTalk(lineage);
+    const moves = talk.moves;
+    notice.hidden = true;
     history.replaceState(history.state, "", talkPath(lineage));
     const at = routeOf(window.location);
     if (at !== null) lastPlace = placeOf(at);
     try {
       await refreshTalk();
     } catch (error) {
+      if (here !== visit || talk.moves !== moves) return;
       setNotice("Could not load " + lineage + ": " + (error instanceof Unreadable ? error.message : "the reading could not be drawn") + ".");
     }
   }
@@ -2861,7 +2871,8 @@
    * flag refuses a second post while one is out. A select is answered `selected` and says nothing;
    * every other answer is said in the status line under the waiting block. The broker's answer
    * stays the status whatever the read after it does: a read that fails is said in the page's
-   * notice, as a failed poll is. An answer that comes back after a pill moved the page to another
+   * notice, as a failed poll is, only while the page is on the same visit and no pill has been
+   * tapped since that read began. An answer that comes back after a pill moved the page to another
    * lineage is about a block no longer drawn, so it is dropped unsaid. Once the shell has moved to
    * another screen visit, the reading it holds is that screen's, and the block is never looked for in it.
    */
@@ -2896,9 +2907,13 @@
       talk.pendingStatus = outcome;
       if (!answered) return;
       talk.acting = false;
+      // Taken as the read starts, since the operator may have left this lineage and come back while the post was out.
+      const readOn = visit;
+      const moves = talk.moves;
       try {
         await refreshTalk();
       } catch (error) {
+        if (readOn !== visit || talk.moves !== moves) return;
         setNotice("Could not refresh: " + (error instanceof Unreadable ? error.message : "the reading could not be drawn") + ". Showing the last reading.");
         return;
       }
@@ -6004,6 +6019,8 @@
   async function poll() {
     // The screen this poll reads for; once the shell has moved on, what comes back is dropped undrawn.
     const here = visit;
+    // A session pill moves the talk screen to another lineage without a new visit.
+    const moves = talk.moves;
     let failure = null;
     try {
       const url = page.url();
@@ -6027,6 +6044,8 @@
         lastOk = Date.now();
         notice.hidden = true;
       } catch (error) {
+        // A talk reading can fetch the ring again inside `acceptView`, and the shell can move on during it.
+        if (here !== visit) return;
         failure = "the reading could not be drawn";
       }
     } catch (error) {
@@ -6038,7 +6057,8 @@
       }
       failure = error instanceof Unreadable ? error.message : "the reading could not be fetched";
     }
-    if (failure !== null) {
+    // A failed reading of a lineage the operator has left says nothing; the next poll reads the one on show.
+    if (failure !== null && moves === talk.moves) {
       if (lastView === null && goneDrawn) {
         // The not-open line stays: an outage after it says only that the page could not refresh.
         setNotice("Could not refresh: " + failure + ".");
