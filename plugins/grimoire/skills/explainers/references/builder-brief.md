@@ -37,8 +37,9 @@ One block for each scene, in order:
 - Title: a few words.
 - Narration: the exact words spoken.
 - Picture note: what must be seen, naming what arrives, travels or changes.
+- Screen text: for a real product screen, each string the picture shows, quoted from the code, with `[cut: show a visible mark here]` where the picture cuts it.
 
-A diagram has one picture note and no narration.
+A diagram has one picture note, any screen text and no narration.
 
 ## Report
 

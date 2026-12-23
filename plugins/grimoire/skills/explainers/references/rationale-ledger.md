@@ -13,7 +13,7 @@ This pass's rules, ruled by the operator on 2026-09-25 and 2026-09-26 for the co
 
 This document is the session's part of an explainer video or a diagram made for the operator, and of the video of a feature's documentation pack, made for the team: a builder agent draws it, and the session checks the machine, writes the brief, dispatches the builder and reviews the result before the operator sees it. It owns what a plain request means, the preflight, who builds and at which dispatch table row, the draft exception, the storyboard rules, the narration's contents, the spellings and their read-back, the review, the delivery and the diagram route. Its load class is `named-trigger`: its description pulls it in on a request for an explainer video, a narrated or animated video showing how something works, or a diagram.
 
-Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 on 2026-12-11, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`: CW001 and CW002 added under the plan's letter CW for the description clause and opening sentence that bind a documentation pack's video, made for the team, and the delivery sentence that attaches it to the plan's DevOps board item. The words join existing lines, so no line of the source moved. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again the Review Before Delivery sentence that sends the builder each fault and the Delivery sentence that attaches the video to the channel message, both of which the cold-read cut of pull request 1743 removed: C031 and C046 restored from retire to their passages, the cut's section 5 `landed:` line dropped from both, since their provenance records the retirement, and their `source:` lines re-pointed. The restored paragraph moves every later line of the source down by 2, and no entry below it had a `source:` line naming its passage's line, so no other entry is re-pointed.
+Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). The plan's Intent records the frame, the operator's rulings and the alternatives it refused, and its Approach names the three homes the rules divide into. Amended by `docs/archive/grimoire_feature-documentation-pack_spec_v1.md` section 4 on 2026-12-11, on the operator's words of 2026-12-11 quoted in that plan's `## Intent`: CW001 and CW002 added under the plan's letter CW for the description clause and opening sentence that bind a documentation pack's video, made for the team, and the delivery sentence that attaches it to the plan's DevOps board item. The words join existing lines, so no line of the source moved. Amended by `docs/archive/grimoire_skills-text-fixes-second-batch_spec_v1.md` section 4 on 2026-12-13, which states again the Review Before Delivery sentence that sends the builder each fault and the Delivery sentence that attaches the video to the channel message, both of which the cold-read cut of pull request 1743 removed: C031 and C046 restored from retire to their passages, the cut's section 5 `landed:` line dropped from both, since their provenance records the retirement, and their `source:` lines re-pointed. The restored paragraph moves every later line of the source down by 2, and no entry below it had a `source:` line naming its passage's line, so no other entry is re-pointed. Amended by `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` section 1 on 2026-12-23, for a picture of a real product screen: DT001 added under the plan's letter DT, and C029 rewritten to its passage as it now reads with its `source:` line re-pointed. The new bullet moves every later line of the source down by 1.
 
 ### C001
 - key: Load this skill when the operator asks for an explainer video, a narrated or animated video showing how something works, or a diagram, in plain words or as a rough draft or a sketch.
@@ -295,14 +295,14 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - passage: A spelling joins the record only on the operator's word, given after hearing it, since a spelling the recognizer accepts can still sound wrong.
 
 ### C029
-- key: Review the build before the operator sees it: run the check with a sheets folder in the build folder and read every contact sheet.
+- key: Review the build before the operator sees it: compare a product screen's text and cut marks in the page's source with the brief, and for a video run the check with a sheets folder in the build folder and read every contact sheet.
 - class: rule
-- source: plugins/grimoire/skills/explainers/SKILL.md:59
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads.
+- source: plugins/grimoire/skills/explainers/SKILL.md:49
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14, whose Goal names the plain request, the Opus builder and the review before the operator sees the result. Rewritten on 2026-12-12 by section 5 of `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md`, the cold-read cut, to the passage as it now reads. Rewritten by section 1 of `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` on 2026-12-23, which adds the comparison of the on-screen text.
 - verdict: rewrite
-- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5
-- reason: The check is a floor that catches a frozen screen, and whether the motion means anything is the session's judgment on the sheets, as the Approach states.
-- passage: Run the check with a sheets folder in the build folder, and read every contact sheet:
+- landed: `docs/archive/grimoire_cold-read-cut-remaining-skills_spec_v1.md` section 5; b108d7400 section 1; c30d5e456 section 1; cc849d57a finishing
+- reason: The check is a floor that catches a frozen screen, and whether the motion means anything is the session's judgment on the sheets, as the Approach states. The check reads no text, so only a comparison with the quoted strings (DT001) catches a made-up screen or text cut with no mark. The page's source holds that text whole, while a contact sheet shows one frame every 3 seconds at 480 pixels wide, too sparse and too small to compare from. A diagram has a page and no contact sheet, so the comparison covers it and the check does not.
+- passage: Compare a product screen's text and cut marks in the page's source with the brief. For a video, run the check with a sheets folder in the build folder, and read every contact sheet:
 
 ### C030
 - key: Run the check with `node <plugin-root>/scripts/explainer-check.js` and its four flags.
@@ -496,11 +496,21 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - reason: A session reading the delivery rule for a pack's video learns that the channel is not its only destination. Finishing-work's reference file states the attach (CW006 under that ledger's `references/feature-pack.md` heading), so this sentence names it and no more. The 8 MB bound (C034) sits under the board script's bound of 10,485,760 bytes, so a video that passes the check can be attached.
 - passage: A pack's video is also attached to the plan's DevOps board item by the finishing pass.
 
+### DT001
+- key: Where a picture shows a real product screen, quote in the brief each screen string the picture shows, read from the code, and mark any text the picture cuts.
+- class: rule
+- source: plugins/grimoire/skills/explainers/SKILL.md:35
+- provenance: `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` section 1 2026-12-23, from kaizen note 1771.
+- verdict: keep
+- landed: b108d7400 section 1; c30d5e456 section 1
+- reason: The builder starts with only the brief, so a screen the brief does not quote is drawn from invention: the note records a video with a made-up product screen and a legal notice cut with no mark. The doctrine's "Nothing untrue ships" bullet bars both. A label the narration never speaks can be invented as easily as a spoken one, so the quote covers every string the picture shows. The form's Scene part holds the slot (C009 under the builder-brief heading), and the review reads the picture against it (C029).
+- passage: **A real product screen shows its real words.** The brief quotes each screen string the picture shows, read from the code, and marks any text the picture cuts.
+
 ## plugins/grimoire/skills/explainers/references/builder-brief.md
 
-This document is the blank form of the brief the explainers skill fills for each build and hands to the `explainer-builder` agent as its prompt. It owns the brief's fields: the goal, the deliverable, the paths the session passed to the preflight, the invented names, the settled spellings, the look, one scene's three parts and the report's items. Its load class is `named-trigger`: the skill's Writing the Brief section names it when a session fills a brief.
+This document is the blank form of the brief the explainers skill fills for each build and hands to the `explainer-builder` agent as its prompt. It owns the brief's fields: the goal, the deliverable, the paths the session passed to the preflight, the invented names, the settled spellings, the look, one scene's four parts and the report's items. Its load class is `named-trigger`: the skill's Writing the Brief section names it when a session fills a brief.
 
-Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree).
+Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 on 2026-11-14: whole document (the `C` entries below, whose passages are read at that section's tree). Amended by `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` section 1 on 2026-12-23, which adds the Scene part's screen text slot: C009 and C010 rewritten to their passages as they now read. The new line moves every later line of the source down by 1.
 
 ### C001
 - key: Fill one copy of the form per build in the build folder, and hand it to the builder as its prompt.
@@ -575,22 +585,24 @@ Written by `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` sect
 - passage: The look from the operator-tier style records.
 
 ### C009
-- key: Write one block for each scene, in order, with its title, its exact narration and its picture note.
+- key: Write one block for each scene, in order, with its title, its exact narration, its picture note and, for a real product screen, its screen text.
 - class: mechanic
 - source: plugins/grimoire/skills/explainers/references/builder-brief.md:35
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
-- reason: A scene's three parts are what the builder turns into one audio file and one stretch of picture.
-- passage: One block for each scene, in order: - Title: a few words. - Narration: the exact words spoken. - Picture note: what must be seen, naming what arrives, travels or changes.
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Rewritten by section 1 of `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` on 2026-12-23, which adds the screen text slot.
+- verdict: rewrite
+- landed: b108d7400 section 1; c30d5e456 section 1
+- reason: A scene's title, narration and picture note are what the builder turns into one audio file and one stretch of picture. The screen text gives it a real screen's own words, which it cannot know otherwise (DT001 under the `SKILL.md` heading). The builder works from the filled form alone, so the mark carries its own order, and a watcher sees where the text is cut.
+- passage: One block for each scene, in order: - Title: a few words. - Narration: the exact words spoken. - Picture note: what must be seen, naming what arrives, travels or changes. - Screen text: for a real product screen, each string the picture shows, quoted from the code, with `[cut: show a visible mark here]` where the picture cuts it.
 
 ### C010
-- key: Give a diagram one picture note and no narration.
+- key: Give a diagram one picture note, any screen text and no narration.
 - class: mechanic
-- source: plugins/grimoire/skills/explainers/references/builder-brief.md:41
-- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14.
-- verdict: keep
-- reason: A diagram is one image with no voice.
-- passage: A diagram has one picture note and no narration.
+- source: plugins/grimoire/skills/explainers/references/builder-brief.md:42
+- provenance: `docs/plans/claude-kit_explainer-videos-and-diagrams_spec_v1.md` section 3 2026-11-14. Rewritten by section 1 of `docs/archive/grimoire_skills-text-fixes-third-batch_spec_v1.md` on 2026-12-23, which gives a diagram the screen text slot.
+- verdict: rewrite
+- landed: c30d5e456 section 1; cc849d57a finishing
+- reason: A diagram is one image with no voice. It can show a real product screen as a video can, so it takes the same slot (C009), and a diagram of anything else leaves it empty.
+- passage: A diagram has one picture note, any screen text and no narration.
 
 ### C011
 - key: Ask for the report's items: the file and image paths, the check's output and sheet paths, each scene's start, each settled spelling, the capture method and `not checked` for each check not run.

@@ -10,7 +10,7 @@ Read [references/sql-style.md](references/sql-style.md), the detailed pattern re
 ## Core Philosophy
 
 1. **Idempotent deployment.** Procedures use shell-then-ALTER, which preserves GRANTs, never `CREATE OR ALTER PROCEDURE`. Functions are dropped and recreated. Tables and indexes guard with IF NOT EXISTS.
-3. **Leading commas and semicolons.** A comma starts each continuation line. Statements lead with `;`.
+3. **Leading commas and semicolons.** A comma starts each continuation line. Statements lead with `;`, save the statement or `BEGIN` that opens an `IF`, `ELSE` or `WHILE` body, since a `;` there ends the outer statement with an empty body. Wrap that body in `BEGIN ... END` and lead inside it, or leave its one statement bare.
 
 ## Precedence
 

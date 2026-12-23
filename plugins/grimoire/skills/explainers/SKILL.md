@@ -32,6 +32,7 @@ A Sonnet build happens only where the operator's own words in the request ask fo
 Make a new, empty build folder under the project's `.kit/scratch/` folder, and fill a copy of the form there. Put the absolute path of `<plugin-root>` in the form's Kit Root field, since the builder runs every script from it.
 
 - **A video of something not built says so in its last line and its last frame.**
+- **A real product screen shows its real words.** The brief quotes each screen string the picture shows, read from the code, and marks any text the picture cuts.
 
 The narration holds no customer's name, no person's name and no path from the machine. The narration script, `explainer-voice.js`, sends each scene to an outside voice service and has that service's recognizer read the audio back.
 
@@ -45,7 +46,7 @@ A spelling joins the record only on the operator's word, given after hearing it,
 
 ## Review Before Delivery
 
-Run the check with a sheets folder in the build folder, and read every contact sheet:
+Compare a product screen's text and cut marks in the page's source with the brief. For a video, run the check with a sheets folder in the build folder, and read every contact sheet:
 
 ```
 node <plugin-root>/scripts/explainer-check.js <video> [--max-mb <n>] [--still <seconds>] [--sheets <folder>] [--ffmpeg <path>]

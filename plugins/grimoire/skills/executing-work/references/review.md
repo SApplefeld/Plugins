@@ -75,6 +75,8 @@ Part of the executing-work skill: step 3 of the section loop, with the dispatch 
        one, resolved by the same ladder
    ```
 
+   Where a prose-reviewer returns `NEEDS_CONTEXT`, supply a readable path to its rulebook and dispatch it once more at the same dispatch table row. A second such return ends the prose gate ungated, recorded with the path.
+
    **The dispatch table.** The model rule above sets each reviewer's model. Each kit dispatch takes its effort and route from its row. Other skills point at a row by its bold short name.
 
    | The dispatch | Model | Effort | Route |
