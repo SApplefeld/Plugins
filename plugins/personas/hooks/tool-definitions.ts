@@ -160,10 +160,13 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     hold: "owner",
     description:
       "File one question to the operator on your ask ledger, where the operator sees it and answers it. " +
-      "File only a decision that is the operator's to make, a fork the plan does not settle and that is not yours to settle, or the one wait awaitsReport names below. " +
+      "File only a decision that is the operator's to make, a fork the plan does not settle and that is not yours to settle, a check only the operator can run, a release only the operator can give, or the one wait awaitsReport names below. " +
+      "File such a check with recommend naming what the work does meanwhile, blocking left out unless a plan waits on it, and awaitsReport left out. " +
+      "File such a release with recommend naming what the work does without it, never the release: only the operator's own answer gives one. " +
+      "Never file an offer of more work, a status question or a check the work does not owe. " +
       "The ask rises from the entry this turn started on. " +
       "A call with no title, or with a title longer than 60 characters, is refused. " +
-      "One turn opens at most 4 asks, and at most 16 stand open at once. A blocking ask, or one with awaitsReport, is admitted past that open bound, up to 20 open. A question still carrying an angle-bracket placeholder, a question already open on the entry, or one closed on the entry recently is refused. " +
+      "One turn opens at most 4 asks, and at most 16 stand open at once. A blocking ask, or one with awaitsReport, is admitted past that open bound, up to 20 open. A question still carrying an angle-bracket placeholder outside single backticks on one line, a question already open on the entry, or one closed on the entry recently is refused. " +
       "An ASK: line in a reply you post, other than a noted close, opens an ask the same way when the turn ends and counts toward those bounds, and an ASK: line whose question this turn already asked by ask_open or by an earlier line opens no second one, so file each question once. " +
       "After the turn ends, a brief drafted from the transcript reaches the operator on the fleet decisions card, so write the question and the recommendation and keep your reasoning in the turn. " +
       "Set awaitsReport true for one case alone: the entry cannot go on until an event outside the fleet has happened, only the operator can report it, and no choice is his to make, such as a step done at a customer site. " +
@@ -176,7 +179,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         title: {
           type: "string",
           description:
-            "title is the decision in a few words, in Title Case, with no closing period and no prefix. " +
+            "title is the decision, check or release in a few words, in Title Case, with no closing period and no prefix. " +
             "It is at most 60 characters on one line. " +
             "The operator's page shows it as the ask's heading, so it must tell this ask from the others without the question.",
         },
@@ -186,7 +189,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
         },
         recommend: {
           type: "string",
-          description: "recommend is the choice the work proceeds on while the question stands, which the [GOAL TREE] block shows beside an open ask that does not block. Required, save with awaitsReport.",
+          description: "recommend is the choice the work proceeds on while the question stands, or for a check or a release what the work does meanwhile, which the [GOAL TREE] block shows beside an open ask that does not block. Required, save with awaitsReport.",
         },
         blocking: {
           type: "boolean",

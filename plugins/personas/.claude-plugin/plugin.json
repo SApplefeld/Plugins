@@ -199,7 +199,7 @@
     "trunkGateHour": {
       "type": "number",
       "title": "Daily trunk gate hour",
-      "description": "The local hour, a whole number from 0 to 23, at or past which this session's controller tick submits one [TRUNK GATE] turn a local date, in which the persona runs tools/trunk-gate/run.mjs from its working directory. The coordinator persona and the default persona never take the turn. An absent value, or any other value, runs no gate. Set it on one session per checkout, since each session with it set gates the trunk on its own."
+      "description": "The local hour, a whole number from 0 to 23, at or past which this session's controller tick submits one [TRUNK GATE] turn a local date, which has the persona run tools/trunk-gate/run.mjs from its working directory, after a test slot where its own instructions name a coordinator persona. The coordinator persona and the default persona never take the turn. An absent value, or any other value, runs no gate. Set it on one session per checkout, since each session with it set gates the trunk on its own."
     },
     "supervisorMailbox": {
       "type": "string",

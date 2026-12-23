@@ -2528,7 +2528,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const askTitlePoints = [...askTitle].length;
     if (askTitlePoints > ASK_TITLE_MAX) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: `ask_open: refused, the title runs ${askTitlePoints} characters, past the limit of ${ASK_TITLE_MAX}; write the decision in a few words.` };
+      return { deny: `ask_open: refused, the title runs ${askTitlePoints} characters, past the limit of ${ASK_TITLE_MAX}; write the title in a few words.` };
     }
     // Where no entry holds the turn, the id names the persona that asked.
     const nodeId = turnLeafId() || sess.state.activeGoalId || sess.persona;
@@ -2556,7 +2556,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         });
       }
       const refusedBy: Record<WorkerAskRefusal, string> = {
-        "placeholder": "the question still carries an angle-bracket template placeholder; write the question itself",
+        "placeholder": "the question still carries an angle-bracket template placeholder; write the question itself, and put a command or type that needs angle brackets inside code marks, a single backtick on each side on one line, where brackets pass",
         "reask": `the same question closed on ${nodeId} recently; proceed on its answer`,
         "already-open": `the same question is already open on ${nodeId}`,
         "turn-cap": `this turn has already opened ${ASK_TURN_MAX} asks, the per-turn cap`,

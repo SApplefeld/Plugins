@@ -586,7 +586,8 @@ export async function tickOpenAsk(
 // `title` is stored as given, the empty string for a line.
 // `placeholderScope` is the text the placeholder refusal reads: the whole
 // line for a line, and the question alone for the tool, whose recommendation
-// may carry angle brackets of its own, such as a generic type. `turn` holds
+// may carry angle brackets of its own, such as a generic type. The refusal
+// reads that text with its code spans removed. `turn` holds
 // the count of this turn's opens that the per-turn cap reads: the session's
 // own count for the tool, and for the line route the count turn.complete
 // took before its first await, so a turn.start landing mid-handler cannot
@@ -621,8 +622,13 @@ export async function openWorkerAsk(
   const storedQuestion = question.split(ASK_MARKER_LINE_BREAK).join(" ");
   const storedRecommend = recommend.split(ASK_MARKER_LINE_BREAK).join(" ");
   // A worker that copies a template without filling it in is not stating a
-  // fork.
-  if (/<[^<>]+>/.test(placeholderScope)) {
+  // fork. Brackets inside a code span are part of a quoted command or type. A
+  // code span is the text between two single backticks on one line, so a
+  // backtick with no partner on its line and a run of two or more open none. A
+  // space takes the span's place, so a bracket pair around a span still reads
+  // as a blank.
+  const outsideCode = placeholderScope.replace(/(?<!`)`(?!`).*?(?<!`)`(?!`)/g, " ");
+  if (/<[^<>]+>/.test(outsideCode)) {
     deps.session.state.decisions.push({
       timestamp: Date.now(),
       loop: "monitor",
