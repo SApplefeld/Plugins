@@ -302,11 +302,34 @@ export async function readBounded(
 const NOT_ITS_OWN_FOLDER = "the folder a saved file goes in is not the folder its path names, or its real path cannot be read";
 
 /**
+ * Marks a file as a download, as a browser does, so Windows can warn when a person opens it by hand.
+ * Tools that honor the mark see it too: PowerShell under the `RemoteSigned` policy refuses a marked
+ * script that is not signed. The mark is a named stream on the file, and a read of the file's bytes
+ * does not see it. On any other platform this does nothing, since there the stream's path names a
+ * separate file. It never throws: a mark that cannot be written, as on a volume with no named
+ * streams, is skipped.
+ */
+export async function markAsDownloaded(file: string, platform: string = process.platform): Promise<void> {
+  if (platform !== "win32") return;
+  try {
+    // A stream written on a missing file creates the file, so one that is not there ends here.
+    await lstat(file);
+    await writeFile(`${file}:Zone.Identifier`, "[ZoneTransfer]\r\nZoneId=3\r\n");
+  } catch {
+    // The file stands without the mark.
+  }
+}
+
+/**
  * Writes one file whole: to a sibling temp file under a unique name, then renamed over the target,
  * so a write that fails leaves no partial file for a session to open. On a POSIX host the folder is
  * made for the owning user only and the file written the same way, as the registry snapshot is.
  * Windows ignores those modes, and there the attachments folder's own access list is what holds. Throws
  * on failure with no temp file left behind.
+ *
+ * On Windows the file is marked as a download before it takes its name, by `markAsDownloaded`. A
+ * mark that cannot be written, as on a volume that holds no named streams, is skipped and the save
+ * stands. Reading the file's bytes is unchanged.
  *
  * After the folder is made and before anything is written, the folder must pass `namesItsOwnFolder`:
  * its real path is its parent's real path joined to its name. A session folder that is a link,
@@ -329,6 +352,7 @@ export async function writeWhole(file: string, bytes: Uint8Array, signal: AbortS
   if (!own) throw new Error(NOT_ITS_OWN_FOLDER);
   try {
     await writeFile(temp, bytes, { mode: 0o600, signal });
+    await markAsDownloaded(temp);
     // A file whose limit fired before the rename began is not renamed into place. A limit firing
     // during the rename itself can leave a refused file in the store, which retention prunes.
     signal.throwIfAborted();
