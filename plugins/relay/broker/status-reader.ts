@@ -3,14 +3,14 @@
 //
 // The transcript tailer reads content and therefore reads only sessions whose mirror verdict is on.
 // This module reads every session whose transcript path the broker has learned, including every
-// mirror-off session, and so it is held to a much narrower contract: it acts on four line shapes and
+// mirror-off session, and so it is held to a much narrower contract: it acts on five line shapes and
 // nothing else, uses only their structured fields, and never reads, posts or logs a field that holds
 // text a model, a person or an upstream service wrote. What it publishes is fixed wording composed by
-// `renderHarnessNotice` from numbers and a lookup key, and the receipt and card state that follows
-// from it. The mirror-off gate governs what is published, not what the broker may read to derive a
-// status, and nothing this module publishes carries text from any transcript line.
+// `renderHarnessNotice` from numbers and a lookup key, and the receipt, card and typing state that
+// follows from it. The mirror-off gate governs what is published, not what the broker may read to
+// derive a status, and nothing this module publishes carries text from any transcript line.
 //
-// The four shapes:
+// The five shapes:
 //
 // - A `system` line with subtype `api_error`: a harness rate limit or API error, opening or
 //   continuing an error episode.
@@ -19,10 +19,13 @@
 //   on an idle session, also a pickup credit, and a new turn that closes an open episode unannounced.
 // - While an episode is open, an `assistant` line, read for its type and its `isApiErrorMessage`
 //   flag alone: unflagged, the session is producing output again, which closes the episode.
+// - An `assistant` line flagged `isApiErrorMessage`, whether or not an episode is open: the turn
+//   failed. Its flag and its time are used. It closes no episode.
 //
 // A line that fails to parse, names another session, is a sidechain, or matches none of these is
-// skipped, and a caught error is discarded unread, because a parse or read error can quote the line
-// or the path. Every log line carries a static message, a session id or a byte count.
+// skipped. A caught error is discarded with nothing but its code ever read, because a parse or read
+// error's message can quote the line or the path. Every log line carries a static message, a session
+// id or a byte count.
 import { renderHarnessNotice, HARNESS_RESUMED } from "./discord/render.ts";
 import type { HarnessErrorFields } from "./discord/render.ts";
 import { createRepeatLog } from "./repeat-log.ts";
@@ -52,13 +55,22 @@ export type StatusReaderOptions = {
   /** Credits the session's pickup at the line's own instant; the broker's `pickupFor`. */
   notePickup: (sessionId: string, at: number) => void;
   /**
+   * Told that the session's turn failed on an API error, with the failure line's own instant, never
+   * later than now. The harness sends no `Stop` for such a turn. A turn can have opened since that
+   * instant, so the callee decides which turn the failure ends.
+   */
+  turnFailed: (sessionId: string, at: number) => void;
+  /**
    * Told when an episode opens, with the notice it posts; again while it stays open, whenever a later
    * error line renders different text, such as a later retry time; and with null when it closes. The
    * broker feeds the card line and the ⚠️ receipt swap from it. Only the opening call posts.
    */
   episode: (sessionId: string, open: { text: string } | null) => void;
   log?: (message: string) => void;
-  /** Drives the repeat-log rate limiter, and caps a pickup instant so a future stamp credits nothing early. */
+  /**
+   * Drives the repeat-log rate limiter, and caps a pickup or failure instant, so none is
+   * passed on later than now.
+   */
   now?: () => number;
   /** The one read this module performs. Injected so a test can count reads or fail them. */
   readFile?: (path: string, offset: number, maxBytes: number) => Promise<TranscriptSlice>;
@@ -70,7 +82,9 @@ export type StatusReader = {
   /**
    * Teaches the reader where a credited session's transcript lives. A path whose filename stem is
    * not the session id is refused whole, the tailer's own rule. The first learn of a path baselines
-   * at the file's current end, so nothing already in the transcript is ever acted on.
+   * at the file's current end, so nothing already in the transcript is acted on. The one exception is
+   * a file that first look finds absent: it is read from its first byte once it appears, and the first
+   * read that consumes whole lines acts on failure lines alone.
    */
   learn: (sessionId: string, path: string) => void;
   /**
@@ -96,8 +110,13 @@ export type StatusReader = {
 
 type Entry = {
   path: string;
-  /** Where the next read starts, in bytes; null until the baseline probe resolves. */
+  /** Where the next read starts, in bytes; null until a probe places it. */
   offset: number | null;
+  /**
+   * True from the first look finding the file absent until a read consumes whole lines: that read
+   * covers lines the file already held when it appeared, so it acts on `failed` items alone.
+   */
+  failuresOnly: boolean;
   /** The baseline probe `learn` started, awaited by a pass that lands before it resolves. */
   probe: Promise<void> | null;
   /**
@@ -188,20 +207,27 @@ function carriesToolResult(message: unknown): boolean {
 type StatusItem =
   | { kind: "error"; fields: HarnessErrorFields; at: number | null }
   | { kind: "pickup"; at: number; opensTurn: boolean }
+  | { kind: "failed"; at: number }
   | { kind: "output" };
 
 /**
  * The cheap prefilter run before any parse. A line is parsed only when it contains `"api_error"`,
- * `"queued_command"` or `"kind":"channel"`, or, while an episode is open for the session, when it
- * starts with `{"type":"assistant"` or contains `"type":"assistant"`. Every shape this reader acts
- * on carries one of those substrings in its own serialized form, because the harness writes a
- * channel origin compactly as `"origin":{"kind":"channel",...}`. So the filter only ever skips
- * lines the parse below would also skip. What it buys: outside an episode only error lines, queued
- * commands and channel-origin lines are parsed, so a line whose text merely says `channel` and
- * every assistant line pass without a parse.
+ * `"queued_command"`, `"kind":"channel"` or `"isApiErrorMessage":true`, or, while an episode is open
+ * for the session, when it starts with `{"type":"assistant"` or contains `"type":"assistant"`. Every
+ * shape this reader acts on carries one of those substrings in its own serialized form, because the
+ * harness writes its lines compactly: a channel origin is `"origin":{"kind":"channel",...}`, and the
+ * failure flag has no space before its value. So the filter only ever skips lines the parse below
+ * would also skip. What it buys: outside an episode only error lines, failure lines, queued commands
+ * and channel-origin lines are parsed, so a line whose text merely says `channel` and every
+ * assistant line of ordinary output pass without a parse.
  */
 function worthParsing(line: string, episodeOpen: boolean): boolean {
-  if (line.includes('"api_error"') || line.includes('"queued_command"') || line.includes('"kind":"channel"')) {
+  if (
+    line.includes('"api_error"') ||
+    line.includes('"queued_command"') ||
+    line.includes('"kind":"channel"') ||
+    line.includes('"isApiErrorMessage":true')
+  ) {
     return true;
   }
   return episodeOpen && (line.startsWith('{"type":"assistant"') || line.includes('"type":"assistant"'));
@@ -225,8 +251,12 @@ function statusItem(line: string, sessionId: string, episodeOpen: boolean): Stat
   }
   if (type === "assistant") {
     // A failed request's terminal record is an assistant line flagged `isApiErrorMessage`. It is the
-    // error's last word, not output, so it closes nothing.
-    if (record["isApiErrorMessage"] === true) return null;
+    // error's last word, not output, so it closes no episode. What it ends is the turn. With no
+    // readable instant it cannot be placed before or after a newer turn, so it ends none.
+    if (record["isApiErrorMessage"] === true) {
+      const at = lineInstant(record);
+      return at === null ? null : { kind: "failed", at };
+    }
     return episodeOpen ? { kind: "output" } : null;
   }
   if (type === "attachment") {
@@ -271,8 +301,13 @@ export function createStatusReader(options: StatusReaderOptions): StatusReader {
       .then((probe) => {
         if (probe !== null && stillValid()) held.offset = probe.size;
       })
-      .catch(() => {
-        // Discarded unread: a filesystem error quotes the path. The next pass probes again.
+      .catch((error: unknown) => {
+        // Only the code is read: a filesystem error's message quotes the path. A file not there yet can
+        // hold a failure on the session's first prompt by the time it is seen, so it is read from its
+        // first byte. After any other error the next pass probes again.
+        if (objectOf(error)?.["code"] !== "ENOENT" || !stillValid()) return;
+        held.offset = 0;
+        held.failuresOnly = true;
       })
       .finally(() => {
         if (held.probe === pending) held.probe = null;
@@ -296,6 +331,7 @@ export function createStatusReader(options: StatusReaderOptions): StatusReader {
     const entry: Entry = {
       path,
       offset: null,
+      failuresOnly: false,
       probe: null,
       episode: held?.episode ?? null,
       floor: held?.floor ?? null,
@@ -317,8 +353,8 @@ export function createStatusReader(options: StatusReaderOptions): StatusReader {
 
   function turnOpened(sessionId: string, at: number): void {
     const held = sessions.get(sessionId);
-    // A session with no entry has no episode to close, and its first learn baselines at the file's
-    // end, which already puts the old turn's lines behind it.
+    // A session with no entry has no episode to close, and its first learn puts the old turn's lines
+    // behind it: it baselines at the file's end, or acts on no error line in a late file's first read.
     if (held === undefined) return;
     held.floor = held.floor === null ? at : Math.max(held.floor, at);
     if (held.episode !== null) closeEpisode(sessionId, held, false);
@@ -360,6 +396,14 @@ export function createStatusReader(options: StatusReaderOptions): StatusReader {
       // A channel message opening a turn on an idle session is a new turn, the same as a credited
       // prompt the broker hears about directly.
       if (item.opensTurn) turnOpened(sessionId, at);
+      return;
+    }
+    if (item.kind === "failed") {
+      try {
+        options.turnFailed(sessionId, Math.min(item.at, now()));
+      } catch {
+        repeats(`session ${sessionId}'s failed turn could not be recorded`, "the error detail is withheld");
+      }
       return;
     }
     if (item.kind === "output") {
@@ -437,13 +481,15 @@ export function createStatusReader(options: StatusReaderOptions): StatusReader {
     if (lastNewline === -1) return;
     const consumed = slice.bytes.subarray(firstByte, lastNewline + 1).toString("utf8");
     held.offset = start + lastNewline + 1;
+    const failuresOnly = held.failuresOnly;
+    if (consumed !== "") held.failuresOnly = false;
     for (const raw of consumed.split("\n")) {
       const line = raw.endsWith("\r") ? raw.slice(0, -1) : raw;
       if (line === "") continue;
       const episodeOpen = held.episode !== null;
       if (!worthParsing(line, episodeOpen)) continue;
       const item = statusItem(line, sessionId, episodeOpen);
-      if (item !== null) act(sessionId, held, item);
+      if (item !== null && (!failuresOnly || item.kind === "failed")) act(sessionId, held, item);
     }
   }
 

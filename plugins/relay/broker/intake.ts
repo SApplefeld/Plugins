@@ -624,7 +624,7 @@ export type TranscriptSeams = {
  * not aim the tailer at a file of its choosing under a session it does not hold. Every credited
  * event carries the path, so a broker restarted mid-session re-learns it from the very next hook
  * post. The status reader learns on the same credited-post bar, and on its own seam, so a host with
- * no tailer still reads harness error lines and mid-turn pickups.
+ * no tailer still reads harness error lines, failed turns and pickups.
  */
 export function learnTranscript(seams: TranscriptSeams, sessionId: string, transcriptPath: string | null): void {
   if (transcriptPath === null) return;

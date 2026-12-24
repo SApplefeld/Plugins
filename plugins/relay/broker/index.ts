@@ -2480,9 +2480,10 @@ export async function startBroker(
   questionDeskLocalMode = localMode;
 
   // The status reader, built wherever Discord is configured and independent of the tailer: it reads
-  // every learned transcript, mirror-off included, for harness error lines and channel pickups,
-  // and publishes only fixed wording and receipt state (see broker/status-reader.ts). With the
-  // tailer off on this host, it is the only source of a mid-turn pickup credit.
+  // every learned transcript, mirror-off included, for harness error lines, failed turns and channel
+  // pickups, and publishes only fixed wording, receipt state and typing state (see
+  // broker/status-reader.ts). With the tailer off on this host, it is the only source of a mid-turn
+  // pickup credit.
   let status: StatusReader | null = null;
   let statusTimer: NodeJS.Timeout | null = null;
   let statusInFlight: Promise<void> = Promise.resolve();
@@ -2516,6 +2517,7 @@ export async function startBroker(
         }
       },
       notePickup: (sessionId, at) => pickupFor(sessionId, at),
+      turnFailed: (sessionId, at) => registry.noteTurnFailed(sessionId, at),
       // The card line and the ⚠️ swap on the session's still-unanswered messages, both cleared when
       // the episode closes.
       episode: (sessionId, open) => {
@@ -3538,7 +3540,8 @@ export async function startBroker(
             },
             nameOf: (senderId) => voiceGateway.nameOf(senderId),
             // The typing keeper's own reading of a turn that has gone quiet, so a hand-off turn
-            // that ended without a Stop closes on the same window the typing line stops at.
+            // that ended without a Stop closes once no turn is open or the open one is past the window
+            // the typing line stops at.
             quiet: (sessionId) => {
               const record = registry.list().find((held) => held.sessionId === sessionId);
               if (record === undefined) return true;

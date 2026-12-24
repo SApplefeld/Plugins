@@ -142,7 +142,8 @@ the paragraph above describes, because that is how the prompt is answerable at a
 the shell commands and file contents themselves are sensitive should not be answering approvals over
 the channel either. An unmirrored session's thread also keeps its receipt reactions, its typing
 line and its harness error notices. The broker reads that session's transcript for those notices,
-and what it posts is fixed wording built from the error's numbers, never text from the transcript.
+for the messages the session has picked up and for a failed turn, which stops the typing line.
+What it posts is fixed wording built from the error's numbers, never text from the transcript.
 
 The per-session switch needs the hooks installed from this version of the repository: it works by a
 header the mirror hooks carry, so a host installed before the switch existed has no such header. The

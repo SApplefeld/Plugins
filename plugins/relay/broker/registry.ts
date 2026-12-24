@@ -270,14 +270,17 @@ export type SessionRecord = {
    * session's credited `UserPromptSubmit` post (`noteTurnOpened`) or on a completed tool call of
    * the session's own main thread, and either one restamps this with now. A subagent's completed
    * tool call neither opens a turn nor restamps one: it carries the parent's session id, and a
-   * background agent working after `Stop` is not the session's turn. `Stop` sets it back to null.
+   * background agent working after `Stop` is not the session's turn. `Stop` sets it back to null,
+   * and so does the transcript line of a turn that failed on an API error (`noteTurnFailed`), since
+   * the harness sends no `Stop` for one.
    *
    * This is what the typing keeper gates on, rather than the derived `working` state, since
    * `working` lasts `idleAfterMs` past a `Stop` and indefinitely while a background roster is
-   * outstanding. A turn that never sends its `Stop` (interrupted, or stalled in a retry wait) ages
-   * out of the gate once this is older than `idleAfterMs`. Never persisted: a restarted broker has
-   * no way to know whether a turn was open at the moment it died, so a loaded record starts with
-   * this null, which treats the turn as closed until the next opening event.
+   * outstanding. A turn that neither one closes (interrupted, stalled in a retry wait, or failed
+   * with its line unread) ages out of the gate once this is older than `idleAfterMs`. Never
+   * persisted: a restarted broker has no way to know whether a turn was open at the moment it died,
+   * so a loaded record starts with this null, which treats the turn as closed until the next opening
+   * event.
    */
   turnActiveAt: number | null;
   /**
@@ -536,6 +539,12 @@ export type Registry = {
    * Returns the record it touched, and null when nothing unended holds that ID.
    */
   noteTurnOpened: (sessionId: string) => SessionRecord | null;
+  /**
+   * Closes the turn a session's API failure at `at` ended, told from the failure line in its
+   * transcript. A turn active after `at` is a later one, or the same one carrying on, and stays
+   * open. Returns the record it read, and null when nothing unended holds that ID.
+   */
+  noteTurnFailed: (sessionId: string, at: number) => SessionRecord | null;
   /**
    * Sets the card's harness notice line for a session while a harness error episode is open, or
    * clears it with null when the episode closes. Returns the record it wrote, and null when nothing
@@ -1135,6 +1144,14 @@ export function createRegistry(options: RegistryOptions): Registry {
     return record;
   }
 
+  function noteTurnFailed(sessionId: string, at: number): SessionRecord | null {
+    const record = reading(sessionId);
+    if (record === null) return null;
+    // Not persisted, since the snapshot does not carry `turnActiveAt`.
+    if (record.turnActiveAt !== null && record.turnActiveAt <= at) record.turnActiveAt = null;
+    return record;
+  }
+
   function noteGoal(sessionId: string, goal: string | null): SessionRecord | null {
     const record = reading(sessionId);
     if (record === null) return null;
@@ -1300,6 +1317,7 @@ export function createRegistry(options: RegistryOptions): Registry {
     noteFallback,
     noteGoal,
     noteTurnOpened,
+    noteTurnFailed,
     noteHarnessNotice,
     noteTitle,
     dueModelChanges,

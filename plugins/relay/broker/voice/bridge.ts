@@ -106,7 +106,8 @@ export type VoiceBridgeOptions = {
   /**
    * The registry's reading of whether the session's open turn has gone quiet: no turn open, or one
    * past the activity window the typing line stops at. Read at a prompt signal that takes no
-   * hand-off while a hand-off turn is open, which is how a turn that ended without a Stop closes.
+   * hand-off while a hand-off turn is open, which is how a turn that ended without a Stop closes. A
+   * turn that goes on after an API error reads quiet too, until its next completed tool call.
    */
   quiet: (sessionId: string) => boolean;
   /** The floored thread notice, for a hand-off that had nowhere to go. */
@@ -155,7 +156,7 @@ export type VoiceBridge = {
    * delivered to the session before it and opens the hand-off turn, or keeps it open, until the
    * turn's Stop. A signal that takes nothing while a hand-off turn is open is typed text injected
    * into that turn, and leaves it open, unless the registry reads the turn quiet, in which case the
-   * turn ended without a Stop and the signal closes it.
+   * turn ended without a Stop, or failed on an API error, and the signal closes it.
    */
   turnOpened: (sessionId: string) => void;
   /** Session `sessionId` closed a turn, its Stop. A hand-off turn it closes is no longer open. */
@@ -713,7 +714,7 @@ export function createVoiceBridge(options: VoiceBridgeOptions): VoiceBridge {
         }
         // Nothing to take. With a hand-off turn open this is typed text injected into it, which
         // leaves it open, unless the registry reads the turn quiet: then the turn ended without a
-        // Stop, and this signal starts the turn that closes it.
+        // Stop, or failed on an API error, and this signal closes it.
         if (openTurn === sessionId && options.quiet(sessionId)) {
           openTurn = null;
           syncPulse();

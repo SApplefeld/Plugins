@@ -196,9 +196,11 @@ export function deriveSurfaceState(
  * `idleAfterMs` past a `Stop` and indefinitely while a background roster is outstanding, and the
  * indicator reads as "working on it right now", so it must stop with the turn. And a credited
  * prompt to a long-idle session opens a turn without moving `lastHookAt`, so that session derives
- * `idle` until its first tool call while it is in fact working on the message. The activity window
- * is what ends a turn that never sends its `Stop`: an interrupted turn, or one stalled in a retry
- * wait, stops typing `idleAfterMs` after its last opening or tool call.
+ * `idle` until its first tool call while it is in fact working on the message. A turn that fails on
+ * an API error sends no `Stop`, and the status reader's reading of its failure line ends it. The
+ * activity window ends a turn neither one closes: an interrupted turn, one stalled in a retry wait,
+ * or a failed one whose line was not read stops typing `idleAfterMs` after its last opening or tool
+ * call.
  *
  * `state` is the session's derived state at `now`, passed in rather than derived here so a caller
  * already holding it derives it once.
