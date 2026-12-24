@@ -832,13 +832,19 @@ function doorStanding(raw: string | undefined): "participant" | "operator" {
   return strictEnum(raw, DOOR_STANDINGS, "participant");
 }
 
-// A Windows path names the same place from every process only when it leads with a drive letter or a
-// UNC root. `path.isAbsolute` takes a leading separator as well, and `\one` resolves against
-// whichever drive the broker was launched from, which under a scheduled task is no drive the
-// operator chose.
-const WINDOWS_ROOT = /^(?:[A-Za-z]:[\\/]|[\\/][\\/])/;
+// A Windows path names the same place from every process only when it leads with a drive letter and a
+// separator, or with exactly two separators, a server name and a share name. `path.isAbsolute` takes
+// more, and each other value it takes resolves against whichever drive the broker was launched from,
+// which under a scheduled task is no drive the operator chose: `\one`, a server with no share such as
+// `\\files`, and a value with three leading separators. A device path, which opens with
+// `\\?\` or `\\.\`, matches where a name follows, since it then never resolves against the launch
+// drive.
+const WINDOWS_ROOT = /^(?:[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/]+[^\\/])/;
 
-/** True only for a value that names one file or directory whatever the process's launch state was. */
+/**
+ * True only for a value that names one file or directory whatever the process's launch state was. On
+ * Windows a network path does so only with both a server and a share.
+ */
 export function namesOneDirectory(root: string): boolean {
   if (!path.isAbsolute(root)) return false;
   return process.platform === "win32" ? WINDOWS_ROOT.test(root) : true;
@@ -852,7 +858,8 @@ export function namesOneDirectory(root: string): boolean {
  * `/\host\share` and `\/host/share` all resolve to the same share and all open the same outbound
  * connection. A pattern naming only the two obvious spellings admits the two mixed ones, which is a
  * refusal that passes its own tests and fails on the input it exists for. `WINDOWS_ROOT` above
- * detects the same prefix the same way, in its second alternative.
+ * reads the same prefix and then asks for a server and a share. This pattern does not, since it
+ * exists to refuse every network path.
  *
  * Exported because a path this broker will open can arrive from more than one source, and each
  * source that re-derives this check by hand re-derives it slightly differently.
@@ -870,6 +877,64 @@ export const UNC_ROOT = /^[\\/][\\/]/;
  */
 export function namesOneLocalDirectory(root: string): boolean {
   return namesOneDirectory(root) && !UNC_ROOT.test(root);
+}
+
+/**
+ * Every setting this broker reads a path from: a file, a folder or the Tailscale program. A test holds
+ * the list to the catalog in `settings.ts`, by the endings a path setting's name takes.
+ */
+const PATH_SETTINGS = [
+  "CHANNEL_ATTACHMENT_DIR",
+  "CHANNEL_BOARD_EVENTS_PATH",
+  "CHANNEL_BOARD_PROJECTS",
+  "CHANNEL_BOARD_ROSTER",
+  "CHANNEL_BROKER_LOG_FILE",
+  "CHANNEL_BROKER_STATE",
+  "CHANNEL_DIRECTION_LEDGER",
+  "CHANNEL_DISCORD_TOKEN_FILE",
+  "CHANNEL_DOOR_KEY_FILE",
+  "CHANNEL_INBOX_JUDGE_KEY_FILE",
+  "CHANNEL_JEV_KEY_FILE",
+  "CHANNEL_SPEECH_KEY_FILE",
+  "CHANNEL_USAGE_CACHE_ROOT",
+  "CHANNEL_VOICE_FAST_KEY_FILE",
+  "CHANNEL_VOICE_STT_KEY_FILE",
+  "CHANNEL_WEB_READER_KEY_FILE",
+  "CHANNEL_WEB_STATIC_ROOT",
+  "CHANNEL_WEB_TAILSCALE",
+] as const;
+
+/** Whether a value opens as a network path on Windows and lacks a server or a share. */
+function lacksShare(value: string): boolean {
+  return process.platform === "win32" && UNC_ROOT.test(value) && !WINDOWS_ROOT.test(value);
+}
+
+/**
+ * Refuses a path setting that opens as a network path and names no share, which Windows opens as a
+ * folder on the launch drive. Some of these settings take a relative path, so this is the one rule
+ * they all share, and a relative value passes it.
+ *
+ * The refusal names the setting and never echoes the value: this message reaches the log file.
+ */
+function refuseBareServers(env: NodeJS.ProcessEnv): void {
+  for (const key of PATH_SETTINGS) {
+    const written = env[key] ?? "";
+    const values = key === "CHANNEL_BOARD_PROJECTS" ? written.split(PROJECT_SEPARATOR) : [written];
+    if (values.some((value) => lacksShare(value.trim()))) {
+      throw new Error(`${key} names a network path that lacks a server or a share, and it needs both`);
+    }
+  }
+}
+
+/**
+ * The log file a failed load is reported in, or null when none is configured. A configured path that
+ * lacks a server or a share is itself refused, and Windows would open it on the launch drive, so the
+ * report then goes to `broker.log` in the default state folder.
+ */
+export function loadFailureLogFile(env: NodeJS.ProcessEnv): string | null {
+  const configured = env.CHANNEL_BROKER_LOG_FILE?.trim() || null;
+  if (configured === null || !lacksShare(configured)) return configured;
+  return path.join(path.dirname(defaultStateFile(env)), "broker.log");
 }
 
 /**
@@ -900,7 +965,7 @@ function projectRoots(raw: string | undefined): readonly string[] {
     if (root === "") continue;
     if (!namesOneDirectory(root)) {
       throw new Error(
-        `expected absolute project roots separated by "${PROJECT_SEPARATOR}", ` +
+        `CHANNEL_BOARD_PROJECTS expects absolute project roots separated by "${PROJECT_SEPARATOR}", ` +
           `entry ${String(index + 1)} of ${String(written.length)} names no fixed directory`,
       );
     }
@@ -929,7 +994,7 @@ function eventsPath(env: NodeJS.ProcessEnv): string {
   const configured = env.CHANNEL_BOARD_EVENTS_PATH?.trim();
   if (configured === undefined || configured === "") return defaultEventsPath(env);
   if (!namesOneDirectory(configured)) {
-    throw new Error("expected an absolute path, the value names no fixed file");
+    throw new Error("CHANNEL_BOARD_EVENTS_PATH expects an absolute path, the value names no fixed file");
   }
   return configured;
 }
@@ -1072,6 +1137,7 @@ function defaultWebStaticRoot(): string {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
+  refuseBareServers(env);
   const config: BrokerConfig = {
     // Zero is legal only here, where it means "any free port" and is what the tests bind. Every
     // other knob would be degenerate at zero: a zero sweep interval is a busy loop, a zero stale

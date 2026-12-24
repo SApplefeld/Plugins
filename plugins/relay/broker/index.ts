@@ -10,6 +10,7 @@ import {
   REPLY_HEARTBEAT_MS,
   WEB_BIND_RETRY_MS,
   loadConfig,
+  loadFailureLogFile,
   readDoorKey,
   readJevKey,
   readSpeechKey,
@@ -4299,12 +4300,12 @@ if (runDirectly(import.meta.url)) {
   try {
     config = loadConfig();
   } catch (error) {
-    // No BrokerConfig exists yet to read a log path from, so this reads the same environment
-    // variable directly. Under a scheduled task there is no console for the throw below to reach,
+    // No BrokerConfig exists yet to read a log path from, so this takes the path from the
+    // environment. Under a scheduled task there is no console for the throw below to reach,
     // so a config error would otherwise leave nothing on disk explaining why the task keeps
     // restarting and failing.
     const fallback = createLogger({
-      file: process.env.CHANNEL_BROKER_LOG_FILE?.trim() || null,
+      file: loadFailureLogFile(process.env),
       maxBytes: 5 * 1024 * 1024,
       maxFiles: 5,
     });

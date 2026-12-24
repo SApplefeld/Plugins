@@ -196,10 +196,11 @@ function header(request: IncomingMessage, name: string): string | null {
  * The path is percent-decoded first, so `%2e%2e` is `..` by the time it is resolved rather than a
  * literal directory name that happens not to exist, and a decode that fails is a refusal. The
  * leading slash is dropped before `path.resolve`, since a second absolute argument would replace
- * the root outright. What comes back is accepted only when it starts with the root plus the
- * separator: a `..` that climbs out, a backslash Windows reads as a separator, and a drive letter
- * all resolve somewhere that does not, and the root itself is not a file. Exported so the rule is
- * pinned on its own, apart from the handler that calls it.
+ * the root outright. What comes back is accepted only when it starts with the root plus a
+ * separator, which a drive root and a share root already end in: a `..` that climbs out, a
+ * backslash Windows reads as a separator, and a drive letter all resolve somewhere that does not.
+ * The root itself is not a file. Exported so the rule is pinned on its own, apart from the handler
+ * that calls it.
  */
 export function resolveStatic(root: string, pathname: string): string | null {
   let decoded: string;
@@ -211,7 +212,8 @@ export function resolveStatic(root: string, pathname: string): string | null {
   if (decoded.includes("\0")) return null;
   const base = path.resolve(root);
   const resolved = path.resolve(base, decoded.replace(/^\/+/, ""));
-  return resolved.startsWith(base + path.sep) ? resolved : null;
+  const prefix = base.endsWith(path.sep) ? base : base + path.sep;
+  return resolved !== base && resolved.startsWith(prefix) ? resolved : null;
 }
 
 /**
