@@ -953,7 +953,7 @@ async function guardWindowsOf(dp: any): Promise<boolean> {
 function moduleBeforeGuards(dp: any): BeforeGuard[] {
   const lexHost = () => guardLexHostOf(dp);
   return [
-    docsWriteGuard({ lexHost, quote: (text: string) => bracketSafeText(oneLine(text)) }),
+    docsWriteGuard({ lexHost, readFile: (path: string) => guardReadFileOf(dp, path), quote: (text: string) => bracketSafeText(oneLine(text)) }),
     dispatchDocsGuard({}),
     prDocsGuard({ lexHost }),
     draftBodyGuard({ lexHost, azStart: pullRequestHostDepsOf(dp) }),

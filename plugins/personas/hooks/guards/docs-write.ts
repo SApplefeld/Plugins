@@ -7,8 +7,9 @@
 // in .kit/ (gitignored), and the durable record is the plan's Chapter. The
 // docs-curator's own Write, Edit and MultiEdit are bounded the other way: a
 // file outside the docs/ and .kit/ folders at a checkout root in the session's
-// tree, and outside the docs/ folder at a checkout root beyond that tree,
-// refuses, and so does a file whose path holds a .git segment.
+// tree and outside each docs folder that root's .docs-roots file lists, or
+// outside the docs/ folder at a checkout root beyond that tree, refuses, and
+// so does a file whose path holds a .git segment.
 //
 // Covers Write, Edit and MultiEdit exactly, by the file they name. A shell
 // command refuses only by these rules, at any depth the reading walks to, and
@@ -131,6 +132,24 @@
 // path's spelling and follow no link, so a linked folder is followed by the
 // existence check and by the write.
 //
+// A checkout lists its further docs folders in .docs-roots at its root, one
+// folder a line. The guard reads the file for a curator's file write alone,
+// after the bound above has refused it at every checkout root inside the
+// session's tree, and at each of those roots tests the target's path below
+// that root against that root's own list. The list admits a target below a
+// listed folder in any letter case, and never the folder itself. An entry is
+// two to eight segments joined by single forward slashes, the last one docs in
+// lower case, each opening and ending with an ASCII letter, a digit, a hyphen
+// or an underscore and holding only those and dots. A file that is absent or
+// unreadable, holds more than 4096 characters or 32 entries, or holds one line
+// that is neither empty nor an entry is no list and admits nothing. A
+// byte-order mark or a space at a line's end makes such a line. The curator
+// cannot widen its own bound within a session: no list admits .docs-roots at
+// the session's git root, and a nested root whose .docs-roots it can write lies
+// in a folder it already writes. A later session started inside that nested
+// root reads that file as its own root's list. The file is read as it stands on
+// disk, committed or not. A target outside the session's tree takes no list.
+//
 // Nothing here reads `$` (runner.ts says why). The .git walk and the path
 // arithmetic go through the LexHost hooks/index.ts builds, as the readonly
 // guard's do.
@@ -160,8 +179,9 @@ const DOCS_WRITE_TOOLS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEd
 // docs-curator is the one subagent allowed to curate docs/, matched by suffix
 // so a plugin-namespaced id ("grimoire:docs-curator") still resolves. Its
 // file writes are bounded to the docs/ and .kit/ folders at a checkout root in
-// the session's tree and to the docs/ folder at a checkout root outside it,
-// and a path holding a .git segment is refused there too.
+// the session's tree, with the docs folders that root lists, and to the docs/
+// folder at a checkout root outside it, and a path holding a .git segment is
+// refused there too.
 function isCurator(t: string): boolean {
   return /(^|[:/])docs-curator$/i.test(t);
 }
@@ -187,6 +207,28 @@ export function targetsDocs(s: unknown): boolean {
 // be wide.
 function opensCuratorBound(rel: unknown): boolean {
   return /^(?:docs|\.kit)[\\/]/i.test(String(rel || ""));
+}
+
+// The file at a checkout root that lists its further docs folders, and the
+// most characters and entries a list holds.
+const DOCS_ROOTS_FILE = ".docs-roots";
+const DOCS_ROOTS_MAX_CHARS = 4096;
+const DOCS_ROOTS_MAX_ENTRIES = 32;
+
+// An entry of that file, by the rule the header states. No segment it admits
+// opens with a dot, is .., or ends in a dot or a space.
+const DOCS_ROOTS_ENTRY = /^(?:[A-Za-z0-9_-](?:[A-Za-z0-9_.-]*[A-Za-z0-9_-])?\/){1,7}docs$/;
+
+// True when `rel`, a path relative to a checkout root, lies below a folder
+// that `text`, that root's .docs-roots, lists. A null text, one over either
+// bound, and one holding a line that is neither empty nor an entry each list
+// nothing. An entry's dots are its only characters a pattern reads specially.
+function opensListedDocs(rel: string, text: string | null): boolean {
+  if (text === null || text.length > DOCS_ROOTS_MAX_CHARS) return false;
+  const entries = text.split("\n").map((line) => line.replace(/\r$/, "")).filter((line) => line !== "");
+  if (entries.length > DOCS_ROOTS_MAX_ENTRIES || !entries.every((entry) => DOCS_ROOTS_ENTRY.test(entry))) return false;
+  const below = rel.replace(/\\/g, "/");
+  return entries.some((entry) => new RegExp(`^${entry.replace(/\./g, "\\.")}/`, "i").test(below));
 }
 
 // True when a path holds a segment that is .git in any letter case: the path
@@ -253,16 +295,17 @@ function guardedDocsJudge(cwd: string | null, host: LexHost, shape: (s: unknown)
   };
 }
 
-// True when `resolved`, a path inside `root`, passes `shape` read relative to
-// a nested checkout root that holds it: a directory below `root`, at or above
-// the target's parent folder, that holds a .git entry, a file or a folder
-// alike. Every such directory is read and not the nearest alone, so a docs/
-// folder that is itself a checkout does not hide the checkout root above it.
-// The walk goes from the target's parent folder upward, stops below `root`,
-// and looks at no more than 64 folders, the bound `repoRoot` walks to, so a
-// target deeper than that below a nested root reads false. An existence check
-// that fails counts as no .git entry in that folder.
-async function opensAtNestedRoot(root: string, resolved: string, host: LexHost, shape: (s: unknown) => boolean): Promise<boolean> {
+// True when `resolved`, a path inside `root`, passes `shape`, handed the path
+// relative to a nested checkout root that holds it and that root's own path. A
+// nested checkout root is a directory below `root`, at or above the target's
+// parent folder, that holds a .git entry, a file or a folder alike. Every such
+// directory is read and not the nearest alone, so a docs/ folder that is
+// itself a checkout does not hide the checkout root above it. The walk goes
+// from the target's parent folder upward, stops below `root`, and looks at no
+// more than 64 folders, the bound `repoRoot` walks to, so a target deeper than
+// that below a nested root reads false. An existence check that fails counts
+// as no .git entry in that folder.
+async function opensAtNestedRoot(root: string, resolved: string, host: LexHost, shape: (rel: string, at: string) => boolean | Promise<boolean>): Promise<boolean> {
   const path = host.path;
   let cur = path.dirname(resolved);
   for (let i = 0; i < 64; i++) {
@@ -270,7 +313,7 @@ async function opensAtNestedRoot(root: string, resolved: string, host: LexHost, 
     if (below === "" || path.isAbsolute(below) || /^\.\.(?:[\\/]|$)/.test(below)) break;
     let holds = false;
     try { holds = await host.exists(path.join(cur, ".git")); } catch { holds = false; }
-    if (holds && shape(path.relative(cur, resolved))) return true;
+    if (holds && (await shape(path.relative(cur, resolved), cur))) return true;
     const parent = path.dirname(cur);
     if (parent === cur) break;
     cur = parent;
@@ -998,9 +1041,10 @@ export const DOCS_WRITE_SENTENCE =
   "A shell command is refused only where a redirect or a file-changing command aims at docs/.";
 
 // What the guard reaches through hooks/index.ts: the path host for one call,
-// and the fold and bracket guard a quoted command word takes on its way to
-// the model, which the refused heredoc delimiter word passes through.
-export type DocsWriteDeps = { lexHost(): Promise<LexHost>; quote(text: string): string };
+// the text of a checkout root's .docs-roots, null for any failed read, and the
+// fold and bracket guard a quoted command word takes on its way to the model,
+// which the refused heredoc delimiter word passes through.
+export type DocsWriteDeps = { lexHost(): Promise<LexHost>; readFile(path: string): Promise<string | null>; quote(text: string): string };
 
 /**
  * Denies a subagent's write into the project's docs/, by the file a Write,
@@ -1009,9 +1053,10 @@ export type DocsWriteDeps = { lexHost(): Promise<LexHost>; quote(text: string): 
  * nothing, since the hook allowed every call that carried no agent type; the
  * bare "claude" type allows. The docs-curator's file writes are bounded: a
  * Write, Edit or MultiEdit it makes outside the docs/ and .kit/ folders at a
- * checkout root that holds the file inside the session's tree, outside the
- * docs/ folder at a checkout root that holds a file beyond that tree, or whose
- * target the guard cannot place, is denied with that bound as the reason, and
+ * checkout root that holds the file inside the session's tree and outside each
+ * docs folder that root's .docs-roots lists, outside the docs/ folder at a
+ * checkout root that holds a file beyond that tree, or whose target the guard
+ * cannot place, is denied with that bound as the reason, and
  * any other call of its allows. Inside the session's tree a checkout root is
  * the git root at or above the session's working directory, or that directory
  * where there is none, or a directory below it that holds a .git entry; beyond
@@ -1036,24 +1081,29 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
       // at a checkout root inside the session's tree that holds the file: the
       // git root at or above the session's directory, or that directory where
       // there is none, read first, or a directory below that root holding a
-      // .git entry. Outside that git root it runs only inside the docs/
-      // folder at a checkout root that holds the file, a folder at or above
-      // it holding a .git entry. Its call naming no file runs, since its
-      // charter grants no shell. A target the guard cannot place, with no
-      // cwd, a quote at either end or one resolveTarget declines, refuses,
-      // since the raw text says nothing of where the file lands, and
-      // resolveTarget strips a quote the Write tool keeps as part of the
-      // name. A placed target refuses before the bound is read against any
-      // checkout root where it holds a .git segment: its path below the git
-      // root inside, or its whole resolved path outside. So no docs/ or
-      // .kit/ folder the curator writes admits a path that resolves to one
-      // holding a .git segment. The git root is walked to once and handed to
-      // the judge. Neither refusal quotes a path, so no caller text reaches
-      // the model through it.
+      // .git entry. Where every one of those roots refuses the file, the guard
+      // reads their .docs-roots files in the same order, and the write runs
+      // inside a folder one of them lists for its own root. Outside that git
+      // root it runs only inside the docs/ folder at a checkout root that
+      // holds the file, a folder at or above it holding a .git entry. Its call
+      // naming no file runs, since its charter grants no shell. A target the
+      // guard cannot place, with no cwd, a quote at either end or one
+      // resolveTarget declines, refuses, since the raw text says nothing of
+      // where the file lands, and resolveTarget strips a quote the Write tool
+      // keeps as part of the name. A placed target refuses before the bound is
+      // read against any checkout root where it holds a .git segment: its path
+      // below the git root inside, or its whole resolved path outside. So no
+      // docs/ or .kit/ folder the curator writes admits a path that resolves
+      // to one holding a .git segment. The git root is walked to once and
+      // handed to the judge. No refusal quotes a path or a list's text, so no
+      // caller text reaches the model through it. The bound's refusal names
+      // the listed folders save for a target outside the git root, where no
+      // list is read.
       if (isCurator(t)) {
         if (!fp) return {};
         const quoted = /^["']|["']$/.test(String(fp).trim());
         const resolved = cwd !== null && !quoted ? resolveTarget(fp, cwd, host) : null;
+        let bound = "at the root of the project tree and under a docs folder its .docs-roots file lists, and this file is outside them.";
         if (cwd !== null && resolved !== null) {
           const root = repoRoot(cwd, host);
           const rel = host.path.relative(await root, resolved);
@@ -1065,11 +1115,18 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
                 `Return the content in your final message for the orchestrator to land.\n`,
             };
           }
-          if (inside ? await guardedDocsJudge(cwd, host, opensCuratorBound, true, root)(fp) : await opensDocsAtOutsideRoot(resolved, host)) return {};
+          if (inside) {
+            const listed = async (below: string, at: string) => opensListedDocs(below, await deps.readFile(host.path.join(at, DOCS_ROOTS_FILE)));
+            if (await guardedDocsJudge(cwd, host, opensCuratorBound, true, root)(fp)) return {};
+            if ((await listed(rel, await root)) || (await opensAtNestedRoot(await root, resolved, host, listed))) return {};
+          } else {
+            if (await opensDocsAtOutsideRoot(resolved, host)) return {};
+            bound = "at the root of the project tree, and this file is outside both.";
+          }
         }
         return {
           deny:
-            `Blocked: the ${t} subagent writes only under the docs/ and .kit/ folders at the root of the project tree, and this file is outside both. ` +
+            `Blocked: the ${t} subagent writes only under the docs/ and .kit/ folders ${bound} ` +
             `Return the content in your final message for the orchestrator to land.\n`,
         };
       }
