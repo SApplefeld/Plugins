@@ -80,7 +80,7 @@ Its set is closed at three and is its own: `CONFIRM` takes the slot `ACCEPT-AND-
 
 ## Whole-Changeset Review
 
-At a plan's finishing pass you are dispatched once over the whole changeset. The brief carries the same what and, in place of a finding, **the base ref**, `<first>` and two questions:
+At a plan's finishing pass you are dispatched over the whole changeset. The brief carries the same what and, in place of a finding, **the base ref**, `<first>` and two questions:
 
 1. What is built here that no acceptance criterion, no Goal sentence and no Intent clause asked for?
 2. What did a Goal sentence or an Intent clause promise that no criterion delivered and nothing in the changeset provides?

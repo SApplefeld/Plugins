@@ -10,7 +10,7 @@ One read-only fresh judge, the `consultant`, rules on one question the session c
 ## Trigger Floor
 
 - **(a) A second failed attempt at the same problem**, whatever its shape, a review seesaw's second reversal of one passage's fix included.
-- **(b) Any BLOCKED that turns on a decision.** Consult first, and send the operator only the preference, cost or risk-appetite fork that survives, ruling attached. An external dependency only the operator can satisfy, or an act the stop-for-a-yes rule gates and no proceed-ahead covers, goes straight up. A design stop's own ruling stands in for no consult this trigger orders.
+- **(b) Any BLOCKED that turns on a decision.** Consult first, and send the operator only the preference, cost or risk-appetite fork that survives, ruling attached. An ask the held-finding judge returned goes up whatever the consult rules, ruling attached. The one exception, for an ask on a held finding, is in executing-work's `references/findings.md`, in the paragraph opening "An ask on a held finding goes up". An external dependency only the operator can satisfy, or an act the stop-for-a-yes rule gates and no proceed-ahead covers, goes straight up. A design stop's own ruling stands in for no consult this trigger orders.
 - **(c) A systematic-debugging dead end**, before the stop-and-report.
 - **(d) The general license:** a hard-to-reverse or load-bearing decision the spec does not cover, where you would otherwise be guessing.
 - **(e) The design stop:** a fix whose add-decision adds a mechanism no Goal sentence, Intent clause or acceptance bullet names.
