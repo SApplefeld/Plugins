@@ -115,6 +115,12 @@ Each row is a top-level area of the repository. Area names its path prefixes, an
 |---|---|---|---|
 ```
 
+The `CI gate` row is optional, so the seed above leaves it out. A repository writes it only where its pull requests run the whole suite in CI, and the host refuses a merge on a red result. It joins the instrument table in this form:
+
+```markdown
+| CI gate | The check `<check name>` runs the whole suite on every pull request. Its result for a commit: `<command>`. The tests a red run failed: `<command>`. A new run for a commit: `<command>`. | <what a green result reads as> | <what a red result reads as> | <the run's usual time>. Local lane: <the Instrument cell of another row>. |
+```
+
 ## Backlog Snapshot: `docs/archive/backlog-YYYY-QN.md`
 
 ```markdown
