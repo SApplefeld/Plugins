@@ -5781,7 +5781,13 @@ while true; do
     # included, so the registry rebinds to the one thread. An agy child, the
     # engine stand-in, takes the same CHANNEL_ENV and, in place of --name and
     # --channels, its own --channel, which with the token is what starts its
-    # relay.
+    # relay. The child stage below exports these values in its own subshell,
+    # so the child reads them from its environment and this script never
+    # exports them into its own. No command names the token, since Windows
+    # shows a process's arguments in every process listing and a saved listing
+    # would carry it. The bare `env` in front of each program carries no
+    # value: it keeps the Windows process tree that `refresh_child_tree`
+    # describes, which the stop and the keeper read.
     CHANNEL_ARGS=()
     ENGINE_CHANNEL_ARGS=()
     CHANNEL_ENV=(CHANNEL_LINEAGE="$CHANNEL_NAME")
@@ -5841,8 +5847,9 @@ fs.writeFileSync(to, JSON.stringify(options));
       bash "$PLUGIN_DIR/bin/supervise-holder.sh" \
         "$HOLDER_PID_FILE" "$OUT" "$CHILD_PID_FILE" "$ASK_REQUEST_FILE" "${PROMPT_FILE:-}" "$INTERRUPT_REQUEST_FILE" \
         2>> "$RUNDIR/supervisor.err" \
-      | { if [ "$ENGINE" = "agy" ]; then
-          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" node "$PLUGIN_DIR/engine/run.mjs" \
+      | { export "${CHANNEL_ENV[@]}"
+        if [ "$ENGINE" = "agy" ]; then
+          child_wrapper "$EXIT_MARKER" env node "$PLUGIN_DIR/engine/run.mjs" \
             --engine agy \
             --persona "$PERSONA" \
             --workdir "$WORKDIR" \
@@ -5854,7 +5861,7 @@ fs.writeFileSync(to, JSON.stringify(options));
             "${ENGINE_CHANNEL_ARGS[@]}" \
             > "$OUT" 2> "$ERR"
         elif [ "$ENGINE" = "claude-sdk" ]; then
-          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" node "$PLUGIN_DIR/sdk/child.mjs" \
+          child_wrapper "$EXIT_MARKER" env node "$PLUGIN_DIR/sdk/child.mjs" \
             "${PLUGIN_DIR_ARGS[@]}" \
             "${CHANNEL_ARGS[@]}" \
             --settings "$(cygpath -w "$SETTINGS_FILE")" \
@@ -5864,7 +5871,7 @@ fs.writeFileSync(to, JSON.stringify(options));
             --debug-file "$DEBUG" \
             > "$OUT" 2> "$ERR"
         else
-          child_wrapper "$EXIT_MARKER" env "${CHANNEL_ENV[@]}" claude -p --input-format stream-json --output-format stream-json --verbose \
+          child_wrapper "$EXIT_MARKER" env claude -p --input-format stream-json --output-format stream-json --verbose \
           "${PLUGIN_DIR_ARGS[@]}" \
           "${CHANNEL_ARGS[@]}" \
           --settings "$(cygpath -w "$SETTINGS_FILE")" \
