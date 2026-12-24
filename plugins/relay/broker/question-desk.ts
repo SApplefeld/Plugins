@@ -487,7 +487,7 @@ export const QUESTION_DESK_REPEAT_LOG: RepeatLogSurface<[]> = {
  * stored question's `Recommend:` segment and trimmed, or null. Null where no held entry's alert is
  * that message, where the ask holds more than one question, since one choice cannot answer several,
  * where the question carries no recommendation or an empty one, and where the alert drew the
- * question cut: the alert draws it through `fit(inertText(question), MAX_QUESTION_LENGTH)`, and a
+ * question cut: the alert draws it through `fitEscaped(inertText(question), MAX_QUESTION_LENGTH)`, and a
  * recommendation past that cut, or one the cut splits, is one the operator never saw. What an
  * operator's thumbs-up on the alert submits as the typed answer.
  */

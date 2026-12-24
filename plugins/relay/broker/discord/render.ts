@@ -5,7 +5,7 @@
 // at the render site, rather than at intake: intake owns storage safety (bounded, no control
 // characters) and the renderer owns display safety. Suppressing pings is the transport's half of
 // the same job, via `allowed_mentions`.
-import { ODD_BREAKS, fit, sliceCodePoints, visible, withoutInvisible } from "../sanitize.ts";
+import { ODD_BREAKS, fit, fitEscaped, sliceCodePoints, visible, withoutInvisible } from "../sanitize.ts";
 // Re-exported for the callers that already read `fit` from the render site. The implementation
 // lives in `../sanitize.ts` so the storage layer can reach it without importing this module.
 export { fit } from "../sanitize.ts";
@@ -235,7 +235,7 @@ export function inertLabel(value: string, limit: number): string {
  * sees and what the message's budget is spent on.
  */
 export function inertField(value: string, limit: number): string {
-  return fit(inertText(value), limit);
+  return fitEscaped(inertText(value), limit);
 }
 
 /**
@@ -806,7 +806,7 @@ function compactTokens(value: number): string {
  */
 function promptField(label: string, value: string, limit: number): string {
   const whole = inertText(value);
-  const shown = fit(whole, limit);
+  const shown = fitEscaped(whole, limit);
   if (shown === "") return `${label}: ${NOTHING}`;
   return shown === whole ? `${label}: ${shown}` : `${label} (cut): ${shown}`;
 }
@@ -1161,12 +1161,12 @@ export function renderQuestionNotice(input: {
   const lines = [`${mention}${QUESTION_ATTRIBUTION} ${SEPARATOR} a question is open`];
   let used = lines[0].length;
   for (const [index, asked] of input.questions.entries()) {
-    const header = asked.header === null ? "" : fit(inertText(asked.header), MAX_QUESTION_HEADER_LENGTH);
+    const header = asked.header === null ? "" : fitEscaped(inertText(asked.header), MAX_QUESTION_HEADER_LENGTH);
     const prefix = header === "" ? "" : `${header}: `;
     const suffix = asked.multiSelect ? " (multi-select)" : "";
-    const held = [`Q: ${prefix}${fit(inertText(asked.question), MAX_QUESTION_LENGTH)}${suffix}`];
+    const held = [`Q: ${prefix}${fitEscaped(inertText(asked.question), MAX_QUESTION_LENGTH)}${suffix}`];
     const labels = asked.options
-      .map((option) => fit(inertText(option.label), MAX_OPTION_LABEL_LENGTH))
+      .map((option) => fitEscaped(inertText(option.label), MAX_OPTION_LABEL_LENGTH))
       .filter((label) => label !== "");
     if (labels.length > 0) held.push(`Options: ${labels.join(` ${SEPARATOR} `)}`);
     // Each line costs its own length plus the newline that joins it. The tail's room is reserved
@@ -1856,10 +1856,10 @@ function labelledLine(name: string, slot: string, text: string): string[] {
  * and the attribution openers escaped as in a peer's body. The name is the first thing the line
  * draws and the caller chooses it, so a name opening with an attribution glyph would otherwise draw
  * the line as a notice of this broker's in the thread where the operator answers prompts. Escaped
- * before the bound, so the bound counts the backslash and a cut never takes it off.
+ * before the bound, so the bound counts the backslash and a character a cut keeps keeps its own.
  */
 function labelName(name: string): string {
-  return fit(withoutAttributions(inertText(name)), MAX_PEER_NAME_DRAWN);
+  return fitEscaped(withoutAttributions(inertText(name)), MAX_PEER_NAME_DRAWN);
 }
 
 /**
@@ -3404,7 +3404,7 @@ export function renderCard(view: SessionView, state: SurfaceState, now: number):
     // ones the title, the heading and the body are joined with.
     const spent = title("").length + heading("").length + body.length + 2;
     const room = Math.floor(Math.max(MAX_CARD_LENGTH - spent, 0) / 2);
-    const name = fit(inertText(displayName(view)), room);
+    const name = fitEscaped(inertText(displayName(view)), room);
     return `${title(name)}\n${heading(name)}\n${body}`;
   };
   // Measured in UTF-16 units, the larger of the two counts a length could mean, so holding it holds

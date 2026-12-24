@@ -372,6 +372,20 @@ export function fit(value: string, limit: number): string {
 }
 
 /**
+ * `fit` for text already escaped for Discord, where a backslash and the character after it are one
+ * pair. A cut that lands inside a pair leaves a backslash that escapes nothing, which Discord draws,
+ * so that backslash is dropped too. An odd run before the ellipsis ends in half a pair, and an even
+ * one is whole escaped backslashes. Raw text takes `fit`, since a backslash there is the text's own.
+ */
+export function fitEscaped(value: string, limit: number): string {
+  const fitted = fit(value, limit);
+  if (fitted === value) return value;
+  let run = 0;
+  while (fitted.at(-2 - run) === "\\") run += 1;
+  return run % 2 === 0 ? fitted : `${fitted.slice(0, -2)}…`;
+}
+
+/**
  * A short peer-written label, normalized and bounded, or null when there is nothing usable left.
  *
  * The one normalization for a value that is both rendered (the transcript reader,

@@ -27,7 +27,7 @@ import {
   span,
 } from "../discord/render.ts";
 import { MAX_ROSTER_PERSONA_NAME_LENGTH } from "../board/roster.ts";
-import { visible } from "../sanitize.ts";
+import { fitEscaped, visible } from "../sanitize.ts";
 import { ASK_COUNT_WINDOW_MS, questionOf } from "./ledger.ts";
 import type { AskEntry, LedgerReading } from "./ledger.ts";
 import type { Unposted } from "./binding.ts";
@@ -128,8 +128,7 @@ export const MAX_MESSAGE_RECOMMEND_LENGTH = 240;
  * A recommendation as an ask's thread message draws it, with that draw's markdown escapes taken
  * back out: whole where the message showed it whole, and the part the message kept, with its
  * ellipsis, where the message cut it. Every backslash the escape writes opens a pair with the
- * character it escapes, so each pair reads back as that character, and a backslash the cut left
- * without its character goes with the character.
+ * character it escapes, and the cut never splits a pair, so each pair reads back as that character.
  */
 export function drawnRecommendation(recommend: string): string {
   return messageRecommendation(recommend).replace(/\\(.)/gsu, "$1");
@@ -252,12 +251,12 @@ function briefLine(raw: string): string {
   const line = visible(spacedRunEnds(raw));
   if (line.length > 2 * BOLD.length && line.startsWith(BOLD) && line.endsWith(BOLD)) {
     const inner = inertKitText(unescapeKit(line.slice(BOLD.length, -BOLD.length)));
-    if (inner !== "") return `${BOLD}${fit(inner, MAX_MESSAGE_BRIEF_LINE_LENGTH - 2 * BOLD.length)}${BOLD}`;
+    if (inner !== "") return `${BOLD}${fitEscaped(inner, MAX_MESSAGE_BRIEF_LINE_LENGTH - 2 * BOLD.length)}${BOLD}`;
   } else if (line.startsWith(SMALL)) {
     const rest = inertKitText(unescapeKit(line.slice(SMALL.length)));
-    if (rest !== "") return `${SMALL}${fit(rest, MAX_MESSAGE_BRIEF_LINE_LENGTH - SMALL.length)}`;
+    if (rest !== "") return `${SMALL}${fitEscaped(rest, MAX_MESSAGE_BRIEF_LINE_LENGTH - SMALL.length)}`;
   }
-  return fit(inertKitText(unescapeKit(line)), MAX_MESSAGE_BRIEF_LINE_LENGTH);
+  return fitEscaped(inertKitText(unescapeKit(line)), MAX_MESSAGE_BRIEF_LINE_LENGTH);
 }
 
 /**
@@ -341,7 +340,7 @@ export function renderBriefMessages(entry: Readonly<AskEntry>): string[] {
     .slice(0, MAX_BRIEF_PARTS)
     .map(briefLines)
     .filter((part) => part !== "");
-  return drawn.map((part, index) => fit(part, index === drawn.length - 1 ? MAX_ASK_BODY_LENGTH : MAX_MESSAGE_LENGTH));
+  return drawn.map((part, index) => fitEscaped(part, index === drawn.length - 1 ? MAX_ASK_BODY_LENGTH : MAX_MESSAGE_LENGTH));
 }
 
 /** An untrusted field already bounded by its own producer: escaped and guarded, never re-cut. */

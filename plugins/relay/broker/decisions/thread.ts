@@ -45,7 +45,7 @@ import type { CallOutcome, DiscordTransport, ThreadMessenger } from "../discord/
 import { createRepeatLog } from "../repeat-log.ts";
 import { MAX_QUOTE_CODE_POINTS } from "../routing/response-gate.ts";
 import type { RepeatLogSurface } from "../repeat-log.ts";
-import { fit, visible } from "../sanitize.ts";
+import { fit, fitEscaped, visible } from "../sanitize.ts";
 import {
   MAX_ASK_BODY_LENGTH,
   drawnRecommendation,
@@ -657,7 +657,7 @@ export function createDecisionsCard(options: DecisionsCardOptions): DecisionsCar
         const tailIds = [...record.tailIds, posted];
         record = {
           ...record,
-          body: fit(text, MAX_ASK_BODY_LENGTH),
+          body: fitEscaped(text, MAX_ASK_BODY_LENGTH),
           tailIds,
           briefed: tailIds.length === parts.length,
         };
