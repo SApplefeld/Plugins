@@ -849,6 +849,19 @@ HOLDER_OWN_LAUNCH=""
 # 1 once ensure_holder_ticks found this child's own holder gone, so that is
 # logged once per child rather than on every poll.
 HOLDER_GONE_LOGGED=""
+# note_holder_cpu's state: the seconds between two readings of a holder, the
+# seconds before one holder is named again, the share of one core in percent
+# above which it is named, and the clock ticks in a second of /proc's processor
+# times, read once here. Then the holder last read, as
+# <pid>:<Windows pid>, when, its ticks then, and when it was last named.
+HOLDER_CPU_WINDOW_S=60
+HOLDER_CPU_REPEAT_S=3600
+HOLDER_CPU_LIMIT_PCT=50
+HOLDER_CPU_TICKS_PER_S=$(getconf CLK_TCK 2>/dev/null) || HOLDER_CPU_TICKS_PER_S=""
+HOLDER_CPU_OF=""
+HOLDER_CPU_AT=""
+HOLDER_CPU_TICKS=0
+HOLDER_CPU_LOGGED_AT=""
 # The current child's handle path, for clear_handle and the cleanup trap's
 # detach route. Set per child at launch or adoption.
 HANDLE_FILE=""
@@ -4456,6 +4469,60 @@ ensure_holder_ticks() {
   return 0
 }
 
+# --- Helper: name a holder that uses a processor core ---
+# A holder waits two seconds on each pass and costs almost nothing, so one that
+# uses a core is at fault, and it cannot always tell: its main thread may be
+# stuck inside one call. This reads it from outside, once a minute, and logs a
+# holder that used more than half of the time since the last reading, at most
+# once an hour for one holder. It ends, signals and restarts nothing: ending a
+# holder ends its child's session, and the process is the only evidence of what
+# it was doing. docs/verification.md states what to capture before ending one.
+#
+# Both reads are the shell's own `read` on /proc, so a poll that logs nothing
+# starts no process. /proc/<pid>/winpid must name the recorded Windows process,
+# so a pid handed on to another program is never read as the holder. A read that
+# fails, or that holds no number, drops the last reading and says nothing. The
+# first reading of a holder is only the base for the next.
+note_holder_cpu() {
+  local pid="${HOLDER_LAUNCH_PID:-}" winpid="" stat="" now used elapsed poll bytes
+  local -a fields
+  case "$pid" in ''|*[!0-9]*) return 0 ;; esac
+  case "${HOLDER_WINPID:-}" in ''|*[!0-9]*) return 0 ;; esac
+  case "${HOLDER_CPU_TICKS_PER_S:-}" in ''|0|*[!0-9]*) return 0 ;; esac
+  printf -v now '%(%s)T' -1
+  if [ "${HOLDER_CPU_OF:-}" != "$pid:$HOLDER_WINPID" ]; then
+    HOLDER_CPU_OF="$pid:$HOLDER_WINPID"; HOLDER_CPU_AT=""; HOLDER_CPU_LOGGED_AT=""
+  fi
+  [ -z "$HOLDER_CPU_AT" ] || [ $((now - HOLDER_CPU_AT)) -lt 0 ] || [ $((now - HOLDER_CPU_AT)) -ge "$HOLDER_CPU_WINDOW_S" ] || return 0
+  { IFS= read -r winpid < "/proc/$pid/winpid"; } 2>/dev/null || true
+  { IFS= read -r stat < "/proc/$pid/stat"; } 2>/dev/null || true
+  # The fields after the command's closing parenthesis: the user and system
+  # times are the 12th and 13th of them.
+  read -r -a fields <<< "${stat##*) }"
+  case "${fields[11]:-}/${fields[12]:-}" in
+    /*|*/|*[!0-9/]*) HOLDER_CPU_AT=""; return 0 ;;
+  esac
+  if [ "$winpid" != "$HOLDER_WINPID" ]; then HOLDER_CPU_AT=""; return 0; fi
+  if [ -n "$HOLDER_CPU_AT" ] && [ "$now" -gt "$HOLDER_CPU_AT" ]; then
+    elapsed=$((now - HOLDER_CPU_AT))
+    used=$((fields[11] + fields[12] - HOLDER_CPU_TICKS))
+    if [ $((used * 100)) -gt $((elapsed * HOLDER_CPU_TICKS_PER_S * HOLDER_CPU_LIMIT_PCT)) ] \
+       && { [ -z "$HOLDER_CPU_LOGGED_AT" ] \
+            || [ $((now - HOLDER_CPU_LOGGED_AT)) -ge "$HOLDER_CPU_REPEAT_S" ]; }; then
+      # The holder's own rule for its poll: a value it refuses reads as its 2.
+      poll="${SUPERVISOR_HOLDER_POLL_S:-2}"
+      [[ "$poll" =~ ^([0-9]{1,6}(\.[0-9]{0,3})?|\.[0-9]{1,3})$ && "$poll" == *[1-9]* ]] || poll=2
+      poll="$poll s"
+      [ "${CHILD_ADOPTED:-}" = "1" ] && poll="unknown"
+      bytes=$(stat -c %s "${OUT:-}" 2>/dev/null) || bytes="unknown"
+      log "HOLDER_CPU: persona=$PERSONA child-$CHILD_INDEX holder pid $pid (winpid $winpid) used $((used / HOLDER_CPU_TICKS_PER_S)) processor seconds in $elapsed s; poll=$poll; output file $bytes bytes; nothing was ended"
+      HOLDER_CPU_LOGGED_AT="$now"
+    fi
+  fi
+  HOLDER_CPU_AT="$now"
+  HOLDER_CPU_TICKS=$((fields[11] + fields[12]))
+}
+
 # --- Helper: this supervisor's own pair in the handle, retried until it lands ---
 # A handle written with no supervisor pair reads as a running writer forever,
 # which makes the child unadoptable after a detach. So a launched child whose
@@ -5979,6 +6046,7 @@ fs.writeFileSync(to, JSON.stringify(options));
       ensure_holder_ticks
       ensure_self_pair_recorded
     fi
+    note_holder_cpu
 
     # How much longer this child is parked on a rate limit, read off the newest
     # record in its stream. A reading with no park prints "-" in the first
