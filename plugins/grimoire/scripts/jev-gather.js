@@ -15,9 +15,11 @@
 // through any link and screened again on the name and parent of the file it
 // reaches, so a link `util.js -> .env` is refused by `.env` and a link to a
 // file with an unlisted name is read as that file would be. Every path is
-// screened both ways before any is read. The list is closed: a file not on it
-// is read, and the client's own credential screen over the body is the second
-// line.
+// screened both ways before any is read. Under a base ref, a path gone from
+// disk is screened both ways too, its second look being on the place it would
+// hold under the nearest directory that stands, resolved through any link. The
+// list is closed: a file not on it is read, and the client's own credential
+// screen over the body is the second line.
 //
 // WHAT IS STRIPPED. Comments are removed by extension: `//` and `/* */` for
 // .js, .mjs, .cjs, .ts and .cs; `--` and `/* */` for .sql; `#` for .ps1, .sh
@@ -46,7 +48,7 @@
 // in order with nothing between them, so a comment crossing a hunk's edge is
 // stripped as the file reads. The regions are opened by `==== <path as given>
 // (changed regions against <ref>)`. A file with no diff, whose diff holds
-// headers alone, as a mode change does, or whose hunks only remove lines,
+// headers alone, as a mode change does, or that was emptied of every line,
 // sends nothing and is not counted. A held file whose diff holds a line
 // opening `Binary files ` stops the run, so no file git diffs as binary is
 // sent. A file under a clean filter or a `working-tree-encoding` attribute is
@@ -56,13 +58,30 @@
 // None falls back to the whole file, which would send what the base was given
 // to withhold.
 //
+// A FILE GONE FROM DISK. Under a base ref, a path with nothing at it on disk is
+// passed over where the commit's tree lists a file there: it sends nothing, is
+// not counted, and is named in `passed`. Git is asked from the nearest
+// directory that stands, since the file's own may be gone with it. Where the
+// tree lists no file at the path, a directory or a submodule among what it may
+// list, the path is refused as `unreadable file`, and so is every missing path
+// where no base is given. A dangling link stands on disk, and a path the file
+// system refuses to look up is not known to be gone, so both stay
+// `unreadable file`, as does a path under a dangling link.
+//
+// A directory standing at a listed path takes the same rule. The file is gone
+// where the commit's tree lists one under that name, so the path is passed
+// over, and nothing under the directory is diffed or sent. Below a repository's
+// root, any other directory is refused as `unreadable file`, as is every link
+// that reaches one.
+//
 // FOUR REASONS, NEVER A THROW. `gatherCode` returns the code or
 // `{ ok: false, reason, path }` with `reason` one of:
 //
 //   screened file    the base name, as given or as resolved, is on the refused
 //                    list; the file was not opened
-//   unreadable file  the path is missing, a directory, a link that does not
-//                    resolve, or could not be read
+//   unreadable file  the path is missing or a directory and not passed over,
+//                    a link that reaches a directory or nothing, or could not
+//                    be read
 //   binary file      a base ref was given and git diffs the held file as
 //                    binary; the file was not opened
 //   base refused     a base ref was given and its git read failed or named
@@ -127,6 +146,37 @@ function resolvedPath(p) {
     }
 }
 
+// Where a path gone from disk would sit: `dir`, the real path of the nearest
+// directory above it that stands, and `rest`, the names from there down to the
+// file. Null where something stands at the path, a dangling link included, or
+// where the file system gives any answer but absence on the way up.
+function gonePlace(p) {
+    const rest = [];
+    let at = path.resolve(p);
+    for (;;) {
+        let standing = true;
+        try {
+            fs.lstatSync(at);
+        } catch (err) {
+            if (!err || (err.code !== 'ENOENT' && err.code !== 'ENOTDIR')) return null;
+            standing = false;
+        }
+        if (standing) {
+            if (rest.length === 0) return null;
+            try {
+                const dir = fs.realpathSync.native(at);
+                if (fs.statSync(dir).isDirectory()) return { dir, rest };
+            } catch {
+                return null;
+            }
+        }
+        const up = path.dirname(at);
+        if (up === at) return null;
+        rest.unshift(path.basename(at));
+        at = up;
+    }
+}
+
 // One pass over the text. Outside a comment, a line opener drops everything
 // up to the next newline, leaving a `\r` before it in place, and a block
 // opener drops everything through the block's closer, or to the end of the
@@ -182,19 +232,27 @@ function baseRefused(detail) {
 // not hold, which is sent whole. Or the first refusal met. The base name
 // comes from the native real path, which on Windows carries the case the file
 // system stores, so a path typed in another case still names the file git
-// tracks.
-function baseParts(paths, base) {
+// tracks. `gone` maps each path gone from disk to its `gonePlace`, and this
+// adds each path that reaches a directory, `linked` where a link does. A path
+// in `gone` has no ranges where the commit lists a file there, and is refused
+// where it does not or where the path is linked. The names missing from disk
+// are matched in the case they were given.
+function baseParts(paths, base, gone) {
     if (base.startsWith('-')) return { refusal: baseRefused(`the base ref ${base} opens with -`) };
     const places = [];
     const commits = new Map();
     for (const p of paths) {
-        let file = '';
-        try {
-            file = fs.realpathSync.native(p);
-        } catch {
-            return { refusal: { ok: false, reason: 'unreadable file', path: p } };
+        let place = gone.get(p);
+        if (place === undefined) {
+            try {
+                const file = fs.realpathSync.native(p);
+                place = { dir: path.dirname(file), rest: [path.basename(file)] };
+                if (fs.statSync(file).isDirectory()) gone.set(p, { ...place, linked: fs.lstatSync(path.resolve(p)).isSymbolicLink() });
+            } catch {
+                return { refusal: { ok: false, reason: 'unreadable file', path: p } };
+            }
         }
-        const where = git(path.dirname(file), ['rev-parse', '--show-toplevel', '--show-prefix']);
+        const where = git(place.dir, ['rev-parse', '--show-toplevel', '--show-prefix']);
         if (where === null) return { refusal: baseRefused(`git could not be run for ${p}`) };
         if (where.status !== 0) return { refusal: baseRefused(`the source file is in no git repository: ${p}`) };
         const [top, prefix] = where.stdout.split('\n');
@@ -204,7 +262,7 @@ function baseParts(paths, base) {
             if (verified.status !== 0) return { refusal: baseRefused(`the base ref ${base} names no commit in the repository of ${p}`) };
             commits.set(top, verified.stdout.trim());
         }
-        places.push({ p, top, rel: prefix + path.basename(file), commit: commits.get(top) });
+        places.push({ p, top, rel: prefix + place.rest.join('/'), commit: commits.get(top) });
     }
     const parts = [];
     for (const { p, top, rel, commit } of places) {
@@ -215,6 +273,11 @@ function baseParts(paths, base) {
         // reading as pathspec magic.
         const held = git(top, ['--literal-pathspecs', 'ls-tree', commit, '--', rel]);
         if (held === null || held.status !== 0) return { refusal: baseRefused(`git could not read the changed regions of ${p}`) };
+        if (gone.has(p)) {
+            if (gone.get(p).linked || !/^\d+ blob /.test(held.stdout)) return { refusal: { ok: false, reason: 'unreadable file', path: p } };
+            parts.push([]);
+            continue;
+        }
         if (held.stdout === '') {
             parts.push(null);
             continue;
@@ -240,19 +303,30 @@ function baseParts(paths, base) {
 // screened, then every path is resolved and screened as the file it reaches,
 // then the files are read. Under `base`, a ref or undefined, the git reads
 // run between the second pass and the third, and a held file's changed
-// regions, cut from its stripped text, replace that text.
+// regions, cut from its stripped text, replace that text. The result under
+// `base` also carries `passed`, the paths passed over as gone from disk, a
+// directory standing under the file's name or not, as given and in argument
+// order.
 function gatherCode(paths, base) {
     for (const p of paths) {
         if (screenedPath(p)) return { ok: false, reason: 'screened file', path: p };
     }
+    const gone = new Map();
     for (const p of paths) {
-        const resolved = resolvedPath(p);
+        let resolved = resolvedPath(p);
+        if (resolved === null && base !== undefined) {
+            const place = gonePlace(p);
+            if (place !== null) {
+                gone.set(p, place);
+                resolved = path.join(place.dir, ...place.rest);
+            }
+        }
         if (resolved === null) return { ok: false, reason: 'unreadable file', path: p };
         if (screenedPath(resolved)) return { ok: false, reason: 'screened file', path: p };
     }
     let parts = null;
     if (base !== undefined) {
-        const read = baseParts(paths, base);
+        const read = baseParts(paths, base, gone);
         if (read.refusal) return read.refusal;
         parts = read.parts;
     }
@@ -277,7 +351,8 @@ function gatherCode(paths, base) {
         if (!stripped.endsWith('\n')) code += '\n';
         files += 1;
     }
-    return { ok: true, code, files };
+    if (base === undefined) return { ok: true, code, files };
+    return { ok: true, code, files, passed: paths.filter((p) => gone.has(p)) };
 }
 
 module.exports = {

@@ -21,13 +21,15 @@
 //
 // THE BASE. `--base <ref>` sends each source file's changed regions against
 // that ref in place of its text, under a header naming the ref, and omits a
-// file with no change. jev-gather.js states the read. A ref git cannot
-// resolve, a ref opening with `-`, a file outside a repository, or a git read
-// that fails is a usage refusal, and no file is sent whole in its place. A
-// file git diffs as binary stops the run at `not checked (binary file)` with
-// the path on stderr, and a run where no file has a changed region reads
-// `not checked (no changed regions)`. The cap applies to the regions' sum as
-// it does to whole files.
+// file with no change. jev-gather.js states the read. A file gone from disk
+// that the ref holds is passed over, a file whose name is now a directory
+// among them, since it holds no code that could keep a promise, and one stderr
+// line names it. A ref git cannot resolve, a ref opening with `-`, a file
+// outside a repository, or a git read that fails is a usage refusal, and no
+// file is sent whole in its place. A file git diffs as binary stops the run at
+// `not checked (binary file)` with the path on stderr, and a run where no file
+// has a changed region reads `not checked (no changed regions)`. The cap
+// applies to the regions' sum as it does to whole files.
 //
 // THE SCREENS. The gatherer refuses a credential or settings file by name
 // before reading it, and the run stops at `not checked (screened file)` with
@@ -35,6 +37,12 @@
 // carrying a credential shape as `not checked (screened)`, and stderr names
 // the shape's class from the client's refusal detail, never the match, its
 // position or any content. This tool screens nothing itself.
+//
+// A REFUSED REQUEST. Where the service answers with a status outside the
+// 200s that the client does not retry, the run stops at `not checked
+// (refused)`, and one stderr line carries the client's refusal detail,
+// `HTTP <status>`. It never carries the answered body, which could quote what
+// was sent.
 //
 // ALL OR NOTHING. The arguments, the questions file, any `--against` record
 // and the source files are read before the config, and a screened, binary or
@@ -58,8 +66,8 @@
 // tool's own `code too long`, `screened file`, `binary file` or `no changed
 // regions`. A usage refusal (a missing verb or path, an unknown flag, a
 // questions file or record that cannot be used, a source file that cannot be
-// read, a base that cannot be read) is one line on stderr naming the usage,
-// exit 1, and sends nothing.
+// read and is not passed over, a base that cannot be read) is one line on
+// stderr naming the usage, exit 1, and sends nothing.
 //
 // THE RECORD AND THE DELTA. `--record <path>` writes `{ model, at, answers }`
 // after a checked run and only then, `answers` mapping each id to its raw
@@ -336,6 +344,9 @@ async function promises(args) {
         process.stderr.write(`kit-jev-check: ${gathered.reason} ${gathered.path}\n`);
         return notChecked(gathered.reason);
     }
+    if (parsed.base !== undefined) {
+        for (const p of gathered.passed) process.stderr.write(`kit-jev-check: passed over, gone from disk and held by ${parsed.base}: ${p}\n`);
+    }
 
     // The config is read once here, for the header's model name, and a config
     // this read cannot use stops the run on the reason the client would give
@@ -351,6 +362,7 @@ async function promises(args) {
     const answer = await askJev({ code: gathered.code }, questionsFor(questions.entries), TIMEOUT_MS, RETRY_DELAYS_MS);
     if (!answer.ok) {
         if (answer.reason === 'screened' && typeof answer.detail === 'string') process.stderr.write(`kit-jev-check: screened shape: ${answer.detail}\n`);
+        if (answer.reason === 'refused' && typeof answer.detail === 'string') process.stderr.write(`kit-jev-check: refused by the service: ${answer.detail}\n`);
         return notChecked(answer.reason);
     }
 
