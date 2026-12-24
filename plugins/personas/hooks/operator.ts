@@ -43,6 +43,8 @@ export interface InboxRecord {
   status: InboxStatus;
   deliveredAt?: number; // set by owner on delivery
   ground?: string; // set by owner on delivery: the label the record was delivered under, such as COORDINATOR
+  takenBy?: string; // set by owner on delivery: the id of the session that took the record, read by isLeftByTaker
+  carried?: true; // set by the owner's drain when it gives back to pending a record whose taker is gone; a record holding it is not given back so again
   turnId?: string; // set by owner on turn.start after delivery
   refusedReturns?: number; // set by the owner's turn end: how many times a turn the model refused gave this record back to pending; capped at REFUSED_RETURNS_MAX (hooks/refusal-hold.ts)
   resolvedAt?: number; // set by the owner's agentic_resolve, with the two below
@@ -121,11 +123,12 @@ import { claimResource, releaseResource, readAllClaims, readAllEntries, commonsW
 import { BRACKET_CLOSE, BRACKET_OPEN, LINE_TERMINATOR, bracketSafeText, headItems, headPoints, oneLine } from "./agent-state";
 import type { AskEntryStatus } from "./agent-state";
 import type { QuoteAnswer } from "./quote-lookup";
+import { REFUSED_RETURNS_MAX } from "./refusal-hold";
 import { handOverBodyFiles, isBodyId, loggedRecordOf, recordForStore, type BodyHost, type BodyWriteHost, type RecordBodies, type RecordKind, type RemoveBodyFiles, type StoredOf } from "./record-bodies";
 
 // --- Key helpers ---
 
-function inboxKey(persona: string, writerSessionId: string, seq: number): string {
+export function inboxKey(persona: string, writerSessionId: string, seq: number): string {
   return `${INBOX_PREFIX}${persona}:${writerSessionId}:${seq}`;
 }
 
@@ -1166,6 +1169,83 @@ export function isQuietRecord(rec: { quiet?: unknown; urgent?: unknown; answers?
 export function isCitedRecord(rec: { operatorMessage?: unknown }): boolean {
   return rec.operatorMessage !== undefined && rec.operatorMessage !== null;
 }
+
+/**
+ * Whether a record was taken by a session that is gone and never answered it,
+ * so the drain of `mySessionId` gives it back to pending. It holds where the
+ * record reads `delivered`, is not quiet, names a taker other than
+ * `mySessionId` that holds no claim of any kind in `claims`, was not given back
+ * so before, was given back by refused turns fewer than REFUSED_RETURNS_MAX
+ * times, and was delivered no earlier than `keptSince`. `claims` is a
+ * readAllClaims read, which holds live claims alone. `keptSince` is the time
+ * now less the keep time the sweep gives an open record, so a record the sweep
+ * is due to delete is left to it. The fields are store data any plugin-loaded
+ * session can write, so a `takenBy` that is not a non-empty string names no
+ * taker, a `carried` holding any value counts as given back before, and a
+ * `refusedReturns` that is not a number or a `deliveredAt` that is not a finite
+ * one refuses the record.
+ */
+export function isLeftByTaker(
+  rec: { status?: unknown; takenBy?: unknown; carried?: unknown; refusedReturns?: unknown; deliveredAt?: unknown; quiet?: unknown; urgent?: unknown; answers?: unknown },
+  mySessionId: string,
+  claims: UnionedClaim[],
+  keptSince: number,
+): boolean {
+  const { takenBy, refusedReturns = 0, deliveredAt } = rec;
+  return rec.status === "delivered"
+    && !isQuietRecord(rec)
+    && typeof takenBy === "string" && takenBy !== "" && takenBy !== mySessionId
+    && rec.carried === undefined
+    && typeof refusedReturns === "number" && refusedReturns < REFUSED_RETURNS_MAX
+    && typeof deliveredAt === "number" && Number.isFinite(deliveredAt) && deliveredAt >= keptSince
+    && !claims.some((c) => c.holder === takenBy);
+}
+
+// The note a drain writes on a record it skips because the record's writer
+// holds no live claim reaching the persona. sentRecordFate compares it.
+export const SKIP_NOTE_NO_CLAIM = "Skipped at delivery: the writer held no live claim reaching this persona.";
+
+/**
+ * What an entry of the sent list (SentRecord in hooks/agent-state.ts) owes the
+ * session `mySessionId`. `rec` is the entry's record as its key reads now, or
+ * null where the store holds none, and `claims` is a readAllClaims read, which
+ * holds live claims alone.
+ * - `wait`: the writer is this session or still holds a claim of any kind, or
+ *   the record reads `delivered` or a status this rule does not know. The
+ *   entry is read again at a later tick.
+ * - `stranded`: the record is pending, or was skipped because its writer held
+ *   no live claim. No session will deliver it, so the sender is told.
+ * - `settled`: the record is answered, resolved, skipped for another reason
+ *   or absent, and there is nothing to tell.
+ * The status and the note are store data any plugin-loaded session can write,
+ * so they are compared here and never shown.
+ */
+export function sentRecordFate(
+  entry: { writer: string },
+  rec: { status?: unknown; note?: unknown } | null,
+  mySessionId: string,
+  claims: UnionedClaim[],
+): "stranded" | "settled" | "wait" {
+  if (entry.writer === mySessionId || claims.some((c) => c.holder === entry.writer)) return "wait";
+  if (rec === null) return "settled";
+  switch (rec.status) {
+    case "pending":
+      return "stranded";
+    case "skipped":
+      return rec.note === SKIP_NOTE_NO_CLAIM ? "stranded" : "settled";
+    case "answered":
+    case "resolved":
+      return "settled";
+    default:
+      return "wait";
+  }
+}
+
+/**
+ * The plugin's own line before a record that holds `carried`, in the context
+ * of the record's prompt or beside its line on a tool result.
+ */
+export const CARRIED_RECORD_LINE = "[CARRIED RECORD] An earlier session of this persona took the record that follows and ended with no answer to it on record. That session may have acted on it already, so check the goal tree and the repository before you act on it.";
 
 /**
  * The one rule for the record fields a delivery reads: `id` is a non-empty

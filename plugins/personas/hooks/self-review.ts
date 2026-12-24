@@ -258,7 +258,7 @@ export type KaizenSignal = "asks_unresolved" | "memory_quality" | "message_wait"
 export interface OwnRecordInput {
   decisions: Array<{ timestamp: number; loop: string; action: string; detail: string; askId?: string }>;
   memory: MemoryEntry[];
-  inbox: Array<{ at: number; deliveredAt?: number; ground?: string; quiet?: unknown; urgent?: unknown; answers?: unknown; operatorMessage?: unknown }>;
+  inbox: Array<{ at: number; deliveredAt?: number; ground?: string; quiet?: unknown; urgent?: unknown; answers?: unknown; operatorMessage?: unknown; carried?: unknown }>;
   // One entry per finding sent, from the finder's own ledger.
   sent: Array<{ signal: string; sentAt: number }>;
   // The plugin's architect persona name, or "" when it holds none.
@@ -324,6 +324,10 @@ function collectEvents(input: OwnRecordInput): Record<KaizenSignal, KaizenEvent[
     // the break-in never carries it and the send refuses it the urgent flag,
     // so its wait is by design too (isCitedRecord in hooks/operator.ts).
     if (isCitedRecord(r)) continue;
+    // A carried record keeps its first send time and takes a second
+    // deliveredAt, so the span between them holds the time a session that is
+    // gone had it, which is no wait. Any value counts, as in isLeftByTaker.
+    if (r.carried !== undefined) continue;
     if (typeof r.deliveredAt === "number" && r.deliveredAt - r.at >= KAIZEN_MESSAGE_WAIT_MS) {
       out.message_wait.push({ at: r.deliveredAt, note: "waited " + Math.round((r.deliveredAt - r.at) / 60_000) + " min" });
     }

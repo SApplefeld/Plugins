@@ -794,7 +794,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
       "and a session owning a named persona may read any other persona. " +
       "Returns {inbox: [{id, from, at, text, kind, status, reply?, deferred?, turnRunningMs?, outcome?, note?, resolvedAt?, answersRecord?, answerRecords?: [{id, at, status, text}]}], asks: [{id, at, nodeId, question, status}], workdir?}: workdir is the target persona's live owner's launch directory, where its own store file sits. " +
       "A pending record carries deferred: true and turnRunningMs while the owner is inside a turn: one not quiet waits for that turn to end, or breaks into it once it has waited past the break-in bound, which a record labelled COORDINATOR, or WORKER under the architect persona, at delivery never does, and a quiet one is carried into that turn as a line on a tool result. " +
-      "A record delivered on its wait alone is never replied to: it stays delivered until the owner resolves it. " +
+      "A record delivered on its wait alone is never replied to: it stays delivered until the owner resolves it, or a later session of the persona gives it back to pending, once, where the session that took it is gone. " +
       "A quiet record reads delivered once the owner's plugin holds it, which can be before the owner's model has read it, and is never replied to. " +
       "A resolved record carries outcome (done or declined), note and resolvedAt. " +
       "A skipped record carries note, naming why delivery refused it. " +

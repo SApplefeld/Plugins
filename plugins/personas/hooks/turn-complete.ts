@@ -2116,8 +2116,10 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
           // AX4: empty answer, aborted or refused. The record keeps its status
           // (delivered, or resolved with its resolution), its stamp and no
           // reply until the TTL: a later turn is not the one the plugin
-          // opened for it, so none re-stamps it. A record a refused turn
-          // left unread is the exception and goes back to pending. The list
+          // opened for it, so none re-stamps it. Two exceptions go back to
+          // pending: a record a refused turn left unread, here, and a record
+          // whose taking session is gone, which a later session of the
+          // persona gives back once (isLeftByTaker in operator.ts). The list
           // read above is older than this write, so the record is read again
           // by its key and changed only where it still reads delivered under
           // this turn's id.

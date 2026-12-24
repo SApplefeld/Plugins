@@ -27,7 +27,7 @@
 // evaluates it once per process while it loads a fresh hooks/index.ts per
 // case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, closedPlanVerdicts, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, linkWaitersOf, previousRoundBlocked, recordPreviousSession, releasePullRequestWaiter, releaseRecordWaiter, rootBudgetBlocked, shouldYield, switchToPlan, PULL_REQUEST_READS_PER_TICK, PULL_REQUEST_READ_EVERY_MS, PULL_REQUEST_WAIT_FALLBACK_MS, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type PullRequestRelease, type PullRequestReleaseWord, type PullRequestState, type QuietHeld, type RecordWaitLink, type RunLines, type SentFinding, type SentPlanRecord } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASK_TITLE_COST_CAP, ASK_TITLE_ERROR_STREAK, ASK_TITLE_NUDGE_CAP, LINE_TERMINATOR, activateNext, bracketSafeText, closeAsk, closedPlanVerdicts, createDefaultState, hasStartableWork, headPoints, headItems, holdOf, isPlanningDue, isRootFinished, oneLine, openAskEntries, parseState, planningCapReached, linkWaitersOf, previousRoundBlocked, recordPreviousSession, releasePullRequestWaiter, releaseRecordWaiter, rootBudgetBlocked, shouldYield, switchToPlan, PULL_REQUEST_READS_PER_TICK, PULL_REQUEST_READ_EVERY_MS, PULL_REQUEST_WAIT_FALLBACK_MS, QUIET_HELD_MAX, TURN_BUDGET_REASON, type AgentState, type AskEntry, type EnvGit, type GoalNode, type PullRequestRelease, type PullRequestReleaseWord, type PullRequestState, type QuietHeld, type RecordWaitLink, type RunLines, type SentFinding, type SentPlanRecord, type SentRecord } from "./agent-state";
 import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { homeDirOf, stampBeat, stampSupervisorFile, type BeatHost, type HeartbeatEntry } from "./beat";
 import { cacheTick, type CacheClockState } from "./cache-clock";
@@ -43,7 +43,7 @@ import type { PluginHost } from "./host";
 import { readyRootToClose, shownDoneStatement, workUnderRootDone } from "./goal-persona";
 import { handoverRestartClearOf, type HandoverNote } from "./handover";
 import type { HookBudget, LiveAskResult } from "./jev-live";
-import { CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
+import { CARRIED_RECORD_LINE, CLOSED_RECORD_TTL_MS, COORDINATOR_GROUND, OPEN_RECORD_TTL_MS, OPERATOR_MESSAGE_ID, SKIP_NOTE_NO_CLAIM, SweepDeleteError, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundIn, deliveryPrefix, deliveryRecordProblem, enforceChannelWindow, isCitedRecord, isLeftByTaker, isQuietRecord, listInboxRecords, mayReachPersona, parseStoreRecord, readAskRecord, readInboxRecord, sendPluginRecord, sentRecordFate, sweepExpiredRecords, type InboxRecord, type InboxRecordWithText, type OperatorQuote } from "./operator";
 import { BODY_REMOVE_MAX_NAMES, bodyFolderPath, commonsKeysLackingRecordBodies, commonsLackChanged, handOverBodyFiles, orphanBodyFiles, putBackText, takeBodyFallbacks, turnoverWaitPassed } from "./record-bodies";
 import { PLAN_ARCHIVE_DIRS } from "./plan-record";
 import { isCommit, provenDoneDirOf } from "./proven-done";
@@ -209,6 +209,7 @@ export interface TickContext extends SharedHandlerState {
   fleetStoreRefusedNote: (err: unknown) => FleetLine;
   submitFleet: (changed: Parameters<typeof fleetPromptText>[0], notes: FleetLine[], movedKeys: number, fleetNow: number) => Promise<SubmitOutcome>;
   submitStoreLost: (line: FleetLine) => Promise<SubmitOutcome>;
+  submitSentRecords: (entries: SentRecord[]) => Promise<SubmitOutcome>;
   noteReconcileStoreRefused: (err: unknown) => void;
   submitReconcile: () => Promise<SubmitOutcome>;
   submitTrunkGate: () => Promise<SubmitOutcome>;
@@ -921,8 +922,8 @@ async function drainAfterOverrun(ctx: TickContext, idleTicks: number, record: Dr
 // The sentence a record the drain refuses carries as its `note`, one per
 // reason class, in the plugin's own words: the sender reads it through its
 // own agentic_inbox, and the store takes no copy of the record's text, the
-// writer's persona name or the decision line's detail.
-const SKIP_NOTE_NO_CLAIM = "Skipped at delivery: the writer held no live claim reaching this persona.";
+// writer's persona name or the decision line's detail. SKIP_NOTE_NO_CLAIM, in
+// hooks/operator.ts, is the one of them the plugin itself reads back.
 const SKIP_NOTE_BAD_NAME = "Skipped at delivery: the writer's persona name failed the delivery bracket rule.";
 const SKIP_NOTE_BAD_RECORD = "Skipped at delivery: the record's id or text failed the record rule.";
 const SKIP_NOTE_BODY_UNREADABLE = "Skipped at delivery: the record's body file could not be read for longer than the open keep time.";
@@ -992,6 +993,125 @@ async function announceKaizen(ctx: TickContext, expectedTurns: ExpectedTurn[], l
   try { await ctx.persist(); } catch { /* the store refused; the decisions wait in memory for the next save */ }
 }
 
+// Gives back to pending each of `records` a gone session took and never
+// answered, by isLeftByTaker, marked `carried` so it is given back once.
+// `keepMs` is the open keep time: a record delivered longer ago than that is
+// not given back, and the sweep deletes it. The rule is asked first with no
+// claims, so the claims are read only where every other part of it holds for a
+// record. It is asked again of the record as a read by its key finds it, since
+// the list is older than that read, and the write is merged into that read.
+// `records` itself is not changed. False where the session yielded the persona
+// across an await.
+async function giveBackLeftRecords(ctx: TickContext, owns: () => boolean, store: CommonsStore, records: InboxRecord[], keepMs: number): Promise<boolean> {
+  const { sess } = ctx;
+  const keptSince = Date.now() - keepMs;
+  const left = records.filter((rec) => isLeftByTaker(rec, sess.mySessionId, [], keptSince));
+  if (left.length === 0) return true;
+  const claims = await readAllClaims(store, ctx.liveness(), sess.staleAfterMs);
+  if (!owns()) return false;
+  const shown = (value: unknown): string => bracketSafeText(headPoints(oneLine(String(value)), 120));
+  for (const rec of left) {
+    if (!isLeftByTaker(rec, sess.mySessionId, claims, keptSince)) continue;
+    const fresh = parseStoreRecord<InboxRecord>(await store.get(rec.key));
+    if (!owns()) return false;
+    if (fresh === null || fresh.takenBy !== rec.takenBy || !isLeftByTaker(fresh, sess.mySessionId, claims, keptSince)) continue;
+    const { turnId: _turnId, deliveredAt: _deliveredAt, ground: _ground, takenBy, ...kept } = fresh;
+    await store.set(rec.key, { ...kept, status: "pending", carried: true });
+    if (!owns()) return false;
+    sess.state.decisions.push({
+      timestamp: Date.now(),
+      loop: "monitor",
+      action: "operator_record_carried",
+      detail: `record ${shown(rec.id)} given back to pending: session ${shown(takenBy)} took it, never answered it and holds no live claim`,
+    });
+  }
+  return true;
+}
+
+// The most sent entries one [SENT RECORDS] prompt lists.
+const SENT_RECORDS_PER_PROMPT = 10;
+
+// Tells this session of the records earlier sessions of its persona sent and
+// nobody took: the untold entries of the sent list whose record sentRecordFate
+// reads as stranded, the oldest SENT_RECORDS_PER_PROMPT in one prompt. The
+// rest stay untold for a later tick. The rule is asked first with no claims,
+// so the claims are read only where it could say more than `wait`, and asked
+// again over them of each record as it reads after. A settled entry is marked
+// told with no prompt. A read that throws leaves every entry as it is.
+//
+// The entries are marked told and saved before the submit, for the trunk
+// gate's reason, and set back to untold where the submit is refused. True ends
+// the tick: a prompt was submitted, or the session no longer holds the state
+// or the quiet moment this began with.
+async function sentRecordsStep(ctx: TickContext): Promise<boolean> {
+  const { sess, turnIsOpen } = ctx;
+  const { state } = sess;
+  const untold = state.monitor.sentRecords.filter((entry) => !entry.told && entry.writer !== sess.mySessionId);
+  if (untold.length === 0 || turnIsOpen() || ctx.promptsHeld()) return false;
+  const lost = (): boolean => !sess.isOwner || sess.state !== state || turnIsOpen();
+  const setTold = (entries: SentRecord[], told: boolean): void => { for (const entry of entries) entry.told = told; };
+  const settled: SentRecord[] = [];
+  const stranded: SentRecord[] = [];
+  try {
+    const store = ctx.commonsStore();
+    const readRecord = async (entry: SentRecord): Promise<InboxRecord | null> => parseStoreRecord<InboxRecord>(await store.get(entry.key));
+    const due: SentRecord[] = [];
+    for (const entry of untold) {
+      const rec = await readRecord(entry);
+      if (lost()) return true;
+      if (sentRecordFate(entry, rec, sess.mySessionId, []) !== "wait") due.push(entry);
+    }
+    if (due.length === 0) return false;
+    const claims = await readAllClaims(store, ctx.liveness(), sess.staleAfterMs);
+    if (lost()) return true;
+    for (const entry of due) {
+      const rec = await readRecord(entry);
+      if (lost()) return true;
+      const fate = sentRecordFate(entry, rec, sess.mySessionId, claims);
+      if (fate === "settled") settled.push(entry);
+      else if (fate === "stranded") stranded.push(entry);
+    }
+  } catch { return lost(); }
+  // The hold can begin under the reads above, and a second tick can tell an
+  // entry under them.
+  if (ctx.promptsHeld()) return false;
+  const telling = headItems(stranded.filter((entry) => !entry.told), SENT_RECORDS_PER_PROMPT);
+  if (settled.length === 0 && telling.length === 0) return false;
+  setTold(settled, true);
+  state.updatedAt = Date.now();
+  if (telling.length === 0) {
+    try { return !(await ctx.persist()); } catch { return false; /* the store refused; the marks stand in memory */ }
+  }
+  setTold(telling, true);
+  // As at the trunk gate: a false return is a session that gave the persona
+  // up or replaced its state, and submits nothing. A throw rolled the marks
+  // back too and still submits, so they go forward again in memory.
+  try {
+    if (!await ctx.persistOrRollBack(() => { setTold(telling, false); })) return true;
+  } catch {
+    setTold(telling, true);
+  }
+  const outcome = await ctx.submitSentRecords(telling);
+  if (sess.state !== state) return true;
+  if (!outcome.ok) setTold(telling, false);
+  state.decisions.push(outcome.ok
+    ? {
+      timestamp: Date.now(),
+      loop: "monitor",
+      action: "sent_records_stranded",
+      detail: `${telling.length} told: ${telling.map((entry) => bracketSafeText(headPoints(oneLine(entry.id), 120))).join(", ")}`,
+    }
+    : {
+      timestamp: Date.now(),
+      loop: "monitor",
+      action: "sent_records_prompt_failed",
+      detail: headPoints(`submit ${outcome.how}, ${telling.length} left untold: ${outcome.reason}`, 200),
+    });
+  state.updatedAt = Date.now();
+  try { await ctx.persist(); } catch { /* the store refused; the line above waits for one that parses */ }
+  return outcome.ok;
+}
+
 // `owns` reads whether the slot still holds this drain. It is read after
 // every await and before any write, since the idle tick takes the slot from
 // a drain it reads as wedged, and a drain so cleared that later resumes
@@ -1034,6 +1154,10 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
     const store = ctx.commonsStore();
     const allRecords = await listInboxRecords(store, persona);
     const pending = allRecords.filter((rec) => rec.status === "pending");
+    // The open keep time, the one the owner's sweep below gives open records.
+    const recordKeepMs = typeof ctx.cfg.operatorRecordTtlMs === "number" ? (ctx.cfg.operatorRecordTtlMs as number) : OPEN_RECORD_TTL_MS;
+    // A record given back here is not in `pending`, so a later tick delivers it.
+    if (!(await giveBackLeftRecords(ctx, owns, store, allRecords, recordKeepMs))) return false;
     // The records this tick passes over and leaves pending because this host
     // could not read a body file, each logged once by its id and the field
     // with no text of the record. A later tick reads each again. A record the
@@ -1048,14 +1172,13 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       try { ctx.log(`Agentic: record ${bracketSafeText(oneLine(String(rec.id)))} left pending and passed over this tick: ${fault}`); } catch { /* non-fatal */ }
     };
     // A record whose body this host cannot read waits, passed over each tick,
-    // for one open keep time (the one the owner's sweep below gives open
-    // records) from its first failed read, stamped on it as bodyFailedAt, and
-    // is then skipped rather than passed over, since the sweep keeps every
-    // pending record and it would otherwise wait while its writer lives. The
-    // wait runs from the first failed read and not from the record's own
-    // times, so a record already older than the keep time still waits a full
-    // keep time. A record with no stamp has not waited, whatever its age.
-    const recordKeepMs = typeof ctx.cfg.operatorRecordTtlMs === "number" ? (ctx.cfg.operatorRecordTtlMs as number) : OPEN_RECORD_TTL_MS;
+    // for one open keep time from its first failed read, stamped on it as
+    // bodyFailedAt, and is then skipped rather than passed over, since the
+    // sweep keeps every pending record and it would otherwise wait while its
+    // writer lives. The wait runs from the first failed read and not from the
+    // record's own times, so a record already older than the keep time still
+    // waits a full keep time. A record with no stamp has not waited, whatever
+    // its age.
     const outlivedKeep = (rec: InboxRecord): boolean =>
       typeof rec.bodyFailedAt === "number" && rec.bodyFailedAt < Date.now() - recordKeepMs;
     // Writes bodyFailedAt, at the drain's clock, onto a record whose body this
@@ -1216,6 +1339,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // blocks as they stand then.
           const answerBlocks = await ctx.answerBlocksOf(delivering, answerFollowUps);
           if (answerBlocks === null || !owns() || recordsWait(ctx)) return false;
+          if (delivering.carried === true) answerBlocks.push(CARRIED_RECORD_LINE);
           // Close the ask on the ledger and, where its record is still
           // open, on the record in the same step. The ledger is the
           // owner's truth, so a record that is missing or already
@@ -1239,6 +1363,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // Mark the answer as delivered
           delivering.status = "delivered";
           delivering.deliveredAt = Date.now();
+          delivering.takenBy = sess.mySessionId;
           // The ground the answer is submitted under, stored so the wait
           // signal can tell a record the delivery rule holds on purpose.
           delivering.ground = answerLabel;
@@ -1248,6 +1373,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
             const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
             parsed.status = "delivered";
             parsed.deliveredAt = delivering.deliveredAt;
+            parsed.takenBy = delivering.takenBy;
             parsed.ground = delivering.ground;
             await store.set(delivering.key, parsed);
             if (!owns()) return false;
@@ -1459,6 +1585,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
         parsed.status = "delivered";
         parsed.deliveredAt = Date.now();
+        parsed.takenBy = sess.mySessionId;
         // The ground the held list carries the record under. No turn id is
         // written, so no turn's answer is filed as the record's reply.
         parsed.ground = ground;
@@ -1510,8 +1637,10 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       // nothing written and the next quiet tick delivers it.
       const deliveryBlocks = await ctx.deliveryBlocksOf(oldest, deliveryFollowUps);
       if (deliveryBlocks === null || !owns() || recordsWait(ctx)) return false;
+      if (oldest.carried === true) deliveryBlocks.push(CARRIED_RECORD_LINE);
       oldest.status = "delivered";
       oldest.deliveredAt = Date.now();
+      oldest.takenBy = sess.mySessionId;
       // The ground the decision line and the bracket name, stored so the
       // wait signal can tell a record the delivery rule holds on purpose.
       oldest.ground = ground;
@@ -1521,6 +1650,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         const parsed = typeof existing === "string" ? JSON.parse(existing) : existing;
         parsed.status = "delivered";
         parsed.deliveredAt = oldest.deliveredAt;
+        parsed.takenBy = oldest.takenBy;
         parsed.ground = oldest.ground;
         await store.set(oldest.key, parsed);
         if (!owns()) return false;
@@ -2243,10 +2373,11 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   // written "on each tick" states a trigger the runtime does not have:
   // everything else in this tick submits nothing at all on a persona holding
   // no active goal leaf and an empty inbox, which is exactly the
-  // quiet fleet on which a crashed persona most needs reporting. The two
+  // quiet fleet on which a crashed persona most needs reporting. The three
   // exceptions wake nobody for the fleet: the daily [TRUNK GATE] turn, which
-  // the coordinator never takes, and a [ROUTINE] turn, which comes only on a
-  // schedule the persona stored in its own routine table. It runs
+  // the coordinator never takes, a [ROUTINE] turn, which comes only on a
+  // schedule the persona stored in its own routine table, and a
+  // [SENT RECORDS] turn, which tells of a gone session's own sends. It runs
   // for the coordinator persona only, that being the seat whose standing
   // instruction carries the fleet duty, and only with a roster
   // configured, there being no fleet to read without one.
@@ -2812,6 +2943,10 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   // owns the block and never waits on a drain in flight; a turn's
   // completion runs drainInbox, which does.
   if (await drainInboxIdle(ctx)) return;
+
+  // The records a gone session of this persona sent and nobody took. The step
+  // sits below the drain, so a waiting record is delivered first.
+  if (await sentRecordsStep(ctx)) return;
 
   // D4: increment tick index for backoff and cost_summary cadence.
   sess.controllerTickCount = (sess.controllerTickCount ?? 0) + 1;

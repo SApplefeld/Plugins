@@ -745,6 +745,45 @@ export interface QuietHeld {
 // is full stays pending in the store until an entry leaves.
 export const QUIET_HELD_MAX = 64;
 
+// A record this persona's model sent with agentic_say, listed so a later
+// session of the persona learns where nobody took it. A quiet message, an
+// answer to an ask and the idle proposal, which the plugin sends again itself,
+// are not listed. `id` and `key` name the record in the commons store,
+// `target` is the persona it was sent to, `writer` the session that sent it,
+// `at` the instant of the send, and `head` the start of its text, on one line
+// and bracket-safe. `told` turns true once a [SENT RECORDS] prompt carries the
+// entry, or once sentRecordFate in hooks/operator.ts reads its record as
+// settled.
+export interface SentRecord {
+  id: string;
+  key: string;
+  target: string;
+  writer: string;
+  at: number;
+  head: string;
+  told: boolean;
+}
+
+// The bounds of the sent list, applied at each append and each load: the
+// newest entries kept, and the age past which an entry is dropped. An entry
+// they drop is gone whether or not it was told.
+export const SENT_RECORDS_MAX = 40;
+export const SENT_RECORDS_KEEP_MS = 24 * 60 * 60 * 1000;
+
+// The most code points of a record's text a sent entry keeps.
+export const SENT_RECORD_HEAD_MAX = 200;
+
+function boundedSentRecords(entries: SentRecord[], now: number): SentRecord[] {
+  return entries.filter((entry) => now - entry.at <= SENT_RECORDS_KEEP_MS).slice(-SENT_RECORDS_MAX);
+}
+
+// Adds one send to the sent list, untold, with its head cut from `text`.
+export function noteSentRecord(state: AgentState, sent: Omit<SentRecord, "head" | "told"> & { text: string }): void {
+  const { text, ...entry } = sent;
+  const head = bracketSafeText(headPoints(oneLine(text), SENT_RECORD_HEAD_MAX));
+  state.monitor.sentRecords = boundedSentRecords([...state.monitor.sentRecords, { ...entry, head, told: false }], entry.at);
+}
+
 // A long-term goal: the idea a persona is working towards. It is held in a
 // list beside the goal tree, not as a node in it, and no tree walker reads
 // that list, so a long-term goal is never activated and never holds a root
@@ -968,6 +1007,9 @@ export interface MonitorState {
   // The held list: the quiet records the drain took with no prompt
   // submitted, which a main-loop tool call's result carries, oldest first.
   quietHeld: QuietHeld[];
+  // The sent list: the records the model sent with agentic_say, oldest first,
+  // which an idle tick of a later session reads back.
+  sentRecords: SentRecord[];
   cost: {
     classify: { count: number; estTokens: number };
     reason: { count: number; estTokens: number };
@@ -2062,6 +2104,7 @@ export function createDefaultState(persona: string, sessionId: string): AgentSta
       proposal: { askedAt: 0, sent: null },
       planRecords: [],
       quietHeld: [],
+      sentRecords: [],
       cost: {
         classify: { count: 0, estTokens: 0 },
         reason: { count: 0, estTokens: 0 },
@@ -2332,6 +2375,23 @@ function fillPlanRecords(state: AgentState): void {
       && typeof rec.nodeId === "string" && typeof rec.text === "string" && typeof rec.writer === "string"
       && typeof rec.awaitingYes === "boolean" && Number.isFinite(rec.seq);
   }).map((rec) => (Number.isFinite(rec.resends) ? rec : { ...rec, resends: 0 }));
+}
+
+// The sent list, filled at every load site that fills the plan record ledger,
+// with no version bump. A stored value that is not a list reads as an empty
+// one. An entry is kept only where its id, key, target, writer and head are
+// strings, its at a finite number and its told a boolean; anything else is
+// dropped. The list's bounds are applied to what is kept.
+function fillSentRecords(state: AgentState): void {
+  const stored = (state.monitor as { sentRecords?: unknown }).sentRecords;
+  const kept = !Array.isArray(stored) ? [] : stored.filter((r): r is SentRecord => {
+    const rec = r as Partial<SentRecord> | null;
+    return !!rec && typeof rec === "object"
+      && typeof rec.id === "string" && typeof rec.key === "string" && typeof rec.target === "string"
+      && typeof rec.writer === "string" && typeof rec.head === "string"
+      && Number.isFinite(rec.at) && typeof rec.told === "boolean";
+  });
+  state.monitor.sentRecords = boundedSentRecords(kept, Date.now());
 }
 
 // The refused-turn streak, filled at every load site that fills the plan
@@ -2631,6 +2691,7 @@ export function parseState(json: string): AgentState {
 
     fillProposal(state);
     fillPlanRecords(state);
+    fillSentRecords(state);
     fillRefusals(state);
     fillQuietHeld(state);
     // L10: invariant block runs on both v2 and v3 branches.
@@ -2674,6 +2735,7 @@ export function parseState(json: string): AgentState {
     fillPreviousSessionIds(state);
     fillProposal(state);
     fillPlanRecords(state);
+    fillSentRecords(state);
     fillRefusals(state);
     fillQuietHeld(state);
     fillAsks(state, Date.now());
@@ -2782,6 +2844,7 @@ export function parseState(json: string): AgentState {
   fillPreviousSessionIds(state);
   fillProposal(state);
   fillPlanRecords(state);
+  fillSentRecords(state);
   fillRefusals(state);
   fillQuietHeld(state);
   fillAsks(state, Date.now());

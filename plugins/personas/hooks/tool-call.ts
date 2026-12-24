@@ -28,7 +28,7 @@
 // harness evaluates it once per process while it loads a fresh
 // hooks/index.ts per case.
 
-import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PERSONA_NAME_RE, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, closedPlanVerdicts, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isPullRequestWaitOutcomes, isRootFinished, liftAsk, newTaskId, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, planVerdictSuffix, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem, type VerdictMark } from "./agent-state";
+import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_MAX, AUTONOMY_LEVELS, AWAITING_YES_REASON, LINE_TERMINATOR, LONG_TERM_GOAL_CAP, MAX_TASKS_PER_GOAL, OWNER_NOTE_MAX, PERSONA_NAME_RE, PLAN_PATH_PATTERN, PLAN_PATH_REQUIRED_FORM, QUEUE_BRANCH_FORM, ROUTINES_MAX, ROUTINE_HOURS_MAX, ROUTINE_TEXT_MAX_POINTS, activateNext, askIdsIn, askLinkOf, askWaitersOf, awaitingEntryAtOrAbove, bracketSafeText, headPoints, closeAsk, closedPlanVerdicts, createDefaultState, isActivationEligible, isAutonomyLevel, isPlanningDue, isPullRequestWaitOutcomes, isRootFinished, liftAsk, newTaskId, noteSentRecord, oneLine, openAskEntries, openBlockingAsks, openGoals, openAsksOnLiveEntries, openTurnRecord, ownerNoteLine, parseState, pauseGoalNode, planHolderOf, planVerdictSuffix, previousSessionsText, recordPreviousSession, releaserOf, resumeGoalNode, returnPausedToPending, rootBudgetBlocked, stallPartsText, type RecordWaitLink, type AgentState, type AskRelease, type GoalNode, type LongTermGoal, type TaskItem, type VerdictMark } from "./agent-state";
 import type { openWorkerAsk as openWorkerAskFromModule } from "./ask-layer";
 import { ASKED_BY_MAX_CHARS, TASK_ID_MAX_CHARS, TASK_TEXT_MAX_CHARS, targetPersonaOf, type ExpectedTurn } from "./channel-text";
 import { claimResource, commonsWinner, readAllClaims, readAllEntries, readHolderMeta, releaseResource, type CommonsStore, type LivenessReader } from "./commons";
@@ -44,7 +44,7 @@ import { handoverFileText, handoverWriteRefusal, runningIsNone } from "./handove
 import type { HookBudget } from "./jev-live";
 import type { boundaryBankCompactionBoundary, boundaryKitInstallPathOf } from "./memq-boundary";
 import { memqVerbArgsOf } from "./memq-command";
-import { COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, isCitedRecord, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, OPERATOR_MESSAGE_ID, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord, type InboxRecordWithText, type ReplyRecord } from "./operator";
+import { CARRIED_RECORD_LINE, COORDINATOR_GROUND, architectLineRecords, askKey, claimReaderRole, deliveryArchitectLine, deliveryGroundAtSend, deliveryGroundIn, deliveryRecordProblem, getHighestInboxSeq, heldForDrain, inboxKey, isCitedRecord, isQuietRecord, listAskRecords, listInboxRecords, mayReachPersona, OPERATOR_MESSAGE_ID, parseStoreRecord, personaNameProblem, readAskRecord, readReplyRecord, resolutionRecordText, senderPersonaOf, writeInboxRecord, type InboxRecord, type InboxRecordWithText, type ReplyRecord } from "./operator";
 import { putBackText, shownRecordOf } from "./record-bodies";
 import { parseScanPairs } from "./pair-drafter";
 import type { PlanRecordReading } from "./plan-record";
@@ -3750,12 +3750,23 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // and sends again where the record reads skipped. A message in any
     // other turn, [PROPOSAL] or not, is not entered. Neither is a quiet
     // message, which asks the coordinator for nothing.
-    if (!quiet && currentTurnEntry()?.kind === "proposal" && persona === coordinatorPersona && proposalLedgeredTurnId() !== currentGateTurnId()) {
+    const enteredAsProposal = !quiet && currentTurnEntry()?.kind === "proposal" && persona === coordinatorPersona && proposalLedgeredTurnId() !== currentGateTurnId();
+    if (enteredAsProposal) {
       setProposalLedgeredTurnId(currentGateTurnId());
       sess.state.monitor.proposal.sent = { text, writer: sess.mySessionId, seq, delivered: false };
       // Attempted rather than depended on: the record is written above and
       // the entry stands in memory, so the first write that is not refused
       // carries it.
+      try { await persist(); } catch { /* persist could not read or write the store; the entry waits in memory */ }
+    }
+    // The sent list, which a later session of this persona reads back to
+    // learn which records nobody took. A quiet message asks for nothing and
+    // an answer is bound to an ask, so neither is entered. The proposal
+    // entered above is not entered here, since the tick sends it again by
+    // itself and the model would send it a second time. The save is
+    // attempted as the one above is, so the send stands where it fails.
+    if (!quiet && !answers && !enteredAsProposal) {
+      noteSentRecord(sess.state, { id, key: inboxKey(persona, sess.mySessionId, seq), target: persona, writer: sess.mySessionId, at: Date.now(), text });
       try { await persist(); } catch { /* persist could not read or write the store; the entry waits in memory */ }
     }
     if (!targetOwned) {
@@ -5195,6 +5206,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
         // minutes the decision logs and the wait self-review measures as
         // deliveredAt - at cannot disagree.
         parsed.deliveredAt = scanAt;
+        parsed.takenBy = sess.mySessionId;
         // The ground the context line opens with, stored for the wait signal.
         parsed.ground = ground;
         // A record that is both flagged and aged reads as urgent: the
@@ -5212,6 +5224,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
             ? `record ${rec.id} delivered inside the running turn as context on ${e.tool} after waiting ${Math.floor((scanAt - rec.at) / 60_000)} min`
             : `record ${rec.id} delivered inside the running turn as context on ${e.tool}`,
         });
+        if (chosen.rec.carried === true) lines.push(CARRIED_RECORD_LINE);
         pushDeliveryLine(lines, ground, chosen.rec, waited ? "waited" : "urgent");
       }
       // The quiet carry: at most one quiet record per scan, the oldest. The
@@ -5298,7 +5311,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
           // has aborted or the budget runs short the entry is neither marked
           // nor taken off the list.
           if (scanStopped()) break;
-          if (rec.status === "pending") await steps.orSignal(store.set(entry.key, { ...rec, status: "delivered", deliveredAt: scanAt, ground: entry.ground }));
+          if (rec.status === "pending") await steps.orSignal(store.set(entry.key, { ...rec, status: "delivered", deliveredAt: scanAt, takenBy: sess.mySessionId, ground: entry.ground }));
           const at = held.indexOf(entry);
           if (at !== -1) held.splice(at, 1);
           heldListChanged = true;
@@ -5340,6 +5353,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
             if (scanStopped()) break;
             parsed.status = "delivered";
             parsed.deliveredAt = scanAt;
+            parsed.takenBy = sess.mySessionId;
             parsed.ground = ground;
             await steps.orSignal(store.set(rec.key, parsed));
             sess.state.decisions.push({
