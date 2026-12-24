@@ -844,11 +844,46 @@ remote, do **Your other machines**, and put the KB back on the list.
   page, and opens it at the top. The link keeps its old words, so a link that
   names a commit can open a page about a newer one. The links in `log.md` move
   too, and nothing else in `log.md` changes. Pages about people, products and
-  ideas cite files under `sources/`, and those citations do not change.
-- **While you work.** The KB is off the wiki list from step 2 below until you
-  put it back, which is as long as the writing takes. It takes in no new
-  documents, and the `wiki-search` skill does not search it. A document that
-  changes meanwhile arrives on a pass after you put the KB back.
+  ideas cite files under `sources/`, and those citations do not change. A file
+  outside the KB that names a page by its path can stop matching, since the fold
+  renames summary pages. A list of search test questions that names the page each
+  one should find is such a file. Change those files in the same change-over. The
+  first `git show` under **Undoing it** lists the pages the fold took away, by
+  their old names.
+- **While you work.** The KB is off the wiki list from step 2 of **Before you
+  start** until you put it back. It takes in no new documents, and the
+  `wiki-search` skill does not search it. A document that changes meanwhile
+  arrives on a pass after you put the KB back. If you go straight on to **Before
+  you start**, this lasts as long as the writing takes. To make it shorter, write
+  the pages on a clone first.
+
+To write the pages on a clone, while the KB stays on the list:
+
+1. Do step 1 of **Before you start**. Then clone the KB into a new folder
+   outside every KB and repository, and remove the clone's remote, so that
+   nothing can be pushed from it:
+
+   ```
+   git clone D:\Wikis\acme D:\Temp\acme-copy
+   git -C D:\Temp\acme-copy remote remove origin
+   ```
+2. Keep the clone's health line, as step 5 of **Before you start** says. Then do
+   all of **Making the change** on the clone, with `D:\Temp\acme-copy` in place
+   of `D:\Wikis\acme`. Keep what `-Check` prints before the fold.
+3. Run the four checks under **Checking the result** in the clone, and read the
+   pages there. Stop before the push.
+4. Do the rest of **Before you start** on the KB itself, from step 2, which takes
+   it off the list.
+5. Run `-Check` on the KB. Where it prints what it printed for the clone, fold
+   the KB with the same schema file and the same prepared pages. Where it prints
+   something else, first write again each page whose source is no longer the one
+   named, and write any page newly asked for. No run has needed that second case
+   yet, so it is untried.
+6. Go on from **Checking the result**, on the KB.
+
+In one run, on a KB of 55 documents with 7 pages to write, the KB was off the
+list for 18 minutes 43 seconds. Most of that was the wait for a pass to begin and
+end.
 
 One limit stays. The feeder skips a file whose content `sources/` already
 holds. So where a repository changes a document back to an earlier version, no
