@@ -49,10 +49,12 @@ export function targetPersonaOf(arg: unknown, own: string): { persona: string } 
 // drain built the entry, so the gate's architect readings take the leads and
 // the persona the record reached, never the text at the act or the persona
 // the session holds then, which agentic_identity can change inside the turn.
-// `answersAsk` is set on the one
-// delivery the ask-answer path queues, the record that answers an open
-// ask, and is absent on every other, so the turn-score call's next_trigger outcome can
-// tell an answered ask from any other delivered record.
+// `answersAsk` is set on two deliveries: the one the ask-answer path queues,
+// the record that answers an open ask, and the one the general drain queues
+// where it delivers again an answer a refused turn gave back, whose ask that
+// answer already closed. It is absent on every other, so the turn-score call's
+// next_trigger outcome can tell an answered ask from any other delivered
+// record.
 //
 // A proposal entry is the idle proposal's [PROPOSE] turn. It is a plugin
 // turn in every other respect, and its own kind is what lets the agentic_say

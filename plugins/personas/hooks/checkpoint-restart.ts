@@ -160,8 +160,8 @@ export const CHECKPOINT_HOLD_MS = 12 * 60 * 1000;
 // rose still submits after the save, a tick prompt submitted during the turn
 // end's own awaits before the rule runs still goes, and so does a [KAIZEN]
 // thread message the tick submits after its own awaits where the hold rose
-// during them, since hooks/controller-tick.ts reads the hold before those
-// awaits and not again.
+// during them, since hooks/controller-tick.ts reads this hold before those
+// awaits and only the refusal hold again after them.
 export function checkpointPromptsHeld(memory: Pick<CheckpointMemory, "mode" | "restartPending" | "restartWritten" | "restartSavedAt">, now: number): boolean {
   if (memory.mode !== "live") return false;
   if (memory.restartPending) return true;

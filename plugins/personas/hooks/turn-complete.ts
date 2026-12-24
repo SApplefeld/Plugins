@@ -27,13 +27,14 @@ import { answeredOrThrow, type HookBudget, type LiveAskResult } from "./jev-live
 import { sectionClosedDetailOf, type KitEventKind } from "./kit-events";
 import { MEMORY_OWED_MAX, pushMemoryOwed } from "./memory-writer";
 import { chainReprompt, openRepromptWindow, repromptIsOwed } from "./mid-turn-reprompt";
-import { listInboxRecords, writeReplyRecord } from "./operator";
+import { listInboxRecords, parseStoreRecord, writeReplyRecord, type InboxRecord } from "./operator";
 import type { PlanRecordReading } from "./plan-record";
 import { PLAN_HEALTH_RECENT_MAX, PLAN_HEALTH_TEXT_MAX, isPlanEntry } from "./plan-route";
 import { MEMORY_KIND, MEMORY_KIND_LABELS, RECORD_OUTCOME_TURNS, SCORER_LABELS, SCORER_LABELS_AFTER_NUDGE, STEP_EFFORT_OPTIONS, TURN_SCORE, kaizenLine, turnOpeningText, turnScoreStateText } from "./question-catalog";
 import { PROMPT_HEAD_MAX, memqKindOf } from "./recall-text";
 import type { closeTurnRecordAtTurnEnd as closeTurnRecordAtTurnEndFromModule, promotePlanTouchingRecord as promotePlanTouchingRecordFromModule } from "./records";
 import { scrubText } from "./redactor";
+import { REFUSED_RETURNS_MAX, applyTurnToRefusals, promptHoldOf, type PromptHold } from "./refusal-hold";
 import { RUN_LINE_BY_PLUGIN, RUN_LINE_BY_TURN, RUN_LINE_ERROR_MAX_CHARS, RUN_LINE_TOOL, activeLeafHolderOf, hourLineHeld, hourLineOwed, hourLineSince, hourLineText, hourPositionOf, isWorkerSession, newRunLines, releaseHourLineMark, runLineDetailOf, runLineMomentOf, runLineRefusalOf, runLineText, runLineTitleOf, runLineUnsentOf, runOpens, sendHourLine, takeHourLineMark, threadLineAt, type HourLineMark } from "./run-lines";
 import { KAIZEN_LONG_TURN_MS } from "./self-review";
 import { skillPickSettle } from "./skill-pick";
@@ -235,13 +236,15 @@ export type CheckpointEventName = "checkpoint_restart" | "session_first_turn" | 
 const memoryChecksHeldNoted = new WeakSet<object>();
 
 // The decision recording that the [MEMORY CHECK] goal `goalId`'s close owes
-// is held for a checkpoint restart.
-function memoryCheckHeldDecision(goalId: string): AgentState["decisions"][number] {
+// is held, with the hold that stands and what loses the check under it.
+function memoryCheckHeldDecision(goalId: string, hold: PromptHold): AgentState["decisions"][number] {
+  const cause = hold === "checkpoint-restart" ? "for a checkpoint restart" : "because this session's last turns were refused";
+  const loss = hold === "checkpoint-restart" ? "a restart that lands loses it" : "a new session loses it";
   return {
     timestamp: Date.now(),
     loop: "memory",
     action: "memory_check_held",
-    detail: `${goalId}: the [MEMORY CHECK] this close owes is held for a checkpoint restart, on the owed list in session memory; a restart that lands loses it`,
+    detail: `${goalId}: the [MEMORY CHECK] this close owes is held ${cause}, on the owed list in session memory; ${loss}`,
   };
 }
 
@@ -475,10 +478,10 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   const repromptOwedAtDelete = repromptIsOwed(sess);
   // The [MEMORY CHECK] turn a close inside this handler queues, through the
   // scorer's complete label or a plan document reading complete. Where the
-  // plugin holds its prompts (checkpointPromptsHeld) the check goes onto the
+  // plugin holds its prompts (promptHoldOf) the check goes onto the
   // owed list instead, which the tail below leaves in place while the hold
-  // stands, so it goes out at the first turn end past the hold if no restart
-  // came. The list is session memory, so a restart that lands loses it, and
+  // stands, so it goes out at the first turn end past the hold if no new
+  // session came. The list is session memory, so a new session loses it, and
   // one memory_check_held decision per held check that would ask anything
   // names the closed goal so the loss leaves a record. An entry that got its
   // decision goes into memoryChecksHeldNoted, so the tail writes no second
@@ -487,12 +490,15 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // before its submit and without an await, is one this end has sent, a
   // part of the rule's turn-pending fact.
   let memoryCheckSentHere = false;
+  // The hold on the plugin's prompts at the call's time, or null.
+  const promptHoldNow = (): PromptHold | null => promptHoldOf(checkpoint, sess.state.monitor.env.refusals, sess.mySessionId, Date.now());
   const queueMemoryCheckAtClose = (goalId: string, title: string, goalIds: string[]): void => {
-    if (checkpointPromptsHeld(checkpoint, Date.now())) {
+    const hold = promptHoldNow();
+    if (hold !== null) {
       const owed = { goalId, title, goalIds };
       sess.memoryChecksOwed.push(owed);
       if (memoryCheckWouldAsk(goalIds)) {
-        sess.state.decisions.push(memoryCheckHeldDecision(goalId));
+        sess.state.decisions.push(memoryCheckHeldDecision(goalId, hold));
         memoryChecksHeldNoted.add(owed);
       }
       return;
@@ -585,6 +591,27 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // than the wedge bound. A subagent's completion ends no turn of the
   // owner's, and a reader never drains, so neither stamps.
   if (!completesSubagentLoop && sess.isOwner) sess.inboxDrainedAt = meterEndedAt;
+  // Skip scoring on aborted or errored turns (no answer to judge). The
+  // engine names the interruption flag `isAborted` from 2.1.280; earlier
+  // engines named it `aborted`, and the reason covers both.
+  const skipped = (e as { isAborted?: boolean; aborted?: boolean }).isAborted === true
+    || (e as { aborted?: boolean }).aborted === true
+    || e.reason === "aborted" || e.reason === "error" || e.reason === "refusal" || !e.answer;
+  // The refused-turn streak, stepped at each main-loop turn end of the owner
+  // session. The turns `skipped` leaves are the answered ones: not aborted in
+  // any of its three forms, neither errored nor refused, and holding an answer.
+  // It is stepped before the first await below, since the turn has already left
+  // openTurns: a tick that runs during that await reads no open turn, and the
+  // streak is what holds the records back from it.
+  const refused = e.reason === "refusal";
+  if (sess.isOwner && !completesSubagentLoop) {
+    sess.state.monitor.env.refusals = applyTurnToRefusals(
+      sess.state.monitor.env.refusals,
+      { refused, answered: !skipped, category: e.reason === "refusal" ? e.refusal?.category ?? null : null },
+      sess.mySessionId,
+      Date.now(),
+    );
+  }
   // Every liveness file from this end's one instant, the one the metered
   // row ends at: the sidecar for the owner, the supervisor's file, the
   // commons entry and the meter beat; and beside them the meter's spool
@@ -657,12 +684,6 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     { reason: e.reason || "unknown", toolErrors },
   );
 
-  // Skip scoring on aborted or errored turns (no answer to judge). The
-  // engine names the interruption flag `isAborted` from 2.1.280; earlier
-  // engines named it `aborted`, and the reason covers both.
-  const skipped = (e as { isAborted?: boolean; aborted?: boolean }).isAborted === true
-    || (e as { aborted?: boolean }).aborted === true
-    || e.reason === "aborted" || e.reason === "error" || e.reason === "refusal" || !e.answer;
   // The worker's most recent answer, for the controller's state: the
   // persona's own turn end with an answer to judge, keyed to the entry the
   // turn started on. The reading is `skipped` above, an aborted, errored,
@@ -979,7 +1000,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // again. The mark and the decision ride the same write as the lead. Where
   // that write is refused they stand in memory with it, no turn is sent, and
   // the stretch stays marked. Where the plugin holds its prompts
-  // (checkpointPromptsHeld) the tail sends no turn-back, so the lead is set
+  // (promptHoldOf) the tail sends no turn-back, so the lead is set
   // with no mark and no decision, and the first blocked close past the hold
   // is turned back. The checkpoint restart rule's turn-pending fact reads
   // the turned-back entry's id, and that rule runs only where no request is
@@ -1000,7 +1021,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       if (leadLine.state === "blocked") {
         if (previous?.state === "blocked" && previous.turnedBack === true) {
           turnLeaf.lead.turnedBack = true;
-        } else if (openAsksOnLiveEntries(sess.state).length === 0 && !checkpointPromptsHeld(checkpoint, Date.now())) {
+        } else if (openAsksOnLiveEntries(sess.state).length === 0 && promptHoldNow() === null) {
           turnLeaf.lead.turnedBack = true;
           turnedBackEntryId = turnLeaf.id;
           turnedBackStatus = turnLeaf.status;
@@ -2037,6 +2058,16 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // is. A record delivered on its wait alone is never stamped, so it never
   // matches here. A subagent's completion files nothing, whatever turn id it
   // carries: its answer is the subagent's report, not the reply.
+  // A refused turn answers nothing, whatever text it carries. Where it made
+  // no tool call, nothing read its records, so each goes back to pending for a
+  // turn that can read it, REFUSED_RETURNS_MAX times at most. Where it made
+  // one, a record may have been read and acted on, so each stays as it is. A
+  // call seen by the step watch or by the turn's tool ring is a call made. Both
+  // hold the main loop's calls alone: a background subagent never sees this
+  // turn's records, so its call says nothing about whether they were read.
+  // Where no step watch stands under the turn's id, as after a plugin reload
+  // inside the turn, the calls were not counted. An unknown count is not a
+  // count of 0, so each record stays as it is.
   if (sess.isOwner && !completesSubagentLoop) {
     const persona = sess.persona;
     const store = commonsStore();
@@ -2049,7 +2080,8 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     const matching = turnId === null ? [] : allRecords.filter(
       (rec) => (rec.status === "delivered" || rec.status === "resolved") && rec.turnId === turnId
     );
-    const answering = Boolean(e.answer) && e.reason !== "aborted";
+    const answering = Boolean(e.answer) && e.reason !== "aborted" && !refused;
+    const refusedUnread = refused && stepWatchAtDelete?.toolUses === 0 && scoreToolsAtDelete.calls.length === 0;
     for (const record of matching) {
       // One record whose stored value fails to read or parse must not cost
       // the rest of them their replies, nor the persist below. The guard is
@@ -2081,15 +2113,31 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
             detail: `record ${record.id} replied`,
           });
         } else {
-          // AX4: empty answer or aborted. The record keeps its status
+          // AX4: empty answer, aborted or refused. The record keeps its status
           // (delivered, or resolved with its resolution), its stamp and no
           // reply until the TTL: a later turn is not the one the plugin
-          // opened for it, so none re-stamps it.
+          // opened for it, so none re-stamps it. A record a refused turn
+          // left unread is the exception and goes back to pending. The list
+          // read above is older than this write, so the record is read again
+          // by its key and changed only where it still reads delivered under
+          // this turn's id.
+          let left = `left ${record.status}`;
+          if (refusedUnread && record.status === "delivered") {
+            const fresh = parseStoreRecord<InboxRecord>(await store.get(record.key));
+            const returns = fresh?.refusedReturns ?? 0;
+            if (fresh !== null && fresh.status === "delivered" && fresh.turnId === turnId && returns < REFUSED_RETURNS_MAX) {
+              const { turnId: _turnId, deliveredAt: _deliveredAt, ground: _ground, ...kept } = fresh;
+              await store.set(record.key, { ...kept, status: "pending", refusedReturns: returns + 1 });
+              left = "returned to pending";
+            } else if (fresh !== null) {
+              left = `left ${fresh.status}`;
+            }
+          }
           sess.state.decisions.push({
             timestamp: Date.now(),
             loop: "monitor",
             action: "operator_turn_unanswered",
-            detail: `record ${record.id} turn ${e.turnId} ended with no answer (empty or aborted); left ${record.status}`,
+            detail: `record ${record.id} turn ${e.turnId} ended with no answer (${refused ? "refused" : "empty or aborted"}); ${left}`,
           });
         }
       } catch (err) {
@@ -2399,8 +2447,8 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
         && !(holderDoneByGoalDone && !workAfterHolderDoneAtDelete);
       const midSection = (planHolder !== undefined && !planChapterAdvanced && !planCompletedByDocument && !holderDoneByGoalDone) || endHolderOpen;
       const durable = !turnOpenAfterDelete && sess.isOwner && !skipped && !endedOnLead && !askHolds && !midSection && !liveAgent;
-      // While the plugin holds its prompts (checkpointPromptsHeld) the
-      // session is about to be stopped for a checkpoint restart, and must
+      // While a checkpoint restart is under way (checkpointPromptsHeld) the
+      // session is about to be stopped, and must
       // not pay for a summary of a conversation it is leaving, so a durable
       // end sets no bank. Past the hold's bound the bank returns.
       setPendingCompactionBank(durable && !checkpointPromptsHeld(checkpoint, Date.now()) ? { turnKind: turnKindAtStart } : null);
@@ -2659,23 +2707,24 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // holds no open ask on a live entry, as the lead step reads it. The
   // decision and the mark stay as written.
   //
-  // Where the plugin holds its prompts (checkpointPromptsHeld: under live,
-  // for CHECKPOINT_HOLD_MS after this session's restart request is saved, at
-  // this end or an earlier one), the tail holds every prompt whose source
+  // Where the plugin holds its prompts (promptHoldOf: under live, for
+  // CHECKPOINT_HOLD_MS after this session's restart request is saved, at
+  // this end or an earlier one, or while this session's last turns were
+  // refused), the tail holds every prompt whose source
   // waits in the store for the next session: no turn-back, no [MEMORY
   // CHECK] and no completion drain. It still sends the mid-turn re-prompt,
   // which carries an operator's words held nowhere else, as the block at its
   // end states. Each inbox record stays pending in the store for the next
   // session. The owed checks stay
-  // on their list, which is session memory, so a restart that lands loses
+  // on their list, which is session memory, so a new session loses
   // them and the first turn end past the hold sends them. Each owed check
   // that would ask anything gets one memory_check_held decision naming its
-  // goal before the save below, so the loss a restart brings leaves a
+  // goal before the save below, so the loss a new session brings leaves a
   // record. An entry that got its decision goes into memoryChecksHeldNoted
   // and gets none at a later held end; one that would ask nothing stays out
   // of it, so a later held end asks again.
   //
-  // The first turn end past the hold's bound with no restart taken makes the
+  // The first turn end past the checkpoint hold's bound with no restart taken makes the
   // bound's acts (checkpointRestartUntakenActs in hooks/controller-tick.ts)
   // before the save below, which carries the restart_untaken decision and
   // the request's withdrawal as it carries this end's other decisions; the
@@ -2694,12 +2743,13 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   const untakenState = sess.isOwner && !completesSubagentLoop ? await checkpointRestartUntakenActs(ctx, Date.now()) : null;
   const untakenHere = untakenState !== null;
   if (untakenHere && durableAtEnd === true && turnStartSeq() === turnStartSeqAtDelete) setPendingCompactionBank({ turnKind: turnKindAtStart });
-  const promptsHeld = checkpointPromptsHeld(checkpoint, Date.now());
-  if (removedOwnEntry && !completesSubagentLoop && promptsHeld) {
+  const heldBy = promptHoldNow();
+  const promptsHeld = heldBy !== null;
+  if (removedOwnEntry && !completesSubagentLoop && heldBy !== null) {
     for (const owed of sess.memoryChecksOwed) {
       if (memoryChecksHeldNoted.has(owed)) continue;
       if (memoryCheckWouldAsk(owed.goalIds)) {
-        sess.state.decisions.push(memoryCheckHeldDecision(owed.goalId));
+        sess.state.decisions.push(memoryCheckHeldDecision(owed.goalId, heldBy));
         memoryChecksHeldNoted.add(owed);
       }
     }
@@ -2801,7 +2851,11 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
   // carries an operator's words held nowhere else. So the drain below is
   // skipped, its record staying pending in the store, while the re-prompt
   // still goes out: it reads the operator's mid-turn lines from this
-  // session's transcript, which the next session does not read.
+  // session's transcript, which the next session does not read. The drain is
+  // skipped at a refused turn's end too. Once the refusal is counted, the
+  // drain delivers nothing by its own check (recordsWait in
+  // hooks/controller-tick.ts). The skip also covers a refusal the streak does
+  // not count, one in a session whose id is not read yet.
   if (removedOwnEntry && !completesSubagent && sess.isOwner && !turnOpenAfterDelete && !submittedReplyBackstop && drain !== null) {
     void Promise.resolve().then(async () => {
       // The ring is read by identity as well as length, since a save
@@ -2831,7 +2885,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
       }
       try {
         const ringMoved = (): boolean => sess.state.decisions !== ring || sess.state.decisions.length !== logged;
-        if (promptsHeld) {
+        if (promptsHeld || refused) {
           if (ringMoved()) await persist();
         } else if (!(await drain()) && ringMoved()) await persist();
       } catch (err) {

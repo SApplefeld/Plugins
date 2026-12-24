@@ -52,8 +52,10 @@ import { lookupQuote } from "./quote-lookup";
 import { nudgeSha256Hex } from "./recognition";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
 import { CONTROLLER_DECISION, PLAN_SWITCH, PLAN_SWITCH_NO_MATCH, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
+import { scrubText } from "./redactor";
+import { REFUSAL_COORDINATOR_TEXT, REFUSAL_TELL_TRIES_MAX, REFUSAL_THREAD_TEXT, refusalHoldStands, refusalTellingDue, refusalTextOf, refusalWaitStands } from "./refusal-hold";
 import { routineDue, scheduleWords } from "./routines";
-import { activeLeafHolderOf, hourLineHeld, hourLineOwed, hourLineSince, hourLineText, hourLineTurnShowsWork, hourPositionOf, isWorkerSession, releaseHourLineMark, runLineTitleOf, sendHourLine, sendStallLine, stallLineOwed, stallLineText, stallSince, stallSpanPassed, takeHourLineMark, threadLineAt, type HourLineMark } from "./run-lines";
+import { RUN_LINE_ERROR_MAX_CHARS, RUN_LINE_TOOL, activeLeafHolderOf, hourLineHeld, hourLineOwed, hourLineSince, hourLineText, hourLineTurnShowsWork, hourPositionOf, isWorkerSession, releaseHourLineMark, runLineRefusalOf, runLineTitleOf, sendHourLine, sendStallLine, stallLineOwed, stallLineText, stallSince, stallSpanPassed, takeHourLineMark, threadLineAt, type HourLineMark } from "./run-lines";
 import { FINDING_COOLOFF_MS, FINDING_UNROUTABLE_AFTER_MS, buildSelfReviewInput, dedupeSelfReview, evictSelfReview, isClosureTimingLesson, isSelfScoringLesson, reviewOwnRecord, shouldSelfReview } from "./self-review";
 import type { SessionState } from "./session-state";
 import { copyPersonaStoreIfDue, readPersonaStore, storedTreeText, writePersonaStore } from "./store-files";
@@ -237,10 +239,15 @@ export interface TickContext extends SharedHandlerState {
   PLAN_RECORD_MAX_RESENDS: number;
   turnIsOpen: () => boolean;
   // Whether the plugin holds the prompts whose source waits in the store, as
-  // checkpointPromptsHeld in hooks/checkpoint-restart.ts reads the session's
-  // checkpoint memory at the call's time: under live, while a turn end saves
-  // a restart request and for CHECKPOINT_HOLD_MS after the save.
+  // promptHoldOf in hooks/refusal-hold.ts reads it at the call's time: a
+  // checkpoint restart is under way, or this session's last turns were
+  // refused, which has no time bound.
   promptsHeld: () => boolean;
+  // The checkpoint restart's hold alone, as checkpointPromptsHeld in
+  // hooks/checkpoint-restart.ts reads the session's checkpoint memory at the
+  // call's time: under live, while a turn end saves a restart request and for
+  // CHECKPOINT_HOLD_MS after the save.
+  checkpointHeld: () => boolean;
   // The session's checkpoint memory, which the tick reads for the one
   // restart_untaken decision past the hold's bound.
   checkpoint: CheckpointMemory;
@@ -760,7 +767,10 @@ export async function drainInbox(ctx: TickContext): Promise<boolean> {
 // counts. It marks no record and submits nothing; its one write is the
 // claims read's collection of stale commons entries, as the drain's own
 // claims read makes. The checkpoint restart rule's turn-pending condition
-// reads it at a turn's end (hooks/turn-complete.ts).
+// reads it at a turn's end (hooks/turn-complete.ts). It leaves out the
+// drain's wait (recordsWait), since that rule restarts only at an answered
+// turn's end, which clears the refused-turn count, and raises its own hold
+// before this read.
 export async function inboxDeliverable(ctx: TickContext): Promise<boolean> {
   if (ctx.drainInFlight() !== null) return true;
   const { sess, coordinatorPersona, architectPersona } = ctx;
@@ -807,7 +817,10 @@ export interface DrainChoice {
 // session's last settled drain, which the heartbeat publishes and the
 // coordinator's fleet reading ages. A drain that throws, a cleared drain
 // settling late and a drain that never settles stamp nothing, so the stamp
-// freezes exactly when delivery stops. The settle lifts an overrun's state
+// freezes where a drain fails or hangs. A drain that returns because the
+// records wait (recordsWait) stamps too: the fleet reading would name an idle
+// session with an old stamp `delivery wedged` (fleetHealthOf in
+// hooks/fleet.ts), and a wait is no wedge. The settle lifts an overrun's state
 // only where the drain reached its submit or an overrun had cleared it, as
 // DrainOverrun states, and clears the slot only where the slot still holds
 // this drain, so a cleared drain settling late cannot clear the slot a
@@ -945,6 +958,40 @@ async function operatorQuoteOf(ctx: TickContext, rec: InboxRecordWithText): Prom
   }
 }
 
+// Whether the drain delivers no record now: the plugin holds its prompts, or
+// the records alone wait after one refused turn (hooks/refusal-hold.ts).
+function recordsWait(ctx: TickContext): boolean {
+  return ctx.promptsHeld() || refusalWaitStands(ctx.sess.state.monitor.env.refusals, ctx.sess.mySessionId, Date.now());
+}
+
+// Whether the hold after refused turns stands at the call. The tick reads it
+// right before a prompt it submits after awaits, since a turn can end refused
+// under them. It reads that hold alone: the comment above checkpointPromptsHeld
+// in hooks/checkpoint-restart.ts accepts the same gap for the checkpoint hold.
+function refusalHeldNow(ctx: TickContext): boolean {
+  return refusalHoldStands(ctx.sess.state.monitor.env.refusals, ctx.sess.mySessionId);
+}
+
+// Submits the [KAIZEN] announcement of `lines`. Where the refusal hold stands
+// it submits nothing and writes one decision per line, each cut at 400 code
+// points, since the decision that queued the line says it was announced.
+// Nothing sends them later.
+async function announceKaizen(ctx: TickContext, expectedTurns: ExpectedTurn[], lines: string[]): Promise<void> {
+  if (!refusalHeldNow(ctx)) {
+    await ctx.submitKaizen(expectedTurns, lines);
+    return;
+  }
+  for (const line of lines) {
+    ctx.sess.state.decisions.push({
+      timestamp: Date.now(),
+      loop: "monitor",
+      action: "kaizen_not_announced",
+      detail: headPoints(`this session's last turns were refused, so this line was not announced on its thread: ${line}`, 400),
+    });
+  }
+  try { await ctx.persist(); } catch { /* the store refused; the decisions wait in memory for the next save */ }
+}
+
 // `owns` reads whether the slot still holds this drain. It is read after
 // every await and before any write, since the idle tick takes the slot from
 // a drain it reads as wedged, and a drain so cleared that later resumes
@@ -955,7 +1002,8 @@ async function operatorQuoteOf(ctx: TickContext, rec: InboxRecordWithText): Prom
 // Where the plugin holds its prompts (TickContext.promptsHeld), a drain
 // started before the hold began and still running stops before it marks the
 // answer or the record delivered, so the record stays pending for the next
-// session.
+// session or the hold's end. It stops the same way during the wait after one
+// refused turn (recordsWait).
 export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Promise<boolean> {
   const { withdrawFollowUpsOffered, recordFailedDelivery, sess, turnIsOpen, coordinatorPersona, architectPersona } = ctx;
   // D3: drain operator inbox (one record per call, owner only).
@@ -964,7 +1012,8 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
   // coordinator persona owned, a named persona other than default owned,
   // whatever this persona is, or the architect persona owned by the writer
   // of an answer agentic_say admitted on the answer leg and stamped), take
-  // the lowest at, mark delivered, submit as a prompt
+  // the one refused turns gave back the fewest times, the lowest at among
+  // equals, mark delivered, submit as a prompt
   // opening with the provenance label that same read produced.
   // D5: if a pending record answers the open ask, close the ask first
   // (ask_answered path) before the general drain.
@@ -977,8 +1026,9 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
   // stamp with no turn that ever read it. Skipping leaves it pending and
   // the next quiet tick takes it, which costs one tick and loses nothing.
   // Where the plugin holds its prompts the drain reads nothing and every
-  // record stays pending, for the next session or the hold's end.
-  if (ctx.promptsHeld()) return false;
+  // record stays pending, for the next session or the hold's end. The wait
+  // after one refused turn keeps them pending too, until it ends.
+  if (recordsWait(ctx)) return false;
   if (sess.isOwner && !turnIsOpen()) {
     const persona = sess.persona;
     const store = ctx.commonsStore();
@@ -1155,7 +1205,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // wait is covered by the blocks' own quiet check, and the checks
           // here return before anything is offered or written.
           const answerQuote = isCitedRecord(delivering) ? await operatorQuoteOf(ctx, delivering) : null;
-          if (answerQuote !== null && (turnIsOpen() || !owns() || ctx.promptsHeld())) return false;
+          if (answerQuote !== null && (turnIsOpen() || !owns() || recordsWait(ctx))) return false;
           // The goal block, the task list, the standing text and any
           // follow-up block ride ahead of the answer; a delivery carries
           // no memory block, contextSourcesOf in hooks/index.ts says why. They are built
@@ -1165,7 +1215,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
           // written, and the next quiet tick delivers it with the
           // blocks as they stand then.
           const answerBlocks = await ctx.answerBlocksOf(delivering, answerFollowUps);
-          if (answerBlocks === null || !owns() || ctx.promptsHeld()) return false;
+          if (answerBlocks === null || !owns() || recordsWait(ctx)) return false;
           // Close the ask on the ledger and, where its record is still
           // open, on the record in the same step. The ledger is the
           // owner's truth, so a record that is missing or already
@@ -1416,10 +1466,15 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         if (!owns()) return false;
       }
     }
-    // Take the oldest record with a live claim that is not quiet and whose
-    // text chosenText puts back; one it answers null for is passed and the
-    // next oldest taken.
-    const pickable = withClaim.filter(({ rec }) => !isQuietRecord(rec)).sort((a, b) => a.rec.at - b.rec.at);
+    // Take the first record with a live claim that is not quiet and whose text
+    // chosenText puts back; one it answers null for is passed and the next
+    // taken. The order is the fewest returns from a refused turn first, and the
+    // oldest first among equals. A returned record keeps its `at`, so by age
+    // alone it would go out again ahead of the records behind it, and a second
+    // refusal of its text would raise the hold before another record had
+    // tested the session.
+    const pickable = withClaim.filter(({ rec }) => !isQuietRecord(rec))
+      .sort((a, b) => (a.rec.refusedReturns ?? 0) - (b.rec.refusedReturns ?? 0) || a.rec.at - b.rec.at);
     let picked: { rec: InboxRecordWithText; ground: string } | null = null;
     for (const candidate of pickable) {
       const withText = await chosenText(candidate.rec);
@@ -1446,7 +1501,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       // blocks' own quiet check, and the checks here return before anything
       // is offered or written.
       const deliveryQuote = isCitedRecord(oldest) ? await operatorQuoteOf(ctx, oldest) : null;
-      if (deliveryQuote !== null && (turnIsOpen() || !owns() || ctx.promptsHeld())) return false;
+      if (deliveryQuote !== null && (turnIsOpen() || !owns() || recordsWait(ctx))) return false;
       // The goal block, the task list, the standing text and any
       // follow-up block ride ahead of the record; a delivery carries no
       // memory block, contextSourcesOf in hooks/index.ts says why. They are built before
@@ -1454,7 +1509,7 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
       // opened while the sources read, so the record stays pending with
       // nothing written and the next quiet tick delivers it.
       const deliveryBlocks = await ctx.deliveryBlocksOf(oldest, deliveryFollowUps);
-      if (deliveryBlocks === null || !owns() || ctx.promptsHeld()) return false;
+      if (deliveryBlocks === null || !owns() || recordsWait(ctx)) return false;
       oldest.status = "delivered";
       oldest.deliveredAt = Date.now();
       // The ground the decision line and the bracket name, stored so the
@@ -1477,7 +1532,15 @@ export async function drainInboxOnce(ctx: TickContext, owns: () => boolean): Pro
         detail: `record ${oldest.id} submitted as ${deliveryPrefix(ground, oldest.id, "plain")}`,
       });
       ctx.setDrainRecord({ id: oldest.id, key: oldest.key, followUps: deliveryFollowUps, submitted: true });
-      const deliveryOutcome = await ctx.submitDelivery(oldest, ground, deliveryBlocks, deliveryQuote);
+      // An answer a refused turn gave back closed its ask at its first
+      // delivery, so the answer step above, which reads open asks alone, leaves
+      // it to this drain. It is submitted as an answer again, with the question
+      // read from the ask this same record closed. The ask stays as that close
+      // left it.
+      const askItClosed = sess.state.asks.find((entry) => entry.id === oldest.answers && entry.closedBy === `record ${oldest.id}`);
+      const deliveryOutcome = askItClosed !== undefined
+        ? await ctx.submitAnswerDelivery(oldest, askItClosed, ground, deliveryBlocks, deliveryQuote)
+        : await ctx.submitDelivery(oldest, ground, deliveryBlocks, deliveryQuote);
       if (!owns()) return false;
       if (!deliveryOutcome.ok) {
         // A refused submit opens no turn, so the follow-up entries its
@@ -1536,7 +1599,8 @@ export async function alwaysTick(ctx: TickContext): Promise<boolean> {
     if (mailbox.delivered) return false;
   }
   // Where the plugin holds its prompts, the findings, the notices and the
-  // fires stay in their files, unread and unacknowledged, for the next session.
+  // fires stay in their files, unread and unacknowledged, for the next session
+  // or the hold's end.
   if (ctx.promptsHeld()) return true;
   if (orphanSweepFindings !== "") {
     const sweep = await ctx.drainOrphanSweep(orphanSweepFindings, expectedTurns, orphanSweepSkipped, turnIsOpen);
@@ -2152,9 +2216,9 @@ export async function idleTick(ctx: TickContext): Promise<void> {
   // tick says it again rather than the session going quiet. Where the
   // plugin holds its prompts the line stands uncleared. A start that
   // restored this persona's entry from a kept copy takes the same path with
-  // a [STORE RESTORED] turn. No await stands between the tick's own check
-  // and this one, so it holds the same reading; it is kept here so the line
-  // is never cleared under a hold.
+  // a [STORE RESTORED] turn. The tick's own check reads the checkpoint hold
+  // alone, so this is the one read of the refusal hold before the line is
+  // cleared.
   if (!(sess.persona === coordinatorPersona && fleetRoster !== "")) {
     const storeLostLine = ctx.startStoreProblem();
     if (storeLostLine !== null && !ctx.promptsHeld()) {
@@ -2960,6 +3024,9 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       }
     }
   }
+  // The refused session is reported here, ahead of every branch that can end
+  // the tick for want of an entry to work on.
+  await tellRefusedSession(ctx);
   // 2a. C3: error streak branch (before the idle gate; H1: move out of the classify path).
   // F6: with an active node, route through the ask-operator path (paused, not blocked).
   // Re-fire rule: only when a new error occurred after handledAt.
@@ -3380,7 +3447,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       await ctx.persist();
     }
 
-    if (announced.length > 0) await ctx.submitKaizen(expectedTurns, announced);
+    if (announced.length > 0) await announceKaizen(ctx, expectedTurns, announced);
   }
 
   // 2b. Git probe (E4, C6): time-based cadence, fire-and-forget.
@@ -3559,7 +3626,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     if (planRecordsChanged) {
       try { await ctx.persist(); } catch { /* the store refused; the ledger above waits in memory */ }
     }
-    if (unroutableLines.length > 0) await ctx.submitKaizen(expectedTurns, unroutableLines);
+    if (unroutableLines.length > 0) await announceKaizen(ctx, expectedTurns, unroutableLines);
     if (turnOpenedUnderStep) return;
   }
 
@@ -4053,7 +4120,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
     if (unroutableLine !== null) {
       sess.state.updatedAt = Date.now();
       await ctx.persist();
-      await ctx.submitKaizen(expectedTurns, [unroutableLine]);
+      await announceKaizen(ctx, expectedTurns, [unroutableLine]);
     }
 
     // The ask. askedAt is stamped before the submit, for the reason the
@@ -4432,6 +4499,11 @@ export async function idleTick(ctx: TickContext): Promise<void> {
         await ctx.persist();
         return;
       }
+
+      // Where the plugin holds its prompts no nudge can follow, so the tick
+      // asks the model nothing and writes no controller_tick. The caps above
+      // still ask the operator.
+      if (ctx.promptsHeld()) return;
 
       // D4: Backoff gate. After K consecutive skipped ticks, run classify less often.
       if (costEnabled) {
@@ -4857,7 +4929,10 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           action: "completed_by_controller",
           detail: `${completedId}: ${finalReason || "controller complete"}${verdicts}`,
         });
-        ctx.queueMemoryCheck(expectedTurns, completedId, g.title, closedIds);
+        // Where a turn was refused under the awaits above, the check goes on
+        // the owed list, which a turn end sends once no hold stands.
+        if (refusalHeldNow(ctx)) sess.memoryChecksOwed.push({ goalId: completedId, title: g.title, goalIds: closedIds });
+        else ctx.queueMemoryCheck(expectedTurns, completedId, g.title, closedIds);
         // R3: activate next, unless a turn opened under the health run
         // above. The entry stays complete, and the next idle tick, which
         // finds no active entry, activates pending work.
@@ -5107,7 +5182,7 @@ export async function checkpointRestartUntakenActs(deps: Pick<TickContext, "chec
 
 // The tick: the bound's acts where the hold's bound has passed, the hour
 // line's check, the always part, then, where this session owns the persona,
-// no turn is open and the plugin holds no prompts, the idle part.
+// no turn is open and no checkpoint restart is under way, the idle part.
 export async function controllerTick(ctx: TickContext): Promise<void> {
   const { cfg, expectedTurns, turnIsOpen } = ctx;
   // The first tick past CHECKPOINT_HOLD_MS after a saved restart request
@@ -5145,17 +5220,122 @@ export async function controllerTick(ctx: TickContext): Promise<void> {
   // check runs again after its fork.
   await ctx.drainAskBriefOwed(cfg, expectedTurns);
   if (turnIsOpen()) return;
-  // Every path in the idle part that submits a prompt claims or marks what
-  // it submits first, so where the plugin holds its prompts the idle part
-  // does not run: each record, routine, nudge and notice waits in the store
-  // for the next session, or for the first tick past the hold's bound. The
-  // hold can also rise during the idle part's own awaits, while a turn end
-  // saves a restart request, so each path checks it again beside its own
-  // open-turn check, before its claim. The idle part's bookkeeping pauses
-  // with it: the inbox drain's idle-tick count and overrun clear, the tick
-  // count and its cost_summary line, the expired-record sweep and the
-  // channel window roll, and the claims reads' collection of stale commons
-  // entries.
-  if (ctx.promptsHeld()) return;
+  // Where a checkpoint restart is under way the idle part does not run, since
+  // the supervisor is about to stop the session: each record, routine, nudge
+  // and notice waits in the store for the next session, or for the first tick
+  // past the hold's bound. The idle part's bookkeeping pauses with it: the
+  // inbox drain's idle-tick count and overrun clear, the tick count and its
+  // cost_summary line, the expired-record sweep and the channel window roll,
+  // and the claims reads' collection of stale commons entries.
+  //
+  // The hold after refused turns does not skip it. That hold has no time
+  // bound and ends at an answered turn, so the bookkeeping must go on under
+  // it, and the idle part is where the refused session is reported. Every
+  // path in the idle part that submits a prompt therefore reads
+  // ctx.promptsHeld() itself, before it claims or marks what it submits. The
+  // three [KAIZEN] announcements and the memory check of an entry the tick
+  // completed await more after that read, so each reads the refusal hold again
+  // right before its submit (refusalHeldNow). Some gaps stay. A path that marks
+  // its item and then awaits a store write still submits where a hold rises
+  // during that write. A prompt submitted while a turn is open waits for that
+  // turn's end, so it still opens a turn where that end is the refusal that
+  // raises the hold. A checkpoint restart that begins during the four paths'
+  // awaits does not stop them, as the comment above checkpointPromptsHeld in
+  // hooks/checkpoint-restart.ts states.
+  if (ctx.checkpointHeld()) return;
   await idleTick(ctx);
+}
+
+// Reports a session the model keeps refusing: one line to the operator's
+// thread and one record to the coordinator persona. The record is tried at the
+// first try alone, and a write that was refused or failed is not made again.
+// The line is tried until the relay takes it, REFUSAL_WAIT_MS apart and
+// REFUSAL_TELL_TRIES_MAX times at most. Each run that reports writes one
+// refusal_hold decision. A run stopped after its first save writes none.
+// Nothing here throws, so a failed report costs the tick none of its later
+// branches.
+//
+// Where a turn opened before the record's write, the run ends there and takes
+// its try back, so a later idle tick makes the whole report as its first. Where
+// a turn was answered before that write, the hold is over, so the run ends there
+// too, with nothing to report and no try to take back.
+//
+// The try is counted before the first await, so a tick beside this one makes
+// no second one, and saved before the first send, so a plugin reload during a
+// slow send reads it as made. A turn end puts a new streak object in the
+// state, so the outcome goes to the streak the state holds after the post, and
+// only where the hold still stands for this session. A try is taken back on the
+// streak held then too, and only where that streak still carries this run's own
+// count and time, so a try another tick made since stays counted. No await
+// stands between that reading and the change, and nothing is changed after the
+// save, so a try that starts during the save stays counted as well.
+async function tellRefusedSession(ctx: TickContext): Promise<void> {
+  const { sess } = ctx;
+  const streak = sess.state.monitor.env.refusals;
+  const now = Date.now();
+  if (ctx.turnIsOpen() || !refusalTellingDue(streak, sess.mySessionId, now)) return;
+  const triedBefore = streak.triedAt;
+  streak.tries += 1;
+  streak.triedAt = now;
+  const tryNumber = streak.tries;
+  const category = streak.category;
+  // A false return is a persona this session gave up, or a switch of its own
+  // that did not settle, so the report is no longer this session's to make. A
+  // turn answered during the save ended the hold, and there is nothing to
+  // report.
+  try {
+    if (!(await ctx.persist())) return;
+  } catch { /* the store refused; the count above holds in memory */ }
+  if (!refusalHeldNow(ctx)) return;
+  const recordOutcome = tryNumber === 1 ? await tellCoordinator(ctx, category) : "the coordinator record was tried at the first try alone";
+  if (recordOutcome === null) {
+    const held = sess.state.monitor.env.refusals;
+    if (!refusalHoldStands(held, sess.mySessionId) || held.tries !== tryNumber || held.triedAt !== now) return;
+    held.tries = tryNumber - 1;
+    held.triedAt = triedBefore;
+    try { await ctx.persist(); } catch { /* the store refused; the count taken back holds in memory */ }
+    return;
+  }
+  let refusal: string | null;
+  try {
+    const refused = runLineRefusalOf(await ctx.toolCall({ tool: RUN_LINE_TOOL, message: scrubText(refusalTextOf(REFUSAL_THREAD_TEXT, category)).text }));
+    refusal = refused === null ? null : headPoints(safeErrorText(refused), RUN_LINE_ERROR_MAX_CHARS);
+  } catch (err) {
+    refusal = headPoints(safeErrorText(err), RUN_LINE_ERROR_MAX_CHARS);
+  }
+  const current = sess.state.monitor.env.refusals;
+  if (refusalHoldStands(current, sess.mySessionId) && (refusal === null || tryNumber >= REFUSAL_TELL_TRIES_MAX)) current.toldAt = Date.now();
+  sess.state.decisions.push({
+    timestamp: Date.now(),
+    loop: "monitor",
+    action: "refusal_hold",
+    detail: `this session's last turns were refused, so its prompts are held; thread line try ${tryNumber} of ${REFUSAL_TELL_TRIES_MAX}: ${refusal === null ? "taken" : `refused: ${refusal}`}; ${recordOutcome}`,
+  });
+  try { await ctx.persist(); } catch { /* the store refused; the decision waits in memory */ }
+}
+
+// Writes the refused session's one record to the coordinator persona and
+// returns what became of it, for the decision. The default persona has no road
+// to the coordinator persona, a session holding that persona does not write to
+// itself, and the reach rule decides for the rest. The open-turn reading is
+// taken again right before the write, since an agentic_say in a turn that
+// opened under the reach check takes the highest sequence under this session's
+// id as this write does. The hold is read again there too, since a turn answered
+// under the reach check ended it, and the record would name a session that works
+// as refused. Where a turn is open or the hold is over, no record is written and
+// the return is null, which says the write was never tried.
+async function tellCoordinator(ctx: TickContext, category: string | null): Promise<string | null> {
+  const { sess, coordinatorPersona, architectPersona } = ctx;
+  if (sess.persona === "default") return "no coordinator record: the default persona has no road to a coordinator persona";
+  if (sess.persona === coordinatorPersona) return "no coordinator record: this session holds the coordinator persona";
+  try {
+    if (!await mayReachPersona(ctx.commonsStore(), ctx.liveness(), coordinatorPersona, sess.mySessionId, coordinatorPersona, architectPersona, sess.staleAfterMs)) {
+      return `no coordinator record: the reach rule refuses this session's write to '${coordinatorPersona}'`;
+    }
+    if (ctx.turnIsOpen() || !refusalHeldNow(ctx)) return null;
+    const sent = await sendPluginRecord(ctx.commonsStore(), coordinatorPersona, sess.mySessionId, scrubText(refusalTextOf(REFUSAL_COORDINATOR_TEXT, category)).text, { host: ctx.host() });
+    return `coordinator record ${sent.id} written`;
+  } catch (err) {
+    return `no coordinator record: the write failed: ${headPoints(safeErrorText(err), RUN_LINE_ERROR_MAX_CHARS)}`;
+  }
 }

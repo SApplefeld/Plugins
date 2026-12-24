@@ -204,6 +204,7 @@ import { RECOGNITION_OPS_MAX, nudgeClaim, nudgeCollectHits, nudgeDedupKey, nudge
 import { assembleContext, deliveryWithContext, type ContextSources } from "./context-assembly";
 import { cacheModelSwitch, type CacheClockState } from "./cache-clock";
 import { checkpointModeOf, checkpointPromptsHeld, stopListCountOf, type CheckpointMemory } from "./checkpoint-restart";
+import { promptHoldOf } from "./refusal-hold";
 import { handoverDeliveryOf, handoverFileText, handoverNoteLength, parseHandoverNote } from "./handover";
 import { FORK_IDLE } from "./fork-watch";
 import { compactionAfterDetail, compactionAfterRoute, compactionCutStanding, compactionHandUpOptionOf, compactionPassEvent, compactionPassOptionOf, compactionPassReading, compactionPassShadow, compactionPassStep, compactionPlanDetail, compactionReadingDetail, compactionRerunAtCompaction, compactionSummaryUsageDetail, compactionSurveyDetail, newCompactionPassState, type CompactionAfterArm, type CompactionPassDeps, type CompactionPassOption, type CompactionPassReading } from "./compaction-pass";
@@ -7400,7 +7401,8 @@ export const register: Register = async (on, options) => {
       droppedTurns,
       deriveTurnStartedAt,
       turnIsOpen,
-      promptsHeld: () => checkpointPromptsHeld(checkpoint, Date.now()),
+      promptsHeld: () => promptHoldOf(checkpoint, sess.state.monitor.env.refusals, sess.mySessionId, Date.now()) !== null,
+      checkpointHeld: () => checkpointPromptsHeld(checkpoint, Date.now()),
       checkpoint,
       readHandoverNote: async () => {
         const text = await guardReadFileOf($, workdirPathOf(HANDOVER_FILENAME));

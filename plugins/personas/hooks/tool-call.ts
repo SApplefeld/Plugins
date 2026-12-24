@@ -57,6 +57,7 @@ import { memqGetsOf, memqTouchesOf } from "./recall-text";
 import { nudgeSha256Hex, shellCommandOf } from "./recognition";
 import { BLOCK_WITHHELD, scrubText, vaultReading } from "./redactor";
 import { ROUTINE_WEEKDAYS, localTimeText, newRoutineId, routineListText, routineNextDueAt, sameSchedule, scheduleWords, type Routine, type RoutineSchedule } from "./routines";
+import { refusalHoldStands, refusalWaitStands } from "./refusal-hold";
 import { runLineRefusalOf } from "./run-lines";
 import { asciiLower, rosterNameTaken, rosterPathWithin, rosterRepoTaken, validateRosterEntry, writeRoster } from "./roster";
 import type { addGoalEntry as addGoalEntryFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, promoteOpenRecord as promoteOpenRecordFromModule } from "./records";
@@ -5048,7 +5049,13 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
   // owner's own next call. A reply the plugin sent is skipped the same way,
   // since its result goes back to the plugin and never to a model.
   // inSubagent and pluginReply are read at the top of this handler.
-  if (!inSubagent && !pluginReply && sess.isOwner && r.deny === undefined && Date.now() - lastBreakInCheckAt() >= urgentCheckMinMs && steps.begin("break.in")) {
+  // The scan, its quiet carry included, is skipped whole while this session's
+  // refused turns hold its records back: the wait after one refusal and the
+  // hold after two (hooks/refusal-hold.ts). A skipped scan leaves the throttle
+  // as it was, so the first call past the wait scans.
+  const refusals = sess.state.monitor.env.refusals;
+  const refusedHere = refusalWaitStands(refusals, sess.mySessionId, Date.now()) || refusalHoldStands(refusals, sess.mySessionId);
+  if (!inSubagent && !pluginReply && sess.isOwner && r.deny === undefined && !refusedHere && Date.now() - lastBreakInCheckAt() >= urgentCheckMinMs && steps.begin("break.in")) {
     // One clock reading for the whole scan, so every record in it is
     // judged against the same instant.
     const scanAt = Date.now();

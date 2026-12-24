@@ -2,8 +2,9 @@
 // Access via $.fs.* (read, write, exists).
 // One JSON file per project, one owner at a time (the Monitor loop).
 
-// This module imports no value, only a type the loader erases, so a script or
+// This module imports no value, only types the loader erases, so a script or
 // a suite reads it with no resolver for a sibling's path.
+import type { RefusalStreak } from "./refusal-hold";
 import type { Routine, RoutineSchedule } from "./routines";
 
 /**
@@ -658,6 +659,13 @@ export interface EnvState {
   git: EnvGit | null;
   health: EnvHealth | null;
   errors: EnvErrors;
+  refusals: RefusalStreak;
+}
+
+// The refused-turn streak with nothing counted, a fresh object at each call.
+// Its type and its rules live in hooks/refusal-hold.ts.
+export function freshRefusalStreak(): RefusalStreak {
+  return { consecutive: 0, sessionId: null, lastAt: null, category: null, toldAt: null, tries: 0, triedAt: null };
 }
 
 // G4: envNotable per plan section 4: dirty > 0 AND last commit older than 30 min;
@@ -2048,6 +2056,7 @@ export function createDefaultState(persona: string, sessionId: string): AgentSta
         git: null,
         health: null,
         errors: { consecutiveErrorTurns: 0, toolErrorsLastTurn: 0 },
+        refusals: freshRefusalStreak(),
       },
       selfReview: { count: 0, lastAt: 0, turnsSince: 0, windowStart: 0, pendingPeriodic: false, lastInjectAt: 0, sent: [] },
       proposal: { askedAt: 0, sent: null },
@@ -2325,6 +2334,28 @@ function fillPlanRecords(state: AgentState): void {
   }).map((rec) => (Number.isFinite(rec.resends) ? rec : { ...rec, resends: 0 }));
 }
 
+// The refused-turn streak, filled at every load site that fills the plan
+// record ledger, with no version bump. A stored value that is absent, is not
+// an object or holds a member of the wrong type reads as the default, since a
+// streak that cannot be trusted must hold nothing back. A version 2 store can
+// reach this point with no env at all, and gets a default one, since the
+// inbox drain and the break-in scan both read the streak.
+function fillRefusals(state: AgentState): void {
+  state.monitor.env ??= {
+    git: null,
+    health: null,
+    errors: { consecutiveErrorTurns: 0, toolErrorsLastTurn: 0 },
+    refusals: freshRefusalStreak(),
+  };
+  const r = (state.monitor.env as { refusals?: unknown }).refusals as Partial<RefusalStreak> | null | undefined;
+  const nullOr = (value: unknown, type: "string" | "number"): boolean =>
+    value === null || (type === "number" ? Number.isFinite(value) : typeof value === type);
+  const wellFormed = !!r && typeof r === "object"
+    && Number.isFinite(r.consecutive) && nullOr(r.sessionId, "string") && nullOr(r.lastAt, "number")
+    && nullOr(r.category, "string") && nullOr(r.toldAt, "number") && Number.isFinite(r.tries) && nullOr(r.triedAt, "number");
+  if (!wellFormed) state.monitor.env.refusals = freshRefusalStreak();
+}
+
 // The held list, filled at every load site that fills the plan record
 // ledger, with no version bump. A stored value that is not a list reads as an
 // empty one, which is how a store written before the list existed loads. An
@@ -2600,6 +2631,7 @@ export function parseState(json: string): AgentState {
 
     fillProposal(state);
     fillPlanRecords(state);
+    fillRefusals(state);
     fillQuietHeld(state);
     // L10: invariant block runs on both v2 and v3 branches.
     // Section 1: fill/recover runs on every branch's exit; see the function.
@@ -2623,6 +2655,7 @@ export function parseState(json: string): AgentState {
         git: null,
         health: null,
         errors: { consecutiveErrorTurns: 0, toolErrorsLastTurn: 0 },
+        refusals: freshRefusalStreak(),
       };
     }
     state.version = 11;
@@ -2641,6 +2674,7 @@ export function parseState(json: string): AgentState {
     fillPreviousSessionIds(state);
     fillProposal(state);
     fillPlanRecords(state);
+    fillRefusals(state);
     fillQuietHeld(state);
     fillAsks(state, Date.now());
     applyPlanRecordOnLoad(state);
@@ -2726,6 +2760,7 @@ export function parseState(json: string): AgentState {
       git: null,
       health: null,
       errors: { consecutiveErrorTurns: 0, toolErrorsLastTurn: 0 },
+      refusals: freshRefusalStreak(),
     };
   }
 
@@ -2747,6 +2782,7 @@ export function parseState(json: string): AgentState {
   fillPreviousSessionIds(state);
   fillProposal(state);
   fillPlanRecords(state);
+  fillRefusals(state);
   fillQuietHeld(state);
   fillAsks(state, Date.now());
 
