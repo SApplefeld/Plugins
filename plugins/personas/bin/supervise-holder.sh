@@ -389,8 +389,8 @@ holder_ask_file_whole() {  # <file> <first line as read>
   # this launch runs on this fleet, the persona the session starts under, so a
   # seat never reads its persona from its working directory or by calling
   # agentic_identity. The seat itself takes the session's name, which on a
-  # channel-attached launch is the channel name, defaulting to
-  # supervisor-<persona>, so the sentence claims nothing about it. PERSONA is
+  # channel-attached launch is the channel name, defaulting to the persona
+  # name but free to differ, so the sentence claims nothing about it. PERSONA is
   # never empty, since it defaults to "default" above. It sits outside the
   # role arms so each arm stays one literal, and it is spliced from PERSONA
   # the way the coordinator and architect sentences below splice their

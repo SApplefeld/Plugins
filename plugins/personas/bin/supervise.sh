@@ -126,10 +126,12 @@ cd "$WORKDIR"
 # Plan item 5: one Discord thread for the supervisor's whole lifetime, not
 # one per child. CHANNEL_SESSION is the broker's binding key and must stay
 # identical across every child a restart launches; only CHANNEL_PROCESS_TOKEN
-# (minted per launch, below) changes. Default derived from the persona so two
-# supervisors on one machine don't collide on one thread name.
+# (minted per launch, below) changes. The default is the persona name itself,
+# because the broker matches this name to the roster persona's name, exactly,
+# to deliver the operator's answer from the Channels page. One name per persona
+# also keeps two supervisors on one machine off one thread.
 if [ -z "$CHANNEL_NAME" ]; then
-  CHANNEL_NAME="supervisor-$PERSONA"
+  CHANNEL_NAME="$PERSONA"
 fi
 
 # The shared check for the numeric settings this script reads itself. The
