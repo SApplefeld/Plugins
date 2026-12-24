@@ -20,7 +20,9 @@ Every knowledge base built from this engine has three layers:
   and is never edited again. If a source needs correcting, a corrected file
   is ingested alongside it; the original stays.
 - **`wiki/`**: an LLM-maintained set of interlinked markdown pages: entities,
-  concepts, comparisons, overviews, syntheses, and per-source summaries. This
+  concepts, comparisons, overviews, syntheses, and summaries, one for each file
+  dropped by hand and one for each document fed from a repository. A knowledge
+  base under an older schema has one for each revision of a fed document. This
   is the knowledge base a human or a query actually reads.
 - **`CLAUDE.md`**: the schema. It defines the page types, the new-page-versus-
   edit heuristic, linking and citation rules, and the maintenance workflows,
@@ -37,8 +39,11 @@ lint checks its health and fixes what it can.
 
 **Ingest.** A file arrives in `inbox/`. The ingest run moves the
 original to `sources/` (never deleted, never edited again), reads it there,
-writes a summary page for it, and revises the existing wiki pages that source
-actually touches, in one pass. The wiki's permissions refuse any read under
+writes its summary page, and revises the existing wiki pages that source
+actually touches, in one pass. A file dropped by hand gets a page of its own.
+Where the KB's `CLAUDE.md` says so, as a new KB's does, a document fed from a
+repository has one page, which a newer revision revises.
+The wiki's permissions refuse any read under
 `inbox/`, so a source is read only after its move. It updates `index.md` and appends a `log.md` entry, then commits,
 and pushes where the KB has a remote named `origin`.
 
@@ -87,7 +92,8 @@ commits, separate from ingest commits, and never touch `sources/`.
 
 Lint does not find everything:
 
-- On a per-source summary page it checks the links and the index entry, and looks
+- On a summary page, which describes one fed document or one file dropped by
+  hand, it checks the links and the index entry, and looks
   for no contradiction and no unsourced claim.
 - It finds a contradiction between two pages only where one run opened both. Besides
   its batch, a run opens up to 20 pages that the batch links.
@@ -222,7 +228,12 @@ installed copy and a plugin update can remove it. The plugin delivers the
 `wiki-new` skill and the three scripts behind it: `kb-create.ps1`, which runs
 `kb-trust.ps1` and `kb-registry.ps1` in turn. It also delivers `new-kb.ps1`
 for the hand path, the walker `kb-walk.ps1`, and `register-walk.ps1` with the
-launcher it installs, with the template, six tests and three documents. For
+launcher it installs, with the template, six tests and three documents.
+`kb-fold.ps1`, run by hand, changes an older KB over to one summary page for
+each fed document, in a single commit that `git revert` undoes until the KB next
+ingests a document. Its `-Check` form lists the pages to write first and changes
+no page. The KB needs the new skills before the script runs, so follow
+"Changing to one page" in `docs/runbook_automation.md`. For
 sessions outside a KB it delivers the `wiki-find`, `wiki-search` and
 `wiki-drop` skills, the drop script `kb-drop.ps1` and a `SessionStart` hook,
 which "Working from any session" below describes.
@@ -297,7 +308,7 @@ registration and verification detail.
 ## Working from any session
 
 A Claude Code session in any folder on the account can find, search and feed
-the account's KBs without opening a session inside one. It reads pages and
+the account's KBs without opening a session inside one. Through these skills it reads pages and
 drops documents, and it never edits a page. Edits stay with the ingest skill
 inside the KB's permission wall, the allow and deny rules in the KB's
 `.claude/settings.json` that bound what its agent can do. The ingest's
@@ -428,7 +439,7 @@ publish in these cases, among others:
   than the snapshot holds.
 
 The public folder is the engine as an installer needs it and nothing else:
-the plugin manifest, this README, the license, the ignore file, the nine
+the plugin manifest, this README, the license, the ignore file, the ten
 scripts at its root, the four plugin skills, the `SessionStart` hook, the
 template, six tests and three documents. `tools/publish/allowlist.txt` names each one.
 `node --test tools/publish/*.test.mjs` runs the tests for the publish scripts.

@@ -15,13 +15,15 @@ preserve.
 
 ## Two kinds of repository
 
-The engine repo (this one) contains the `template/` tree, nine scripts at
+The engine repo (this one) contains the `template/` tree, ten scripts at
 its root, four plugin-level skills separate from the four vendored into each
-KB, a `SessionStart` hook, fourteen tests, a plugin
+KB, a `SessionStart` hook, fifteen tests, a plugin
 manifest, and this `docs/` library. `new-kb.ps1` copies the template.
 `kb-create.ps1` creates a KB, `kb-trust.ps1` trusts it and `kb-registry.ps1`
 lists it. `kb-drop.ps1` writes one file into a listed KB's `inbox/`, the only
-write a session outside every KB makes into an existing KB. The skills are `wiki-new`, which
+write the plugin's skills make into an existing KB from a session outside it.
+`kb-fold.ps1`, which a person or a session runs by hand, changes an older KB over
+to one page for each fed document, as "The fold" below describes. The skills are `wiki-new`, which
 creates a KB, and `wiki-find`, `wiki-search` and `wiki-drop`, which list the
 account's KBs, answer a question from them and drop a document into one.
 `hooks/hooks.json` registers `hooks/session-start.ps1`, which prints the
@@ -70,13 +72,19 @@ against another copy of the move helper, such as one from an earlier commit.
 KBs that hold one of each fault, links that are no fault, and a link that
 climbs out of the KB, and `-What Batch` over three throwaway git repositories
 taken through several lint runs.
+`tests/Test-KbFold.ps1` drives `kb-fold.ps1` over throwaway KBs with a git
+repository each: the check form, a fold and its revert, the choice of the current
+revision and of page names, the restore after a failed write, and refusals over the
+lock, the state of the tree, the index, the prepared pages, the schema and the
+KB's ingest skill. Some of the script's refusals have no case there, such as the one
+over a link the fold would break.
 `tests/Test-KbWalk.ps1` drives the walker over throwaway KBs with the same kind
 of stub, and `tests/Test-WalkLauncher.ps1` drives the launcher against a
 temporary install and the registrar under `-WhatIf`. `tests/Test-KbDrop.ps1`
 drives the drop script and the session-start hook against a temporary
 `LOCALAPPDATA` holding a list and a status file.
 `tests/Test-UnsafeTextParity.ps1` checks that the hook, `kb-registry.ps1`,
-`kb-create.ps1`, `kb-trust.ps1`, `kb-walk.ps1` and the template's
+`kb-create.ps1`, `kb-trust.ps1`, `kb-walk.ps1`, `kb-fold.ps1` and the template's
 `feed-inbox.ps1` and `kb-status.ps1` hold
 the same class of control, format, line separator and paragraph separator
 characters they strip or refuse, and sweeps every other script for a
@@ -86,9 +94,9 @@ line that strips by category without the whole class.
 whose quoted pattern naming the instruction files Claude Code loads equals
 `kb-commit.ps1`'s, the reference. It also fails any other line in those files
 that names `$instructionName` outside a `-match` read, lines opening with `#` aside.
-Six of the fourteen ship in the published plugin, the structure, feeder,
+Six of the fifteen ship in the published plugin, the structure, feeder,
 reconcile-gate, run, walk and launcher tests, as "Publishing to the
-marketplace" below lists them. The other eight stay in the source repository,
+marketplace" below lists them. The other nine stay in the source repository,
 so an installed copy's `tests/` folder holds six files. The source
 repository also holds the publish job, `.github/workflows/publish.yml`, and its
 scripts and their tests under `tools/publish/`. "Publishing to the marketplace"
@@ -232,10 +240,15 @@ one discipline.
 **Ingest** (`wiki-ingest`) is the core operation, written for unattended
 headless execution. It snapshots `inbox/` once at run start (files arriving
 mid-run wait for the next run), and for each source in order it moves
-the original to `sources/`, reads it there, writes a per-source summary page, revises the
-handful of wiki pages the source genuinely touches, updates `index.md`, appends
+the original to `sources/`, reads it there, writes the summary page of its document
+or revises the one there is, revises the handful of wiki pages the source genuinely touches, updates `index.md`, appends
 a `log.md` entry, and makes exactly one commit. A fed document that changes
-upstream arrives as a new source beside its earlier revisions. Before the run
+upstream arrives as a new source beside its earlier revisions. The KB's own
+`CLAUDE.md` says how many summary pages that document has, and the skill follows
+it. Where it gives a fed document one page, the run revises that page to say
+what the document says now, and the source's `log.md` entry says what changed. A
+source dated earlier than the one the page names leaves the page as it is. Where
+`CLAUDE.md` gives every source its own page, each revision gets a new one. Before the run
 revises a page, it calls `kb-status.ps1 -What Changes`. The call prints the
 words that differ from the revision before. Otherwise it says that there is no
 earlier revision, that no words changed, or that the files are not text. The run takes each change to the
@@ -313,7 +326,13 @@ the conflicted paths through `kb-status.ps1 -What Porcelain`. Where every one
 is under `wiki/` or is `index.md` or `log.md`, it joins both sides of each into
 one text that keeps every claim and citation from each, under the schema's
 contradiction rule where they disagree, and commits the joined files under
-`Merge: join <n> pages from origin`. Where any conflicted path is elsewhere, it
+`Merge: join <n> pages from origin`. One page is joined another way: the summary
+page of a fed document that `CLAUDE.md` gives one page. There each conflicted
+passage keeps the side that describes the later-dated revision, since the other
+side describes a revision that is no longer current, and a statement elsewhere on
+the page that cites the other revision goes. Where the two dates are
+equal or one is missing, that page is joined like any other, but keeps only
+origin's `Source:` and `Earlier revisions:` lines. Where any conflicted path is elsewhere, it
 joins and commits nothing, and the walker aborts the merge and records the KB
 deferred.
 
@@ -375,7 +394,7 @@ source's commit, since the tree is clean between sources, so a lint whose write
 pass starts in that gap sees nothing to yield to. A run that writes nothing for
 thirty minutes reads as finished to a run outside the lock, so its half-written
 page can be recovered by that run. Every commit subject is prefixed (`Ingest:`,
-`Lint:`, `Query:`, `Reconcile:`, `Merge:`, `Engine:`) so each operation is
+`Lint:`, `Query:`, `Reconcile:`, `Merge:`, `Engine:`, `Fold:`) so each operation is
 findable on its own in `git log`.
 
 **Commits outside the wall.** The walker commits with raw git, which the agent
@@ -388,6 +407,37 @@ running to be granted anything. A merge the model joins is committed inside the
 wall instead. The `wiki-merge` skill calls `kb-commit.ps1` with no `-Push`,
 which completes the merge because every conflicted path is then staged, and the
 walker pushes it at the KB's last step.
+
+**The fold.** `kb-fold.ps1` changes a KB that holds a summary page for each
+revision of a fed document over to one page for each document. It runs by hand
+from the engine folder, under PowerShell 7, and no allow rule grants it. With
+`-Check` it changes no page, index or schema. It prints the counts, the pages a
+person must write first, the source each document will be described from, and
+what a fold would refuse in the ingest skill, in `index.md` and in a page with no
+heading. The other form takes the new schema file, and a folder of prepared pages
+where `-Check` asked for any. It works everything out before its first write. Then
+it leaves one page for each document, moves each link in `wiki/`, `index.md` and
+`log.md` that led to a removed page, puts the new schema in place of `CLAUDE.md`,
+and makes one commit under `Fold: <n> documents, <m> pages removed`. It uses raw
+git with hooks off, and never pushes.
+
+A document needs a prepared page where its current revision has no page or more
+than one. Where a document has several pages, it also needs one where the current
+page reads like a note on a change, says that its source could not be read, or
+links another page of the same document.
+
+The script refuses a KB whose `.claude/skills/wiki-ingest/SKILL.md` is missing or
+does not hold the words `One page for a fed document`, since the next ingest would
+write a second page for each document. The `-Check` form prints that as a
+`refused` line, goes on, and exits 0. Both forms hold the run lock described below,
+and both refuse a held lock, a merge or a rebase in progress, and a tree that is
+not clean outside `inbox/`. A refusal is one stderr line with exit 1, and
+changes nothing. A failure after the first write names the command that restores
+the tree. The comment at the head of the script lists the other refusals. Its code
+that reads links and matches revisions is copied from
+`template/.claude/kb-status.ps1`, and no test holds the two equal, so a change to
+one is made in both. "Changing to one page" in
+[runbook_automation.md](runbook_automation.md) is the operator's procedure.
 
 **The run lock.** An ingest, lint or merge run through the wrapper,
 `pwsh -NoProfile -File .claude/kb-run.ps1 -Operation Ingest`, `Lint` or
@@ -1015,15 +1065,17 @@ Claude Code 2.1.257 in a session the run wrapper does not check, so two
 entities still never share an account.
 
 A Claude Code session in any other folder on the account sits outside every
-KB's wall. Beyond creating a KB through `wiki-new`, it reaches existing KBs
+KB's wall. Beyond creating a KB through `wiki-new`, its skills reach existing KBs
 in two ways only. As a reader, its
 `wiki-find` skill prints the account's list and its `wiki-search` skill reads
 each listed KB's `index.md` and `wiki/` pages and cites each page it uses. As a
 dropper, its `wiki-drop` skill runs `kb-drop.ps1`, which writes one file under
 a listed KB's `inbox/`. The next walker pass ingests that file inside the
-wall, under the same rules as any source. The session never writes a page,
+wall, under the same rules as any source. Through these skills the session never writes a page,
 never runs git in a KB and never opens `sources/`. Those limits are the skills'
-procedure, and no permission rule enforces them. Residual 11 of the source
+procedure, and no permission rule enforces them. A session that a person has
+change a KB over is outside them: it reads `sources/` to write the prepared pages,
+and `kb-fold.ps1` rewrites pages and commits. Residual 11 of the source
 repository's `docs/threat-model.md`, which the published plugin does not
 include, names what that leaves open.
 
@@ -1039,7 +1091,7 @@ whatever session they open.
 
 A file is dropped into a KB's `inbox/`. The next pass finds the inbox holding
 it and starts an ingest, which snapshots the inbox, moves the file into
-`sources/` through `kb-move.ps1`, writes its summary page and revises the wiki
+`sources/` through `kb-move.ps1`, writes or revises its summary page and revises the wiki
 pages it bears on, updates `index.md` and `log.md`, and commits that source's
 work through `kb-commit.ps1`, pushing once at run end to `origin`. The wiki, `index.md`, and `git log` are the durable
 record a human reads; `sources/` is the immutable evidence behind every cited
@@ -1098,7 +1150,7 @@ and each failure stops the run before the next step:
    makes no commit and says so.
 
 The allowlist ships the manifest, the README, the license, the ignore file,
-the nine scripts at the repository root, the whole `template/` tree, the `skills/` tree
+the ten scripts at the repository root, the whole `template/` tree, the `skills/` tree
 holding the four plugin skills, the `hooks/` tree, six tests (`tests/Test-KbStructure.ps1`,
 `tests/Test-FeedInbox.ps1`, `tests/Test-ReconcileGate.ps1`,
 `tests/Test-KbRun.ps1`, `tests/Test-KbWalk.ps1` and

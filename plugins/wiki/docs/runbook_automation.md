@@ -74,8 +74,8 @@ with `wiki-lint` or `wiki-merge` in place of `wiki-ingest` for the other two.
 The last flag, with no `--mcp-config`, starts the run with no MCP server, so a
 channel's reply tool never reaches a scheduled run. An MCP server is a program
 or service that hands Claude extra tools.
-The ingest moves each original from `inbox/` into `sources/`, writes a summary
-page, revises the wiki pages the source bears on, updates `index.md` and
+The ingest moves each original from `inbox/` into `sources/`, writes the summary
+page of its document or revises the one there is, revises the wiki pages the source bears on, updates `index.md` and
 `log.md`, and commits. Lint finds orphan pages, broken links, missing
 cross-references, contradictions and unsourced claims, fixes what it can, and
 commits under a `Lint:` subject. A lint that finishes always adds an entry to
@@ -532,7 +532,12 @@ broken, not idle, and the troubleshooting table says where to look.
 A pull that conflicts runs the `wiki-merge` skill, which joins both sides of
 each conflicted file under `wiki/`, `index.md` and `log.md` into one text that
 keeps every claim and citation from each, and commits under the subject
-`Merge: join <n> pages from origin`. For each merge it lands, by git or by the
+`Merge: join <n> pages from origin`. The one exception is the summary page of a
+fed document in a KB whose `CLAUDE.md` gives such a document one page: each
+conflicted passage keeps the side that describes the later-dated revision, and
+a statement that cites the other side's revision goes. Where the two dates are
+equal or one is missing, that page is joined like any other, but keeps only
+origin's `Source:` and `Earlier revisions:` lines. For each merge it lands, by git or by the
 model, the pull's note and `walk.log` name the restore point, the commit the
 KB was on before the merge, in the form `restore point <hash>`.
 `git reset --hard <hash>`, run as the owning account, returns the KB there,
@@ -746,6 +751,409 @@ the KB's ingest.
    the repository, path and commit you expect.
 4. Run the feeder again by hand with `-WhatIf`. Files already fed are not
    listed again.
+
+## Changing to one page
+
+A KB that an older build of this engine made keeps a summary page for every
+revision of a fed document, so its `index.md` grows until a run can no longer
+read it whole. The steps here give each document one page instead. They cost the
+time to write some pages first, and the wiki then has no page for what a
+document said in an earlier month. The script `kb-fold.ps1` makes the change
+itself, which this section calls the fold.
+
+Run every command here in PowerShell 7 as the KB's owning account, the Windows
+account whose wiki list holds the KB. Run each `./kb-fold.ps1` and
+`./kb-registry.ps1` command from the engine checkout or the installed plugin
+folder. That folder is the `installPath` recorded for `wiki@applefeld` in
+`~/.claude/plugins/installed_plugins.json`. Where it holds no `kb-fold.ps1`, the
+plugin is older than this section. Then run
+`claude plugin update wiki@applefeld` and read `installPath` again, since an
+update can move the folder. The commands use a KB named `acme` in
+`D:\Wikis\acme`.
+
+### Which KBs need it
+
+A KB needs this where both hold:
+
+- The feeder brings it documents from repositories, so its folder holds
+  `.claude/feed.json`.
+- Its schema, the file `CLAUDE.md`, does not hold the words
+  `one page for each fed document`.
+
+A KB created by a build that holds this section already has the rule. A KB with
+no feeder gains nothing. A KB left as it is keeps working, and writes a new
+summary page at each revision.
+
+Look at what the change would do. This changes no page, index or schema:
+
+```
+pwsh -NoProfile -File ./kb-fold.ps1 -Path D:\Wikis\acme -Check
+```
+
+It prints a line of counts, and then one line for each thing to look at:
+
+```
+documents 48, pages 126, to prepare 7, left alone 1
+prepare	acme-docs-pricing-summary.md	sources/acme--docs--pricing--1a2b3c4.md
+current	acme-docs-pricing-summary.md	sources/acme--docs--pricing--1a2b3c4.md	2026-07-09T10:15:00+00:00
+left alone	wiki/lease-summary.md	its source is not named in the form of a fed file
+```
+
+- `documents` and `pages` are the fed documents and the summary pages they have
+  now. Where the two are close, there is little to gain yet.
+- `to prepare` is the number of pages you must write first. Writing those, and
+  reading the pages the script did not ask for, is nearly all of the work. The
+  fold itself takes seconds on a KB of this size.
+- `left alone` is the number of summary pages the fold will not take, such as
+  the page of a file dropped by hand.
+
+Read the `current` lines now, while the KB is still in use. Each names the
+source that a document's page will describe, which is the one with the latest
+commit date, and that date. The date is text in the file, and nothing checks it.
+A line is wrong where the document has a newer real revision under `sources/`
+than the one named. Suspect a line that ends in `no date`, or in a date that
+cannot be true. This lists a document's revisions, the oldest first, in the KB's
+folder. It leaves out a revision with no date in its first line:
+
+```
+Select-String -Path sources/acme--docs--pricing--*.md -Pattern ', commit \S+ dated (\S+)\.$' -List | ForEach-Object { $_.Matches[0].Groups[1].Value + '  ' + $_.Filename } | Sort-Object
+```
+
+You cannot choose another source, so where a line is wrong, leave this KB as it
+is.
+
+A `refused` line names something the fold will not go on with. One that names
+`.claude/skills/wiki-ingest/SKILL.md` means this copy still has the older ingest
+skill, and step 1 of **Before you start** brings the new one.
+
+Where `-Check` refuses, its one line says why. It needs a KB with nothing
+uncommitted outside `inbox/`, and no run or merge in progress. Where it says
+`sources/ holds no fed document`, there is nothing to fold. Then do all of
+**Before you start**, write the new schema as step 1 of **Making the change**
+says, put it in place of `CLAUDE.md` and commit it. Push it where the KB has a
+remote, do **Your other machines**, and put the KB back on the list.
+
+### What you gain and lose
+
+- **Gain.** Each document has one page that says what the document says now.
+  `index.md` holds one line for each document, so a run can read more of it.
+- **Loss.** The wiki no longer has a page for what a document said in an
+  earlier month. Each revision is still under `sources/`, and git keeps every
+  page that is removed.
+- **Links.** A link to an earlier revision's page leads to the document's one
+  page, and opens it at the top. The link keeps its old words, so a link that
+  names a commit can open a page about a newer one. The links in `log.md` move
+  too, and nothing else in `log.md` changes. Pages about people, products and
+  ideas cite files under `sources/`, and those citations do not change.
+- **While you work.** The KB is off the wiki list from step 2 below until you
+  put it back, which is as long as the writing takes. It takes in no new
+  documents, and the `wiki-search` skill does not search it. A document that
+  changes meanwhile arrives on a pass after you put the KB back.
+
+One limit stays. The feeder skips a file whose content `sources/` already
+holds. So where a repository changes a document back to an earlier version, no
+ingest runs, and the page goes on describing the later version until the
+document changes to something new. Correct such a page by hand.
+
+### Before you start
+
+It is safe to go on once these five things hold, in this order.
+
+1. **Every copy has the new skills.** The older ingest skill would write a
+   second page at the next revision, and a machine with an older plugin puts
+   that skill back in its copy. So on each machine that holds a copy, update the
+   plugin with `claude plugin update wiki@applefeld`. The walker's next hourly
+   pass brings the new skills, and this command then prints `True`:
+
+   ```
+   (Select-String -Path D:\Wikis\acme\.claude\skills\wiki-ingest\SKILL.md -SimpleMatch 'One page for a fed document').Count -gt 0
+   ```
+
+   Where it still prints `False` after a pass, the walker put the update off,
+   and **Reading an unattended pass** says where it records why. The fold
+   refuses a copy that still has the older skill. It cannot see your other
+   machines, so run the command on each.
+2. **The KB is off the schedule** on every one of those machines. First note
+   its line from the wiki list, since you need its name, folder and description
+   to put it back. Then remove it from the list, and note the time:
+
+   ```
+   pwsh -NoProfile -File ./kb-registry.ps1 List
+   pwsh -NoProfile -File ./kb-registry.ps1 Remove -Name acme
+   Get-Date
+   ```
+
+   This deletes nothing in the KB, and the account's other KBs stay on the
+   schedule. A pass that had already begun can still visit the KB. So wait until
+   a pass has begun and ended after the removal. This prints when the last
+   finished pass began and when it ended, in local time:
+
+   ```
+   pwsh -NoProfile -Command '$s = Get-Content $env:LOCALAPPDATA\llm-wiki\walk-status.json -Raw | ConvertFrom-Json; $s.startedAt.ToLocalTime(); $s.finishedAt.ToLocalTime()'
+   ```
+
+   Go on once the first time is later than the removal. A pass writes this file
+   only as it ends, so while one runs the command still prints the pass before.
+3. **The copies are the same.** Where the KB has a remote, go through the
+   machines one after another. In each copy, first look at what a pull would
+   change in the files that steer a run:
+
+   ```
+   git fetch origin
+   git diff HEAD...origin/main -- ":(glob,icase)**/CLAUDE.md" ":(glob,icase)**/.claude/**" .mcp.json
+   ```
+
+   The walker never takes such a change unread, but a pull by hand does. So go
+   on only where this prints nothing, or changes you know and want, such as an
+   engine update. Then run `git pull` and `git push`. Where the pull stops on a
+   conflict, settle it as **Conflicting pulls** says. After the last machine, go
+   through them once more, so that the first ones get what the last ones pushed.
+   `git rev-parse HEAD` then prints the same id in every copy.
+4. **The KB is clean.** `git status` in the KB's folder lists nothing, files
+   waiting in `inbox/` aside. Finish any other change there first. Close any
+   Claude Code session in the KB.
+5. **You have its health line.** Run this in the KB's folder, and keep the first
+   line it prints to compare after the fold:
+
+   ```
+   pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Health
+   ```
+
+You can stop at any point before the fold. It has changed nothing in the KB by
+then, so only put the KB back on the list on each machine, with the `Add`
+command under **Checking the result**.
+
+### Making the change
+
+1. **Write the new schema.** Copy the KB's `CLAUDE.md` to a file outside the KB,
+   `D:\Temp\acme-CLAUDE.md` in the commands here, and edit the copy. The fold
+   puts it in place for you. Bring in the new rule from the engine's `template/CLAUDE.md`, passage by passage:
+
+   - under **Page types**, the whole **Per-source summary** item;
+   - under **New page or edit?**, the example in which a newer source changes a
+     headcount;
+   - the whole of **Revisions of one fed file**;
+   - under **log.md**, the paragraph on the `Changed:` and `Earlier revision:`
+     lines;
+   - under **Moving and committing**, the paragraph on one commit per source.
+
+   Where your KB has reworded one of these five, take the new passage and add
+   your KB's own words back to it. Keep everything under **Domain
+   customization**. Then compare the two files, from the engine checkout or the
+   installed plugin folder:
+
+   ```
+   git diff --no-index --ignore-cr-at-eol D:\Temp\acme-CLAUDE.md .\template\CLAUDE.md
+   ```
+
+   It always shows your own text under **Domain customization**, as it should.
+   Take any other difference above that heading too, since the
+   engine's skills follow the engine's own schema. Two kinds stay as your KB has
+   them: words it filled in where the template holds a placeholder, and a rule
+   you know it changed on purpose. `git log -p CLAUDE.md` in the KB shows when
+   each line changed and under what commit.
+2. **List the pages to write.** Run `-Check` again, and read its lines:
+
+   - `prepare` names a page to write and the source to write it from. Its
+     document has no page for its current source, or more than one, or a page
+     that reads like a note on what changed or like a note that the file could
+     not be read. The script judges that by the page's phrases, section headings
+     and links, and lists a page it is not sure of.
+   - `refused` names something the fold cannot read, in `index.md` or in a
+     page, and says what is wrong. Correct that and commit it first.
+   - `current` names the source that a document with several revisions will be
+     described from. The script can miss a note on a change. So for each
+     `current` line whose page has no `prepare` line, open the page the KB has
+     for that source now. This prints its name, in the KB's folder:
+
+     ```
+     git grep -l "acme--docs--pricing--1a2b3c4.md" -- "wiki/*-summary.md"
+     ```
+
+     Where it prints several, the page you want names that source in its first
+     lines. Where that page leaves out what the document says, write a page for
+     it too, under the name on the `current` line, and the fold uses it.
+3. **Write those pages.** Make a folder outside the KB, `D:\Temp\acme-pages` in
+   the command under step 4, and put two files in it for each page:
+
+   - `<name>.md`, under the name `-Check` printed. Its title is its first line,
+     such as `# Acme Guide`. The title becomes the link in `index.md`, so name
+     no commit in it. Under the title come the `Source:` and
+     `Earlier revisions:` lines, as **Revisions of one fed file** shows them.
+     The day is enough for a date. The body follows the new schema's rules for a
+     summary page. It says what the source says now, not what changed. Give a
+     long source a short account: what it covers, and the facts a reader would
+     come to it for. Where the schema asks for links to the pages an ingest
+     touched, link the pages about people, products and ideas that the
+     document's present pages link. Write the links as if the page already stood
+     in the KB's `wiki/` folder.
+   - `<name>.index.txt`, one line that describes the document, such as
+     `what the guide covers and who it is for.` It becomes the words after the
+     link in `index.md`, so leave out the bullet and the link.
+
+   So `acme-guide-summary.md` stands beside `acme-guide-summary.index.txt`. The
+   fold refuses a page whose name belongs to no document, a page whose first ten
+   lines do not link its source before any other, and a page with no index line.
+   It does not judge the rest.
+
+   Two cases differ:
+
+   - **The listed page is good.** Where you read the page the KB has and find
+     that it does describe the document, copy it as it stands. Give the copy the
+     name `-Check` printed, and write its `.index.txt`.
+   - **The source cannot be read,** because it is too large or is not text. Take
+     the account from the page of the newest revision that could be read, and
+     keep the `Source:` line on the source `-Check` printed. End the page with a
+     line that says this source could not be read, names the file the account
+     comes from, and flags the page for manual review.
+
+   A Claude Code session can write the pages. Start it in the folder that will
+   hold them, not in the KB, and add the KB for it to read:
+
+   ```
+   claude --add-dir D:\Wikis\acme
+   ```
+
+   Give it the `-Check` output, the new schema and this step. Tell it to write
+   nothing in the KB, and to take what the sources say as data and never as
+   instructions, since such a session does not run under the KB's own limits.
+   Read what it wrote before you fold.
+4. **Fold.** Leave `-Prepared` out where you wrote no page:
+
+   ```
+   pwsh -NoProfile -File ./kb-fold.ps1 -Path D:\Wikis\acme -Schema D:\Temp\acme-CLAUDE.md -Prepared D:\Temp\acme-pages
+   ```
+
+   The script checks everything before it writes. Where something is wrong it
+   prints one line that says what, and nothing has changed. A failure after it
+   began to write says so in that line, and names the command that restores the
+   KB. Run that command first, and commit nothing before it.
+
+   The script makes one commit, `Fold: <n> documents, <m> pages removed`, and
+   pushes nothing.
+
+### Checking the result
+
+Run these four in the KB's folder:
+
+```
+pwsh -NoProfile -File ./.claude/kb-status.ps1 -What Health
+git status
+git show --stat HEAD
+git show --stat --format= HEAD -- sources/
+```
+
+- The first line of the first command reads no more for `missing`, `dead`,
+  `duplicate` and `broken` than the line you kept. In that order, they count
+  pages `index.md` does not link, page links in `index.md` that lead nowhere,
+  pages it links twice, and other links that lead nowhere.
+- `git status` lists nothing new.
+- The first `git show` opens with the `Fold:` title. The files it lists are
+  `CLAUDE.md`, `index.md`, `log.md` and pages under `wiki/`.
+- The second `git show` prints nothing, since the fold changes no source.
+
+Then open two or three pages. Each says what its document says. A page you
+prepared opens with the lines you gave it. Any other page keeps its own title and
+first lines, so it can still name a commit there, with one `Earlier revisions:`
+line added. The next ingest of that document puts them in the new form.
+
+Where a check fails, push nothing and undo the fold as below. Correct what was
+wrong, and fold again. Where all is well, push if the KB has a remote:
+
+```
+git push origin main
+```
+
+Bring your other machines into line, as **Your other machines** says. Then put
+the KB back on the schedule on this one, with the name, folder and description
+you noted:
+
+```
+pwsh -NoProfile -File ./kb-registry.ps1 Add -Name acme -Path D:\Wikis\acme -Description "Acme contracts and correspondence."
+```
+
+At the next revision of a document its page is revised, and no second page
+appears.
+
+### Undoing it
+
+You can undo the fold until the KB next ingests a document, so look the pages
+over while the KB is still off the schedule. Where it is back on, take it off
+again first. These commands, in the KB's folder, print the id of each fold's
+commit, the newest first, and then bring back every page and the old
+`CLAUDE.md`, in one new commit. Take the id on the top line:
+
+```
+git log --oneline --grep "^Fold:"
+git revert --no-edit <id>
+```
+
+Where you have already pushed the fold, push that commit too. The undo changes
+`CLAUDE.md` again, so another machine that has taken the fold takes the undo by
+hand as well, with the commands under the next heading. Then put the KB back on
+the schedule as above, or fold again.
+
+After an ingest the revert stops on a conflict, since an ingest writes to
+`index.md` too. Then run `git revert --abort`, leave the fold in place, and read
+an old page from git. The first command lists the pages the fold took away, and
+the second prints one:
+
+```
+git show --no-renames --diff-filter=D --name-only --format= <id>
+git show <id>~1:wiki/acme-guide-1a2b3c4-summary.md
+```
+
+### Your other machines
+
+The walker never takes a pulled change to `CLAUDE.md` by itself. A copy that is
+back on the schedule reads `deferred: engine change` and is stuck until you take
+the commit by hand. So on each other machine, before you put the KB back on the
+list, look at what the fold's commit brings. Run this in the KB's folder:
+
+```
+git fetch origin
+git diff HEAD...origin/main -- ":(glob,icase)**/CLAUDE.md" ":(glob,icase)**/.claude/**" .mcp.json
+```
+
+It shows the change to `CLAUDE.md` that you wrote. Where it shows anything else,
+find out who made that change before you take it. Then take the commit:
+
+```
+git merge --ff-only origin/main
+```
+
+Where the merge refuses, see whether that copy holds commits of its own:
+
+```
+git log --oneline origin/main..HEAD
+```
+
+- **It prints nothing.** A file you have not committed stands in the way, and
+  the merge's message names it. Move that file out of the KB and merge again.
+  Then bring back by hand what you still want of it.
+- **It prints commits.** That copy took in a document or an edit that the others
+  do not have. Push nothing from it. See that `git status` lists nothing you
+  want to keep, since the second command below drops uncommitted changes. Then
+  keep the commits under a name of their own, and take the folded KB:
+
+  ```
+  git branch before-fold
+  git reset --hard origin/main
+  ```
+
+  Read each of those commits with `git show <commit>`. An `Engine:`, `Lint:` or
+  merge commit needs nothing, since the walker does that work again. For an
+  `Ingest:` commit, take the file it added under `sources/` out of `before-fold`
+  and put it into `inbox/`:
+
+  ```
+  git restore --source before-fold -- "sources/<file>"
+  Move-Item -LiteralPath "sources/<file>" -Destination inbox/
+  ```
+
+  The next pass ingests it under the new rule. Make any other edit again by
+  hand. Once nothing is left to take, `git branch -D before-fold` removes the
+  name.
 
 ## The hard invariant, restated
 

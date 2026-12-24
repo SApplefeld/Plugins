@@ -249,7 +249,8 @@ default it replaces. The three blocks:
 - **Domain vocabulary and page types.** Replace the generic statement with the
   domain's own nouns: its entities, its concepts, the kinds of documents it
   ingests. If the domain needs a page type beyond the six standard ones (entity,
-  concept, comparison, overview, synthesis, per-source summary), define it here
+  concept, comparison, overview, synthesis, and the summary page, one for each
+  document dropped by hand and one for each fed document), define it here
   and give it the same one-paragraph contract the standard types get: what it
   holds, what it does not, and how it is named. A good replacement lets a fresh
   session file a new document correctly without guessing.

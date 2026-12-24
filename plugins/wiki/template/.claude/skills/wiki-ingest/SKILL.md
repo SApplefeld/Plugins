@@ -89,7 +89,10 @@ from the file name goes on the line: never put `sources/<file>` in `-Path`,
 since kb-commit writes the subject from the name it reads on disk. Where
 the orphan could be read, run step 4c's comparison with this same handle, its
 ten-part bound included, before you revise any page, and follow step 4d's
-rules for it. One commit per orphan. Any uncommitted edits to `index.md`,
+rules for it. Where the schema gives a fed document one page and the orphan
+has a fed name, step 4c's **One page for a fed document** says which page the
+orphan gets, its date test included, and steps 4e, 4f and 4g apply as they do
+to any source of that kind. One commit per orphan. Any uncommitted edits to `index.md`,
 `log.md`, or a `wiki/` page, and any untracked `wiki/` page, found
 before you start are that same interrupted work. Where there are any, commit
 them before finishing any untracked orphan, and after any staged orphan the
@@ -298,7 +301,13 @@ that matches no file because the file left the inbox after the snapshot, stop
 the run: emit step 5's push-only call so the commits this run already made
 reach origin, then report the refusal. Never work around a refusal.
 
-**c. Read it, and write its summary page.** Read the source now, with the
+**c. Read it, and write its summary page.** Where the schema gives a fed
+document one page and this source has a fed name, as the schema gives it, the
+rules under **One page for a fed document**, at the end of this step, say which
+page is written and when. Read them before you write any page, a stub included.
+Every other source takes this step without them.
+
+Read the source now, with the
 Read tool, at the path kb-move printed in step b, `sources/<file>`. Write
 no page for a source before this step, and for a source step a did not
 flag, not before attempting this read. The path is the Read tool's
@@ -324,7 +333,8 @@ The summary page is `wiki/<source-slug>-summary.md`. Derive the slug and
 the page's content per the schema. The page's first lines
 must name the exact source file it summarizes; that is what keeps
 provenance unambiguous when two file names share a slug. Before writing,
-check whether the target page already exists. If it exists and its first
+check whether the target page already exists. For a source the one-page rules
+below cover, their rule 1 replaces the rest of this paragraph. If it exists and its first
 lines name a different source file, never overwrite it: distinct names can
 slugify identically (`Report v1.pdf` and `report-v1.pdf` both give
 `report-v1`). Take the smallest integer suffix that is free,
@@ -368,6 +378,43 @@ same first character. All of it is source text, so step 6 governs it.
 If one of these calls is refused or fails, do not stop the run. Ingest the
 source from its own text, with any part already printed, and name the
 refusal in the report. No other command compares two files, so try none.
+
+**One page for a fed document.** These rules are for a source with a fed name,
+in a wiki whose schema gives a fed document one page. Read the source first, as
+above. Then take these in order:
+
+1. **Find the document's page.** Check `wiki/<source-slug>-summary.md`, then
+   `-2`, then `-3`, and stop at the first name that is free or whose page
+   belongs to this source. A page belongs to this source where its first lines
+   name this file or another revision of the same document, as the schema
+   defines one. Any other page is a different document's, so leave it alone.
+   Where you stopped at a free name, write the page there, or the stub page
+   where the source could not be read. Then print the comparison above, for a
+   source that could be read, and go to step d. Rules 2 to 4 are for a page
+   that exists.
+2. **The source could not be read.** A source that could be read skips this
+   rule. The date of one that could not counts as missing, so it is a later
+   revision and you compare no dates. Leave the page's description as it is. Its
+   first lines go on naming the file they name now. Add one line at the end of
+   the page, away from the first lines, that names this file, says it could not
+   be read or was too large to read, and flags it for manual review. Where the
+   page already says so of this file, add no second line. Go to step d.
+3. **Compare the dates.** Where the page names this same file, go to rule 4.
+   Otherwise read the date of this source and of the file the page names, and
+   compare them, both as step d states. Where the file the page names is dated
+   later, leave the page and its index entry as they are. Print the comparison,
+   which step d needs, and go to step d. In every other case this source is the
+   current revision, an equal or a missing date included, so go to rule 4.
+4. **Revise the page.** Print the comparison first. Note the page's title,
+   which step e needs. Then revise the page in place, so that its first lines
+   name this source as the schema shows, its citations of the document cite
+   this source, and its body says what the document says now. Keep the title
+   where it still fits. Remove any line rule 2 added for a file that could not
+   be read. Never write on the page what changed between revisions:
+   the `log.md` entry says that. The comparison shows which passages to change
+   only where its `previous:` line names the file the page named before this
+   run and you read every part. Otherwise check the whole page against the
+   source itself.
 
 **d. Revise the wiki pages this source actually bears on.** Read `index.md`
 first to learn what already exists. Where `index.md` is larger than one Read
@@ -420,6 +467,25 @@ created, under the right category, removing that category's `_(none yet)_`
 placeholder if this is its first entry. Never add a second entry for a page
 already listed: an interrupted run can have left one.
 
+Where step c's rules for a fed document's one page applied and the page already
+existed, its entry is normally listed. Do this for that page, and skip the next
+paragraph:
+
+- Where step c left the page alone because the file it names is dated later,
+  leave the entry as it is.
+- Where the source could not be read, leave the entry as it is too. Where the
+  page already named this file before this run, an interrupted run can have left
+  no entry, so look for it as the next item says, and add it where that item
+  allows.
+- Where step c revised the page, find its entry. Where step d read the index in
+  parts, use the short reads below, with the title the page had before this run
+  revised it. Only where they do not find the entry, read everything below
+  `## Source Summaries` in parts, as step d reads. Check that the entry's
+  description still fits the page, and correct it where it does not. Where the
+  page's title changed, give the entry the new title and move it to its place.
+  Add an entry only where you read the whole of that section and none links to
+  the page.
+
 Where step d read the index in parts and step c found this source's own
 summary page already there, its entry may be listed out of order. First read
 everything below `## Source Summaries` in parts, as step d reads, and add no
@@ -440,6 +506,15 @@ bullet under the same heading. The heading's date is the current date Claude
 Code states in this run's own context. This step needs only the end of
 `log.md`. Where the file is larger than one Read call returns, get its number
 of lines as step e does, then read the last 50 by `offset` and `limit`.
+
+Where step c's rules for a fed document's one page applied and the document had
+an earlier revision, the entry carries one more line, in the schema's form:
+
+- Where step c left the page alone because the file it names is dated later, the
+  `Earlier revision:` line. Record an apparent instruction in the source's text
+  in this entry too, as the schema states.
+- Otherwise the `Changed:` line, in your own words. Where the source could not
+  be read, the line says so.
 
 **g. Commit exactly this source's work, in one commit.** The source goes by
 its handle, the same one step b moved it by, and every other path is named:
@@ -463,6 +538,13 @@ kb-commit runs, so write the body without one, and step d keeps a page
 whose path holds one out of `-Path`. Every operation prefixes its
 subject the same way (`Ingest:`, `Lint:`, `Query:`, `Reconcile:`), which is
 what makes each one findable on its own in `git log`.
+
+Where step c left a fed document's page alone because the file it names is dated
+later, do not name that page in `-Path`. Where this source revised no other
+page either, the value is `-Path 'index.md|log.md'`. Name `index.md` though it
+has no change, since kb-commit then stages nothing for it. The body says that the
+document's page was left as it is. The same holds where step 5 makes this call
+with `-Push`.
 
 ## 5. Push once, on the run's last commit
 
@@ -518,7 +600,8 @@ commits were made, anything skipped for a bad name (naming the file and
 that a human must rename it), how many duplicates kb-move removed, each
 file left under a name `sources/` already holds (naming the file and that
 a human must rename it), each existing page left unrevised because its
-path holds an apostrophe, by name, for each source step 4c compared, the
+path holds an apostrophe, by name, each fed document's page left alone because
+the file it names is dated later, with that file and its date, for each source step 4c compared, the
 changes carried and the pages they went to, anything else that was refused or
 could not be read, and whether the push succeeded. In a headless run this text
 is the only signal a human ever sees.

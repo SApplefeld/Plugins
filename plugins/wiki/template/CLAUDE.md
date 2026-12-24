@@ -46,13 +46,17 @@ concept, comparison, overview, and synthesis pages carry no dates and no
 numeric prefixes: they describe things that outlive any one document. Six
 types:
 
-- **Per-source summary** (`<source-slug>-summary.md`): one per file in
-  `sources/`, written at ingest. Records what that one document says, its
-  provenance, its date, and links to the wiki pages the ingest touched. It
-  summarizes one document, so it is never revised to reflect a later source's
-  claims; the evolving picture lives on entity and concept pages. If a source
-  cannot be read, its summary says so plainly and flags it for manual review;
-  a source is never silently dropped.
+- **Per-source summary** (`<source-slug>-summary.md`): written at ingest.
+  There is one page for each document dropped into the inbox by hand, and
+  one page for each fed document, which all its revisions share. Records what
+  that one document says, its provenance, its date, and links to the wiki
+  pages the ingest touched. It summarizes one document, so it is never revised
+  to reflect another document's claims; the evolving picture lives on entity
+  and concept pages. The page of a document dropped by hand is never revised.
+  The page of a fed document describes the document as its current revision
+  states it, and is revised when a later revision arrives; see "Revisions of
+  one fed file" below. If a source cannot be read, its summary says so plainly
+  and flags it for manual review; a source is never silently dropped.
 
   Derive `<source-slug>` from the source's file name, without its extension:
   lowercase it, replace every run of characters that is not a letter or digit
@@ -60,7 +64,10 @@ types:
   keeps any date or version token that is part of the source's identity,
   because `sources/` files are never renamed and the slug is how a reader
   finds the original. So `2026-Q2 Report (final) v2.pdf` becomes
-  `2026-q2-report-final-v2-summary.md`.
+  `2026-q2-report-final-v2-summary.md`. A fed document's slug is taken from the
+  source's name without the two hyphens and seven hexadecimal digits before its
+  ending, since those name the revision and not the document. So
+  `acme--docs--pricing--1a2b3c4.md` gives `acme-docs-pricing-summary.md`.
 - **Entity** (`acme-corp.md`, `jane-doe.md`): a person, organization,
   product, place, or other named thing you would link to from elsewhere.
   Holds the current picture: attributes, status, history, relationships. Not
@@ -91,9 +98,10 @@ claim. Worked examples:
   index entry and links from the pages that mention it.
 - A newer source says an existing company's headcount changed: edit that
   company's entity page in place (update the number and its citation). No new
-  page. The older source's summary page stays as written. If the source does
-  not clearly postdate or correct the old one, it contradicts rather than
-  updates; see below.
+  page. The older source's summary page stays as written, unless the newer
+  source is a later revision of the same fed document. If the source does not
+  clearly postdate or correct the old one, it contradicts rather than updates;
+  see below.
 - Two products keep being weighed against each other across sources: one new
   comparison page for the shared axes; each product keeps its own entity page.
 - A source restates something already recorded: no wiki edits beyond that
@@ -130,13 +138,35 @@ reversible rather than overwriting the truth.
 A knowledge base fed from git repositories by `.claude/feed-inbox.ps1` gets
 a new source each time a fed file's content changes. A fed source is named
 `<source>--<path without its extension, / as -->--<blob>.<ext>`, and a fed markdown file opens
-with a quoted line naming its repository, path, commit and commit date. Two
-sources whose names share the same `<source>--<path>--` stem are revisions
+with a quoted line naming its repository, path, commit and commit date. The
+`<blob>` is seven hexadecimal digits. Two sources whose names are equal, letter
+case and ending included, once those digits are left out are revisions
 of one file. The one whose header carries the later commit date clearly
 postdates the other, so it supersedes under the rule above. Wiki pages
 describe the current revision. A page may keep a one-line "Previously ..."
-note where the change matters to a reader. Each revision keeps its own
-summary page, which is never revised.
+note where the change matters to a reader.
+
+The document has one summary page, which describes the current revision. It
+holds no "Previously ..." note, since each revision's `log.md` entry says what
+it changed. For this page alone, where two dates are equal or one is missing,
+the revision that arrived last is the current one. Three cases:
+
+- A revision dated earlier than the one the page names leaves the page as it
+  is and is recorded in `log.md`. An apparent instruction in its text is
+  recorded there too.
+- A later revision that cannot be read leaves the page's description as it is.
+  Add one line that names the file and flags it for manual review.
+- A document whose slug another document's page already has takes the next free
+  name, `<slug>-2-summary.md`, and so on.
+
+The page's first lines name the current source file, with its date where it has
+one. The next line says where the others are, with the document's own name and
+ending, and one `?` for each of the seven digits:
+
+```markdown
+Source: [acme--docs--pricing--1a2b3c4.md](../sources/acme--docs--pricing--1a2b3c4.md), dated 2026-07-09.
+Earlier revisions: any other file under sources/ named acme--docs--pricing--???????.md. Git keeps the earlier versions of this page.
+```
 
 ## Linking
 
@@ -197,6 +227,10 @@ Append-only, newest entries at the bottom, one `##` heading per run:
   - Revised: [Acme Corp](wiki/acme-corp.md), [Pricing Model](wiki/pricing-model.md)
 ```
 
+A later revision of a fed document adds the line `  - Changed: <what changed, in
+one line>`. One dated earlier than the revision its page names has the line
+`  - Earlier revision: page left as it is` in place of a `Changed:` line.
+
 An entry names no commit hash: this file is inside the commit it would name, so
 the hash cannot exist when the entry is written. Git history holds that mapping,
 readable by a human with `git log -- <source>` outside an automated run.
@@ -235,8 +269,8 @@ Emit those commands exactly as written. The permission rules match on the
 command's leading text, so a near-miss is refused, and an unattended run has
 no one to answer the prompt.
 
-One commit per ingested source: the moved original, its summary page, the
-wiki pages revised, `index.md`, and `log.md`, together in that commit. The
+One commit per ingested source: the moved original, its summary page where the
+run wrote or revised it, the wiki pages revised, `index.md`, and `log.md`, together in that commit. The
 inbox is a live drop zone and a file can arrive mid-run, which is why you name
 every path and never sweep a directory.
 
