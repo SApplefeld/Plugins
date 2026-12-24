@@ -12,7 +12,8 @@ list, walk state, ~/.claude.json and its lock are never read or written. The
 trust file the walker reads is one the test writes under its own profile
 folder. Every walker run passes the test's own claude.cmd stub as -Claude. The
 stub records its arguments and working directory, sleeps the seconds
-KBWALK_STUB_SLEEP names, and where KBWALK_STUB_MODE is resolve copies the text
+KBWALK_STUB_SLEEP names, waits where KBWALK_STUB_HOLD names a file until that
+file exists, and where KBWALK_STUB_MODE is resolve copies the text
 KBWALK_STUB_RESOLVED names over wiki/page.md and commits it, which completes a
 merge; otherwise it leaves the tree as it found it. On a lint run, where
 KBWALK_STUB_LINT is commit the stub makes an empty commit under "Lint:", and
@@ -328,7 +329,8 @@ function Clear-Stub {
 }
 
 # True once the stub has written both lines of a record, after which it only
-# sleeps. A read that meets the stub's own write counts as not yet.
+# sleeps or waits on its hold file. A read that meets the stub's own write
+# counts as not yet.
 function Test-StubRecorded {
     if (-not (Test-Path -LiteralPath $script:record)) { return $false }
     try {
@@ -597,6 +599,7 @@ function Get-RunEnvironment {
         'KB_WALK_MODEL_FLOOR_SECONDS' = $null
         'KB_RUN_SECONDS'       = $null
         'KBWALK_STUB_SLEEP'    = '0'
+        'KBWALK_STUB_HOLD'     = $null
         'KBWALK_STUB_MODE'     = 'leave'
         'KBWALK_STUB_RESOLVED' = $resolvedFile
         'KBWALK_STUB_ECHO'     = $null
@@ -703,7 +706,8 @@ try {
     $eightDaysAgo = [DateTime]::UtcNow.AddDays(-8).ToString('o')
 
     # The stub. ping waits about one second per echo after the first, and is a
-    # child process the walker's job must end. In resolve mode the stub takes
+    # child process the walker's job must end. KBWALK_STUB_HOLD names a file the
+    # stub waits for, looking once a second and giving up after 150 looks. In resolve mode the stub takes
     # the resolved text over wiki/page.md and commits it, which completes the
     # merge as the merge skill's kb-commit.ps1 call would. On a lint run,
     # KBWALK_STUB_LINT commit makes an empty commit under Lint:, as a lint that
@@ -722,6 +726,15 @@ try {
         'if not defined KBWALK_STUB_SLEEP set KBWALK_STUB_SLEEP=0'
         'set /a KBWALK_STUB_PINGS=KBWALK_STUB_SLEEP+1'
         'ping -n %KBWALK_STUB_PINGS% 127.0.0.1 >nul'
+        'set KBWALK_STUB_LOOKS=0'
+        ':hold'
+        'if not defined KBWALK_STUB_HOLD goto held'
+        'if exist "%KBWALK_STUB_HOLD%" goto held'
+        'if %KBWALK_STUB_LOOKS% geq 150 goto held'
+        'set /a KBWALK_STUB_LOOKS+=1'
+        'ping -n 2 127.0.0.1 >nul'
+        'goto hold'
+        ':held'
         'if defined KBWALK_STUB_ECHO echo the stub model''s first line'
         'if defined KBWALK_STUB_ECHO echo %KBWALK_STUB_ECHO%'
         'if "%KBWALK_STUB_MODE%"=="resolve" ('
@@ -2084,10 +2097,11 @@ try {
     Test-Check 'in a wiki carrying a standing conflict, the live ingest and lint deferrals leave the conflict named: the status lists it once with reason conflict, its path and passes 1, and its lint keeps its old stamp' (((Get-Step $status 'digamma' 'ingest') -ceq 'deferred: live') -and ((Get-Step $status 'digamma' 'lint') -ceq 'deferred: live') -and ((Get-Step $status 'digamma' 'pull') -ceq 'skipped: no origin') -and ($digammaListed.Count -eq 1) -and ($digammaListed[0]['reason'] -ceq 'conflict') -and (@($digammaListed[0]['paths']) -ccontains 'wiki/page.md') -and ($digammaListed[0]['passes'] -eq 1) -and ((Get-StampText $state['wikis']['digamma']['lastLintAt']) -ceq $eightDaysAgo))
 
     # A standing conflict from the last pass, and a pull this pass refuses for
-    # budget. The wiki's own kb-status.ps1 is replaced by one that sleeps 70
+    # budget. The wiki's own kb-status.ps1 is replaced by one that sleeps 90
     # seconds, starts a process that holds its stdout for 8 more and then
-    # writes a marker, prints nothing and exits 0. With a 130-second budget the
-    # wiki starts, the Live read spends the budget under the 60-second floor,
+    # writes a marker, prints nothing and exits 0. The 150-second budget leaves
+    # the walker 30 seconds to start in before its 120-second floor for a wiki,
+    # so the wiki starts, the Live read spends the budget under the 60-second floor,
     # the walker drains the held stream for 5 seconds and ends the leftover,
     # and the update's next git read and the pull are both refused for budget.
     # The leftover writes its marker 8 seconds after it starts, 3 seconds after
@@ -2100,7 +2114,7 @@ try {
     $omicron = New-Wiki 'omicron' -EngineHash $staleHash
     $leftoverMarker = Join-Path $stubDir 'leftover-after.txt'
     $slowStatusLines = @(
-        'Start-Sleep -Seconds 70'
+        'Start-Sleep -Seconds 90'
         '$psi = New-Object System.Diagnostics.ProcessStartInfo'
         '$psi.FileName = [System.Diagnostics.Process]::GetCurrentProcess().MainModule.FileName'
         '$psi.UseShellExecute = $false'
@@ -2120,7 +2134,7 @@ try {
     Set-List @('omicron')
     [System.IO.File]::WriteAllText($statePath, (ConvertTo-Json -InputObject $omicronState -Depth 6), (New-Object System.Text.UTF8Encoding($false)))
     Clear-Stub
-    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '130' } -TimeoutSeconds 240
+    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '150' } -TimeoutSeconds 260
     $status = Read-Status
     $state = Read-State
     $omicronDeferred = @(@($status['deferred']) | Where-Object { $_['name'] -ceq 'omicron' })
@@ -2133,7 +2147,8 @@ try {
     # own kb-run.ps1 is replaced by one that prints a line and sleeps past the
     # pass budget, so the walker stops its tree at the deadline. The model-run
     # floor is set to the 60-second child floor, so the ingest under the
-    # 130-second budget still starts.
+    # 150-second budget still starts. That budget leaves the walker 30 seconds
+    # to start in before its 120-second floor for a wiki.
     $pi = New-Wiki 'pi'
     [System.IO.File]::WriteAllText((Join-Path $pi 'inbox\drop.md'), "pi note`n")
     $stoppedLine = 'pi-run printed this line before the stop'
@@ -2149,7 +2164,7 @@ try {
     Set-List @('pi')
     Set-State -LastLintAt @{ pi = $yesterday }
     Clear-Stub
-    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '130'; 'KB_WALK_MODEL_FLOOR_SECONDS' = '60' } -TimeoutSeconds 240
+    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '150'; 'KB_WALK_MODEL_FLOOR_SECONDS' = '60' } -TimeoutSeconds 260
     $status = Read-Status
     Test-Check 'an ingest child stopped at the pass budget reads failed for the stop, and the line it printed before the stop reached the walker''s stdout' ((-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and ((Get-Step $status 'pi' 'ingest').StartsWith('failed: kb-run.ps1 -Operation Ingest did not finish within the remaining budget', [StringComparison]::Ordinal)) -and (@(Get-Lines $r.Stdout) -ccontains $stoppedLine))
 
@@ -2182,9 +2197,11 @@ try {
     Test-Check 'with GIT_SSH set in the walker''s environment, the pull''s fetch runs with no GIT_SSH_COMMAND: git reaches origin through the GIT_SSH fake, whose environment holds no GIT_SSH_COMMAND line, and the pull reads ran: up to date' ((-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and ($yodEnv.Count -gt 0) -and ($yodSshCommand.Count -eq 0) -and ((Get-Step $status 'yod' 'pull') -ceq 'ran: up to date'))
     if ($yodEnv.Count -eq 0 -or $yodSshCommand.Count -ne 0) { Write-Host "  pull: $(Get-Step $status 'yod' 'pull'), environment lines $($yodEnv.Count), GIT_SSH_COMMAND lines $($yodSshCommand.Count)" }
 
-    # --- Bullet 5: the budget cursor. The budget sits just above the walker's
-    # 120-second floor for starting a wiki, so the first wiki starts and its
-    # stub's 75-second ingest leaves under the 60-second floor for starting a
+    # --- Bullet 5: the budget cursor. The budget sits 32 seconds above the walker's
+    # 120-second floor for starting a wiki, which is the time the walker has to
+    # start in. The start and the first wiki's work before its stub must fit in
+    # 57 seconds together, the budget less the stub's sleep. So the first wiki starts and its
+    # stub's 95-second ingest leaves under the 60-second floor for starting a
     # child: the first wiki's due lint is skipped for budget rather than started
     # and stopped, the second wiki is skipped, and the next pass starts with it.
     # The model-run floor is set to the 60-second child floor, so the first
@@ -2196,7 +2213,7 @@ try {
     Set-List @('iota', 'kappa')
     Set-State -LastLintAt @{ iota = $eightDaysAgo; kappa = $yesterday }
     Clear-Stub
-    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '132'; 'KB_WALK_MODEL_FLOOR_SECONDS' = '60'; 'KBWALK_STUB_SLEEP' = '75' } -TimeoutSeconds 240
+    $r = Invoke-Walker @{ 'KB_WALK_SECONDS' = '152'; 'KB_WALK_MODEL_FLOOR_SECONDS' = '60'; 'KBWALK_STUB_SLEEP' = '95' } -TimeoutSeconds 260
     $records = @(Get-StubRecords)
     $status = Read-Status
     $state = Read-State
@@ -2214,14 +2231,19 @@ try {
     $state = Read-State
     Test-Check 'the next pass starts with the skipped wiki and then visits the first, running its ingest and its still-due lint, which is stamped' ((-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and ($records.Count -eq 3) -and ($records[0].Cwd -ieq $kappa) -and ($records[1].Cwd -ieq $iota) -and ($records[1].Args -ceq $ingestArgs) -and ($records[2].Cwd -ieq $iota) -and ($records[2].Args -ceq $lintArgs) -and ((Get-Step $status 'iota' 'lint') -ceq 'ran') -and ((Get-StampText $state['wikis']['iota']['lastLintAt']) -cne $eightDaysAgo))
 
-    # --- Bullet 6: a second walker while the first holds the lock.
+    # --- Bullet 6: a second walker while the first holds the lock. The first's
+    # stub holds that pass open until the second walker has ended. The first has
+    # 60 seconds to reach its stub and the second 120 to end, both inside the
+    # stub's 150 looks.
     Set-List @('iota')
     Clear-Stub
-    $first = Start-Walker @{ 'KBWALK_STUB_SLEEP' = '8' }
-    $firstStubRunning = Wait-StubRecorded
+    $releaseFirst = Join-Path $stubDir 'release-first.txt'
+    $first = Start-Walker @{ 'KBWALK_STUB_HOLD' = $releaseFirst }
+    $firstStubRunning = Wait-StubRecorded 60
     $second = Invoke-Walker
     $firstStillRunning = -not $first.Process.HasExited
-    $firstResult = Wait-Captured $first 60
+    [System.IO.File]::WriteAllText($releaseFirst, '')
+    $firstResult = Wait-Captured $first 240
     $secondLines = @(Get-Lines $second.Stdout)
     Test-Check 'a second walker started while the first holds the lock prints one line naming the lock and exits 0, starting nothing' ($firstStubRunning -and $firstStillRunning -and (-not $second.TimedOut) -and ($second.ExitCode -eq 0) -and ($secondLines.Count -eq 1) -and ($secondLines[0].Contains('lock')) -and ($second.Stderr.Trim() -eq '') -and (@(Get-StubRecords).Count -eq 1) -and (-not $firstResult.TimedOut) -and ($firstResult.ExitCode -eq 0))
 
