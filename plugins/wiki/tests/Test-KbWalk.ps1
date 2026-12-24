@@ -85,7 +85,10 @@ driven through three deferred passes to stuck, its fourth pass fetching a
 commit origin gained meanwhile, starting no stub, recording no merge step and
 naming when the run is held until, and a fifth pass a day after the
 last run starting the stub again;
-the engine update committed with feed.json kept, a live tree deferred, and a
+the engine update committed with feed.json kept, that commit running no
+pre-commit hook the wiki's configuration names, where a plain commit runs it, a
+check skipped on a git before 2.54, which reads no such hook; a live tree
+deferred, and a
 missing git identity recorded; two clones of one wiki updated to one engine,
 the second pulling the first's update with a clean merge and an engine.json
 holding templateHash alone, byte-identical on both; an engine update over a
@@ -1676,6 +1679,9 @@ try {
     $null = Invoke-Git $zeta @('add', '-A')
     $null = Invoke-Git $zeta @('commit', '-q', '-m', 'Add feed.json')
     $zetaHeadBefore = (Invoke-Git $zeta @('rev-parse', 'HEAD')).Trim()
+    $zetaHookRan = Join-Path $work 'zeta-hook-ran'
+    $null = Invoke-Git $zeta @('config', 'hook.marker.event', 'pre-commit')
+    $null = Invoke-Git $zeta @('config', 'hook.marker.command', "echo ran >> '$($zetaHookRan -replace '\\', '/')'")
     $eta = New-Wiki 'eta' -EngineHash $staleHash
     [System.IO.File]::WriteAllText((Join-Path $eta 'wiki\page.md'), "a page being written now`n")
     $etaHeadBefore = (Invoke-Git $eta @('rev-parse', 'HEAD')).Trim()
@@ -1684,7 +1690,12 @@ try {
     Set-List @('zeta', 'eta', 'theta')
     Set-State -LastLintAt @{ zeta = $yesterday; eta = $yesterday; theta = $yesterday }
     Clear-Stub
-    $r = Invoke-Walker
+    # The pass runs with GIT_CONFIG set, which points git config, and no other
+    # git command, at one file. It names an identity and no hook, so a read that
+    # took it would leave zeta's hook on and give theta an identity it lacks.
+    $noHookConfig = Join-Path $work 'no-hook.gitconfig'
+    [System.IO.File]::WriteAllText($noHookConfig, "[user]`n`tname = no hook`n`temail = no-hook@test.invalid`n")
+    $r = Invoke-Walker @{ 'GIT_CONFIG' = $noHookConfig }
     $records = @(Get-StubRecords)
     $status = Read-Status
     $zetaSubject = (Invoke-Git $zeta @('log', '-1', '--format=%s')).Trim()
@@ -1695,6 +1706,16 @@ try {
     $zetaInbox = @(Get-ChildItem -LiteralPath (Join-Path $zeta 'inbox') -File | Where-Object { $_.Name -ne '.gitkeep' })
     Test-Check "a wiki whose engine.json hash differs is updated and committed with the subject Engine: update to $hash8, its engine.json now the engine's hash and its .claude/ clean" ((-not $r.TimedOut) -and ($r.ExitCode -eq 0) -and ($zetaSubject -ceq "Engine: update to $hash8") -and ($zetaParent -ceq $zetaHeadBefore) -and ($zetaMark['templateHash'] -ceq $script:engineHash) -and ($zetaClaudeDirty -eq '') -and ((Get-Step $status 'zeta' 'update') -ceq "ran: updated to $hash8"))
     Test-Check 'the updated wiki''s feed.json is unchanged, the feed step ran and fed the upstream page, and ingest then ran the stub there, which left the page in the inbox, so the step reads failed: kb-run.ps1 -Operation Ingest exited 0 and took no file from inbox/' (($zetaFeed -ceq $feedJson) -and ((Get-Step $status 'zeta' 'feed') -ceq 'ran') -and ($zetaInbox.Count -eq 1) -and ((Get-Step $status 'zeta' 'ingest') -ceq 'failed: kb-run.ps1 -Operation Ingest exited 0 and took no file from inbox/') -and ($records.Count -eq 1) -and ($records[0].Cwd -ieq $zeta))
+    # The control is a plain commit in the same wiki after the pass.
+    $gitVersion = [version][regex]::Match((Invoke-Git $zeta @('--version')), '\d+\.\d+').Value
+    if ($gitVersion -ge [version]'2.54') {
+        $hookRanInPass = Test-Path -LiteralPath $zetaHookRan
+        $null = Invoke-Git $zeta @('commit', '-q', '--allow-empty', '-m', 'the control for the hook')
+        $hookRanInControl = Test-Path -LiteralPath $zetaHookRan
+        Test-Check 'the engine update''s commit, in a pass with GIT_CONFIG naming a file with no hook in it, runs no pre-commit hook the wiki''s configuration names, and a plain git commit in that wiki runs it' (($zetaSubject -ceq "Engine: update to $hash8") -and (-not $hookRanInPass) -and $hookRanInControl)
+    } else {
+        Write-Host "[SKIP] the configured-hook check: git $gitVersion reads no hook from configuration"
+    }
     $etaMark = Get-Content -LiteralPath (Join-Path $eta '.claude\engine.json') -Raw | ConvertFrom-Json -AsHashtable
     Test-Check 'a wiki with a live edit is recorded deferred: live, left at its commit and its old engine.json, listed under deferred, and its later steps still run' (((Get-Step $status 'eta' 'update') -ceq 'deferred: live') -and ((Invoke-Git $eta @('rev-parse', 'HEAD')).Trim() -ceq $etaHeadBefore) -and ($etaMark['templateHash'] -ceq $staleHash) -and (@(Get-Deferred $status) -ccontains 'eta: live') -and ((Get-Step $status 'eta' 'ingest') -ceq 'skipped: inbox empty'))
     $thetaDirty = (Invoke-Git $theta @('status', '--porcelain', '--', '.claude')).Trim()

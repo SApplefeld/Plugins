@@ -18,7 +18,9 @@ nothing, writes nothing, and commits nothing.
 The read to perform. One of:
 - Porcelain: the working tree's status in `git status --porcelain` form.
 - Unpushed: the commits on the current branch not yet on its upstream. A branch
-  with no configured upstream reports nothing.
+  with no configured upstream reports nothing, and so do a branch with no commit
+  yet and a detached HEAD. Where an upstream is configured and its ref is gone,
+  or git refuses the read, it stops with a one-line reason and exit 1.
 - PageDate: the last-change date (YYYY-MM-DD) of one repo page.
 - Pending: the files waiting in inbox/, one per line as
   `<handle><tab><bytes><tab><name>`, skipping .gitkeep. The handle is the
@@ -952,7 +954,10 @@ switch ($What) {
         if ($partSupplied) {
             Stop-WithReason 'Porcelain takes no -Part.'
         }
-        $status = & git -C $repoRoot status --porcelain
+        # git status can start the program core.fsmonitor names, and without
+        # --no-optional-locks it writes the index, which fires a hook on an
+        # index change.
+        $status = & git -C $repoRoot -c core.fsmonitor=false --no-optional-locks status --porcelain
         if ($LASTEXITCODE -ne 0) {
             Stop-WithReason 'git status --porcelain failed.'
         }
@@ -973,17 +978,71 @@ switch ($What) {
         if ($partSupplied) {
             Stop-WithReason 'Unpushed takes no -Part.'
         }
-        # A branch with no configured upstream is not an error: there is simply
-        # nothing to compare against, so report nothing and stop cleanly.
-        & git -C $repoRoot rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>$null | Out-Null
-        if ($LASTEXITCODE -ne 0) {
+        # Three states have nothing to compare and are not errors: a detached
+        # HEAD, a branch with no commit yet and a branch with no configured
+        # upstream. Each is reported as nothing only where git's answer names
+        # it, and any other failed or empty answer stops. The reads run in this
+        # order because each one's answer is plain only once the read before it
+        # has passed. They go through Invoke-GitRead, which drops git's error
+        # text without a PowerShell redirect: while $ErrorActionPreference is
+        # Stop, Windows PowerShell 5.1 turns a redirected error line into a
+        # terminating error.
+        #
+        # Exit 1 is a detached HEAD. A branch whose own ref git cannot read
+        # fails with another code.
+        $branch = Invoke-GitRead '--no-optional-locks symbolic-ref --quiet HEAD'
+        if ($branch.ExitCode -eq 1) {
             exit 0
         }
-        $commits = & git -C $repoRoot log --oneline '@{u}..HEAD'
-        if ($LASTEXITCODE -ne 0) {
+        if ($branch.ExitCode -ne 0) {
+            Stop-WithReason 'git could not read the current branch.'
+        }
+        # Exit 1 is a branch with no commit yet.
+        $head = Invoke-GitRead '--no-optional-locks rev-parse --quiet --verify HEAD'
+        if ($head.ExitCode -eq 1) {
+            exit 0
+        }
+        if ($head.ExitCode -ne 0) {
+            Stop-WithReason 'git could not read the last commit of this branch.'
+        }
+        # This fails both where no upstream is configured and where the
+        # configured one has no readable ref. The second read tells them apart:
+        # its line for the current branch opens with a * and then names the
+        # configured upstream, whether or not its ref exists.
+        $upstream = Invoke-GitRead '--no-optional-locks rev-parse --quiet --verify @{u}'
+        if ($upstream.ExitCode -ne 0) {
+            $configured = Invoke-GitRead '--no-optional-locks for-each-ref "--format=%(HEAD)%(upstream)" refs/heads/'
+            if (($configured.ExitCode -ne 0) -or ($configured.Text -cnotmatch '(?m)^\*')) {
+                Stop-WithReason 'git could not read the upstream of this branch.'
+            }
+            if ($configured.Text -cmatch '(?m)^\*[^\r\n]') {
+                Stop-WithReason 'the upstream configured for this branch has no readable ref here, so its unpushed commits cannot be read.'
+            }
+            exit 0
+        }
+        $unpushed = Invoke-GitRead '--no-optional-locks log --oneline @{u}..HEAD'
+        if ($unpushed.ExitCode -ne 0) {
             Stop-WithReason 'git log @{u}..HEAD failed.'
         }
-        if ($null -ne $commits) {
+        # The commits are printed from a second run in the pipeline, which hands
+        # on git's bytes in the console's own code page. The text read above is
+        # decoded as UTF-8, and printing it would change a subject that is not
+        # ASCII on a console with another code page. The redirect drops git's
+        # error text. It is safe under Windows PowerShell 5.1 because
+        # $ErrorActionPreference is Continue for this one call, so an error line
+        # from git does not terminate the script. The exit code decides.
+        if ($unpushed.Text -ne '') {
+            $savedPreference = $ErrorActionPreference
+            try {
+                $ErrorActionPreference = 'Continue'
+                $commits = & git -C $repoRoot log --oneline '@{u}..HEAD' 2>$null
+            }
+            finally {
+                $ErrorActionPreference = $savedPreference
+            }
+            if ($LASTEXITCODE -ne 0) {
+                Stop-WithReason 'git log @{u}..HEAD failed.'
+            }
             Write-Output $commits
         }
     }
@@ -1102,14 +1161,16 @@ switch ($What) {
         # output is read as UTF-8 so a non-ASCII path resolves on disk; a host
         # with no console to set keeps its default encoding, and the console's
         # encoding is put back afterward. --no-optional-locks keeps the read from
-        # taking index.lock while another run commits.
+        # taking index.lock while another run commits, and from writing the index,
+        # which fires a hook on an index change. git status can start the program
+        # core.fsmonitor names, so that setting is off.
         $savedEncoding = $null
         try {
             $savedEncoding = [Console]::OutputEncoding
             [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
         } catch { }
         try {
-            $status = & git -C $repoRoot --no-optional-locks status --porcelain -z --untracked-files=all
+            $status = & git -C $repoRoot -c core.fsmonitor=false --no-optional-locks status --porcelain -z --untracked-files=all
             $gitExit = $LASTEXITCODE
         } finally {
             if ($null -ne $savedEncoding) {

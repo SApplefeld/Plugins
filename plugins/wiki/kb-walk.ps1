@@ -37,8 +37,8 @@ recorded and the pass moving on as each step states:
      own .claude/feed.json and every file the engine does not ship, the new
      engine.json is written holding the hash alone, so two machines on one
      engine write the same bytes, and
-     exactly the files written are committed with hooks disabled under the
-     subject "Engine: update to <hash8>". A live tree records
+     exactly the files written are committed, with hook files and configured
+     hooks turned off, under the subject "Engine: update to <hash8>". A live tree records
      "deferred: live" and the step is retried next pass. A merge left in
      progress records "deferred: merge in progress" and copies nothing, and
      the pull then handles that merge. Where the copy, the staging or the
@@ -228,9 +228,17 @@ it left that still holds them then is ended with the job's processes, the log
 says so, and the child's own exit code stands.
 Every git call the walker makes runs with GIT_TERMINAL_PROMPT=0,
 GCM_INTERACTIVE=never, an http stall bound of 1000 bytes a
-second over 60 seconds, and core.hooksPath set to a fresh
-empty folder, no-hooks beside the pass files, so no git call waits on a person
-and no hook a wiki holds can run. A fetch or push also runs ssh in batch mode,
+second over 60 seconds, core.fsmonitor off, core.hooksPath set to a fresh
+empty folder, no-hooks beside the pass files, and each hook that git's
+configuration names turned off by its name. So no git call waits on a person,
+and neither a hook file nor a hook named in configuration runs in the wiki's
+repository. The names are read once for each wiki, at the start of its visit.
+Where that read fails, or a name cannot be turned off, the wiki's visit is
+recorded failed, nothing more runs in it this pass, and the pass goes on to the
+next wiki. Where a wiki's origin is a folder on this machine or a share, a push
+starts git's receiving side in that repository. These settings do not reach it,
+so the hook files there run, and so do the hooks configuration names there.
+A fetch or push also runs ssh in batch mode,
 only where the account or the wiki configures no ssh command of its own
 (GIT_SSH_COMMAND, GIT_SSH or core.sshCommand); where one is configured it is
 used as configured, and the pass budget ends any prompt it makes.
@@ -819,11 +827,15 @@ function Invoke-Child {
     }
 }
 
-# Runs git in a wiki with no prompt possible and no hook runnable, and its
-# output captured. The guards are the feeder's: GIT_TERMINAL_PROMPT and
+# Runs git in a wiki with no prompt possible, no hook runnable in the wiki's
+# repository, and its output captured. A push to an origin that is a folder or
+# a share still runs that repository's own hooks, which these settings do not
+# reach. The guards are the feeder's: GIT_TERMINAL_PROMPT and
 # GCM_INTERACTIVE stop git and the credential manager asking, with -BatchSsh
 # ssh runs in batch mode with a connect timeout, and core.hooksPath names an
-# empty directory. A fetch or push passes -BatchSsh only where the account or
+# empty directory, which turns off hook files. $script:hookGuards, which
+# Invoke-Visit sets for each wiki, turns off the hooks configuration names.
+# A fetch or push passes -BatchSsh only where the account or
 # the wiki configures no ssh command of its own, so a configured one stands.
 # The http stall bound ends a fetch or push over HTTPS that moves under 1000
 # bytes a second for 60 seconds, as the ssh keepalive does over ssh.
@@ -832,12 +844,40 @@ function Invoke-Git {
     $environment = @{
         'GIT_TERMINAL_PROMPT' = '0'
         'GCM_INTERACTIVE'     = 'never'
+        # Invoke-Child removes a variable whose value is $null. GIT_CONFIG points
+        # git config, and no other git command, at one file, so the hook names
+        # read under it would miss hooks that git still runs.
+        'GIT_CONFIG'          = $null
     }
     if ($BatchSsh) {
         $environment['GIT_SSH_COMMAND'] = 'ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'
     }
-    $guards = @('-C', $WikiPath, '-c', "core.hooksPath=$script:hooksDir") + $script:gitStallBound
+    $guards = @('-C', $WikiPath, '-c', "core.hooksPath=$script:hooksDir", '-c', 'core.fsmonitor=false') + $script:hookGuards + $script:gitStallBound
     return Invoke-Child 'git' ($guards + $Arguments) $WikiPath $environment -Capture -Required:$Required -Utf8
+}
+
+# The -c pairs that turn off each hook git's configuration names in the wiki, as
+# Pairs. From git 2.54 configuration can name a hook, which the empty hooks
+# folder does not reach, and git has no one switch for all of them. Fault is ''
+# or says why the pairs are not whole: a read that timed out or ended in an exit
+# other than 0 or 1, exit 1 being git's answer where no key matches, or a name no
+# pair can match. git -c takes what stands before the first = as the setting's
+# name, and U+FFFD stands for bytes that are not UTF-8, which no argument can
+# carry. The read runs whatever the budget, since required calls need its pairs.
+function Get-HookGuards {
+    param([string]$WikiPath)
+    $named = Invoke-Git $WikiPath @('config', '--null', '--name-only', '--get-regexp', '^hook\..*\.(event|command)$') -Required
+    if ($named.TimedOut -or ($named.ExitCode -ne 0 -and $named.ExitCode -ne 1)) {
+        return [pscustomobject]@{ Pairs = @(); Fault = (Get-ChildNote $named 'git config --get-regexp') }
+    }
+    $pairs = @()
+    foreach ($key in $named.Stdout.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) {
+        if ($key -match '[=\uFFFD]') {
+            return [pscustomobject]@{ Pairs = @(); Fault = "git's configuration names a hook that cannot be turned off here: $(ConvertTo-LogText $key)" }
+        }
+        $pairs += @('-c', ($key.Substring(0, $key.LastIndexOf('.')) + '.enabled=false'))
+    }
+    return [pscustomobject]@{ Pairs = $pairs; Fault = '' }
 }
 
 # Whether a fetch or push in the wiki may take the batch-mode ssh command: only
@@ -1945,6 +1985,18 @@ function Invoke-Visit {
     }
     $Wiki.result = 'visited'
 
+    # The hook names are read before anything else runs in the wiki. The guards
+    # of the wiki before it are dropped first, so none carries over. Without
+    # whole guards no further git call and no child runs here.
+    $readAt = [DateTime]::UtcNow
+    $script:hookGuards = @()
+    $guards = Get-HookGuards $wikiPath
+    if ($guards.Fault -ne '') {
+        Add-Step $Wiki 'visit' 'failed' $guards.Fault $readAt
+        return
+    }
+    $script:hookGuards = $guards.Pairs
+
     # This pass's steps record their own deferrals. A standing conflict from an
     # earlier pass is cleared only where this pass's pull reaches its own
     # verdict, ran or deferred anew; where it does not, as when it is refused
@@ -2196,6 +2248,7 @@ $script:noticesPath = Join-Path $walkDir 'walk-notices.jsonl'
 
 $lock = $null
 $script:hooksDir = $null
+$script:hookGuards = @()
 try {
     # One pass per account at a time. The lock is a file held open with no
     # sharing, so the operating system releases it when this process ends,

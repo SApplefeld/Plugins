@@ -39,8 +39,10 @@ drives the trust writer against a throwaway profile and a stub in place of
 `claude`. `tests/Test-KbStructure.ps1` checks a KB's structure
 and permission allowlist. A check that proves a permission rule or key present takes only a JSON string holding the template's spelling, compared by character code. The three helper rules are the exception: each has two valid spellings, so each matches a pattern in the same letters. So a rule in other letters, a narrowed rule, a list in place of a string or a rule carrying an invisible character fails its check. A sweep for a forbidden rule still reads a rule in any letter case. One check reads each member of `permissions.allow` and `permissions.deny` as the JSON holds it, before the filters the other checks use, and fails any member that is not a JSON string of one character or more, such as a number, a null, an object, a nested list or an empty string. `tests/Test-KbCreate.ps1` holds the controls for these settings checks, each run against a copy of the template. `tests/Test-FeedInbox.ps1` drives the feeder against
 a throwaway repository and KB. `tests/Test-ReconcileGate.ps1` drives the status
-helper's liveness read and a moved source's age-0 read against a throwaway KB, and
-checks that the writing skills emit the liveness read. It also checks that the
+helper's liveness read and a moved source's age-0 read against a throwaway KB,
+drives its unpushed read under both Windows PowerShell and PowerShell 7,
+checks that its two status reads start no planted hook or file-monitor command,
+and checks that the writing skills emit the liveness read. It also checks that the
 three move-helper lines the ingest skill reads, `renamed: inbox/renamed-`,
 `duplicate: sources/` and `already exists with different content`, are built
 by `kb-move.ps1`'s parsed code, its comment help aside, and appear in the
@@ -401,8 +403,12 @@ findable on its own in `git log`.
 never holds. It makes two kinds of commit: an engine update under
 `Engine: update to <hash8>`, and the merge commit of a pull git merges with no
 conflict. Both are made by the walker's own process, outside any model run,
-under the account's git identity and with hooks disabled through an empty
-`core.hooksPath`. Neither passes through the allow list, since no model is
+under the account's git identity and with every git hook turned off. An empty
+`core.hooksPath` turns off hook files, and one `-c hook.<name>.enabled=false` for
+each hook git's configuration names turns off those. The walker reads the names
+once for each wiki, at the start of its visit. Where that read fails, or a name
+cannot be turned off, it records that wiki's visit failed and goes on to the
+next. Neither commit passes through the allow list, since no model is
 running to be granted anything. A merge the model joins is committed inside the
 wall instead. The `wiki-merge` skill calls `kb-commit.ps1` with no `-Push`,
 which completes the merge because every conflicted path is then staged, and the
@@ -433,7 +439,8 @@ write a second page for each document. The `-Check` form prints that as a
 and both refuse a held lock, a merge or a rebase in progress, and a tree that is
 not clean outside `inbox/`. A refusal is one stderr line with exit 1, and
 changes nothing. A failure after the first write names the command that restores
-the tree. The comment at the head of the script lists the other refusals. Its code
+the tree. It also refuses where git's configuration names a hook that cannot be turned off by
+name. The comment at the head of the script lists the other refusals. Its code
 that reads links and matches revisions is copied from
 `template/.claude/kb-status.ps1`, and no test holds the two equal, so a change to
 one is made in both. "Changing to one page" in
@@ -597,9 +604,14 @@ bar-delimited repo-relative paths under `sources/` or `wiki/` or exactly
 `index.md`/`log.md`, a source by `-SourceHandle`, whose `Ingest:` subject it
 writes from the name on disk, or `-Reconcile`, which stages the recovered pages
 it reads from git status and refuses while a path outside that set is already
-staged. It stages them explicitly (never a wildcard), commits with an
-empty `core.hooksPath` so a repo-planted git hook cannot execute, and pushes
-only to a remote named `origin`, only with `-Push`. On the `-SourceHandle` and
+staged. It stages them explicitly (never a wildcard). It runs every git call
+with an empty `core.hooksPath` and with each hook git's configuration names
+turned off by its name, so neither a planted hook file nor a configured hook
+runs in the KB's own repository. It pushes only to a remote named `origin`, only
+with `-Push`. Where `origin` is a folder on this machine or on a share, a push,
+the walker's included, starts git's receiving side in that repository. These
+settings do not reach it, so the hook files there run, and so do the hooks
+configuration names there. On the `-SourceHandle` and
 `-Reconcile` routes it hands git `--literal-pathspecs`, so a name holding `[`
 or `*` stages that file alone, while a plain `-Path` reaches git as a pathspec.
 Its push runs under a time bound inside a kill-on-close Windows job object it
@@ -1045,6 +1057,13 @@ source, the path and the blob hash, so dedupe needs no state file. It never runs
 Claude and no allow rule grants it, so it holds no model permissions and the
 KB's own agent cannot run it. Its configuration sits under `.claude/`, which the
 agent cannot write, so an ingested document cannot widen what is fed.
+
+The feeder's git calls start no hook in its private clones. Each call carries an
+empty `core.hooksPath` and turns off by its name each hook git's configuration
+names. The names are read once for each clone, after the clone exists. The
+`git init` that makes a clone runs before that read, so it takes no system,
+account or environment configuration and copies no template. Where the read
+fails, or a name cannot be turned off, the run stops.
 
 ## The separation model
 

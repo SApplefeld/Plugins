@@ -215,14 +215,18 @@ function Stop-WithReason {
 # Runs git in the wiki with no hook and no prompt, and returns its exit code,
 # its stdout, and the first line of its stderr. $InputText is its whole standard
 # input. The variables taken away are those that would point git at another
-# repository. A git that has not taken its input, ended and closed its output
-# within ten minutes is stopped with every process under it.
+# repository, and GIT_CONFIG, for the reason given at its removal. A git that has
+# not taken its input, ended and closed its output within ten minutes is stopped
+# with every process under it.
 function Invoke-Git {
     param([string[]]$Arguments, [string]$InputText = '')
     $psi = [System.Diagnostics.ProcessStartInfo]::new($gitExe)
     $guards = @('-C', $repoRoot, '-c', "core.hooksPath=$hooksDir", '-c', 'core.fsmonitor=false', '-c', 'core.longpaths=true', '-c', 'core.safecrlf=false')
     foreach ($argument in $guards + $hookGuards + $Arguments) { $psi.ArgumentList.Add($argument) }
     foreach ($name in @('GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR', 'GIT_OBJECT_DIRECTORY', 'GIT_NAMESPACE')) { [void]$psi.Environment.Remove($name) }
+    # GIT_CONFIG points git config, and no other git command, at one file, so the
+    # hook names read under it would miss hooks that git still runs.
+    [void]$psi.Environment.Remove('GIT_CONFIG')
     $psi.Environment['GIT_TERMINAL_PROMPT'] = '0'
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
@@ -876,8 +880,10 @@ try {
     $named = Invoke-Git @('config', '--null', '--name-only', '--get-regexp', '^hook\..*\.(event|command)$')
     if ($named.ExitCode -notin @(0, 1)) { Stop-WithReason "git config failed with exit $($named.ExitCode): $($named.ErrorLine)" }
     $hookGuards = @(foreach ($key in $named.Text.Split([char]0, [System.StringSplitOptions]::RemoveEmptyEntries)) {
-            # git -c takes what stands before the first = as the setting's name.
-            if ($key.Contains('=')) { Stop-WithReason "git's configuration names a hook that cannot be turned off here: $key" }
+            # git -c takes what stands before the first = as the setting's name,
+            # and U+FFFD stands for bytes that are not UTF-8, which no argument
+            # can carry.
+            if ($key -match '[=\uFFFD]') { Stop-WithReason "git's configuration names a hook that cannot be turned off here: $key" }
             '-c'
             $key.Substring(0, $key.LastIndexOf('.')) + '.enabled=false'
         })

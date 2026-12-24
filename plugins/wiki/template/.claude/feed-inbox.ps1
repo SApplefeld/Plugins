@@ -28,9 +28,17 @@ is the first 8 hex digits of the SHA-256 of the KB's lowercased full path, so tw
 KBs with the same folder name never share clones. The clone is created on the
 first run and fetched on every run. Only the configured branch is fetched, into
 the local ref refs/feed/head, with transfer.fsckObjects on, and only that ref's
-tree is read. The feeder never reads or writes any other checkout. Every git
-call runs with core.hooksPath set to an empty directory, so no hook in a clone
-can execute.
+tree is read. The feeder never reads or writes any other checkout.
+
+No git call runs a hook in a clone. Each runs with core.hooksPath set to an
+empty directory, which turns off hook files, and turns off by its name each hook
+that git's configuration names. Each also turns off a configured core.fsmonitor
+command. The hook names are read once for each clone, before the first call that
+can change it, or right after the git init that makes it. No read before that
+init could see a hook that configuration names only for the clone's own folder,
+or that a git template carries. So the init takes no configuration from a file
+or from git's environment variables, and copies no template. Where the read
+fails, or a name cannot be turned off, the run stops.
 
 No git call can wait on a person. Each runs with GIT_TERMINAL_PROMPT=0 and
 GCM_INTERACTIVE=never, so neither git nor Git Credential Manager prompts. A
@@ -522,9 +530,9 @@ function Stop-JobProcesses {
     return [System.Threading.Tasks.Task]::WaitAll($Streams, $script:streamDrainSeconds * 1000)
 }
 
-# Runs git with hooks neutralized, prompts disabled and a time bound, inside the
-# run's kill-on-close job, and returns its exit code, its stdout as raw bytes,
-# and its stderr as text. Stdout is captured as bytes because a blob must reach
+# Runs git with hook files and the hooks -HookGuards names turned off, prompts
+# disabled and a time bound, inside the run's kill-on-close job, and returns its exit
+# code, its stdout as raw bytes, and its stderr as text. Stdout is captured as bytes because a blob must reach
 # inbox/ byte for byte and a path listing is UTF-8, neither of which
 # PowerShell's native-command pipeline preserves on 5.1. Both streams are read
 # asynchronously, so a child that fills one pipe cannot deadlock the other
@@ -545,8 +553,10 @@ function Invoke-Git {
     param(
         [Parameter(Mandatory)][string[]]$Arguments,
         [Parameter(Mandatory)][string]$Action,
+        [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$HookGuards,
         [ValidateSet('first-fetch', 'later-fetch', 'local')][string]$Bound = 'local',
-        [switch]$BatchSsh
+        [switch]$BatchSsh,
+        [switch]$NoOutsideConfig
     )
     $budgetLeft = ($script:runDeadline - [DateTime]::UtcNow).TotalSeconds
     if ($budgetLeft -le 0) {
@@ -555,7 +565,7 @@ function Invoke-Git {
     $boundSeconds = $script:gitBounds[$Bound]
     $budgetCapped = $budgetLeft -lt $boundSeconds
     $waitSeconds = [int][Math]::Ceiling([Math]::Min($boundSeconds, $budgetLeft))
-    $all = @('-c', "core.hooksPath=$script:hooksDir") + $Arguments
+    $all = @('-c', "core.hooksPath=$script:hooksDir", '-c', 'core.fsmonitor=false') + $HookGuards + $Arguments
     $psi = New-Object System.Diagnostics.ProcessStartInfo
     $psi.FileName = $script:gitExe
     $psi.Arguments = (@($all | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' ')
@@ -571,8 +581,21 @@ function Invoke-Git {
     # command of its own, which git then uses.
     $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
     $psi.EnvironmentVariables['GCM_INTERACTIVE'] = 'never'
+    # GIT_CONFIG points git config, and no other git command, at one file, so the
+    # hook names read under it would miss hooks that git still runs.
+    $psi.EnvironmentVariables.Remove('GIT_CONFIG')
     if ($BatchSsh) {
         $psi.EnvironmentVariables['GIT_SSH_COMMAND'] = 'ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'
+    }
+    # With -NoOutsideConfig this git process takes no configuration from a
+    # system or account file or from the environment, only its own -c pairs. Git
+    # takes an account file that does not exist as empty. A fetch never runs
+    # this way, since it needs the account's credentials and ssh settings.
+    if ($NoOutsideConfig) {
+        $psi.EnvironmentVariables['GIT_CONFIG_NOSYSTEM'] = '1'
+        $psi.EnvironmentVariables['GIT_CONFIG_GLOBAL'] = Join-Path $script:hooksDir 'no-config'
+        $psi.EnvironmentVariables.Remove('GIT_CONFIG_COUNT')
+        $psi.EnvironmentVariables.Remove('GIT_CONFIG_PARAMETERS')
     }
     $process = [System.Diagnostics.Process]::Start($psi)
     # Only git's own handle is assigned, so the job reaches git and every
@@ -618,6 +641,34 @@ function Invoke-Git {
     }
 }
 
+# The -HookGuards of the calls on one clone: a -c pair that turns off each hook
+# git's configuration names there. From git 2.54 configuration can name a hook,
+# which the empty hooks directory does not reach, and git has no one switch for
+# all of them. Each clone has its own configuration, so each has its own guards.
+# The clone must exist, since git applies a conditional include for its folder
+# only then. Exit 1 is git's answer where no key matches; any other exit stops
+# the run. So does a name no guard can match: git -c takes what stands before the
+# first = as the setting's name, and U+FFFD stands for bytes that are not UTF-8,
+# which no argument can carry.
+function Get-HookGuards {
+    param([Parameter(Mandatory)][string]$Clone, [Parameter(Mandatory)][string]$SourceName)
+    $action = "reading the configured hooks for source '$SourceName'"
+    $result = Invoke-Git -Arguments @("--git-dir=$Clone", 'config', '--null', '--name-only', '--get-regexp', '^hook\..*\.(event|command)$') -Action $action -HookGuards @()
+    if ($result.ExitCode -ne 0 -and $result.ExitCode -ne 1) {
+        Stop-WithReason "$action failed: $(Get-FirstLine $result.Stderr)"
+    }
+    foreach ($key in $utf8NoBom.GetString($result.Stdout).Split([char]0)) {
+        if ($key.Length -eq 0) { continue }
+        if ($key -match '[=\uFFFD]') {
+            # Only printable ASCII is printed, so a name can carry no control
+            # character to the terminal.
+            Stop-WithReason "$action failed: git's configuration names a hook that cannot be turned off here: $($key -creplace '[^\x20-\x7E]', '?')"
+        }
+        '-c'
+        $key.Substring(0, $key.LastIndexOf('.')) + '.enabled=false'
+    }
+}
+
 # Whether the account or the clone configures an ssh command of its own:
 # GIT_SSH_COMMAND or GIT_SSH in the feeder's environment, which git inherits,
 # or core.sshCommand in any config scope git reads for the clone. git takes
@@ -627,10 +678,10 @@ function Invoke-Git {
 # inside the run's job. Exit 1 is git's answer for an unset key; any other exit
 # stops the run with one line naming the source.
 function Test-SshCommandConfigured {
-    param([Parameter(Mandatory)][string]$Clone, [Parameter(Mandatory)][string]$SourceName)
+    param([Parameter(Mandatory)][string]$Clone, [Parameter(Mandatory)][string]$SourceName, [Parameter(Mandatory)][AllowEmptyCollection()][string[]]$HookGuards)
     if (-not [string]::IsNullOrEmpty($env:GIT_SSH_COMMAND) -or -not [string]::IsNullOrEmpty($env:GIT_SSH)) { return $true }
     $action = "reading core.sshCommand for source '$SourceName'"
-    $result = Invoke-Git -Arguments @("--git-dir=$Clone", 'config', '--get', 'core.sshCommand') -Action $action
+    $result = Invoke-Git -Arguments @("--git-dir=$Clone", 'config', '--get', 'core.sshCommand') -Action $action -HookGuards $HookGuards
     if ($result.ExitCode -eq 0) { return $true }
     if ($result.ExitCode -eq 1) { return $false }
     Stop-WithReason "$action failed: $(Get-FirstLine $result.Stderr)"
@@ -796,6 +847,7 @@ foreach ($entry in $sourceList) {
         Include = $include
         Exclude = $exclude
         Clone   = $null
+        HookGuards = $null
     })
     $index++
 }
@@ -856,8 +908,9 @@ try {
         Remove-Item -LiteralPath $staleTemp.FullName -Force -WhatIf:$false
     }
 
-    # An empty hooks directory means no git call can execute a hook planted in a
-    # clone, such as reference-transaction, which fetch runs.
+    # An empty hooks directory means no git call can execute a hook file planted
+    # in a clone, such as reference-transaction, which fetch runs. Each source's
+    # HookGuards turn off the hooks configuration names.
     $script:hooksDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
     New-Item -ItemType Directory -Path $script:hooksDir -WhatIf:$false | Out-Null
 
@@ -879,15 +932,23 @@ try {
                 -not (Test-Path -LiteralPath (Join-Path $clone 'objects') -PathType Container)) {
                 Stop-WithReason "the private clone for source '$($source.Name)' exists but is not a bare git repository: $clone"
             }
-            $probe = Invoke-Git -Arguments @("--git-dir=$clone", 'rev-parse', '--verify', '--quiet', 'refs/feed/head') -Action "reading the fetched ref of source '$($source.Name)'"
+            $source.HookGuards = @(Get-HookGuards -Clone $clone -SourceName $source.Name)
+            $probe = Invoke-Git -Arguments @("--git-dir=$clone", 'rev-parse', '--verify', '--quiet', 'refs/feed/head') -Action "reading the fetched ref of source '$($source.Name)'" -HookGuards $source.HookGuards
             $firstFetch = ($probe.ExitCode -ne 0)
         } else {
-            New-Item -ItemType Directory -Path $clone -Force -WhatIf:$false | Out-Null
             $action = "creating the private clone for source '$($source.Name)'"
-            $result = Invoke-Git -Arguments @('init', '--bare', '--quiet', $clone) -Action $action
+            # git init runs a configured reference-transaction hook, and the
+            # hooks that apply to this clone cannot be read until it exists: git
+            # applies an includeIf "gitdir:" file for it, and copies a template's
+            # config into it, only once init has started. So init takes no
+            # configuration from a file or the environment and copies no
+            # template. No hook is named to it, so it needs no -HookGuards.
+            New-Item -ItemType Directory -Path $clone -Force -WhatIf:$false | Out-Null
+            $result = Invoke-Git -Arguments @('init', '--bare', '--quiet', '--template=', $clone) -Action $action -HookGuards @() -NoOutsideConfig
             if ($result.ExitCode -ne 0) {
                 Stop-WithReason "$action failed: $(Get-FirstLine $result.Stderr)"
             }
+            $source.HookGuards = @(Get-HookGuards -Clone $clone -SourceName $source.Name)
         }
         $source.Clone = $clone
 
@@ -896,8 +957,8 @@ try {
         $fetchBound = if ($firstFetch) { 'first-fetch' } else { 'later-fetch' }
         # ssh's batch mode is set only where no ssh command is configured, so
         # a configured one stands.
-        $batchSsh = -not (Test-SshCommandConfigured -Clone $clone -SourceName $source.Name)
-        $result = Invoke-Git -Arguments @("--git-dir=$clone", '-c', 'transfer.fsckObjects=true', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--', $source.Url, $refspec) -Action $action -Bound $fetchBound -BatchSsh:$batchSsh
+        $batchSsh = -not (Test-SshCommandConfigured -Clone $clone -SourceName $source.Name -HookGuards $source.HookGuards)
+        $result = Invoke-Git -Arguments @("--git-dir=$clone", '-c', 'transfer.fsckObjects=true', 'fetch', '--quiet', '--no-tags', '--no-write-fetch-head', '--', $source.Url, $refspec) -Action $action -HookGuards $source.HookGuards -Bound $fetchBound -BatchSsh:$batchSsh
         if ($result.ExitCode -ne 0) {
             Stop-WithReason "$action failed: $(Get-FirstLine $result.Stderr)"
         }
@@ -910,7 +971,7 @@ try {
     $candidates = New-Object System.Collections.Generic.List[object]
     foreach ($source in $sources) {
         $action = "listing branch '$($source.Branch)' of source '$($source.Name)'"
-        $result = Invoke-Git -Arguments @("--git-dir=$($source.Clone)", 'ls-tree', '-r', '-z', '-l', '--full-tree', 'refs/feed/head') -Action $action
+        $result = Invoke-Git -Arguments @("--git-dir=$($source.Clone)", 'ls-tree', '-r', '-z', '-l', '--full-tree', 'refs/feed/head') -Action $action -HookGuards $source.HookGuards
         if ($result.ExitCode -ne 0) {
             Stop-WithReason "$action failed: $(Get-FirstLine $result.Stderr)"
         }
@@ -1049,7 +1110,7 @@ try {
             continue
         }
 
-        $blob = Invoke-Git -Arguments @("--git-dir=$($candidate.Source.Clone)", 'cat-file', 'blob', $candidate.Sha) -Action "reading $label"
+        $blob = Invoke-Git -Arguments @("--git-dir=$($candidate.Source.Clone)", 'cat-file', 'blob', $candidate.Sha) -Action "reading $label" -HookGuards $candidate.Source.HookGuards
         if ($blob.ExitCode -ne 0) {
             Stop-WithReason "reading $label failed: $(Get-FirstLine $blob.Stderr)"
         }
@@ -1063,7 +1124,7 @@ try {
             (($body.Length -ge 4) -and $body[0] -eq 0x00 -and $body[1] -eq 0x00 -and $body[2] -eq 0xFE -and $body[3] -eq 0xFF)
         if ($isText -and -not $isWideUnicode) {
             # --literal-pathspecs keeps an upstream path from being read as pathspec magic.
-            $log = Invoke-Git -Arguments @("--git-dir=$($candidate.Source.Clone)", '--literal-pathspecs', 'log', '-1', '--format=%h%x00%cI', 'refs/feed/head', '--', $repoPath) -Action "reading the history of $label"
+            $log = Invoke-Git -Arguments @("--git-dir=$($candidate.Source.Clone)", '--literal-pathspecs', 'log', '-1', '--format=%h%x00%cI', 'refs/feed/head', '--', $repoPath) -Action "reading the history of $label" -HookGuards $candidate.Source.HookGuards
             if ($log.ExitCode -ne 0) {
                 Stop-WithReason "reading the history of $label failed: $(Get-FirstLine $log.Stderr)"
             }

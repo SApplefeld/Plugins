@@ -382,8 +382,10 @@ pwsh -NoProfile -File tests/Test-FeedInbox.ps1
 ```
 
 `tests/Test-ReconcileGate.ps1` tests the status helper's `Live` read and a
-moved source's age-0 read the same way, and checks that the four writing skills emit
-that read where their steps need it:
+moved source's age-0 read the same way. It tests the helper's `Unpushed` read
+under both Windows PowerShell and PowerShell 7, and checks that the `Porcelain`
+and `Live` reads start no planted hook or file-monitor command. It also checks
+that the four writing skills emit the `Live` read where their steps need it:
 
 ```
 pwsh -NoProfile -File tests/Test-ReconcileGate.ps1

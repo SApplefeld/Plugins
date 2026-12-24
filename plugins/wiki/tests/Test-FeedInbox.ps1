@@ -10,7 +10,10 @@ a fresh work folder, points each KB's .claude/feed.json at the upstream by path,
 and runs the vendored feeder under the same PowerShell host that runs this test.
 It checks the drip cap, fed names and provenance headers, dedupe against inbox/
 and sources/, a changed upstream file, excluded and unmatched paths, refused
-names, -WhatIf, hook neutralization against a planted hook, the failure paths
+names, -WhatIf, hook neutralization against a planted hook file and, from git
+2.54, against a hook the clone's configuration names and hooks that the
+account's file and git's environment name only for the clone's folder, the
+failure paths
 (bad URL, refused URL forms, invalid config, missing config), and the template
 allow-list. A second upstream covers shell-metacharacter mapping, the '..' and
 25 MB refusals, UTF-32 BE, selection order across two sources, the KB lock, the
@@ -358,8 +361,48 @@ try {
     $script:inboxNow = $inbox
 
     # --- Acceptance 1: a first run feeds at most -MaxFiles matching files, in path order.
-    $r = Invoke-Feeder $kb @('-MaxFiles', '3')
+    # This run makes the clone under two conditional includes that cover the
+    # clone's folder, one in the account's configuration file and one in git's
+    # environment variables. Each names a hook of its own that git init fires.
+    # Git applies an include only once the clone exists. The control is a plain
+    # git init of a second folder the same includes cover.
+    $gitVersion = [version][regex]::Match((Invoke-Captured 'git' @('--version')).Stdout, '\d+\.\d+').Value
+    $includeKey = "gitdir/i:$($cloneBase -replace '\\', '/')/"
+    $initMarkers = @{}
+    $includePaths = @{}
+    foreach ($route in 'file', 'environment') {
+        $initMarkers[$route] = Join-Path $work "init-hook-$route.txt"
+        $includePaths[$route] = (Join-Path $work "$route.gitconfig") -replace '\\', '/'
+        [System.IO.File]::WriteAllText($includePaths[$route], "[hook `"$route`"]`n`tevent = reference-transaction`n`tcommand = echo fired >> '$($initMarkers[$route] -replace '\\', '/')'`n", (New-Object System.Text.UTF8Encoding($false)))
+    }
+    $accountConfig = Join-Path $work 'account.gitconfig'
+    [System.IO.File]::WriteAllText($accountConfig, "[includeIf `"$includeKey`"]`n`tpath = `"$($includePaths['file'])`"`n", (New-Object System.Text.UTF8Encoding($false)))
+    $routeEnvironment = @{ GIT_CONFIG_GLOBAL = $accountConfig; GIT_CONFIG_COUNT = '1'; GIT_CONFIG_KEY_0 = "includeIf.$includeKey.path"; GIT_CONFIG_VALUE_0 = $includePaths['environment'] }
+    $priorEnvironment = @{}
+    foreach ($name in $routeEnvironment.Keys) { $priorEnvironment[$name] = [Environment]::GetEnvironmentVariable($name) }
+    $controlClone = Join-Path $cloneBase 'control'
+    try {
+        foreach ($name in $routeEnvironment.Keys) { [Environment]::SetEnvironmentVariable($name, $routeEnvironment[$name]) }
+        $r = Invoke-Feeder $kb @('-MaxFiles', '3')
+        $firedInFirstRun = @($initMarkers.Keys | Where-Object { Test-Path -LiteralPath $initMarkers[$_] } | Sort-Object)
+        $control = Invoke-Captured 'git' @('init', '--bare', '--quiet', $controlClone)
+        $firedInPlainInit = @($initMarkers.Keys | Where-Object { Test-Path -LiteralPath $initMarkers[$_] })
+    } finally {
+        # A variable that was unset is removed: PowerShell passes $null here as an
+        # empty string, which .NET 9 and later sets.
+        foreach ($name in $routeEnvironment.Keys) {
+            if ($null -eq $priorEnvironment[$name]) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue } else { [Environment]::SetEnvironmentVariable($name, $priorEnvironment[$name]) }
+        }
+    }
+    if (Test-Path -LiteralPath $controlClone) { Remove-Item -LiteralPath $controlClone -Recurse -Force }
     if ($r.ExitCode -ne 0) { Write-Host "first run stderr: $($r.Stderr)" }
+    if ($gitVersion -ge [version]'2.54') {
+        $initOk = ($r.ExitCode -eq 0) -and (Test-Path -LiteralPath (Join-Path $cloneBase 'up\HEAD') -PathType Leaf) -and ($firedInFirstRun.Count -eq 0) -and ($control.ExitCode -eq 0) -and ($firedInPlainInit.Count -eq 2)
+        Test-Check 'the first run, which makes the clone, runs no hook that the account''s configuration file or git''s environment variables name only for the clone''s folder, and a plain git init there runs both' $initOk
+        if (-not $initOk) { Write-Host "  hooks run in the first run: $($firedInFirstRun -join ', '); by the end of the plain git init: $($firedInPlainInit -join ', ')" }
+    } else {
+        Write-Host "[SKIP] the conditional-include hook check: git $gitVersion reads no hook from configuration"
+    }
     $firstThree = @($expected['README.md'], $expected['docs/LICENSE'], $expected['docs/a.md'])
     Test-Check 'first run exits 0' ($r.ExitCode -eq 0)
     Test-Check 'first run feeds exactly the first 3 candidates in ordinal path order' ((@(Get-Names $inbox) -join '|') -ceq (@($firstThree | Sort-Object) -join '|'))
@@ -416,10 +459,19 @@ try {
     $clone = Join-Path $cloneBase 'up'
     $marker = Join-Path $work 'hook-fired.txt'
     $hookFile = Join-Path $clone 'hooks\reference-transaction'
+    New-Item -ItemType Directory -Path (Split-Path -Parent $hookFile) -Force | Out-Null
     [System.IO.File]::WriteAllText($hookFile, "#!/bin/sh`necho fired >> '$($marker -replace '\\', '/')'`n", (New-Object System.Text.UTF8Encoding($false)))
     $control = Invoke-Captured 'git' @("--git-dir=$clone", 'update-ref', 'refs/test/control', 'refs/feed/head')
     Test-Check 'control: the planted hook fires for a plain git call in the clone' (($control.ExitCode -eq 0) -and (Test-Path -LiteralPath $marker))
     if (Test-Path -LiteralPath $marker) { Remove-Item -LiteralPath $marker -Force }
+
+    # A second hook for the same event, named in the clone's configuration, which
+    # git reads from 2.54 and which the hooks directory does not reach.
+    $configMarker = Join-Path $work 'config-hook-fired.txt'
+    foreach ($setting in @(@('hook.marker.event', 'reference-transaction'), @('hook.marker.command', "echo fired >> '$($configMarker -replace '\\', '/')'"))) {
+        $planted = Invoke-Captured 'git' (@("--git-dir=$clone", 'config') + $setting)
+        if ($planted.ExitCode -ne 0) { throw "git config $($setting[0]) failed: $($planted.Stderr)" }
+    }
 
     # --- Acceptance 3: changing one file upstream feeds exactly its new revision.
     Write-UpstreamFile 'docs/a.md' (Get-Utf8Bytes "alpha revised`n")
@@ -429,7 +481,17 @@ try {
     $newA = "up--docs--a--$(Get-BlobShort 'docs/a.md').md"
     $before = @(Get-Names $inbox)
     $headBefore = (Invoke-Captured 'git' @("--git-dir=$clone", 'rev-parse', 'refs/feed/head')).Stdout.Trim()
-    $r = Invoke-Feeder $kb @('-MaxFiles', '100')
+    # GIT_CONFIG points git config, and no other git command, at one file. This
+    # one names no hook, so a names read that took it would leave the hook on.
+    $noHookConfig = Join-Path $work 'no-hook.gitconfig'
+    [System.IO.File]::WriteAllText($noHookConfig, '')
+    $priorGitConfig = $env:GIT_CONFIG
+    try {
+        $env:GIT_CONFIG = $noHookConfig
+        $r = Invoke-Feeder $kb @('-MaxFiles', '100')
+    } finally {
+        if ($null -eq $priorGitConfig) { Remove-Item -LiteralPath Env:GIT_CONFIG -ErrorAction SilentlyContinue } else { $env:GIT_CONFIG = $priorGitConfig }
+    }
     $headAfter = (Invoke-Captured 'git' @("--git-dir=$clone", 'rev-parse', 'refs/feed/head')).Stdout.Trim()
     $added = @(Get-Names $inbox | Where-Object { $before -notcontains $_ })
     Test-Check 'a changed upstream file feeds exactly its new revision' (($added.Count -eq 1) -and ($added[0] -ceq $newA))
@@ -439,6 +501,14 @@ try {
     # reference transaction the planted hook would fire on.
     Test-Check 'the feeder fetch moved refs/feed/head to the new commit during this run' (($headBefore -cne $headAfter) -and ($headAfter -ceq $newCommit))
     Test-Check 'the feeder fetch ran no hook from the clone' (-not (Test-Path -LiteralPath $marker))
+    if ($gitVersion -ge [version]'2.54') {
+        $firedInRun = Test-Path -LiteralPath $configMarker
+        $control = Invoke-Captured 'git' @("--git-dir=$clone", 'update-ref', 'refs/test/configured', 'refs/feed/head')
+        $firedInControl = Test-Path -LiteralPath $configMarker
+        Test-Check 'that fetch, run with GIT_CONFIG naming a file with no hook in it, ran no hook the clone''s configuration names, and a plain git call in the clone runs it' (($headBefore -cne $headAfter) -and (-not $firedInRun) -and ($control.ExitCode -eq 0) -and $firedInControl)
+    } else {
+        Write-Host "[SKIP] the configured-hook check: git $gitVersion reads no hook from configuration"
+    }
     foreach ($n in Get-Names $inbox) { $everFed.Add($n) }
 
     # --- Acceptance 4: excluded and unmatched paths are never fed, across every run above.

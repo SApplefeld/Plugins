@@ -15,10 +15,20 @@ any letter case. After staging it reads the index back and refuses, unstaging
 the entries it named, where any staged path holds such a name, so a folder or a
 pattern given as -Path cannot stage one under a name the entry did not
 spell. It stages the named paths explicitly, never
-with a wildcard, commits with hooks disabled and the message read from a file,
+with a wildcard, commits with the message read from a file,
 and, with -Push, pushes the current branch to origin. Every git invocation is
 checked, so a failed git step stops the run loudly rather than reporting a
 success that did not happen.
+
+It runs no git hook in the KB's own repository. Every git call carries an empty
+hooks folder, which turns off hook files, and turns off by its name each hook
+that git's configuration names. Every call also turns off a configured
+core.fsmonitor command. The hook names are read once, before any other git
+call. Where that read fails, or a name cannot be turned off, the run stops
+before it stages anything. Where origin is a folder on this machine or a share,
+a push starts git's receiving side in that repository. These settings do not
+reach it, so the hook files there run, and so do the hooks configuration names
+there.
 
 Three forms, one per parameter set. With -Path alone, the paths given are
 staged and -Message is the whole message: the form a person uses. With
@@ -163,13 +173,76 @@ function Get-NameHandle {
     return -join ($digest[0..5] | ForEach-Object { $_.ToString('x2') })
 }
 
+# Runs git with the guards that turn off every hook of this wiki's own
+# repository. A push to an origin that is a folder or a share still runs that
+# repository's own hooks, which the guards do not reach. It is the one place in
+# this script that starts a git process, so no call runs without them. Without
+# -StartInfo git's output is the caller's, and its exit code is in
+# $LASTEXITCODE. With -StartInfo the started process is returned, for a caller
+# that reads its streams itself.
+function Invoke-Git {
+    param(
+        [Parameter(Mandatory)][string[]]$Arguments,
+        [System.Diagnostics.ProcessStartInfo]$StartInfo
+    )
+    $all = $script:gitGuards + $Arguments
+    if ($null -ne $StartInfo) {
+        $StartInfo.FileName = $script:gitExe
+        $StartInfo.Arguments = (@($all | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' ')
+        # GIT_CONFIG points git config, and no other git command, at one file, so
+        # the hook names read under it would miss hooks that git still runs.
+        # Every git config call passes -StartInfo.
+        $StartInfo.EnvironmentVariables.Remove('GIT_CONFIG')
+        return [System.Diagnostics.Process]::Start($StartInfo)
+    }
+    & $script:gitExe @all
+}
+
+# Sets the guards every git call takes: the empty hooks folder, no
+# core.fsmonitor command, and each hook the configuration names turned off. From
+# git 2.54 configuration can name a hook, which the empty folder does not reach,
+# and git has no one switch for all of them. The names are read as UTF-8,
+# whatever the console's encoding, since a guard for a misread name would leave
+# that hook on. A name no guard can match stops the run: git -c takes what
+# stands before the first = as the setting's name, Windows PowerShell 5.1 loses
+# a double quote from an argument, and U+FFFD stands for bytes that are not
+# UTF-8, which no argument can carry.
+function Set-GitGuards {
+    param([Parameter(Mandatory)][string]$Repository, [Parameter(Mandatory)][string]$HooksDir)
+    $script:gitGuards = @('-c', "core.hooksPath=$HooksDir", '-c', 'core.fsmonitor=false')
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $psi.StandardOutputEncoding = New-Object System.Text.UTF8Encoding($false)
+    $psi.StandardErrorEncoding = New-Object System.Text.UTF8Encoding($false)
+    $process = Invoke-Git -Arguments @('-C', $Repository, 'config', '--null', '--name-only', '--get-regexp', '^hook\..*\.(event|command)$') -StartInfo $psi
+    $stdoutTask = $process.StandardOutput.ReadToEndAsync()
+    $errorText = $process.StandardError.ReadToEnd()
+    $process.WaitForExit()
+    # Exit 1 is git's answer where no key matches.
+    if ($process.ExitCode -ne 0 -and $process.ExitCode -ne 1) {
+        $errorLine = @(@($errorText -split "`r?`n" | Where-Object { $_.Trim() -ne '' }) + 'no error text')[0]
+        Stop-WithReason "git config failed with exit $($process.ExitCode): $errorLine"
+    }
+    foreach ($key in @($stdoutTask.Result -split "`0" | Where-Object { $_ -ne '' })) {
+        if ($key -match '[="\uFFFD]') {
+            # Only printable ASCII is printed, so a name can carry no control
+            # character to the terminal.
+            Stop-WithReason "git's configuration names a hook that cannot be turned off here: $($key -creplace '[^\x20-\x7E]', '?')"
+        }
+        $script:gitGuards += @('-c', ($key.Substring(0, $key.LastIndexOf('.')) + '.enabled=false'))
+    }
+}
+
 # Runs git and stops the run if it reports failure.
 function Invoke-GitOrStop {
     param(
         [Parameter(Mandatory)][string[]]$Arguments,
         [Parameter(Mandatory)][string]$FailReason
     )
-    & git @Arguments
+    Invoke-Git -Arguments $Arguments
     if ($LASTEXITCODE -ne 0) {
         Stop-WithReason $FailReason
     }
@@ -391,8 +464,6 @@ function Invoke-BoundedPush {
         [switch]$LocalRead
     )
     $psi = New-Object System.Diagnostics.ProcessStartInfo
-    $psi.FileName = $script:gitExe
-    $psi.Arguments = (@($Arguments | ForEach-Object { ConvertTo-CommandLineArgument $_ }) -join ' ')
     $psi.UseShellExecute = $false
     $psi.CreateNoWindow = $true
     $psi.RedirectStandardOutput = $true
@@ -404,7 +475,7 @@ function Invoke-BoundedPush {
     if ($BatchSsh) {
         $psi.EnvironmentVariables['GIT_SSH_COMMAND'] = 'ssh -o BatchMode=yes -o ConnectTimeout=30 -o ServerAliveInterval=15 -o ServerAliveCountMax=4'
     }
-    $process = [System.Diagnostics.Process]::Start($psi)
+    $process = Invoke-Git -Arguments $Arguments -StartInfo $psi
     # Only git's own handle is assigned, so the job reaches git and every
     # process it starts from here on, and never this script. A process git
     # started in the moment before the assignment is outside the job. A git
@@ -613,147 +684,154 @@ if ($sourceHandleSet) {
     $paths += "sources/$resolvedSource"
 }
 
-# With -Reconcile the staged set is read from git status: every modified,
-# staged-as-new or untracked file under wiki/, and a modified or staged-as-new
-# index.md or log.md. A page staged as new is what an interrupted commit leaves. -z keeps every
-# path unquoted and unescaped, and --untracked-files=all lists an untracked
-# file by its own path. The output is read as UTF-8 so a non-ASCII path
-# resolves on disk; a host with no console to set keeps its default encoding,
-# and the console's encoding is put back afterward.
-if ($reconcileSet) {
-    $savedEncoding = $null
-    try {
-        $savedEncoding = [Console]::OutputEncoding
-        [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-    } catch { }
-    try {
-        $status = & git -C $repoRoot status --porcelain -z --untracked-files=all
-        $gitExit = $LASTEXITCODE
-        $alreadyStaged = & git -C $repoRoot diff --cached --name-only -z
-        $stagedExit = $LASTEXITCODE
-    } finally {
-        if ($null -ne $savedEncoding) {
-            try { [Console]::OutputEncoding = $savedEncoding } catch { }
-        }
-    }
-    if ($gitExit -ne 0) {
-        Stop-WithReason 'git status --porcelain failed.'
-    }
-    if ($stagedExit -ne 0) {
-        Stop-WithReason 'git diff --cached failed.'
-    }
-
-    # Each entry is `XY path`. A rename or copy is followed by one more entry
-    # holding its origin, and both are skipped: a rename is already staged.
-    $entries = @((@($status) -join "`n") -split "`0" | Where-Object { $_ -ne '' })
-    $recovered = New-Object System.Collections.Generic.List[string]
-    for ($i = 0; $i -lt $entries.Count; $i++) {
-        $entry = $entries[$i]
-        if ($entry.Length -lt 4) {
-            continue
-        }
-        $xy = $entry.Substring(0, 2)
-        if ($xy -cmatch '[RC]') {
-            $i++
-            continue
-        }
-        $relative = $entry.Substring(3)
-        $modified  = $xy.Contains('M') -or $xy.StartsWith('A')
-        $untracked = ($xy -eq '??')
-        $qualifies = ($relative.StartsWith('wiki/', [System.StringComparison]::Ordinal) -and ($modified -or $untracked)) -or
-                     ((($relative -eq 'index.md') -or ($relative -eq 'log.md')) -and $modified)
-        if (-not $qualifies) {
-            continue
-        }
-        # A path deleted from the working tree is not recovered work.
-        if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $relative) -PathType Leaf)) {
-            continue
-        }
-        $recovered.Add($relative)
-    }
-    if ($recovered.Count -eq 0) {
-        Stop-WithReason 'nothing to reconcile: no modified or untracked file under wiki/, and no modified index.md or log.md.'
-    }
-    # The commit takes the whole index, so a path staged before this call
-    # would ride in uncounted. It is refused rather than committed.
-    $outside = @((@($alreadyStaged) -join "`n") -split "`0" | Where-Object { ($_ -ne '') -and (-not $recovered.Contains($_)) })
-    if ($outside.Count -gt 0) {
-        Stop-WithReason "a path outside the reconcile set is already staged ($($outside.Count) in all); a person commits or unstages it first: $($outside[0])"
-    }
-    foreach ($relative in $recovered) {
-        Assert-PathEntry $relative $true
-    }
-    $paths = @($recovered)
+$gitCmd = Get-Command -Name 'git' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($null -eq $gitCmd) {
+    Stop-WithReason 'git was not found on PATH.'
 }
-
-if ([string]::IsNullOrWhiteSpace($Message)) {
-    Stop-WithReason 'commit message is empty.'
-}
-if ($Message.Contains("'")) {
-    Stop-WithReason 'commit message must not contain an apostrophe.'
-}
-
-# The helper writes the subject where it resolved the name itself, so the
-# name reaches git from the file system and never from the line. -Message is
-# the body, whatever it opens with.
-$fullMessage = $Message
-if ($sourceHandleSet) {
-    $fullMessage = "Ingest: $resolvedSource`n`n$Message"
-} elseif ($reconcileSet) {
-    $listed = New-Object System.Collections.Generic.List[string]
-    $budget = 1000
-    foreach ($p in $paths) {
-        if ($p.Length + 1 -gt $budget) {
-            break
-        }
-        $listed.Add($p)
-        $budget -= $p.Length + 1
-    }
-    $more = ''
-    if ($listed.Count -lt $paths.Count) {
-        $more = "`n... and $($paths.Count - $listed.Count) more"
-    }
-    $fullMessage = "Reconcile: $($paths.Count) files`n`n$($listed -join "`n")$more`n`n$Message"
-}
-
-# Strip ASCII control characters other than newline, then cap the length.
-$cleanMessage = $fullMessage -replace '[\x00-\x09\x0B-\x1F\x7F]', ''
-if ($cleanMessage.Length -gt 2000) {
-    $cleanMessage = $cleanMessage.Substring(0, 2000)
-}
-
-# The push's time bound: 300 seconds, or KB_PUSH_TIMEOUT_SECONDS where set, so a
-# test can drive the timeout quickly. It is read before anything is staged, so a
-# bad value stops the run with nothing committed. The drain is how long the
-# push's streams are waited on after the job is terminated, which ends every
-# process holding them, so it is short and fixed. The job is made with -Push
-# before anything is staged and closed as the run's last act.
-$script:pushTimeoutSeconds = 300
-$script:streamDrainSeconds = 5
-$script:gitExe = $null
-$script:job = [IntPtr]::Zero
-if ($Push) {
-    $timeoutOverride = $env:KB_PUSH_TIMEOUT_SECONDS
-    if (-not [string]::IsNullOrEmpty($timeoutOverride)) {
-        if ($timeoutOverride -notmatch '^[1-9][0-9]{0,4}$') {
-            Stop-WithReason 'KB_PUSH_TIMEOUT_SECONDS must be a whole number of seconds from 1 to 99999.'
-        }
-        $script:pushTimeoutSeconds = [int]$timeoutOverride
-    }
-    $gitCmd = Get-Command -Name 'git' -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
-    if ($null -eq $gitCmd) {
-        Stop-WithReason 'git was not found on PATH.'
-    }
-    $script:gitExe = $gitCmd.Source
-}
-
-if (-not $PSCmdlet.ShouldProcess($repoRoot, 'Stage, commit, and optionally push')) {
-    exit 0
-}
+$script:gitExe = $gitCmd.Source
 
 $messageFile = $null
 $hooksDir    = $null
+$script:job  = [IntPtr]::Zero
 try {
+    # The hooks folder is made and the guards are set before every other git
+    # call, the status read below included. The folder is made and removed
+    # through .NET, which -WhatIf does not withhold.
+    $hooksDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
+    [void][System.IO.Directory]::CreateDirectory($hooksDir)
+    Set-GitGuards -Repository $repoRoot -HooksDir $hooksDir
+
+    # With -Reconcile the staged set is read from git status: every modified,
+    # staged-as-new or untracked file under wiki/, and a modified or staged-as-new
+    # index.md or log.md. A page staged as new is what an interrupted commit leaves. -z keeps every
+    # path unquoted and unescaped, and --untracked-files=all lists an untracked
+    # file by its own path. The output is read as UTF-8 so a non-ASCII path
+    # resolves on disk; a host with no console to set keeps its default encoding,
+    # and the console's encoding is put back afterward.
+    if ($reconcileSet) {
+        $savedEncoding = $null
+        try {
+            $savedEncoding = [Console]::OutputEncoding
+            [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
+        } catch { }
+        try {
+            $status = Invoke-Git -Arguments @('-C', $repoRoot, 'status', '--porcelain', '-z', '--untracked-files=all')
+            $gitExit = $LASTEXITCODE
+            $alreadyStaged = Invoke-Git -Arguments @('-C', $repoRoot, 'diff', '--cached', '--name-only', '-z')
+            $stagedExit = $LASTEXITCODE
+        } finally {
+            if ($null -ne $savedEncoding) {
+                try { [Console]::OutputEncoding = $savedEncoding } catch { }
+            }
+        }
+        if ($gitExit -ne 0) {
+            Stop-WithReason 'git status --porcelain failed.'
+        }
+        if ($stagedExit -ne 0) {
+            Stop-WithReason 'git diff --cached failed.'
+        }
+
+        # Each entry is `XY path`. A rename or copy is followed by one more entry
+        # holding its origin, and both are skipped: a rename is already staged.
+        $entries = @((@($status) -join "`n") -split "`0" | Where-Object { $_ -ne '' })
+        $recovered = New-Object System.Collections.Generic.List[string]
+        for ($i = 0; $i -lt $entries.Count; $i++) {
+            $entry = $entries[$i]
+            if ($entry.Length -lt 4) {
+                continue
+            }
+            $xy = $entry.Substring(0, 2)
+            if ($xy -cmatch '[RC]') {
+                $i++
+                continue
+            }
+            $relative = $entry.Substring(3)
+            $modified  = $xy.Contains('M') -or $xy.StartsWith('A')
+            $untracked = ($xy -eq '??')
+            $qualifies = ($relative.StartsWith('wiki/', [System.StringComparison]::Ordinal) -and ($modified -or $untracked)) -or
+                         ((($relative -eq 'index.md') -or ($relative -eq 'log.md')) -and $modified)
+            if (-not $qualifies) {
+                continue
+            }
+            # A path deleted from the working tree is not recovered work.
+            if (-not (Test-Path -LiteralPath (Join-Path $repoRoot $relative) -PathType Leaf)) {
+                continue
+            }
+            $recovered.Add($relative)
+        }
+        if ($recovered.Count -eq 0) {
+            Stop-WithReason 'nothing to reconcile: no modified or untracked file under wiki/, and no modified index.md or log.md.'
+        }
+        # The commit takes the whole index, so a path staged before this call
+        # would ride in uncounted. It is refused rather than committed.
+        $outside = @((@($alreadyStaged) -join "`n") -split "`0" | Where-Object { ($_ -ne '') -and (-not $recovered.Contains($_)) })
+        if ($outside.Count -gt 0) {
+            Stop-WithReason "a path outside the reconcile set is already staged ($($outside.Count) in all); a person commits or unstages it first: $($outside[0])"
+        }
+        foreach ($relative in $recovered) {
+            Assert-PathEntry $relative $true
+        }
+        $paths = @($recovered)
+    }
+
+    if ([string]::IsNullOrWhiteSpace($Message)) {
+        Stop-WithReason 'commit message is empty.'
+    }
+    if ($Message.Contains("'")) {
+        Stop-WithReason 'commit message must not contain an apostrophe.'
+    }
+
+    # The helper writes the subject where it resolved the name itself, so the
+    # name reaches git from the file system and never from the line. -Message is
+    # the body, whatever it opens with.
+    $fullMessage = $Message
+    if ($sourceHandleSet) {
+        $fullMessage = "Ingest: $resolvedSource`n`n$Message"
+    } elseif ($reconcileSet) {
+        $listed = New-Object System.Collections.Generic.List[string]
+        $budget = 1000
+        foreach ($p in $paths) {
+            if ($p.Length + 1 -gt $budget) {
+                break
+            }
+            $listed.Add($p)
+            $budget -= $p.Length + 1
+        }
+        $more = ''
+        if ($listed.Count -lt $paths.Count) {
+            $more = "`n... and $($paths.Count - $listed.Count) more"
+        }
+        $fullMessage = "Reconcile: $($paths.Count) files`n`n$($listed -join "`n")$more`n`n$Message"
+    }
+
+    # Strip ASCII control characters other than newline, then cap the length.
+    $cleanMessage = $fullMessage -replace '[\x00-\x09\x0B-\x1F\x7F]', ''
+    if ($cleanMessage.Length -gt 2000) {
+        $cleanMessage = $cleanMessage.Substring(0, 2000)
+    }
+
+    # The push's time bound: 300 seconds, or KB_PUSH_TIMEOUT_SECONDS where set, so a
+    # test can drive the timeout quickly. It is read before anything is staged, so a
+    # bad value stops the run with nothing committed. The drain is how long the
+    # push's streams are waited on after the job is terminated, which ends every
+    # process holding them, so it is short and fixed. The job is made with -Push
+    # before anything is staged and closed as the run's last act.
+    $script:pushTimeoutSeconds = 300
+    $script:streamDrainSeconds = 5
+    if ($Push) {
+        $timeoutOverride = $env:KB_PUSH_TIMEOUT_SECONDS
+        if (-not [string]::IsNullOrEmpty($timeoutOverride)) {
+            if ($timeoutOverride -notmatch '^[1-9][0-9]{0,4}$') {
+                Stop-WithReason 'KB_PUSH_TIMEOUT_SECONDS must be a whole number of seconds from 1 to 99999.'
+            }
+            $script:pushTimeoutSeconds = [int]$timeoutOverride
+        }
+    }
+
+    if (-not $PSCmdlet.ShouldProcess($repoRoot, 'Stage, commit, and optionally push')) {
+        exit 0
+    }
+
     # With -Push, the job the push runs in is made before anything is staged,
     # so a job that cannot be made stops the run with nothing committed.
     if ($Push) {
@@ -787,7 +865,7 @@ try {
         [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     } catch { }
     try {
-        $stagedNow = & git -C $repoRoot diff --cached --name-only -z
+        $stagedNow = Invoke-Git -Arguments @('-C', $repoRoot, 'diff', '--cached', '--name-only', '-z')
         $stagedExit = $LASTEXITCODE
     } finally {
         if ($null -ne $savedEncoding) {
@@ -805,13 +883,8 @@ try {
         }
     }
 
-    & git -C $repoRoot diff --cached --quiet
+    Invoke-Git -Arguments @('-C', $repoRoot, 'diff', '--cached', '--quiet')
     $hasStagedChanges = ($LASTEXITCODE -ne 0)
-
-    # An empty hooks directory means neither the commit nor the push can execute a
-    # repo-planted hook such as .git/hooks/pre-commit or .git/hooks/pre-push.
-    $hooksDir = Join-Path ([System.IO.Path]::GetTempPath()) ([System.IO.Path]::GetRandomFileName())
-    New-Item -ItemType Directory -Path $hooksDir | Out-Null
 
     if ($hasStagedChanges) {
         $messageFile = [System.IO.Path]::GetTempFileName()
@@ -820,7 +893,7 @@ try {
 
         # The commit names no pathspec, so the flag here guards nothing; it
         # takes the whole index.
-        $commitArgs = @('-C', $repoRoot, '-c', "core.hooksPath=$hooksDir", '--literal-pathspecs', 'commit', '-F', $messageFile)
+        $commitArgs = @('-C', $repoRoot, '--literal-pathspecs', 'commit', '-F', $messageFile)
         Invoke-GitOrStop -Arguments $commitArgs -FailReason 'git commit failed.'
     } else {
         Write-Output 'nothing to commit'
@@ -829,7 +902,7 @@ try {
     # A push still runs when this call had nothing to commit, so that commits made
     # by earlier calls in the same run reach origin rather than stranding locally.
     if ($Push) {
-        $remotes = @(& git -C $repoRoot remote)
+        $remotes = @(Invoke-Git -Arguments @('-C', $repoRoot, 'remote'))
         if ($LASTEXITCODE -ne 0) {
             Stop-WithReason 'unable to list git remotes.'
         }
@@ -841,7 +914,7 @@ try {
             # ssh's batch mode is set only where no ssh command is configured,
             # so a configured one stands.
             $batchSsh = -not (Test-SshCommandConfigured -Repository $repoRoot)
-            $pushArgs = @('-C', $repoRoot, '-c', "core.hooksPath=$hooksDir", 'push', 'origin', 'HEAD')
+            $pushArgs = @('-C', $repoRoot, 'push', 'origin', 'HEAD')
             Invoke-BoundedPush -Arguments $pushArgs -FailReason 'git push origin HEAD failed.' -BatchSsh:$batchSsh
         }
     }
@@ -852,8 +925,8 @@ try {
     if ($messageFile -and (Test-Path -LiteralPath $messageFile)) {
         Remove-Item -LiteralPath $messageFile -Force
     }
-    if ($hooksDir -and (Test-Path -LiteralPath $hooksDir)) {
-        Remove-Item -LiteralPath $hooksDir -Recurse -Force
+    if ($hooksDir -and [System.IO.Directory]::Exists($hooksDir)) {
+        [System.IO.Directory]::Delete($hooksDir, $true)
     }
 }
 

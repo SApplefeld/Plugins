@@ -1,13 +1,19 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-Exercises the Live read of template/.claude/kb-status.ps1 and the age of a
-source template/.claude/kb-move.ps1 writes, against a throwaway git repository
-and KB.
+Exercises the Live and Unpushed reads of template/.claude/kb-status.ps1 and the
+age of a source template/.claude/kb-move.ps1 writes, against a throwaway git
+repository and KB.
 
 .DESCRIPTION
 Builds one KB copied from template/ under a fresh work folder, commits it, and
-runs the vendored helpers under the same PowerShell host that runs this test.
+runs the vendored helpers under the same PowerShell host that runs this test,
+except the reads of unpushed commits, each run under powershell and pwsh. It
+checks that Unpushed prints nothing and exits 0 on a branch with no upstream,
+prints one line on a branch one commit ahead of its upstream, and stops with the
+helper's own line and exit 1 where the upstream's ref is gone, under each. It
+checks the same way that a branch with no commit is silent though its upstream
+has one, and that a branch whose own ref file is damaged stops.
 It checks that a clean tree reads nothing under Live, that a fresh untracked
 page and a fresh modified index read as live oldest first, that an untracked
 file in a new folder reads by its own path, that a renamed file reads by its new
@@ -26,7 +32,12 @@ ingest skill reads are held by the helper's code, its comments excluded, and
 appear in the skill's text, and that the helper's code and the skill's step 1
 both say a person reconciles them and that step 1 holds the exact Pending
 listing command, so the skill's pair rule cannot lose its listing or drift
-from the helper's words unnoticed. It also checks that a child outliving the test's
+from the helper's words unnoticed. It checks that neither Porcelain nor Live
+starts a hook on an index change or a core.fsmonitor command the KB's
+configuration names, where a plain git status starts both, as the control. Git
+older than 2.54 reads no hook from its configuration, so there the control is
+the core.fsmonitor command alone.
+It also checks that a child outliving the test's
 own run bound reads TimedOut and has its process tree stopped, so a hung child
 fails a check instead of hanging the suite.
 
@@ -193,6 +204,17 @@ function Invoke-Status {
     return Invoke-Captured $script:psExe (@('-NoProfile', '-File', (Join-Path $script:kb '.claude\kb-status.ps1')) + $Extra)
 }
 
+# Runs the Unpushed read under Windows PowerShell and under PowerShell 7,
+# whichever of them runs this test, and returns one result for each. The
+# execution policy is set on the call, since a machine can hold a different one
+# for each shell.
+function Invoke-UnpushedInBoth {
+    foreach ($shell in @('powershell', 'pwsh')) {
+        $result = Invoke-Captured $shell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $script:kb '.claude\kb-status.ps1'), '-What', 'Unpushed')
+        $result | Add-Member -NotePropertyName Shell -NotePropertyValue $shell -PassThru
+    }
+}
+
 function Invoke-Move {
     param([string]$Name)
     return Invoke-Captured $script:psExe @('-NoProfile', '-File', (Join-Path $script:kb '.claude\kb-move.ps1'), '-Name', $Name)
@@ -250,6 +272,59 @@ try {
     # --- A clean tree reads nothing and exits 0.
     $r = Invoke-Status @('-What', 'Live')
     Test-Check 'Live on a clean tree prints nothing and exits 0' (($r.ExitCode -eq 0) -and ($r.Stdout -eq '') -and ($r.Stderr -eq ''))
+
+    # --- Unpushed under both shells. The branch has no upstream, then has one
+    # it is a commit ahead of, so the silence of the first is not a read that
+    # never speaks.
+    $runs = @(Invoke-UnpushedInBoth)
+    $wrong = @($runs | Where-Object { ($_.ExitCode -ne 0) -or ($_.Stdout -ne '') -or ($_.Stderr -ne '') })
+    Test-Check 'Unpushed on a branch with no upstream prints nothing on either stream and exits 0, under powershell and under pwsh' (($runs.Count -eq 2) -and ($wrong.Count -eq 0))
+    foreach ($run in $wrong) { Write-Host "  $($run.Shell): exit $($run.ExitCode), stdout: $($run.Stdout.Trim()), stderr: $($run.Stderr.Trim())" }
+    $null = Invoke-Git @('branch', 'upstream')
+    $null = Invoke-Git @('branch', '-q', '--set-upstream-to=upstream')
+    $null = Invoke-Git @('commit', '-q', '--allow-empty', '-m', 'ahead')
+    # GIT_TRACE makes every git call write to its error stream, so an empty
+    # error stream from the helper shows that it drops git's error text.
+    $savedTrace = $env:GIT_TRACE
+    try {
+        $env:GIT_TRACE = '1'
+        $runs = @(Invoke-UnpushedInBoth)
+    }
+    finally {
+        if ($null -eq $savedTrace) { Remove-Item -LiteralPath Env:GIT_TRACE -ErrorAction SilentlyContinue }
+        else { $env:GIT_TRACE = $savedTrace }
+    }
+    $wrong = @($runs | Where-Object { ($_.ExitCode -ne 0) -or (@(Get-Lines $_.Stdout).Count -ne 1) -or ($_.Stdout -cnotmatch '^[0-9a-f]+ ahead\r?\n$') -or ($_.Stderr -ne '') })
+    Test-Check 'Unpushed on a branch one commit ahead of its upstream prints that commit as one line, keeps the error text of git off its error stream and exits 0, under powershell and under pwsh' (($runs.Count -eq 2) -and ($wrong.Count -eq 0))
+    foreach ($run in $wrong) { Write-Host "  $($run.Shell): exit $($run.ExitCode), stdout: $($run.Stdout.Trim()), stderr: $($run.Stderr.Trim())" }
+
+    # --- An upstream that is configured while its ref is gone is a refusal, so
+    # it never reads as nothing to push. The upstream is removed afterwards.
+    $null = Invoke-Git @('branch', '-q', '-D', 'upstream')
+    $runs = @(Invoke-UnpushedInBoth)
+    $wrong = @($runs | Where-Object { -not (Test-Refusal $_ 'the upstream configured for this branch has no readable ref here, so its unpushed commits cannot be read.') })
+    Test-Check 'Unpushed on a branch whose configured upstream has no readable ref stops with its own one-line reason and exit 1, under powershell and under pwsh' (($runs.Count -eq 2) -and ($wrong.Count -eq 0))
+    foreach ($run in $wrong) { Write-Host "  $($run.Shell): exit $($run.ExitCode), stdout: $($run.Stdout.Trim()), stderr: $($run.Stderr.Trim())" }
+    $null = Invoke-Git @('branch', '--unset-upstream')
+
+    # --- A branch with no commit and a branch whose ref file git cannot read
+    # both have no commit to show, and only the first has nothing to push. The
+    # upstream has a commit in both. The ref file is put back afterwards.
+    $null = Invoke-Git @('branch', 'upstream')
+    $null = Invoke-Git @('branch', '-q', '--set-upstream-to=upstream')
+    $refFile = Join-Path $script:kb '.git\refs\heads\main'
+    $refBytes = [System.IO.File]::ReadAllBytes($refFile)
+    [System.IO.File]::Delete($refFile)
+    $unborn = @(Invoke-UnpushedInBoth)
+    [System.IO.File]::WriteAllText($refFile, "garbage`n")
+    $damaged = @(Invoke-UnpushedInBoth)
+    [System.IO.File]::WriteAllBytes($refFile, $refBytes)
+    $wrong = @($unborn | Where-Object { ($_.ExitCode -ne 0) -or ($_.Stdout -ne '') -or ($_.Stderr -ne '') })
+    $wrong += @($damaged | Where-Object { -not (Test-Refusal $_ 'git could not read the current branch.') })
+    Test-Check 'Unpushed prints nothing and exits 0 on a branch with no commit whose upstream has one, and stops with its own one-line reason and exit 1 on a branch whose ref file is damaged, under powershell and under pwsh' (($unborn.Count -eq 2) -and ($damaged.Count -eq 2) -and ($wrong.Count -eq 0))
+    foreach ($run in $wrong) { Write-Host "  $(if ($unborn -contains $run) { 'no commit' } else { 'damaged' }), $($run.Shell): exit $($run.ExitCode), stdout: $($run.Stdout.Trim()), stderr: $($run.Stderr.Trim())" }
+    $null = Invoke-Git @('branch', '--unset-upstream')
+    $null = Invoke-Git @('branch', '-q', '-D', 'upstream')
 
     # --- A fresh touch reads as live, oldest first. The deleted tracked file is
     # in the status the whole time and must read under no window.
@@ -332,6 +407,40 @@ try {
     $after = Invoke-Status @('-What', 'Live')
     Test-Check 'kb-move.ps1 moves the file and prints its sources/ path' (($m.ExitCode -eq 0) -and ((@(Get-Lines $m.Stdout)) -ccontains 'sources/old-drop.txt') -and (Test-Path -LiteralPath (Join-Path $script:kb 'sources\old-drop.txt')))
     Test-Check 'the moved file reads under Live as sources/old-drop.txt at age 0' (($after.ExitCode -eq 0) -and ((@(Get-Lines $after.Stdout)) -ccontains "0`tsources/old-drop.txt"))
+
+    # --- A hook on an index change and a file-system monitor, each a program the
+    # KB's configuration names, run for neither read. git status runs the hook
+    # only where it writes the index, which it does where a tracked file's time
+    # differs from the one the index holds, so the file is given a new time
+    # before each read. The control is a plain git status over the state the
+    # last read left. Git reads a hook from configuration from 2.54, so an older
+    # one shows the monitor alone. The configuration is removed afterwards.
+    $hookRan = Join-Path $work 'hook-ran'
+    $monitorRan = Join-Path $work 'monitor-ran'
+    $null = Invoke-Git @('config', 'hook.marker.event', 'post-index-change')
+    $null = Invoke-Git @('config', 'hook.marker.command', "echo ran >> '$($hookRan -replace '\\', '/')'")
+    $null = Invoke-Git @('config', 'core.fsmonitor', "echo ran >> '$($monitorRan -replace '\\', '/')'")
+    $wrong = @()
+    $minutesAgo = 50
+    foreach ($mode in @('Porcelain', 'Live')) {
+        Set-Age 'CLAUDE.md' $minutesAgo
+        $minutesAgo -= 10
+        $r = Invoke-Status @('-What', $mode)
+        $ran = @(@($hookRan, $monitorRan) | Where-Object { Test-Path -LiteralPath $_ })
+        if (($r.ExitCode -ne 0) -or ($r.Stdout -eq '') -or ($ran.Count -ne 0)) { $wrong += "${mode}: exit $($r.ExitCode), ran: $(@($ran | Split-Path -Leaf) -join ', '), stderr: $($r.Stderr.Trim())" }
+        foreach ($file in $ran) { Remove-Item -LiteralPath $file }
+    }
+    $null = Invoke-Git @('status')
+    $hookInControl = Test-Path -LiteralPath $hookRan
+    $monitorInControl = Test-Path -LiteralPath $monitorRan
+    $null = Invoke-Git @('config', '--unset', 'core.fsmonitor')
+    $null = Invoke-Git @('config', '--remove-section', 'hook.marker')
+    $gitVersion = [version][regex]::Match((Invoke-Git @('--version')), '\d+\.\d+').Value
+    $hookReads = $gitVersion -ge [version]'2.54'
+    if (-not $hookReads) { Write-Host "[SKIP] the configured hook's control: git $gitVersion reads no hook from configuration" }
+    $passed = ($wrong.Count -eq 0) -and $monitorInControl -and ($hookInControl -or -not $hookReads)
+    Test-Check 'neither Porcelain nor Live runs a post-index-change hook or a core.fsmonitor command the KB''s configuration names, each over a stale index, and a plain git status there runs them' $passed
+    if (-not $passed) { Write-Host "  $(@($wrong) -join '; ') control: hook ran $hookInControl, monitor ran $monitorInControl" }
 
     # --- The skills run the read. Each writing skill emits the exact Live
     # command its steps call for, at the step that needs it, and none passes

@@ -263,7 +263,9 @@ the names Claude Code would read as instructions, and takes no other name.
 them with a vertical bar, which Windows forbids in a file name, and use no
 spaces around it: `-Path 'sources/report.pdf|wiki/report-summary.md|index.md|log.md'`.
 It accepts only paths under `sources/` or `wiki/`, or exactly `index.md` or
-`log.md`. It runs no git hook. It pushes only to `origin`, only with `-Push`.
+`log.md`. It runs no git hook in this wiki: hook files and hooks named in git's
+configuration are both turned off. It pushes only to `origin`, only with
+`-Push`; where `origin` is a folder, that repository's own hooks run.
 
 Emit those commands exactly as written. The permission rules match on the
 command's leading text, so a near-miss is refused, and an unattended run has
