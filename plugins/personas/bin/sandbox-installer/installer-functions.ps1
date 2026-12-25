@@ -9,8 +9,8 @@
 # The requests folder holds files the fleet's account writes, so nothing there is trusted: a wake
 # reads a request once, through a handle that refuses either kind of link, copies its bytes to taken\
 # and reads only the copy after that. No function writes, moves or deletes anything under
-# requests\. The session's text is published to every persona, so it is searched for the key and
-# for the Workbench agent's secrets before it is written.
+# requests\. The session's text is published to every persona, so it is searched for the key, for
+# the gateway token and for the Workbench agent's secrets before it is written.
 #
 # Every reading of the machine, the event writer, the event source registration, the free-disk
 # reading, the boot-time reading, the account readings and the top of the instruction-file walk
@@ -18,11 +18,11 @@
 # after it, and every caller here then reaches that one, which is how the suite stands in for the
 # machine and registers nothing.
 #
-# The file reads no environment variable but ProgramFiles, and in the wake AGENTIC_SDK_DIR, which
-# names the SDK root. The SDK files the wake tests sit in the SDK folder the SDK child's own rule
-# chooses under that root, as step 7 of the wake states it: the SDK version folder for the
-# child's pin where it holds the SDK's package.json, else the SDK root. It runs in Windows
-# PowerShell 5.1 and refuses PowerShell 7.
+# The file reads no environment variable but ProgramFiles, ANTHROPIC_AUTH_TOKEN, the gateway token,
+# and in the wake AGENTIC_SDK_DIR, which names the SDK root. The SDK files the wake tests sit in the
+# SDK folder the SDK child's own rule chooses under that root, as step 7 of the wake states it: the
+# SDK version folder for the child's pin where it holds the SDK's package.json, else the SDK root.
+# It runs in Windows PowerShell 5.1 and refuses PowerShell 7.
 
 if ($PSVersionTable.PSEdition -ne 'Desktop') {
     throw 'installer-functions.ps1 runs in Windows PowerShell 5.1 and refuses PowerShell 7.'
@@ -1297,6 +1297,12 @@ function Read-InstallerKey {
     $text.TrimStart([char]0xFEFF).Trim()
 }
 
+# The gateway token this process's environment holds in ANTHROPIC_AUTH_TOKEN, with the surrounding
+# white space cut, or an empty string where it holds none.
+function Get-InstallerToken {
+    ([string]$env:ANTHROPIC_AUTH_TOKEN).Trim()
+}
+
 # Removes each file under answers\ and taken\ last written more than 30 days ago whose name
 # requests\ no longer holds, and each file under downloads\ older than 7 days. A file whose delete
 # fails, such as one a reader holds open, is left for a later wake.
@@ -1377,28 +1383,34 @@ function Read-InstallerRequest {
     @{ Name = $null; Bytes = $null; Skipped = $skipped.ToArray() }
 }
 
-# The rule that finds a secret in an answer's text: key where it holds the key's value, settings
-# where it holds a string of 16 characters or more that sits under a name holding secret, key,
-# token or password in the Workbench agent's settings file, or where that file exists and cannot
-# be read. Returns nothing where the text holds neither.
+# The rule that finds a secret in an answer's text: key where it holds the key's value, token where
+# it holds the gateway token's value, which is read from the environment here, and settings where it
+# holds a string of 16 characters or more that sits under a name holding secret, key, token or
+# password in the Workbench agent's settings file, or where that file exists and cannot be read.
+# Returns nothing where no rule finds one.
 function Find-AnswerSecret {
     param([string]$Text, [string]$Key, [string]$SettingsPath)
     if ($Key -and $Text.Contains($Key)) { return 'key' }
+    $token = Get-InstallerToken
+    if ($token -and $Text.Contains($token)) { return 'token' }
     $secrets = Get-InstallerSecretValues -Key $Key -SettingsPath $SettingsPath
     if ($secrets.Unreadable) { return 'settings' }
     foreach ($value in $secrets.Values) { if ($Text.Contains($value)) { return 'settings' } }
     $null
 }
 
-# The secret values the answer search and the redaction share: the key, and each string of 16
-# characters or more under a name that marks a secret in the Workbench agent's settings file, where
-# that file exists. Unreadable is true where the file exists and cannot be read or parsed; Values
-# then holds the key alone, so the header and the events are redacted of the key alone, while the
-# body search withholds the whole body.
+# The secret values the answer search and the redaction share: the key, the gateway token, which is
+# read from the environment here so that no caller passes it, and each string of 16 characters or
+# more under a name that marks a secret in the Workbench agent's settings file, where that file
+# exists. Unreadable is true where the file exists and cannot be read or parsed; Values then holds
+# the key and the token alone, so the header and the events are redacted of those two alone, while
+# the body search withholds the whole body.
 function Get-InstallerSecretValues {
     param([string]$Key, [string]$SettingsPath)
     $values = New-Object System.Collections.Generic.List[string]
     if ($Key) { $values.Add($Key) }
+    $token = Get-InstallerToken
+    if ($token) { $values.Add($token) }
     $unreadable = $false
     if ($SettingsPath -and (Test-Path -LiteralPath $SettingsPath -PathType Leaf)) {
         $found = New-Object System.Collections.Generic.List[string]
@@ -1498,8 +1510,10 @@ function Stop-InstallerProcessTree {
 
 # Starts the session program, by default node, which runs the SDK child that Arguments names first,
 # in WorkFolder with Arguments, the frame and RequestText on its standard input, ANTHROPIC_API_KEY
-# set from Key for that process alone unless NoKey is given, and CLAUDE_CODE_DISABLE_CLAUDE_MDS set
-# to 1. Both output streams are read as they arrive, each by a
+# set from Key for that process alone, or removed where NoKey is given, and
+# CLAUDE_CODE_DISABLE_CLAUDE_MDS set to 1. The process inherits every other variable, the gateway
+# token among them, and the wake gives NoKey where that token is set, since the gateway refuses a
+# request that carries both credentials. Both output streams are read as they arrive, each by a
 # reader on its own thread. The session's process joins a job object straight after it starts, so
 # each process the session's own process tree creates is in the job and none may break away, save
 # a child created with another process named as its parent (PROC_THREAD_ATTRIBUTE_PARENT_PROCESS),
@@ -1737,14 +1751,27 @@ function Invoke-InstallerWake {
         # 1. Preconditions.
         if (Test-Path -LiteralPath (Join-Path $Root 'stopped.txt')) { return 'stopped' }
         $key = $null
+        # Gateway mode: the environment holds the gateway token, so the session signs in with it
+        # alone and key.txt is not required.
+        $gateway = [bool](Get-InstallerToken)
         try {
             # The parse error of Windows PowerShell 5.1 prints the whole input, so it is never shown.
             $baselineReadings = (ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText((Join-Path $Root 'baseline.json')))).readings
             if ($baselineReadings -isnot [System.Management.Automation.PSCustomObject]) { throw 'no readings' }
-            $key = Read-InstallerKey (Join-Path $Root 'key.txt')
-            if (-not $key) { throw 'empty' }
+            try {
+                $key = Read-InstallerKey (Join-Path $Root 'key.txt')
+            } catch [System.IO.FileNotFoundException] {
+                # An absent file leaves the key empty for the test below. Any other failure to read
+                # it takes no request in either mode, since the value there could not be screened.
+            }
+            if (-not $key -and -not $gateway) { throw 'empty' }
         } catch {
-            Write-InstallerDailyError -Root $Root -Message 'The installer takes no request: baseline.json or key.txt is missing, empty, unreadable or cannot be parsed.'
+            $refusal = if ($gateway) {
+                'The installer takes no request: baseline.json is missing, empty, unreadable or cannot be parsed, or key.txt is present and cannot be read.'
+            } else {
+                'The installer takes no request: baseline.json or key.txt is missing, empty, unreadable or cannot be parsed.'
+            }
+            Write-InstallerDailyError -Root $Root -Message $refusal
             return 'missing'
         }
         # The values redacted from every answer header, from events 103 and 900, and from stopped.txt
@@ -1964,7 +1991,7 @@ function Invoke-InstallerWake {
             return 'planted'
         }
         $wake.Step = 'session'
-        $session = Invoke-InstallerSession -WorkFolder $work -RequestText $text -Arguments $arguments -LimitSeconds $SessionLimitSeconds -Key $key -Program $program
+        $session = Invoke-InstallerSession -WorkFolder $work -RequestText $text -Arguments $arguments -LimitSeconds $SessionLimitSeconds -Key $key -NoKey:$gateway -Program $program
         $wake.Session = $session
         $exitText = if ($session.TimedOut) { 'limit' } else { [string]$session.ExitCode }
         Write-InstallerEvent -Id $script:InstallerEventSessionRan -Level Information -Message "The session for $name ended with exit $exitText after $($session.Seconds) seconds."
@@ -2052,8 +2079,9 @@ function Set-InstallerFolderAcl {
 
 # Writes baseline.json and noticed.json from the readings, prints each noticed item that fails its
 # test, and refuses to replace either file unless Force is given. The key, where key.txt exists,
-# and the secrets of the Workbench agent's settings file are replaced by the fixed word in each
-# key noticed.json holds and in each printed item.
+# the gateway token, where the environment holds one, and the secrets of the Workbench agent's
+# settings file are replaced by the fixed word in each key noticed.json holds and in each printed
+# item.
 function Write-InstallerBaseline {
     param(
         [string]$Root = $script:InstallerDefaultRoot,
