@@ -85,11 +85,17 @@ export type DrainNoteDeps = Pick<DrainsDeps, "session">;
 // Writes `text` as one record in the kit's memory store through memq put,
 // tagged with its source, its kind and this persona's store id, with the
 // author persona-<id>, since memq's author grammar is the record-name charset
-// and refuses a colon. The name is the kind, the persona's store id and the
-// base-36 fnv1a hash of the text lowercased and trimmed, the persona in it
-// because memq refuses a name its project tier already holds whatever the
-// tags, so two personas in one launch directory writing the same text write
-// two records.
+// and refuses a colon. The name is the kind, the persona's store id in lower
+// case and the base-36 fnv1a hash of the text lowercased and trimmed. The id
+// is in lower case there because the secret filter can read a name of mixed
+// case and digits as a secret, and a session shown a hidden name cannot open
+// the record. The tag keeps the id's own case, since memq find --tag compares
+// tags with case when it lists the records whose name or description matches.
+// The author and the provenance line name the persona as it is spelled. The
+// store compares names without case, so a text it holds under a mixed-case
+// name is still a duplicate. The persona is in the name because memq refuses
+// a name its project tier already holds whatever the tags, so two personas in
+// one launch directory writing the same text write two records.
 // The description is the text's first line with each control character a
 // space, since memq refuses one there, then each double quote a single quote
 // and each backslash a slash, since memq has no quoted form for a
@@ -120,8 +126,9 @@ export async function writeMemoryRecord(
   text = scrubText(text).text;
   const heldKind = memqKindOf(kind);
   const storeId = personaStoreId(deps.session.persona);
-  if (text === BLOCK_WITHHELD) return { outcome: "failed", name: `${heldKind}-${storeId}`, reason: "the redactor's scan failed", ran: true };
-  const name = `${heldKind}-${storeId}-${fnv1aHash(text.toLowerCase().trim()).toString(36)}`;
+  const nameStem = `${heldKind}-${storeId.toLowerCase()}`;
+  if (text === BLOCK_WITHHELD) return { outcome: "failed", name: nameStem, reason: "the redactor's scan failed", ran: true };
+  const name = `${nameStem}-${fnv1aHash(text.toLowerCase().trim()).toString(36)}`;
   const firstLine = text.split(LINE_TERMINATOR)[0]
     .replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, " ")
     .replace(/"/g, "'")

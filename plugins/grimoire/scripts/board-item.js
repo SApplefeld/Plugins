@@ -28,8 +28,9 @@
 //      line, from check alone
 //   2  board: foreign <the plan's board>, where the machine has a board and
 //      the plan's item, or its owed line, is on another one; nothing is called
-//   3  board: owed <verb>, where the board update could not be made: the
-//      board was not reached, a text was refused, check met an owed line
+//   3  board: owed <verb>, where the board update could not be made: a
+//      machine record was not answered, so nothing was called, the board
+//      was not reached, a text was refused, check met an owed line
 //      naming this machine's board, the lane board answered but holds no
 //      single row for the record's lane or no lane field, or the board
 //      answered but its item type has no state for the item or the word,
@@ -45,8 +46,8 @@
 // failed build. Where it would write none, the one line is the status line:
 // `board: ok create` for a plan already naming an item, `board: none` for a
 // plan whose line reads none, `board: foreign <board>` for an owed line naming
-// another board, and `board: usage` for a usage fault. One line of reason goes
-// to stderr.
+// another board, `board: owed create` where a machine record was not answered,
+// and `board: usage` for a usage fault. One line of reason goes to stderr.
 //
 // The board is the machine's, never the account's. Two operator-tier records
 // name it, read with `memq get <name> --operator --no-stamp`, the hostname
@@ -56,13 +57,19 @@
 // `organization:`, `project:` and `type:`. The body may also hold `assignee:`,
 // the identity a new item is assigned to, and `team:`, `lane-board:` and
 // `lane:` together, the team, its board and the row of that board a new item
-// is placed in. Only a live record counts: a read that writes any stderr
-// line, as memq does for an archived record or a snapshot copy, reads as not
-// live, and one that prints nothing as absent. Either record absent or not
+// is placed in. Only a live record counts, and readRecord holds the closed
+// list of reads that prove there is none. Either record proved absent or not
 // live, a value record of another machine, any of the four lines absent,
 // empty or malformed, any line repeated, an optional line present and empty
 // or malformed, or one or two of the three lane lines alone leaves the
-// machine with no board, and the reason names the line.
+// machine with no board, and the reason names the line. So does a hostname
+// that makes no record name memq takes, and then no record is read.
+//
+// Any other failed read, such as a memory database that did not answer, is
+// unanswered and says nothing of the machine's board. Every verb that reads
+// the records then prints `board: owed <verb>` at exit 3, `create --print`
+// among them, calls nothing and writes nothing, and the reason names the
+// record. An unanswered switch settles the run before the value is read.
 //
 // Where the record names a lane, create reads the lane board for the name of
 // the field it keeps a card's row in, and a read that fails or finds not
@@ -378,6 +385,9 @@ const AZURE_NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]*$/;
 const ORG_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*$/;
 // The characters memq takes in a record name.
 const RECORD_NAME = /^[A-Za-z0-9_.-]+$/;
+// memq's limit on a record name's length, its NAME_CAP. memq refuses a longer
+// name as a usage fault, so no record can hold one.
+const MEMQ_NAME_CAP = 80;
 const HEADER_LINE = /^[A-Z][A-Za-z ]*: /;
 const RECORD_LINES = ['board', 'organization', 'project', 'type'];
 // The value record's optional lines. The three lane lines name a team, its
@@ -423,11 +433,14 @@ const LIMIT_SCRIPT = path.join(__dirname, 'run-with-limit.js');
 
 const result = (code, line, reason, extra) => ({ code, line, reason, ...extra });
 const usage = (reason) => result(4, 'board: usage', reason + '; ' + USAGE);
-// `fault`, where given, names the record line that left the machine with no
-// board.
+// `fault`, where given, names the record, and its line where one is at fault,
+// that left the machine with no board or was not answered.
 const noneLine = (reason, fault) => result(0, 'board: none', reason, fault ? { fault } : {});
 const verbWords = (a) => (a.verb === 'move' ? 'move ' + a.to : a.verb);
-const owed = (a, reason) => result(3, 'board: owed ' + verbWords(a), reason);
+const owed = (a, reason, fault) => result(3, 'board: owed ' + verbWords(a), reason, fault ? { fault } : {});
+// The owed line where a machine record was not answered, `fault` naming which.
+// Every verb answers it before any call and any write.
+const unansweredLine = (a, machine) => owed(a, 'a record was not answered, so nothing was called', machine.fault);
 
 // Text bound for the board, made to pass AZ_TEXT: control and invisible
 // characters stripped, `"` made `'`, `%` made ` percent` and `!` made `.`,
@@ -567,37 +580,68 @@ function addressFault(address) {
 
 // ------------------------------------------------------------------ records --
 
+// The openings of the stderr lines by which memq says why a record is not
+// served live. `archived` is a line's opening and the words after the record's
+// name. `outage` opens every line memq writes where the database did not
+// answer and a stored copy was looked for.
+const MEMQ_SAYS = {
+    nothingNamed: 'memq: nothing named \'',
+    unconfigured: 'memq: no memory database is configured on this machine',
+    archived: ['memq: \'', '\' is archived in '],
+    outage: 'memq: the memory database at '
+};
+
+// One record's read: { text } for a live record, else { why }, with
+// `unanswered` true where the read proves nothing. Only a live record counts,
+// as the rail's resolution read in skills/role/references/grants.md states: one
+// printed at exit 0 with nothing on stderr. The reads that prove there is no
+// live record are the four below, and the list is closed. Every other read,
+// such as a stored copy, an unreachable database or a reader that timed out,
+// is unanswered, since it cannot say what the operator's record holds now.
+// `deps.read(name)` answers like spawnSync: { status, stdout, stderr, error }.
+function readRecord(deps, name) {
+    const unanswered = { why: 'not answered', unanswered: true };
+    let res;
+    try {
+        res = deps.read(name);
+    } catch {
+        return unanswered;
+    }
+    if (!res || res.error || typeof res.stdout !== 'string' || typeof res.stderr !== 'string') return unanswered;
+    const lines = res.stderr.split(/\r?\n/);
+    const says = (opening) => lines.some((l) => l.startsWith(opening));
+    // No record of the name, or no memory database on this machine.
+    if (res.status === 1 && (says(MEMQ_SAYS.nothingNamed) || says(MEMQ_SAYS.unconfigured))) return { why: 'absent' };
+    if (res.status !== 0) return unanswered;
+    // A process whose store is not the machine's own prints no record.
+    if (res.stdout.trim() === '') return { why: 'absent' };
+    if (res.stderr === '') return { text: res.stdout };
+    // A record the database itself holds archived. A stored copy of one says
+    // so too, beside the outage line.
+    const [opening, after] = MEMQ_SAYS.archived;
+    const archived = lines.some((l) => l.startsWith(opening) && l.slice(l.indexOf('\'', opening.length)).startsWith(after));
+    return archived && !says(MEMQ_SAYS.outage) ? { why: 'not live' } : unanswered;
+}
+
 // The machine's board, { board: { name, organization, project, type,
 // assignee, lane: { team, board, name } } }, the last two only where the
 // record names them, or { board: null, fault: { record, line, why } } naming
-// what left it with none.
-// `read(name)` answers like spawnSync: { status, stdout, stderr }.
+// what left it with none. `unanswered` is true beside a fault whose record
+// read proves nothing, and the machine may then have a board. The switch is
+// read first, so a switch proved not live settles the run as no board. A
+// hostname that makes no record name memq takes, by its characters or its
+// length, has no record, so it settles the run as no board with no read.
 function machineBoard(deps) {
     const host = String(deps.host || '').toLowerCase();
     const fault = (record, line, why) => ({ board: null, fault: { record, line, why } });
+    const failed = (record, read) => ({ ...fault(record, null, read.why), unanswered: read.unanswered === true });
     const switchName = host + '-board-updates-granted';
     const valueName = 'machine-devops-board-' + host;
-    if (!RECORD_NAME.test(host)) return fault('switch', null, 'the hostname is not a record name');
-    // { text } for a live record, else { why }. Only a live record counts, as
-    // the rail's resolution read in skills/role/references/grants.md states:
-    // memq serves an archived record and a snapshot copy at exit 0 with a
-    // note on stderr, and a redirected stand-down at exit 0 with no stdout,
-    // so any stderr line reads as not live and an empty stdout as absent.
-    const got = (name) => {
-        let res;
-        try {
-            res = deps.read(name);
-        } catch {
-            return { why: 'absent' };
-        }
-        if (!res || res.error || res.status !== 0 || typeof res.stdout !== 'string' || res.stdout.trim() === '') return { why: 'absent' };
-        if (typeof res.stderr !== 'string' || res.stderr !== '') return { why: 'not live' };
-        return { text: res.stdout };
-    };
-    const live = got(switchName);
-    if (live.why) return fault('switch', null, live.why);
-    const value = got(valueName);
-    if (value.why) return fault('value', null, value.why);
+    if (!RECORD_NAME.test(host) || [switchName, valueName].some((n) => n.length > MEMQ_NAME_CAP)) return fault('switch', null, 'the hostname is not a record name');
+    const live = readRecord(deps, switchName);
+    if (live.why) return failed('switch', live);
+    const value = readRecord(deps, valueName);
+    if (value.why) return failed('value', value);
     const text = value.text;
     // memq prints one line of its own, then every line of the record indented
     // by two spaces: the front matter between `---` lines, the `# ` heading,
@@ -971,7 +1015,7 @@ function spawnRead(file, args, options) {
 
 // The record reader: this plugin's own memq.js, run by this node with no
 // shell, so nothing on PATH picks the code that reads the records. Its
-// stderr is kept, since a note there marks a record that is not live.
+// stderr is kept, since a line there says why a record is not served live.
 function memqReader() {
     return (name) => (RECORD_NAME.test(name)
         ? spawnRead(process.execPath, [MEMQ_SCRIPT, 'get', name, '--operator', '--no-stamp'], { stdio: ['ignore', 'pipe', 'pipe'] })
@@ -1806,6 +1850,7 @@ async function create(a, deps) {
     if (plan.item.kind === 'none') return noneLine('the plan\'s line reads none');
     if (plan.item.kind === 'board') return result(0, 'board: ok create', 'the plan already names an item, so nothing changed');
     const machine = machineBoard(deps);
+    if (machine.unanswered) return unansweredLine(a, machine);
     const held = owedElsewhere(plan.item, machine);
     // On a machine with no board the owed line stands, so it is the header
     // line `--print` prints.
@@ -1872,6 +1917,7 @@ async function act(a, deps) {
         return usage('a move to ' + a.to + ' on a plan path takes --notes');
     }
     const machine = machineBoard(deps);
+    if (machine.unanswered) return unansweredLine(a, machine);
     // An owed line on another board is foreign and one on a machine with no
     // board is none; only one naming this machine's board is still owed.
     if (a.verb === 'check' && item.kind === 'owed') return owedElsewhere(item, machine) || owed(a, 'the plan\'s item is still owed');
@@ -2011,6 +2057,7 @@ async function run(argv, deps) {
     if (a.fault) return usage(a.fault);
     if (a.verb === 'resolve') {
         const machine = machineBoard(deps);
+        if (machine.unanswered) return unansweredLine(a, machine);
         return machine.board === null
             ? noneLine('the machine has no board', machine.fault)
             : result(0, 'board: ' + machine.board.name, 'the machine\'s board');
@@ -2020,7 +2067,7 @@ async function run(argv, deps) {
     return act(a, deps);
 }
 
-module.exports = { run, machineBoard, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP, SECTION_LABELS, FINAL_LABELS, FEATURE_PACK_KEY, FEATURE_PACK_YES };
+module.exports = { run, machineBoard, MEMQ_SAYS, azRunner, memqReader, boardRequest, AZ_TEXT, STATES_AREA, STATES_RESOURCE, TITLE_CAP, COMMENT_CAP, SECTION_LABELS, FINAL_LABELS, FEATURE_PACK_KEY, FEATURE_PACK_YES };
 
 if (require.main === module) {
     const argv = process.argv.slice(2);

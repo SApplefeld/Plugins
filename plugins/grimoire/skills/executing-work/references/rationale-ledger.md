@@ -26896,7 +26896,7 @@ Extracted at `6bc07fb`: whole document (`agents.implementer-haiku.md`). Amended 
 
 This document is the charter for a dispatched behavioral-verification agent (`qa-verifier`) whose job is to prove that implemented work functions, with evidence, and never to fix anything. It owns the moments of running the build and the full test suite for a finished effort, running any repo-defined contention lane, verifying each acceptance criterion in a spec by execution or direct inspection, sandboxing real user state before probing it, handling and reporting any live-state mutation and repair, keeping gates running in-turn, and emitting the fixed pass/fail report format with a verdict. It is loaded at the agent's own dispatch, which the frontmatter places at the end of an effort (finishing-work) or when someone asks that implemented work be verified, invoked with the spec/plan path; load class: `plan-run`.
 
-Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (`W` entries below). Redrafted on 2026-09-26 by section 10 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `0fc2bb8e` with its fix round at `cdbd2d2a`, so every live entry's `passage:` line quotes the text at `cdbd2d2a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 3 on 2026-11-11: BK001 added under the plan's letter BK for the changelog entry among the inputs. Its paragraph at line 15 moved every line below it down two lines, and the `source:` lines of the entries citing them are not re-pointed. Amended by `docs/plans/claude-kit_readonly-agents-scratch_spec_v1.md` section 2 on 2026-11-14: BT001 for the base-head re-run returned to the orchestrator. Amended by `docs/archive/grimoire_kit-follows-56-guides_spec_v1.md` section 6 on 2026-12-21, under the plan's letter DR: DR001 added for the report's required line on what was not tested.
+Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 2026-09-20 by `docs/plans/claude-kit_test-requirement-axis_spec_v1.md` section 2 (`W` entries below). Redrafted on 2026-09-26 by section 10 of `docs/plans/claude-kit_corpus-compression_spec_v1.md`, landed at `0fc2bb8e` with its fix round at `cdbd2d2a`, so every live entry's `passage:` line quotes the text at `cdbd2d2a` and the `flag:` lines record that pass's flags. Amended by `docs/plans/claude-kit_shared-state-authority_spec_v1.md` section 2 on 2026-10-18 (`AA` entries below). Amended by `docs/plans/claude-kit_changelog-entry-per-visible-change_spec_v1.md` section 3 on 2026-11-11: BK001 added under the plan's letter BK for the changelog entry among the inputs. Its paragraph at line 15 moved every line below it down two lines, and the `source:` lines of the entries citing them are not re-pointed. Amended by `docs/plans/claude-kit_readonly-agents-scratch_spec_v1.md` section 2 on 2026-11-14: BT001 for the base-head re-run returned to the orchestrator. Amended by `docs/archive/grimoire_kit-follows-56-guides_spec_v1.md` section 6 on 2026-12-21, under the plan's letter DR: DR001 added for the report's required line on what was not tested. Amended by `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 on 2026-12-24, under the plan's letter EA, on kit issues 1920 and 833: EA001 added for the agent's scratch folder and its deletes, C031 rewritten in place to its key, provenance, reason and passage as they now read, C007 and C046 cut to their passages as they now read, and C041 retired, its rule stated by C039 and C040. EA001's paragraph at line 27 moved every line below it down two lines, and the `source:` lines of the entries citing them are not re-pointed.
 
 ### C001
 - key: Dispatch this agent under the name `qa-verifier`.
@@ -26953,13 +26953,14 @@ Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 202
 - passage: Prove the work functions, or prove it doesn't. You judge behavior, not code aesthetics.
 
 ### C007
-- key: Never fix anything; report with evidence and leave fixing to the implementer.
+- key: Never fix anything; leave fixing to the implementer.
 - class: rule
 - source: plugins/grimoire/agents/qa-verifier.md:9
-- provenance: f8c0649 2026-06-10, the initial authoring.
-- verdict: keep
-- reason: A fix by the verifier destroys the state the report is about and invalidates every other in-flight agent's reading of it. It does not contradict the line 27 repair rule, which is about damage the agent itself caused to live state (A004).
-- passage: You never fix anything. You report with evidence, and the implementer fixes.
+- provenance: f8c0649 2026-06-10, the initial authoring. Amended by `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 2026-12-24, as one of the word cuts that pay for that section's text.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2
+- reason: A fix by the verifier destroys the state the report is about and invalidates every other in-flight agent's reading of it. It does not contradict the line 27 repair rule, which is about damage the agent itself caused to live state (A004). C048 states the evidence for every line of the report.
+- passage: You never fix anything. The implementer fixes.
 
 ### C008
 - key: Expect a kit hook to deny git and GitHub state mutations, deletes and content-destroying writes outside build-output directories, and formatter or package-install runs.
@@ -27179,13 +27180,14 @@ Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 202
 - passage: Where a test database is available, run the script twice and confirm the second run succeeds.
 
 ### C031
-- key: Point `HOME`, `USERPROFILE` and any store-root or sink variable the code reads at a temp directory before the first probe.
+- key: Point `HOME`, `USERPROFILE` and any store-root or sink variable the code reads at a new folder under your scratch folder before the first probe, and start the program under test inside the sandbox, with `GIT_CEILING_DIRECTORIES` set to the full path of the scratch folder, never of the sandbox.
 - class: rule
 - source: plugins/grimoire/agents/qa-verifier.md:25
-- provenance: 9c062c5 2026-08-01, installed after a probe that verified a fallback destination by writing to the real one.
-- verdict: keep
-- reason: No machinery sandboxes a hand-run probe, and the incident class recurs whenever a criterion exercises a path whose default sink is the operator's home.
-- passage: Point `HOME`, `USERPROFILE` and any store-root or sink variable the code reads at a temp directory before the first probe.
+- provenance: 9c062c5 2026-08-01, installed after a probe that verified a fallback destination by writing to the real one. Amended by `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 2026-12-24, on kit issue 1920, where the verifier wrote its build log over a file it did not own in the machine's shared temp folder. The ceiling came in fix round 1 of that section, on the reviews' finding that the sandbox sits inside the checkout.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2
+- reason: No machinery sandboxes a hand-run probe, and the incident class recurs whenever a criterion exercises a path whose default sink is the operator's home. The sandbox is a file the agent makes for itself, so it sits where EA001 puts its scratch, never in the shared temp folder. That place is inside the checkout, so git run in the sandbox finds this repository by walking up. `GIT_CEILING_DIRECTORIES` stops the walk below the folder it names, so the scratch folder, the sandbox's parent, holds. The sandbox itself does not, since git still walks up from the directory it starts in, and a relative path does not, since git reads only absolute ones. The ceiling holds only for git started inside the sandbox: started in the scratch folder or at the repository root, git finds this repository whatever the variable says, so the sentence names where the program starts. The paragraph's bold lead, "Sandbox real user state before you probe it.", sets the moment.
+- passage: Point `HOME`, `USERPROFILE` and any store-root or sink variable the code reads at a new folder under your scratch folder. Start the program under test inside the sandbox, with `GIT_CEILING_DIRECTORIES` set to your scratch folder's full path, never the sandbox's, so git cannot discover this repository.
 
 ### C032
 - key: Sandbox first because the fallback direction is the thing under test, so a probe checking that an unset or ungated override writes to the real default writes to the real default.
@@ -27274,8 +27276,10 @@ Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 202
 - key: Never end your turn with a gate still running.
 - class: rule
 - source: plugins/grimoire/agents/qa-verifier.md:29
-- provenance: 4d1bc30 2026-07-02, the strand incident.
-- verdict: keep
+- provenance: 4d1bc30 2026-07-02, the strand incident. Retired by `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 2026-12-24, as one of the word cuts that pay for that section's text.
+- verdict: retire
+- landed: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2
+- reason: C039 and C040 state it for both paths a gate can take. A foreground run is bound by "stay in this turn until they exit", and a backgrounded one, the path this entry was kept for, by "background it and poll it to completion in this turn".
 - reason: Kept against a delete proposal (A038, A041): it is the only sentence covering the backgrounded path, which is the shape the incident actually took, and it was part of the wording that passed the baseline test.
 - passage: Never end your turn with a gate still running.
 
@@ -27319,10 +27323,11 @@ Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 202
 - key: Report a `CRITERIA:` section listing each criterion tagged PASS, FAIL or UNVERIFIABLE with one line of evidence, and for UNVERIFIABLE the reason plus its kind.
 - class: mechanic
 - source: plugins/grimoire/agents/qa-verifier.md:38
-- provenance: f8c0649 2026-06-10 for the section; a00a4ea 2026-08-06 added the kind to the UNVERIFIABLE entry.
-- verdict: keep
-- reason: The per-criterion tag with one line of evidence is the artifact finishing-work reads to decide what reopens and what rides to the handoff.
-- passage: [PASS|FAIL|UNVERIFIABLE] <criterion> - evidence: <one line; for UNVERIFIABLE, the reason plus its kind: environment or operator-only>
+- provenance: f8c0649 2026-06-10 for the section; a00a4ea 2026-08-06 added the kind to the UNVERIFIABLE entry. Amended by `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 2026-12-24, as one of the word cuts that pay for that section's text.
+- verdict: rewrite
+- landed: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2
+- reason: The per-criterion tag with one line of evidence is the artifact finishing-work reads to decide what reopens and what rides to the handoff. Step 3 names the two kinds, so the template does not.
+- passage: [PASS|FAIL|UNVERIFIABLE] <criterion> - evidence: <one line; for UNVERIFIABLE, the reason plus its kind>
 
 ### DR001
 - key: Report a `NOT TESTED:` line after the criteria, naming each input taken as given, each path not run, each criterion checked in part and each environment that stood in for another, with its reason, or `NONE`.
@@ -27428,6 +27433,16 @@ Extracted at `6bc07fb`: whole document (`agents.qa-verifier.md`). Amended on 202
 - landed: `docs/plans/claude-kit_readonly-agents-scratch_spec_v1.md` section 2
 - reason: The re-run takes its own worktree, as test-gates' bullet "The whole gate's baseline is the base head." states, and the gate class denies git state changes, `git worktree add` among them, so a verifier that tries it meets a denial mid-run. The charter's opening paragraph names that denial, so the sentence does not repeat it. Finishing-work's step 1 states the same from the orchestrator's side (BT001 in the finishing-work ledger).
 - passage: Return a base-head re-run, or any proof that needs a worktree, to the orchestrator with its command named, never running it.
+
+### EA001
+- key: Put logs, exit markers and any other scratch you make for yourself under `.kit/scratch/`, in the brief's folder or, where it names none, in one new folder with a name no other run would take, never in the machine's temp directory; leave build output and a suite's own files where their tools write them; and delete only a path you wrote, by its exact name and never by a pattern.
+- class: rule
+- source: plugins/grimoire/agents/qa-verifier.md:27
+- provenance: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2 2026-12-24, from kit issue 1920, where this agent, told of no place for its logs, wrote its build log over a file it did not own in the machine's shared temp folder and then tried to delete there by a pattern, which a guard refused, and kit issue 833, the same fault in a reviewer, whose repair gave fourteen sibling charters the scratch sentence and passed this one by.
+- verdict: keep
+- landed: `docs/archive/grimoire_three-silent-losses_spec_v1.md` section 2
+- reason: The machine's temp folder is one namespace for every session and records no owner, so a file there is not known to be this agent's and a pattern reaches files that are not. A folder of its own settles whose a file is. The first sentence takes the siblings' words (BT001 under the altitude-interviewer heading), and the rest is this charter's alone, since this agent runs builds and suites and clears its own files. Build output and a suite's own files are bounded out because their tools choose the place, and moving them would change the run under test. The agent can be dispatched with no folder named, so it makes one no other run would take. Two guards read a delete under `.kit/`. `shared-state` refuses this agent's recursive one where it can read the target, and `readonly-agent` leaves `.kit/` open to this agent. So the charter alone bounds a delete there without recursion, file by file or by a pattern, and a recursive one whose target is held in a variable. Finishing-work's step 1 names the folder (EA001 in the finishing-work ledger).
+- passage: Logs, exit markers and any other scratch you make for yourself go under `.kit/scratch/`, in the folder your brief names where it names one, never the machine's temp directory and nowhere else in the tree. Where it names none, make one new folder there with a name no other run would take. Build output and a suite's own files stay where their tools write them. Delete only a path you wrote, by its exact name and never by a pattern.
 
 ## plugins/grimoire/agents/consultant.md
 

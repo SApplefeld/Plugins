@@ -519,16 +519,19 @@ export const METER_DRAIN_TIMEOUT_MS = 120_000;
 // a file, and the run after the next drain writes it again.
 export const PLAN_COSTS_TIMEOUT_MS = 120_000;
 
-// The id a persona carries in the kit's memory store, in its record names,
-// its persona-<id> tag and its persona-<id> author. It is the name itself
-// where the name holds only memq's name charset and persona-<name> fits the
-// tag cap. Otherwise it is the name with every other character removed, cut
-// so that persona-<id> still fits, then a dash and the base-36 fnv1a hash of
-// the full name, so two names that differ only in removed characters keep
-// apart. Two names that differ only in letter case are not kept apart: memq
-// compares record names without case on Windows, so the second one's write
-// is refused as a duplicate. Reading and stamping a persona's records go by
-// the same id.
+// The id a persona carries in the kit's memory store. Its persona-<id> tag and
+// its persona-<id> author carry the id as it is, and its record names carry it
+// in lower case (writeMemoryRecord in hooks/drains.ts). The id is the name
+// itself where the name holds only memq's name charset and persona-<name>
+// fits the tag cap. Otherwise it is the name with every other character
+// removed, cut so that persona-<id> still fits, then a dash and the base-36
+// fnv1a hash of the full name, so two names that differ only in removed
+// characters keep apart. The hash reads the exact spelling, so two such names
+// that differ only in letter case keep apart too. Two names that are their
+// own ids and differ only in letter case do not: the store compares record
+// names without case, so the second one's write of a text the first already
+// wrote is refused as a duplicate. Reading and stamping a persona's records
+// go by the same id.
 export function personaStoreId(persona: string): string {
   const prefix = "persona-";
   if (MEMQ_NAME_CHARSET.test(persona) && prefix.length + persona.length <= MEMQ_TAG_CAP) return persona;
