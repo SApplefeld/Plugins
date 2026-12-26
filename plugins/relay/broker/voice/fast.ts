@@ -3,8 +3,10 @@
 // it is, and a turn the main model must take is handed off to its session. A hand-off that is news
 // to the operator, the last turn the helper answered or handed off having been answered, takes one
 // hand-off line once the session has the turn, spoken only where the session's reply has not
-// reached the tier by the hold moment, and at the hand-off where that moment is zero. A hand-off
-// straight after another takes none, and one that reaches no session takes none, since the bridge
+// reached the tier by the hold moment, and at the hand-off where that moment is zero. With the
+// line switched off (`handOffLine`) it takes none, and only a stop phrase said while the session
+// is working still takes its line. A hand-off straight after another takes none, and one that
+// reaches no session takes none, since the bridge
 // speaks its cannot-reach line instead. The reply, a cut-in, a helper's answer to a later turn or a
 // leave clears a line still waiting. The memory ring the tier answers from is
 // here too, since it is the one state the tier and the session's bridge share. The tier appends the
@@ -282,9 +284,16 @@ export type FastTierOptions = {
   waitMs: () => number | null;
   /**
    * `CHANNEL_VOICE_HOLD_FIRST_MS`: how long after a hand-off that is news the hand-off line waits
-   * for the session's reply before it is spoken. Zero speaks it at the hand-off.
+   * for the session's reply before it is spoken. Zero speaks it at the hand-off. With `handOffLine`
+   * off no line waits, and this decides nothing.
    */
   holdFirstMs: number;
+  /**
+   * `CHANNEL_VOICE_HAND_OFF_LINE`: whether a hand-off that is news takes its hand-off line. Off, it
+   * speaks none and arms no hold, at any `holdFirstMs`. The line of a stop phrase handed off
+   * unranked is spoken at once at either value.
+   */
+  handOffLine: "on" | "off";
   /**
    * Told the text of an answer whose turn was withdrawn while its speech was in flight, so the
    * bridge forgets it: the question has left the ring, and the answer must not be remembered alone.
@@ -367,7 +376,8 @@ export type FastTier = {
    * Operator turn `turn`, a stop phrase said while the session is working and nothing is being
    * read: into the ring and handed off by the tier's own hand-off with no ranking call, since only
    * the session can stop its own work. Once the session has it, it always takes a hand-off line,
-   * queued at once at any `holdFirstMs`, so the operator hears that his words were passed on.
+   * queued at once at any `holdFirstMs` and with `handOffLine` off too, so the operator hears that
+   * his words were passed on.
    */
   handOffUnranked: (turn: number, text: string, tone: string | undefined) => void;
   /**
@@ -574,9 +584,11 @@ export function createFastTier(options: FastTierOptions): FastTier {
 
   /**
    * Hands the turn off: the callback, then the hand-off line where it is owed. A line is owed where
-   * the callback delivered the turn and the hand-off is news, the last turn answered or handed off
-   * having been answered, and always with `atOnce`, the unranked hand-off of a stop phrase. It is
-   * queued here, as the callback returns, where `holdFirstMs` is zero or with `atOnce`, so a stop
+   * the callback delivered the turn, the `handOffLine` option is on and the hand-off is news, the
+   * last turn answered or handed off having been answered, and always with `atOnce`, the unranked
+   * hand-off of a stop phrase, whatever the option. With the option off, any other hand-off speaks
+   * nothing and arms no hold. The line is queued here, as the callback returns, where `holdFirstMs`
+   * is zero or with `atOnce`, so a stop
    * phrase's line is heard ahead of a reply the bridge speaks once this returns; otherwise the hold
    * is armed for it, in place of any earlier one. A hand-off that is not news speaks nothing, and a
    * line still waiting from the hand-off before it stays timed from that one and becomes this
@@ -616,6 +628,7 @@ export function createFastTier(options: FastTierOptions): FastTier {
     } else {
       const voice = speaker;
       clearHold();
+      if (options.handOffLine === "off" && !atOnce) return;
       if (options.holdFirstMs === 0 || atOnce) {
         handOffLine(voice, turn);
       } else if (!turn.lineSpoken) {

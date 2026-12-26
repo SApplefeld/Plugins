@@ -134,6 +134,7 @@ export const SETTINGS: readonly Setting[] = [
   { key: "CHANNEL_VOICE_READ_TABLE_CELLS", kind: "broker", meaning: "The most cells of a table that are read aloud, where 0 reads none", scope: "fleet", unset: "default" },
   { key: "CHANNEL_VOICE_READ_LIST_ITEMS", kind: "broker", meaning: "The most items of a list that are read aloud, where 0 reads none", scope: "fleet", unset: "default" },
   { key: "CHANNEL_VOICE_HOLD_FIRST_MS", kind: "broker", meaning: "How long a turn handed to the main model waits before the hand-off line", scope: "fleet", unset: "default" },
+  { key: "CHANNEL_VOICE_HAND_OFF_LINE", kind: "broker", meaning: "Whether a turn handed to the main model takes a spoken hand-off line, which a stop phrase said while that model works takes at either value", scope: "fleet", unset: "default" },
   { key: "CHANNEL_VOICE_PULSE_MS", kind: "broker", meaning: "The period of the soft pulse that sounds while the main model works on a spoken hand-off", scope: "fleet", unset: "default" },
   { key: "CHANNEL_VOICE_PULSE_VOLUME", kind: "broker", meaning: "The peak of that pulse as a percent of full scale, where 0 sounds no pulse", scope: "fleet", unset: "default" },
   { key: "CHANNEL_VOICE_TURN_HOLD", kind: "broker", meaning: "Whether an operator's turn waits before anything acts on it", scope: "fleet", unset: "default" },

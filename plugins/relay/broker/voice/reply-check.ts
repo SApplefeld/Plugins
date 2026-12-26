@@ -1,9 +1,9 @@
 // The reply check: a closed, fixed-text test run over the small model's reply before it is spoken.
 // A reply that carries the hand-off token, that speaks about the helper's own reach or ability, or
 // that takes back an earlier line is not the helper's to say, so the fast tier hands its turn off
-// instead of speaking it, and where that hand-off is delivered and news a hand-off line says where
-// it went. The two phrase lists are literals in code, read and tested in full, and the check makes
-// no call. The module is pure and takes any string without throwing.
+// instead of speaking it, and where that hand-off is delivered and news, and the line is switched
+// on, a hand-off line says where it went. The two phrase lists are literals in code, read and tested
+// in full, and the check makes no call. The module is pure and takes any string without throwing.
 //
 // Both the reply and every list entry are normalised the same way before matching: trimmed,
 // case-folded, whitespace runs collapsed to one space, and the apostrophe look-alikes (U+2018,

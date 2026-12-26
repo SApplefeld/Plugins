@@ -307,9 +307,16 @@ export type BrokerConfig = {
   voiceInterruptThreshold: number;
   /**
    * How long after a hand-off that is news to the operator the hand-off line waits for the
-   * session's reply before it is spoken, from 0 to 10000 ms. Zero speaks it at the hand-off.
+   * session's reply before it is spoken, from 0 to 10000 ms. Zero speaks it at the hand-off. With
+   * `voiceHandOffLine` off there is no line to wait for, and this decides nothing.
    */
   voiceHoldFirstMs: number;
+  /**
+   * Whether a hand-off that is news to the operator takes its hand-off line. `off` leaves one line
+   * spoken: a stop phrase's, said while the session is working, which is spoken at once at either
+   * value, so the operator hears that his words were passed on.
+   */
+  voiceHandOffLine: "on" | "off";
   /** The waiting pulse's period, one swell from silence to silence, from 600 to 6000 ms. */
   voicePulseMs: number;
   /** The waiting pulse's peak as a percent of full scale, from 0 to 30. Zero sounds no pulse. */
@@ -633,9 +640,9 @@ const MAX_VOICE_COMPLETE_THRESHOLD = 0.9;
 const DEFAULT_VOICE_INTERRUPT_THRESHOLD = 0.5;
 const MIN_VOICE_INTERRUPT_THRESHOLD = 0.3;
 const MAX_VOICE_INTERRUPT_THRESHOLD = 0.9;
-// Zero speaks the hand-off line at the hand-off, so the operator hears at once where his turn
-// went. A host that sets a wait hears the line only where the reply has not arrived by then, and
-// the ceiling keeps that wait from reading as a dropped turn.
+// Where the hand-off line is on, zero speaks it at the hand-off, so the operator hears at once
+// where his turn went. A host that sets a wait hears the line only where the reply has not
+// arrived by then, and the ceiling keeps that wait from reading as a dropped turn.
 const DEFAULT_VOICE_HOLD_FIRST_MS = 0;
 const MIN_VOICE_HOLD_FIRST_MS = 0;
 const MAX_VOICE_HOLD_FIRST_MS = 10000;
@@ -807,6 +814,17 @@ const VOICE_TURN_HOLD_MODES: ReadonlyArray<"off" | "plain" | "judged"> = ["off",
  */
 function voiceTurnHoldMode(raw: string | undefined): "off" | "plain" | "judged" {
   return strictEnum(raw, VOICE_TURN_HOLD_MODES, "plain");
+}
+
+const VOICE_HAND_OFF_LINE_MODES: ReadonlyArray<"on" | "off"> = ["on", "off"];
+
+/**
+ * Whether an ordinary hand-off speaks its line, defaulting to on, which tells a new operator where
+ * his turn went: a typo like `CHANNEL_VOICE_HAND_OFF_LINE=of` is refused by the reading above
+ * rather than landing on either value, silently, whichever the parser leaned toward.
+ */
+function voiceHandOffLineMode(raw: string | undefined): "on" | "off" {
+  return strictEnum(raw, VOICE_HAND_OFF_LINE_MODES, "on");
 }
 
 const ATTACHMENT_MODES: ReadonlyArray<"off" | "operator" | "all"> = ["off", "operator", "all"];
@@ -1375,6 +1393,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BrokerConfig {
       MAX_VOICE_HOLD_FIRST_MS,
       DEFAULT_VOICE_HOLD_FIRST_MS,
     ),
+    voiceHandOffLine: voiceHandOffLineMode(env.CHANNEL_VOICE_HAND_OFF_LINE),
     voicePulseMs: bounded(env.CHANNEL_VOICE_PULSE_MS, MIN_VOICE_PULSE_MS, MAX_VOICE_PULSE_MS, DEFAULT_VOICE_PULSE_MS),
     voicePulseVolume: bounded(
       env.CHANNEL_VOICE_PULSE_VOLUME,

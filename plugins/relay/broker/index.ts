@@ -3562,6 +3562,7 @@ export async function startBroker(
                 thresholds: { handoff: config.voiceHandoffThreshold, answer: config.voiceAnswerThreshold },
                 memoryTurns: config.voiceMemoryTurns,
                 holdFirstMs: config.voiceHoldFirstMs,
+                handOffLine: config.voiceHandOffLine,
                 judge: judgeKey === null ? null : { apiKey: judgeKey },
                 fast: fastKey === null ? null : { apiKey: fastKey, model: config.voiceFastModel },
                 speaker,
@@ -3631,7 +3632,8 @@ export async function startBroker(
             : "; the Jev key is read for the fast tier's ranking") +
           (fastKey === null
             ? ", and CHANNEL_VOICE_FAST_KEY_FILE is unset, so no fast tier key is read"
-            : `, and the fast tier's key is read, for ${config.voiceFastModel}`),
+            : `, and the fast tier's key is read, for ${config.voiceFastModel}`) +
+          (config.voiceHandOffLine === "off" ? ", and the hand-off line is off" : ""),
       );
     }
 

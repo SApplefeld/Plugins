@@ -1,7 +1,8 @@
 // What the quick voice helper says on its own authority: the system prompt the small model answers
 // under, the sentence of state each call carries, and the four hand-off lines, one of which is
-// spoken where a turn goes to the main model and that is news to the operator. All are fixed text
-// in code. A hand-off line is never generated, so it says where the turn went and promises nothing.
+// spoken where a turn goes to the main model, that is news to the operator and the line is switched
+// on, and for a stop phrase said while the main model works. All are fixed text in code. A hand-off
+// line is never generated, so it says where the turn went and promises nothing.
 
 /**
  * The exact reply the small model gives for a turn that belongs to the main model. The prompt
@@ -84,9 +85,10 @@ export function systemPrompt(sessionName: string, waitMs: number | null): string
 
 /**
  * The hand-off lines, a closed set of four, one spoken round-robin where a turn goes to the main
- * model and that is news to the operator. Each says the turn is going to the main model and nothing
- * more: no result promised, no time named, and no remark on what the helper cannot do. Each is
- * words only, with no filler sound, so the speaker never voices a non-word.
+ * model, that is news to the operator and the line is switched on, and at either value of the
+ * switch for a stop phrase said while the main model works. Each says the turn is going to the main
+ * model and nothing more: no result promised, no time named, and no remark on what the helper
+ * cannot do. Each is words only, with no filler sound, so the speaker never voices a non-word.
  */
 export const HAND_OFF_LINES: readonly [string, string, string, string] = [
   "That one is for the main model. Handing it over.",
