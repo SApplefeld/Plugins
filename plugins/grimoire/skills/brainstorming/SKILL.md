@@ -50,9 +50,9 @@ A session does not run `board-item.js create` on a spec, or send a spec for the 
 
 12. **Write `Model: opus` on each Section of Work, and pick its locus.**
 
-   Opus writes every dispatched section and every fix round. Fable, sonnet and haiku are never a section's model.
+   Opus writes every dispatched section and every fix round.
 
-   A section that cannot be briefed, because the spec will evolve in contact with the code or the brief would cost more than the work, carries `Locus: inline` beneath its `Model:` line, and is otherwise dispatched. `Model:` is a bare token naming the model that runs, with the reasoning in the section body. A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread.
+   A section that cannot be briefed, because the spec will evolve in contact with the code or the brief would cost more than the work, carries `Locus: inline` beneath its `Model:` line, and is otherwise dispatched. `Model:` is a bare token, with the reasoning in the section body. A section whose Files in scope lie wholly under `docs/` carries `Locus: inline`, since executing-work runs it in the main thread.
 
    A dispatched section is written so that an implementer without the conversation could build it from the section text alone.
 
@@ -116,8 +116,8 @@ The freeze bars the routine per-section append, never a deliberate spec amendmen
 An assumption made during execution rides the Chapter's `Assumptions:` line instead, in this form with `, section N` added inside the parenthetical.
 
 ## Operator Verification
-Owed for any check only I can run. Each item names what I run or observe and what outcome reopens the work.
-Never write one of these as a Section of Work. Finishing-work owns their completion semantics.
+Owed for any check only I can run. Each item names what I run or observe, what outcome reopens the work, and the plan, section or act held for its result, where one is.
+Never write one of these as a Section of Work. Finishing-work owns their completion and which of them become asks.
 
 ## QA Review
 Present only on a plan whose `QA Review:` line reads `yes`. Step 9 states what it holds.
