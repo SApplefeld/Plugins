@@ -872,16 +872,39 @@ To write the pages on a clone, while the KB stays on the list:
    of `D:\Wikis\acme`. Keep what `-Check` prints before the fold.
 3. Run the four checks under **Checking the result** in the clone, and read the
    pages there. Stop before the push.
-4. Do the rest of **Before you start** on the KB itself, from step 2, which takes
-   it off the list.
-5. Run `-Check` on the KB. Where it prints what it printed for the clone, fold
-   the KB with the same schema file and the same prepared pages. Where it prints
-   something else, first write again each page whose source is no longer the one
-   named, and write any page newly asked for. No run has needed that second case
-   yet, so it is untried.
-6. Go on from **Checking the result**, on the KB.
+4. Run `-Check` on the KB, which is still on the list. Where it prints what it
+   printed for the clone, go on to item 5. Where it prints something else, sources
+   changed while you wrote, so bring the pages level:
 
-In one run, on a KB of 55 documents with 7 pages to write, the KB was off the
+   - Compare the `Source:` line of each page with the source that `-Check` now
+     names for that document. Where they differ, correct the page from the
+     difference between those two files in `sources/`, and read it against the
+     new one. Where a Claude Code session corrects it, start and instruct that
+     session as step 3 of **Making the change** says, and read what it wrote.
+   - Write any page newly asked for, and read any new `current` line, as steps 2
+     and 3 of **Making the change** say.
+   - Search the other pages you wrote for the old source names, and correct those
+     links.
+
+   Where you wrote and corrected no page, go on to item 5. Otherwise make a
+   second, new clone as item 1 says, and keep its health line and what `-Check`
+   prints. Where that print names a source your pages do not, bring the pages
+   level again. Then fold this clone with the same schema file and these pages,
+   and run the four checks there.
+5. Do the rest of **Before you start** on the KB itself, from its step 2, which
+   takes the KB off the list.
+6. Run `-Check` on the KB again. Where it prints what it printed before the fold
+   of your last clone, fold the KB with the same schema file and the same
+   prepared pages. Where it prints something else, correct the pages by the three
+   points in item 4, without another clone, and then fold the KB.
+7. Go on from **Checking the result**, on the KB.
+
+In one run, 7 of the 37 pages written had a source that changed before the KB
+came off the list. Another reader checked the corrected pages against their
+sources. The last clone and the KB then came out the same, file for file:
+`git rev-parse "HEAD^{tree}"` printed the same id in both.
+
+In another run, on a KB of 55 documents with 7 pages to write, the KB was off the
 list for 18 minutes 43 seconds. Most of that was the wait for a pass to begin and
 end.
 
