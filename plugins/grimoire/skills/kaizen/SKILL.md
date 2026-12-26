@@ -43,7 +43,7 @@ The standing authority never widens the capture bar. A materially consequential 
 
    Promote and route elsewhere each post where the item landed with `gh issue comment <number> -R github.com/sapplefeld/grimoire --body-file -`, fed the same way, then close the issue with `gh issue close <number> -R github.com/sapplefeld/grimoire --reason completed`. An item that is not real takes the same two steps, its comment giving the reason and its close `--reason "not planned"`. An apply-now issue closes only per step 3. GitHub throttles how fast one account writes, so the pass leaves a few seconds between its comments, labels and closes, and on a `submitted too quickly` reply waits a minute and retries, doubling the wait each time.
 
-   **An accepted lesson lands by rewriting the passage that owns it, never by appending to it.** A sentence added to a passage that otherwise stands is refused, however small the lesson. Update the passage's rationale-ledger entry in the same edit.
+   **An accepted lesson lands by rewriting the passage that owns it, never by appending to it.** A sentence added to a passage that otherwise stands is refused, however small the lesson.
 3. **Write briefs and apply.**
    - Make the change per the writing-skills skill, and baseline-test any behavior-shaping wording before trusting it.
    - The pass's edits land on one branch and one pull request per pass, and that pull request takes the targeted lane of the briefs it ships. Its body carries one `Closes #<number>` line per apply-now issue, so GitHub closes each one when the pull request merges into `main`.

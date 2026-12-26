@@ -12,7 +12,6 @@ The kit memory store is one database record per fact plus an extension layer: an
 | File | When to read it | What it holds |
 |---|---|---|
 | [references/running-memq.md](references/running-memq.md) | before running a `memq` verb | `## memq Reference`: each verb's form, flags, output and refusals, the `memq log` caps with the re-log of a cut tail, and reading a record with `get` without writing its output back; `## Repair and Delete Verbs`: what a shared-tier repair and a shared-tier delete do and refuse; the `supersedes:` Field: the pointer's grammar; the `triggers:` Field: the six trigger types and the `cmd:` pattern's credential rule |
-| [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | one heading per document this skill owns, this file and the reference file above: the rationale entry for each claim, keyed by the claim's sentence, retired claims included |
 
 ## Store Resolution
 

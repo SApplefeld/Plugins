@@ -12,7 +12,6 @@ Where the `ListAgents` and `SendMessage` tools are present, other live Claude se
 | File | When to read it | What it holds |
 |---|---|---|
 | [references/holding-a-blocker.md](references/holding-a-blocker.md) | while the worker holds a declared blocker: when an answer to it arrives, when the coordinator asks after it, and when it is woken with no answer | the record of a resolution in the worker's plan doc, with the operator's words quoted and a relayed answer marked reported; the hold with no answer and its reply to the coordinator; the re-read through `agentic_inbox` before declaring `BLOCKED:` again; a record gone from the store or marked `skipped` |
-| [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | one heading per document this skill owns, this file and the reference file above: the rationale entry for each claim, keyed by the claim's sentence, retired claims included |
 
 ## Messaging Surface
 

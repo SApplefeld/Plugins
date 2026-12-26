@@ -7,12 +7,6 @@ description: "The kit's rulebook for authoring and amending behavior-shaping pro
 
 A skill is behavior-shaping prose, not documentation.
 
-## Contents
-
-| File | When to read it | What it holds |
-|---|---|---|
-| [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | `## plugins/grimoire/skills/writing-skills/SKILL.md`: the rationale entry for each claim of this file, keyed by the claim's sentence, retired claims included |
-
 ## When to Create a Skill
 
 - **Do not create** for a one-off, a restatement of standard practice, or anything a hook or regex can enforce.

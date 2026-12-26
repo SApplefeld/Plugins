@@ -14,7 +14,6 @@ This skill owns what the seat does with an ask.
 | [references/joining-a-draft.md](references/joining-a-draft.md) | before a passing change joins an open draft the seat wrote | `## Batches by Area`: the draft a change joins, the join on the coordinator persona's answer and the end of its hold, the amended draft's sections, queue record and task entry, and the ten-section bound |
 | [references/goal-tree.md](references/goal-tree.md) | on the persona surface, before the seat adds, pauses, resumes or closes a goal entry or files an ask, and after a restart | `## One Entry per Plan`: the plan entry and its add, the ask that pauses it and its return to pending, its close with `goal_done`, the turn that ends at a change of entry, the `goal_status` read after a restart, and the entry a worker's record or a relayed finding admits |
 | [references/abandonment.md](references/abandonment.md) | when a plan the seat wrote is no longer to run | `## Abandonment`: the coordinator persona told first, the Abandoned mark, the pull request closed and the board item moved, the mark for a plan already on the trunk, and the child retargeted with the marked branch merged into its branch |
-| [references/rationale-ledger.md](references/rationale-ledger.md) | before changing a rule in a document this skill owns | one heading per document this skill owns, this file and each reference file above: the rationale entry for each claim, keyed by the claim's sentence, retired claims included |
 
 ## Two Surfaces
 
