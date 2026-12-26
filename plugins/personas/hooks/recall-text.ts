@@ -304,11 +304,17 @@ export const RECOGNITION_SKIP_THRESHOLD = 0.5;
 // snapshotIndexPath.
 export const RECOGNITION_SNAPSHOT_FILE = ".claude/memory-snapshot/index.json";
 
+// Where the stored record names sit under the home, memory-database.js's
+// snapshotNamesPath, and the version of the file this plugin reads.
+export const RECORD_NAMES_FILE = ".claude/memory-snapshot/names.json";
+export const RECORD_NAMES_VERSION = 1;
+
 // How often a tool call may start a check of the snapshot's size and mtime.
 export const RECOGNITION_CHECK_EVERY_MS = 60_000;
 
-// The largest snapshot read, the engine's own $.fs.read ceiling, so a larger
-// file is passed over on its stat rather than on a rejected read.
+// The largest snapshot or names file read, the engine's own $.fs.read
+// ceiling, so a larger file is passed over on its stat rather than on a
+// rejected read.
 export const RECOGNITION_READ_MAX = 4 * 1024 * 1024;
 
 // The memory-recognition question's state, one field to a line under the

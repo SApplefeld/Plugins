@@ -501,9 +501,28 @@ function refusedRecordPath(stampId) {
 // operator tier. The name reaches the path only through the store's own
 // filename gate and a containment check, so no text off the wire or a
 // command line can leave the records directory.
+//
+// names.json, version 1, holds for each section every name the section's last
+// refresh returned, uncut, where index.json keeps a section's first rows by
+// use:
+//
+//   {
+//     "version": 1,
+//     "tiers": { "type": [ "<name>", ... ], "operator": [ ... ] },
+//     "projects": { "<project key>": [ ... ] }
+//   }
+//
+// writeSnapshotIndex alone writes it, after index.json. A section's list is
+// replaced whole by the section's next refresh, so the name of a record
+// archived since, or dropped by dropSnapshotRows, stays until then. A section
+// no refresh has taken since the file first existed has no names: its project
+// key is absent, and its tier's list is empty. The rows index.json folds in
+// from a case twin's key have their names left out.
 const SNAPSHOT_INDEX_FILE = 'index.json';
+const SNAPSHOT_NAMES_FILE = 'names.json';
 const SNAPSHOT_RECORDS_DIR = 'records';
 const SNAPSHOT_INDEX_VERSION = 1;
+const SNAPSHOT_NAMES_VERSION = 1;
 const SNAPSHOT_PROJECT_KEYS_MAX = 32;
 const SNAPSHOT_KEY_DIR_HEX = 16;
 
@@ -513,6 +532,10 @@ function snapshotDir() {
 
 function snapshotIndexPath() {
     return path.join(snapshotDir(), SNAPSHOT_INDEX_FILE);
+}
+
+function snapshotNamesPath() {
+    return path.join(snapshotDir(), SNAPSHOT_NAMES_FILE);
 }
 
 // The most rows one section of index.json keeps, the recognition nudge's own
@@ -683,6 +706,53 @@ function emptyIndex() {
     return { version: SNAPSHOT_INDEX_VERSION, tiers: {}, projects: Object.create(null) };
 }
 
+// The largest names.json the merge reads, in bytes: the cap the persona
+// plugin's reader holds (RECOGNITION_READ_MAX in
+// plugins/personas/hooks/recall-text.ts). A file past it serves no reader, so
+// it is replaced rather than merged.
+const SNAPSHOT_NAMES_READ_MAX = 4 * 1024 * 1024;
+
+// The held names.json as {tiers, projects}, `projects` a map with no
+// prototype as readSnapshotIndex's is, or both empty for a file that is
+// absent, does not read, or is of another version or shape.
+function heldSnapshotNames() {
+    const empty = { tiers: { type: [], operator: [] }, projects: Object.create(null) };
+    const read = readBoundedJson(snapshotNamesPath(), () => SNAPSHOT_NAMES_READ_MAX);
+    const isMap = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+    const isList = (value) => Array.isArray(value) && value.every((name) => typeof name === 'string');
+    if (!read.ok || !isMap(read.parsed)) return empty;
+    const { version, tiers, projects } = read.parsed;
+    if (version !== SNAPSHOT_NAMES_VERSION || !isMap(tiers) || !isList(tiers.type) || !isList(tiers.operator)
+        || !isMap(projects) || !Object.values(projects).every(isList)) return empty;
+    return {
+        tiers: { type: tiers.type, operator: tiers.operator },
+        projects: Object.assign(Object.create(null), projects)
+    };
+}
+
+// Merge the names of freshly taken sections into names.json and write it.
+// `taken` is writeSnapshotIndex's and `keys` the project keys the written
+// index holds, the only ones the file keeps. A taken section's list is the
+// name of every row given, once each, before any cut, and it holds no name of
+// a case twin folded into the key. It throws where the file cannot be written.
+function writeSnapshotNames(taken, keys) {
+    const held = heldSnapshotNames();
+    const namesOf = (rows) => [...new Set(rows
+        .map((row) => (row !== null && typeof row === 'object' ? row.name : undefined))
+        .filter((name) => typeof name === 'string'))].sort();
+    const tiers = {};
+    for (const tier of ['type', 'operator']) {
+        tiers[tier] = Array.isArray(taken[tier]) ? namesOf(taken[tier]) : held.tiers[tier];
+    }
+    const given = new Map(Object.entries(taken.projects || {}).filter(([, rows]) => Array.isArray(rows)));
+    const projects = Object.create(null);
+    for (const key of keys) {
+        if (given.has(key)) projects[key] = namesOf(given.get(key));
+        else if (key in held.projects) projects[key] = held.projects[key];
+    }
+    writeAtomically(snapshotNamesPath(), JSON.stringify({ version: SNAPSHOT_NAMES_VERSION, tiers, projects }) + '\n');
+}
+
 // Write a file whole beside its final name and rename it over, the queue's
 // other writers' shape, so a reader never meets a half-written file. The
 // temp name carries the pid, so two memq processes writing at once leave
@@ -804,7 +874,15 @@ function removeDroppedKeyCopies(dropped, held) {
 // nothing, since the file on disk still lists those sections, and an index
 // that would not read names no dropped key.
 //
-// The merge reads the file, then writes it whole, under no lock. Two writers
+// The names file is written last (writeSnapshotNames). `ok` speaks for the
+// index alone: where the index was written and the names file was not, the
+// answer is still ok and carries `namesDetail`, the reason, a field present
+// on that failure only. The index read behind the read verbs and
+// `memq db-refresh` each print it on stderr and carry on, and the judged
+// block prints neither failure. The cost of a failure is that a name the file
+// lacks stays hidden in a persona session.
+//
+// The merge reads each file, then writes it whole, under no lock. Two writers
 // that overlap each read the file before either writes, so the later rename
 // drops the section the earlier one wrote, and that section is missing until
 // its key's next refresh writes it again. That is a declared limit: the cost
@@ -852,7 +930,14 @@ function writeSnapshotIndex(taken, options) {
         return { ok: false, detail: errText(err) };
     }
     const dropped = heldBefore.filter((key) => !(key in index.projects));
-    return { ok: true, file: snapshotIndexPath(), swept: removeDroppedKeyCopies(dropped, Object.keys(index.projects)) };
+    const held = Object.keys(index.projects);
+    const result = { ok: true, file: snapshotIndexPath(), swept: removeDroppedKeyCopies(dropped, held) };
+    try {
+        writeSnapshotNames(taken, held);
+    } catch (err) {
+        result.namesDetail = 'the names file was not written: ' + errText(err);
+    }
+    return result;
 }
 
 // --------------------------------------------------------- the refresh result --
@@ -6416,6 +6501,7 @@ module.exports = {
     snapshotIndexCeiling,
     snapshotDir,
     snapshotIndexPath,
+    snapshotNamesPath,
     writeAtomically,
     SNAPSHOT_DIR,
     readSnapshotIndex,

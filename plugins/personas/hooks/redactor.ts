@@ -145,8 +145,9 @@
 // which keeps every value it finds but the session's own id through
 // keepSecret. Where that id is a UUID, keepSecret keeps no part of it of
 // eight characters or more either. A kept value of eight characters
-// or more is hidden everywhere for the rest of the session, a shorter one only
-// in the tool call that restored it. A file that is missing or could not be
+// or more is hidden everywhere for the rest of the session, a stored record
+// name among them, and a shorter one only in the
+// tool call that restored it. A file that is missing or could not be
 // read, a JSON file that does not parse, a home directory that could not be
 // read, and a credentialFiles entry that is not an absolute path each seed
 // nothing and earn one log line. The logins file is the exception: it is
@@ -191,6 +192,7 @@ import {
   mint,
   restore,
   scrubSecrets,
+  standsAllowed,
   walk,
   type Config,
   type WalkState,
@@ -198,8 +200,10 @@ import {
 
 // The detector's knobs: the six local tools, the two shells among them,
 // plus the MCP tools the redactorRestoreTools setting names through
-// setRestoreTools; no allow list, email hiding off, restore on, notices on,
-// the entropy floors 3.6 and 3.0, the length floor 24, no extra prefixes.
+// setRestoreTools; an allow list that holds the stored record names
+// setRecordNames was handed and nothing else, empty until then; email hiding
+// off, restore on, notices on, the entropy floors 3.6 and 3.0, the length
+// floor 24, no extra prefixes.
 // restoresInto reads the set, the server set and REFUSED_TOOLS: a tool none
 // admits restores nothing, whatever the store rule says of its line.
 // FILE_WRITERS is the file-writing part of the six: the four whose input
@@ -221,7 +225,8 @@ const DETECTOR_OPTIONS: Record<string, unknown> = {
   allowPrefixes: "",
   denyPrefixes: "",
 };
-// Reassigned by setRestoreTools; every closure below reads it at the call.
+// Reassigned by setRestoreTools and setRecordNames, each of which carries the
+// other's set over; every closure below reads it at the call.
 let cfg: Config = makeConfig(DETECTOR_OPTIONS);
 
 // The program and verb pairs that write a store that outlives the session.
@@ -357,9 +362,34 @@ export function setRestoreTools(setting: unknown): string[] {
     else if (isServerName(entry)) servers.add(entry);
     else dropped.push(entry);
   }
-  cfg = makeConfig({ ...DETECTOR_OPTIONS, restoreTools: [...RESTORE_TOOLS.split(","), ...tools] });
+  cfg = makeConfig({ ...DETECTOR_OPTIONS, restoreTools: [...RESTORE_TOOLS.split(","), ...tools], allow: [...cfg.allow] });
   restoreServers = servers;
   return dropped;
+}
+
+// The names the set admits: a kind word, a hyphen, then one or more letters a
+// to z of either case, digits and hyphens. A name the plugin mints holds a
+// persona's id, and an id may hold an underscore or a dot. Such a name is
+// outside this form, so it never enters the set and stays hidden as any value
+// is. The cap is the memory store's own on a name.
+export const RECORD_NAME = /^(?:fact|preference|lesson)-[A-Za-z0-9-]+$/;
+const RECORD_NAME_CAP = 80;
+
+// Hands the redactor the names of the records the memory store holds. A value
+// that is one of them whole, letter case included, is no secret, since the
+// store shows it already: it is shown as written, and a store line may carry
+// it. That holds where punctuation alone stands around it in a value a rule
+// reads, and where the vault remembers a hide of it, or of a piece of it, or a
+// call was handed either, and neither was seeded. A seeded value that is itself
+// a name is hidden as with no names set. One of eight characters or more that
+// is part of a name stays hidden in it. One of four to seven is hidden there
+// only in the result of a call that was handed it, and shows with the name
+// elsewhere. A name over the cap or outside
+// RECORD_NAME is left out and stays hidden as any value is. Each call replaces
+// the last call's set.
+export function setRecordNames(names: Iterable<string>): void {
+  const kept = [...names].filter((name) => name.length <= RECORD_NAME_CAP && RECORD_NAME.test(name));
+  cfg = makeConfig({ ...DETECTOR_OPTIONS, restoreTools: [...cfg.restoreTools], allow: kept });
 }
 
 // The surfaces a refused shell line is named by: a memq line by the memq
@@ -520,8 +550,9 @@ export function setScanClock(now: () => number): void {
 // short, on a scan slower than the pace, is dropped: the detector catches
 // the tick's throw once the first reading has finished, and the text keeps
 // its first reading. Its second charge stays charged. Where the call holds
-// a string not yet scanned at that moment, that string's first tick throws
-// and the whole call is withheld, as when a first reading passes the
+// a string not yet scanned at that moment, that string's first tick throws,
+// and where the text holds a value the call was handed, toolCallBack's own
+// tick throws. Either withholds the whole call, as when a first reading passes the
 // deadline. A budget told no bound takes no second reading: its
 // caller reads whether a scan changed its text and where that scan hid each
 // span, and the first reading settles both.
@@ -1233,7 +1264,8 @@ export function unrestoredNotice(e: ToolCallInput, nextRan: boolean): string | n
 // LITERAL one giving back the placeholder text it stands for. `handed` holds
 // the real values this call was given, the SECRET restores alone, so whatever
 // the tool prints of them comes back hidden, even bare and short, where no
-// detector would fire.
+// detector would fire, save where standsAllowed spares it, which it never does
+// for a seeded value.
 export type ToolCallDown = { input: ToolCallInput; handed: Set<string> };
 export function toolCallDown(e: ToolCallInput): ToolCallDown {
   const handed = new Set<string>();
@@ -1252,15 +1284,28 @@ export function toolCallDown(e: ToolCallInput): ToolCallDown {
 
 // The answer the handler reads: the result, the text the model reads, any
 // attached context and any deny text from beneath, with secrets replaced by
-// placeholders and the values the call was handed re-hidden; the same object
-// where nothing was hidden. `hidden` is the count index.ts puts under the tool
-// row. A hidden value beside a part of the result the walk cannot rewrite
-// withholds the whole result, since that part may hold the same secret.
+// placeholders and the values the call was handed re-hidden, save a stored
+// record name that stands whole and was not seeded; the same object where
+// nothing was hidden.
+// `hidden` is the count index.ts puts under the tool row. A hidden value
+// beside a part of the result the walk cannot rewrite withholds the whole
+// result, since that part may hold the same secret.
 export function toolCallBack(tool: string, r: ToolCallResult, handed: Set<string>, remainingMs: number): { r: ToolCallResult; hidden: number } {
   const budget = scanBudget(remainingMs, r.deny !== undefined ? r.deny.length : charsUnder(r.result) + charsUnder(r.text) + charsUnder(r.context));
   const rehideHanded = (text: string): string => {
     let out = text;
-    for (const v of [...handed].sort((a, b) => b.length - a.length)) if (v.length >= 4 && out.includes(v)) out = out.split(v).join(mint("SECRET", v, "known"));
+    for (const v of [...handed].sort((a, b) => b.length - a.length)) {
+      if (v.length < 4 || !out.includes(v)) continue;
+      // A handed value is spared where the detector's re-hide passes spare
+      // one. The placeholder is made at the first spot hidden. Each spot reads
+      // the clock, since the token around it is walked there, and a deadline
+      // passed withholds the whole answer as one passed in the scan does.
+      let tag: string | undefined;
+      out = out.replaceAll(v, (m, at: number, whole: string) => {
+        budget.tick();
+        return standsAllowed(whole, at, m, cfg) ? m : (tag ??= mint("SECRET", m, "known"));
+      });
+    }
     return out;
   };
   if (r.deny !== undefined) {

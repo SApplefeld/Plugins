@@ -4,7 +4,8 @@
 // with the recall_acted outcome the next prompt writes; and the
 // memory-recognition question, which loads the snapshot's index of `cmd:`
 // triggers under the session's scope, asks memory-recognition of the records
-// a command matched, and writes each one's nudge_acted outcome.
+// a command matched, and writes each one's nudge_acted outcome. It also reads
+// the stored record names the redactor leaves as written.
 // hooks/index.ts holds the wiring: the deps each call takes, the session
 // object these functions read and write, the wait on the snapshot check in
 // flight, and the memory-recognition nudge, which reads the index built here.
@@ -23,7 +24,7 @@ import type { HookBudget, LiveAskResult } from "./jev-live";
 import { MEMQ_TIMEOUT_SLACK_MS, type KitMemqOptions, type KitMemqResult } from "./memq-boundary";
 import { MEMORY_RECALL, MEMORY_RECALL_OPTIONS, MEMORY_RECOGNITION, MEMORY_RECOGNITION_OPTIONS } from "./question-catalog";
 import { headPoints } from "./agent-state";
-import { fetchedRecordOf, memoryRecallStateText, memoryRecognitionStateText, MEMQ_READ_TIMEOUT_MS, MEMQ_SITUATION_MAX, procedureCandidatesOf, PROMPT_HEAD_MAX, RECALL_ASK_MAX, RECALL_BODY_HEAD_MAX, RECALL_BODY_MAX, RECALL_SHOW_MAX, RECALL_SHOW_THRESHOLD, recallRecordText, RECOGNITION_CHECK_EVERY_MS, RECOGNITION_READ_MAX, RECOGNITION_SKIP_THRESHOLD, RECOGNITION_SNAPSHOT_FILE, touchStampsCandidate, type MemqGetTier, type RecallCandidate, type RecallInjection } from "./recall-text";
+import { fetchedRecordOf, memoryRecallStateText, memoryRecognitionStateText, MEMQ_READ_TIMEOUT_MS, MEMQ_SITUATION_MAX, procedureCandidatesOf, PROMPT_HEAD_MAX, RECALL_ASK_MAX, RECALL_BODY_HEAD_MAX, RECALL_BODY_MAX, RECALL_SHOW_MAX, RECALL_SHOW_THRESHOLD, recallRecordText, RECOGNITION_CHECK_EVERY_MS, RECOGNITION_READ_MAX, RECOGNITION_SKIP_THRESHOLD, RECOGNITION_SNAPSHOT_FILE, RECORD_NAMES_FILE, RECORD_NAMES_VERSION, touchStampsCandidate, type MemqGetTier, type RecallCandidate, type RecallInjection } from "./recall-text";
 import { nudgeIndexOf, recognitionIndexOf, recognitionKeyOf, recognitionMatches, recognitionScopeOf, RECOGNITION_ACT_WINDOW, RECOGNITION_SCOPE_RETRY_MS, RECOGNITION_SCOPE_SCRIPT, type RecognitionScope, type RecognitionTier } from "./recognition";
 import type { SessionState } from "./session-state";
 import { MEMQ_NAME_CHARSET, noteStretchShown } from "./stretch-distillation";
@@ -354,6 +355,55 @@ async function recognitionLoad(deps: RecallDeps, mayRunScope: boolean): Promise<
   } catch {
     clear();
   }
+}
+
+// The record names the last good read of the names file gave, and the size and
+// change time of the last file looked at. hooks/index.ts holds the one object.
+export interface HeldRecordNames {
+  names: readonly string[];
+  stamp: string | null;
+}
+
+// Every string of every list in the names file's text, the type tier's, the
+// operator tier's and each project key's, or null for a text that is not the
+// file memory-database.js writes.
+function recordNamesOf(text: string): string[] | null {
+  const isMap = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
+  let file: unknown;
+  try { file = JSON.parse(text); } catch { return null; }
+  if (!isMap(file) || file.version !== RECORD_NAMES_VERSION || !isMap(file.tiers) || !isMap(file.projects)) return null;
+  return [...Object.values(file.tiers), ...Object.values(file.projects)]
+    .flatMap((list) => (Array.isArray(list) ? list : []))
+    .filter((name) => typeof name === "string");
+}
+
+// The names of the memory store's live records, from the names file memq
+// writes beside its index. The file is read only where its size or change
+// time differs from the last file looked at. A file that is absent, not a
+// file, past RECOGNITION_READ_MAX, unreadable or of another shape leaves the
+// names of the last good read, or none. A read that failed is tried again at
+// the next call, and a file past the cap gives `log` one line, which holds no
+// name, until the file changes.
+export async function recordNamesRead(deps: Pick<RecallDeps, "host" | "statFile">, held: HeldRecordNames, log: (line: string) => void): Promise<readonly string[]> {
+  try {
+    const home: unknown = await deps.host.getHome();
+    if (typeof home !== "string" || home.trim().length === 0) return held.names;
+    const file = `${home.trim().replace(/[/\\]+$/, "")}/${RECORD_NAMES_FILE}`;
+    const stat = await deps.statFile(file);
+    if (stat === null || typeof stat !== "object" || stat.kind !== "file") return held.names;
+    const size = Number(stat.size);
+    const stamp = `${size}:${Number(stat.mtimeMs)}`;
+    if (!Number.isFinite(size) || stamp === held.stamp) return held.names;
+    if (size > RECOGNITION_READ_MAX) {
+      held.stamp = stamp;
+      log(`redactor: the stored record names file is ${size} bytes, over the ${RECOGNITION_READ_MAX} byte cap, and was not read`);
+      return held.names;
+    }
+    const names = recordNamesOf(String(await deps.host.readFile(file)));
+    held.stamp = stamp;
+    if (names !== null) held.names = names;
+  } catch { /* the names of the last good read stand */ }
+  return held.names;
 }
 
 // Starts a check of the snapshot unless one is in flight, awaited by nothing

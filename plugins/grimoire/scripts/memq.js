@@ -8160,6 +8160,9 @@ async function indexForVerb(cwd, query, options) {
         if (!written.ok) {
             process.stderr.write('memq: the snapshot index was not written (' + shownText(written.detail, 200)
                 + '), so an outage answers from the previous one\n');
+        } else if (written.namesDetail !== undefined) {
+            process.stderr.write('memq: ' + shownText(written.namesDetail, 200)
+                + ', so a persona session may still hide a stored record\'s name\n');
         }
         const found = { source: 'host', key, rows: read.rows, search: read.search, searchDetail: read.searchDetail, server: read.server };
         if (Number.isFinite(opts.archivedDays)) {
@@ -14578,6 +14581,10 @@ async function dbRefreshMiddleSteps(drained, passed, opts, deadline, run) {
             + shownText(written.detail, 300) + ')\n');
         run.fail('index');
         return;
+    }
+    if (written.namesDetail !== undefined) {
+        process.stderr.write('memq: ' + shownText(written.namesDetail, 300)
+            + ', so a persona session may still hide a stored record\'s name\n');
     }
     process.stdout.write('db-refresh: index.json holds ' + listed.rows.length + ' row(s) for the shared tiers'
         + (key === null ? '' : ' and ' + sanitize(key, PATH_DISPLAY_CAP)) + '\n');

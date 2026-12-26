@@ -244,7 +244,7 @@ import { testHangGateGuard } from "./guards/test-hang-gate";
 import { inplaceRewriteGuard } from "./guards/inplace-rewrite";
 // The memq grant, answered on tool.check.
 import { MEMQ_GRANT_REASON, memqGrantMatches, memqGrantable, type MemqGrantDeps } from "./guards/memq-grant";
-import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRedactorOn, setRestoreTools, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
+import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRecordNames, setRedactorOn, setRestoreTools, storesMemq, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
 import { ROUTINE_LEAD_TEXT } from "./routines";
 import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, operatorChannelLinesOf, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
@@ -259,7 +259,7 @@ import { liveAsk as liveAskFromModule, openWorkerAsk as openWorkerAskFromModule,
 import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as closeTurnRecordAtTurnEndFromModule, holdMessageAsRecord as holdMessageAsRecordFromModule, promoteOpenRecord as promoteOpenRecordFromModule, promotePlanTouchingRecord as promotePlanTouchingRecordFromModule, settleExpiredDispositionStamps as settleExpiredDispositionStampsFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, type RecordsDeps } from "./records";
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainRecordWakes as drainRecordWakesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps, type RecordWakeMemory } from "./drains";
 import type { RecordWake } from "./proven-record";
-import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type RecallDeps } from "./recall";
+import { recallInjection as recallInjectionFromModule, recognitionAsk as recognitionAskFromModule, recognitionScopeRetry as recognitionScopeRetryFromModule, recordNamesRead, settleRecallOutcomes as settleRecallOutcomesFromModule, settleRecognitionOutcomes as settleRecognitionOutcomesFromModule, startRecognitionLoad as startRecognitionLoadFromModule, type HeldRecordNames, type RecallDeps } from "./recall";
 import { controllerTick, drainInbox, heartbeatTick, inboxDeliverable, type DrainChoice, type DrainOverrun, type PullRequestWaitMemory, type TickContext } from "./controller-tick";
 import { TOOL_STEP, addressedRecordOf, blankedRecordIds, noteRoutineWithheld, persistAnswering, rootBashRefusal, routineHoldRefusal, serveToolCall, toolCallSignalledDeny, toolCallSignalledLine, toolCallSlowLine, toolCallStepsOf, toolCallStoppedLine, type EffortAct, type RoutineHold, type ToolCallContext, type ToolCallSteps } from "./tool-call";
 import { serveTurnComplete, type TurnCompleteContext } from "./turn-complete";
@@ -1301,11 +1301,28 @@ function logDetectorNote(dp: any): void {
   } catch { /* non-fatal */ }
 }
 
+// The stored record names recordNamesRead last gave, and the stamp of the
+// names file they came from.
+const heldRecordNames: HeldRecordNames = { names: [], stamp: null };
+
+// Hands the redactor the stored record names, read from the names file where
+// it changed. Never rejects: a step that fails leaves the redactor's set as it
+// was, which at worst hides a name.
+async function refreshRecordNames(dp: any): Promise<void> {
+  try {
+    setRecordNames(await recordNamesRead(recallDepsOf(dp), heldRecordNames, (line) => dp.ui.log(line)));
+  } catch { /* the set stays as it was */ }
+}
+
 // next(e) for a tool call with the redactor around it: placeholders restored
 // on the way down, the answer scrubbed before this module reads it. A step
-// that throws refuses the call before the tool ran and withholds after.
+// that throws refuses the call before the tool ran and withholds after. A
+// shell call that names memq may have rewritten the names file, so the stored
+// record names are read again before its answer is scrubbed. A dispatch already
+// signalled or short of budget starts no such read, and one whose signal aborts
+// during it stops waiting: each scrubs with the names in force.
 // `steps`, where the handler passes its dispatch's, marks the restore, the
-// tool's run and the scrub.
+// tool's run and the scrub, and begins that read.
 async function redactedToolNext(dp: any, e: ToolCallInput, next: Next<"tool.call">, steps?: ToolCallSteps): Promise<ToolCallResult> {
   nextRan.add(e);
   if (!redactorOn) {
@@ -1317,6 +1334,10 @@ async function redactedToolNext(dp: any, e: ToolCallInput, next: Next<"tool.call
   try { down = toolCallDown(e); } catch { return withheldToolResult(); }
   steps?.mark(TOOL_STEP);
   const r = await next(down.input);
+  if ((e.tool === "Bash" || e.tool === "PowerShell") && storesMemq(shellCommandOf(e.tool, e)) && (steps === undefined || steps.begin("redactor.names"))) {
+    const refreshed = refreshRecordNames(dp);
+    await (steps?.orSignal(refreshed) ?? refreshed);
+  }
   steps?.mark("redactor.scrub");
   try {
     const back = toolCallBack(e.tool, r, down.handed, next.budget.remainingMs);
@@ -6314,6 +6335,8 @@ export const register: Register = async (on, options) => {
       } catch {
         try { $.ui.log("redactor: the session-start seed failed"); } catch { /* non-fatal */ }
       }
+      // Awaited, so the names are in force before the first text is scanned.
+      await refreshRecordNames($);
     }
     if (arming === "off") {
       const suffix = armingUnrecognized ? `; unrecognized value '${armingUnrecognized}'` : "";

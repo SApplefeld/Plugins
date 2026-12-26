@@ -331,7 +331,8 @@ export function restore(text: string): string {
 // of the session, even one too short or too plain for the echo rule (a word
 // password from .env). Values under PREFIX characters can't be indexed. The
 // value is recorded as seeded, so it stays hidden where it opens a token that
-// is a record id, and so is its escaped spelling where that differs, so a
+// is a record id and where it is a name the allow list holds, and so is its
+// escaped spelling where that differs, so a
 // hide of the spelling is classed and spared as the value's is. The session's
 // own id, or a part of it as refuseOwnId reads one, comes back as it is and
 // joins nothing.
@@ -386,8 +387,10 @@ const echo = new Set<string>()
 // and the escaped spelling of each where it differs, as keepSecret adds it
 // whether or not it joins the search.
 // The passes that hide a known value again read this set before they spare
-// one: a seeded value is hidden whatever it opens, and a value both seeded
-// and detected counts as seeded. Like `echo`, it is never cleared.
+// one: a seeded value is hidden whatever it opens, and a value
+// both seeded and detected counts as seeded. listed reads it too, so the
+// allow list spares no seeded value in any pass. Like `echo`, it is never
+// cleared.
 const seeded = new Set<string>()
 // What a SECRET hide rests on, as mint is told it. `shape` records a hide
 // the generic scan made on the token's shape alone: scanEvidence found no
@@ -404,9 +407,10 @@ const seeded = new Set<string>()
 // known value, and that text joins no search, as mint states.
 type Evidence = 'named' | 'shape' | 'known' | 'token'
 // The values hidden by their shape alone, and the values hidden on any other
-// evidence. A value may be in both, and no mark is ever removed. The passes
-// that hide a known value again spare one only where it is in the first set
-// and not in the second, so a value with no mark at all is never spared.
+// evidence. A value may be in both, and no mark is ever removed.
+// opensRecordId spares a known value only where it is in the first set and
+// not in the second, so it never spares a value with no mark at all.
+// standsAllowed reads neither set.
 const shapeOnly = new Set<string>()
 const namedHide = new Set<string>()
 // The values the vault holds only because widenKnown hid them as the token
@@ -603,9 +607,9 @@ const echoIndex = buildEchoIndex([])
 // pattern that would have read across the value, so a scan in which this
 // pass hid a value takes a second reading of the text as written, as
 // scrubSecrets states, and hides what either reading hides.
-function rehideKnown(text: string): string {
+function rehideKnown(text: string, cfg: Config): string {
   if (echo.size === 0 || text.length < PREFIX) return text
-  return rehideWith(clocked(text), echoIndex)
+  return rehideWith(clocked(text), echoIndex, cfg)
 }
 
 // The values minted in one scan, hidden at their other spots in it, each
@@ -614,23 +618,83 @@ function rehideKnown(text: string): string {
 // hash. Each spot is judged on the text as the longer values' hides left
 // it, so a value glued after a placeholder's closing bracket opens a token
 // of its own.
-function rehideLocal(text: string, values: Set<string>): string {
-  if (values.size > 64) return rehideWith(clocked(text), buildEchoIndex(values))
+function rehideLocal(text: string, values: Set<string>, cfg: Config): string {
+  if (values.size > 64) return rehideWith(clocked(text), buildEchoIndex(values), cfg)
   let out = text
-  for (const v of [...values].sort((a, b) => b.length - a.length)) if (out.includes(v)) out = rehideOne(clocked(out), v)
+  for (const v of [...values].sort((a, b) => b.length - a.length)) if (out.includes(v)) out = rehideOne(clocked(out), v, cfg)
   return out
 }
 
-// Hides one value at each of its spots in the text that opensRecordId does
-// not spare, under one placeholder minted once, and only where a spot is
-// hidden. The value is hidden alone: the text glued to it stays as written.
+// The punctuation a hidden value can take in before and after a text the
+// allow list holds: brackets and quotes, the backslash of an escaped quote,
+// and after it the marks that end a clause and a `=`. None is a candidate
+// character.
+const PUNCT_BEFORE = '([{<"\'`\\'
+const PUNCT_AFTER = ')]}>"\'`\\,;:.!?='
+
+// Where the text of `value` starts and ends without that punctuation.
+function bareSpan(value: string): [from: number, to: number] {
+  let from = 0
+  let to = value.length
+  while (from < to && PUNCT_BEFORE.includes(value[from]!)) from++
+  while (to > from && PUNCT_AFTER.includes(value[to - 1]!)) to--
+  return [from, to]
+}
+
+// True where the allow list holds `text` whole and `text` is no seeded value.
+// A seeded value is a real secret on its caller's word, so one that equals a
+// text on the list is judged as with the list empty. Every read of the list
+// goes through here, and it asks at the read, since a value may be seeded
+// after the list was made.
+function listed(text: string, cfg: Config): boolean {
+  return cfg.allow.has(text) && !seeded.has(text)
+}
+
+// True where the allow list holds `value`, or holds it without the punctuation
+// around it, as listed reads the list. A value that holds an allowed text
+// among any other text is a secret of its own and is not allowed, and neither
+// is a value seeded with its punctuation.
+function allows(value: string, cfg: Config): boolean {
+  return cfg.allow.size > 0 && !seeded.has(value) && (listed(value, cfg) || listed(value.slice(...bareSpan(value)), cfg))
+}
+
+// True where the token the known value found at `at` in `text` stands in is
+// one the allow list holds whole, as listed reads it, so the re-hide passes,
+// rehideHanded in redactor.ts among them, leave the value as written. The
+// token is the value,
+// without the punctuation bareSpan leaves out, and every candidate character
+// that touches it on either side. The value is the token itself or a piece of
+// it, such as a cut of a name a display shortened, which says nothing of the
+// whole. A seeded value is never spared, as the whole token or as a piece of
+// it. This judges only the value it is handed: a seeded value under PREFIX
+// characters is not in the search, so inside a longer allowed token it is
+// hidden only in the result of a call that was handed it, and shows with the
+// token elsewhere. A longer token that only holds an allowed value is
+// not spared, since the longer text may be a secret of its own, and neither is
+// a value in a token of more than CAND_MAX characters.
+export function standsAllowed(text: string, at: number, value: string, cfg: Config): boolean {
+  if (cfg.allow.size === 0 || seeded.has(value)) return false
+  const [start, stop] = bareSpan(value)
+  if (start === stop) return false
+  let from = at + start
+  let to = at + stop
+  while (from > 0 && to - from <= CAND_MAX && CAND_CHAR_ONLY.test(text[from - 1]!)) from--
+  while (to < text.length && to - from <= CAND_MAX && CAND_CHAR_ONLY.test(text[to]!)) to++
+  const token = text.slice(from, to)
+  return listed(token, cfg)
+}
+
+// Hides one value at each of its spots in the text that opensRecordId and
+// standsAllowed do not spare, under one placeholder minted once, and only
+// where a spot is hidden. The value is hidden alone: the text glued to it
+// stays as written.
 // Each hide is written as the value's scan-private placeholder, as scanMark
 // gives it. After a spared spot the search goes on from the next character.
-function rehideOne(text: string, value: string): string {
+function rehideOne(text: string, value: string, cfg: Config): string {
   const parts: string[] = []
   let last = 0
   for (let at = text.indexOf(value); at !== -1; ) {
-    if (opensRecordId(text, at, value)) {
+    if (opensRecordId(text, at, value) || standsAllowed(text, at, value, cfg)) {
       at = text.indexOf(value, at + 1)
       continue
     }
@@ -645,13 +709,13 @@ function rehideOne(text: string, value: string): string {
 
 // Hides every indexed value found in the text, each alone: the text glued
 // to a value stays as written. Where several match at one
-// position the longest that opensRecordId does not spare is hidden, so a
-// seeded value that shares its opening with a longer spared one is still
-// hidden. Where every match is spared the walk goes on from the next
+// position the longest that opensRecordId and standsAllowed do not spare is
+// hidden, so a seeded value that shares its opening with a longer spared one
+// is still hidden. Where every match is spared the walk goes on from the next
 // character, so a known value further into the same token is still found.
 // Each hide is written as the value's scan-private placeholder, as scanMark
 // gives it.
-function rehideWith(text: string, ix: EchoIndex): string {
+function rehideWith(text: string, ix: EchoIndex, cfg: Config): string {
   if (text.length < PREFIX) return text
   const parts: string[] = []
   let last = 0
@@ -663,7 +727,7 @@ function rehideWith(text: string, ix: EchoIndex): string {
       if (entry) {
         for (const n of entry.lengths) {
           const v = text.slice(i, i + n)
-          if (v.length === n && entry.values.has(v) && !opensRecordId(text, i, v)) {
+          if (v.length === n && entry.values.has(v) && !opensRecordId(text, i, v) && !standsAllowed(text, i, v, cfg)) {
             found = v
             break
           }
@@ -1218,17 +1282,18 @@ const VENDOR_SHAPES: readonly Shape[] = [
 // `-` or `_` inside a key cannot leave the tail of the key on screen.
 const VENDOR = VENDOR_SHAPES.map((s) => ({ hint: s.hint, re: new RegExp(`(?:${s.re})[A-Za-z0-9_-]{0,4096}`, 'g') }))
 
-// True where scrubVendors leaves a vendor pattern's match as written: the
-// allow list holds it, or it holds a placeholder.
-function keptByVendors(m: string, cfg: Config): boolean {
-  return cfg.allow.has(m) || m.includes('[REDACTED-')
+// True where scrubVendors leaves a vendor pattern's match at `at` in `text`
+// as written: the allow list holds it or the whole token it stands in, or it
+// holds a placeholder.
+function keptByVendors(text: string, at: number, m: string, cfg: Config): boolean {
+  return listed(m, cfg) || m.includes('[REDACTED-') || standsAllowed(text, at, m, cfg)
 }
 
 function scrubVendors(text: string, cfg: Config): string {
   let out = text
   for (const { hint, re } of VENDOR) {
     if (typeof hint === 'string' ? !out.includes(hint) : !hint.test(out)) continue
-    out = clocked(out).replace(re, (m) => (keptByVendors(m, cfg) ? m : mint('SECRET', m)))
+    out = clocked(out).replace(re, (m: string, ...rest: unknown[]) => (keptByVendors(rest.at(-1) as string, rest.at(-2) as number, m, cfg) ? m : mint('SECRET', m)))
   }
   return out
 }
@@ -1504,9 +1569,8 @@ const SQL_INSERT = /\bINSERT[ \t]+INTO[ \t]+[\w."`[\]]{1,100}[ \t]*\(([^()\n]{1,
 // closers in the same text or a later one is hidden. Where a list holds the
 // value without the run, a bracketed repeat that list hides keeps its closer
 // shown.
-// A value the allow list holds whole keeps its closers and stays as written.
-// A value whose part without the run the allow list holds stays as written
-// too, its run shown after it.
+// A value the allow list holds, with or without the punctuation around it,
+// stays as written, its closers shown.
 // `pwd=` is a shell word, so KV_PASSWORD reads it only after `;`, `&` or
 // `?`, LATE_KV_PASSWORD does not read it, and its value keeps every closing
 // character.
@@ -2094,7 +2158,9 @@ function endsInSessionName(before: string, opensLine: boolean): boolean {
 // where it was hidden by its shape alone and only opens a longer token that
 // is a whole record id, as opensRecordId states. A known value hidden on any
 // other evidence, a key's name beside it among such evidence, is hidden
-// whatever it opens. That evidence is recorded only where a named site
+// whatever it opens, save where it was not seeded and standsAllowed spares
+// it. That evidence is
+// recorded only where a named site
 // mints, so a value first hidden by its shape alone and met only in a later
 // scan in a run that holds a key's name, as NAMED reads one, or a
 // URL's credential part on either side of it is still left as written
@@ -2129,7 +2195,7 @@ const LOWER_NAME_UUID = new RegExp(`^[a-z0-9_-]+-${UUID}$`)
 //      than CAND_MAX characters past the match's start, the longest
 //      candidate the scan takes, and a token that passes it is not spared.
 //   3. The value was not seeded. A seeded value is a real secret on the
-//      caller's word, and is hidden whatever it opens.
+//      caller's word, and no function spares one.
 //   4. The value is not a lowercase name, a dash and a whole UUID. That is
 //      the shape of a vendor key, whose prefix is lowercase, and a real key
 //      followed by a dash and digits must stay hidden.
@@ -2159,7 +2225,8 @@ const LOWER_NAME_UUID = new RegExp(`^[a-z0-9_-]+-${UUID}$`)
 //      value in a run whose `://` an earlier hide took; and a value in a run
 //      that holds parked text, where the parked text held the key's name or
 //      carried the run to 512 characters. A value hidden on any other
-//      evidence is a secret on that evidence, whatever it opens. The mark
+//      evidence is a secret on that evidence, whatever it opens, and only
+//      standsAllowed can spare it, where it was not seeded. The mark
 //      lands only where a named site mints, so a value first hidden by its
 //      shape alone and met in such a run only in a later scan stays
 //      spareable. A value that carries no mark is read as one hidden on
@@ -2335,7 +2402,7 @@ function readFixed(text: string, s: number, e: number, cfg: Config, found: (from
   for (const { hint, re } of VENDOR) {
     if (typeof hint === 'string' ? !part.includes(hint) : !hint.test(part)) continue
     each(re, (m) => {
-      if (!keptByVendors(m[0], cfg)) found(base + m.index, base + m.index + m[0].length)
+      if (!keptByVendors(text, base + m.index, m[0], cfg)) found(base + m.index, base + m.index + m[0].length)
     })
   }
 }
@@ -2411,7 +2478,7 @@ function isNodeId(token: string): boolean {
 
 function looksSecret(token: string, before: string, cfg: Config, opensLine = false): boolean {
   if (token.startsWith('REDACTED-')) return false
-  if (cfg.allow.has(token) || DIGITS_ONLY.test(token)) return false
+  if (allows(token, cfg) || DIGITS_ONLY.test(token)) return false
   const named = NAMED.test(before)
   if (isPublicId(token, named, cfg)) return false
   // `invoice+statements+acct_<id>`: a mail sender address made of words and
@@ -2445,7 +2512,7 @@ function looksSecret(token: string, before: string, cfg: Config, opensLine = fal
 // A slash-bearing base64 run, judged on the parts that are not words, so a
 // path like `uploads/2026/10/12/Report2Final` stays a path.
 function slashedSecret(run: string, named: boolean, cfg: Config): boolean {
-  if (cfg.allow.has(run)) return false
+  if (listed(run, cfg)) return false
   const body = run.replace(/=+$/, '').replace(/^\/+/, '')
   if (!body.includes('/') || !isMixed(body) || countsUp(body)) return false
   const parts = body.split('/').filter(Boolean)
@@ -2498,7 +2565,7 @@ function mintBeforeTag(whole: string, end: number, value: string): string {
 // text its pattern reads, and `end`, where the value ends in that text, and
 // the value is then minted by mintBeforeTag.
 function pairOut(cfg: Config, head: string, value: string, tail = '', whole?: string, end = 0): string {
-  if (WHOLE_TAG.test(value) || cfg.allow.has(value) || isStandIn(value)) return head + value + tail
+  if (WHOLE_TAG.test(value) || allows(value, cfg) || isStandIn(value)) return head + value + tail
   return head + (whole === undefined ? mint('SECRET', value) : mintBeforeTag(whole, end, value)) + tail
 }
 
@@ -2512,7 +2579,7 @@ function parkOpaque(text: string): string {
 
 function scrubKeyBlocks(text: string, cfg: Config): string {
   let out = text
-  if (out.includes('PRIVATE KEY')) out = clocked(out).replace(PRIVATE_KEY, (m) => (cfg.allow.has(m) ? m : mint('SECRET', m)))
+  if (out.includes('PRIVATE KEY')) out = clocked(out).replace(PRIVATE_KEY, (m) => (listed(m, cfg) ? m : mint('SECRET', m)))
   if (out.includes('Private-Lines:')) out = clocked(out).replace(PUTTY_PRIVATE, (_m, head: string, body: string) => head + mint('SECRET', body))
   return out
 }
@@ -2533,7 +2600,7 @@ function scrubJwtChain(chain: string, cfg: Config, hide: (jwt: string, at: numbe
     const i = k + 2 < segs.length ? segs[k]!.indexOf('eyJ') : -1
     if (i >= 0 && segs[k]!.length - i >= 11 && segs[k + 1]!.length >= 8 && segs[k + 2]!.length >= 8) {
       const jwt = `${segs[k]!.slice(i)}.${segs[k + 1]}.${segs[k + 2]}`
-      out.push(segs[k]!.slice(0, i) + (cfg.allow.has(jwt) ? jwt : hide(jwt, start + i)))
+      out.push(segs[k]!.slice(0, i) + (listed(jwt, cfg) ? jwt : hide(jwt, start + i)))
       start += i + jwt.length + 1
       k += 3
     } else {
@@ -2552,10 +2619,10 @@ function scrubUrls(text: string, cfg: Config): string {
   let out = text
   if (out.includes('://')) {
     out = clocked(out).replace(URL_PASSWORD, (m, head: string, password: string) =>
-      WHOLE_TAG.test(password) || cfg.allow.has(password) || URL_PASSWORD_WORD.test(password) ? m : `${head}:${mint('SECRET', password)}@`,
+      WHOLE_TAG.test(password) || allows(password, cfg) || URL_PASSWORD_WORD.test(password) ? m : `${head}:${mint('SECRET', password)}@`,
     )
     out = clocked(out).replace(URL_USERINFO, (m, head: string, user: string) => {
-      if (cfg.allow.has(user) || !/[0-9]/.test(user) || !/[A-Za-z]/.test(user) || looksLikeName(user, true)) return m
+      if (listed(user, cfg) || !/[0-9]/.test(user) || !/[A-Za-z]/.test(user) || looksLikeName(user, true)) return m
       return entropy(user) >= cfg.contextMinEntropy ? `${head}${mint('SECRET', user)}@` : m
     })
   }
@@ -2566,14 +2633,14 @@ function scrubUrls(text: string, cfg: Config): string {
 }
 
 function urlParamSecret(raw: string, cfg: Config): boolean {
-  if (cfg.allow.has(raw)) return false
+  if (listed(raw, cfg)) return false
   let v = raw
   try {
     v = decodeURIComponent(raw)
   } catch {
     // A broken escape: judge it as it stands.
   }
-  if (cfg.allow.has(v) || v.length < 12) return false
+  if (allows(v, cfg) || v.length < 12) return false
   // The checks below judge a copy in which a placeholder's hash reads as one fixed spelling.
   const read = withFixedHashes(v)
   if ([/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter((r) => r.test(read)).length < 2) return false
@@ -2643,7 +2710,7 @@ function lateGeneratedValues(text: string, cfg: Config): string {
     if (!/<[a-z]/.test(v)) return m
     // search() starts at the first character and leaves TAG_BODY's lastIndex as it found it.
     if (v.search(TAG_BODY) !== -1) return m
-    if (!looksGenerated(v, true) || isStandIn(v) || cfg.allow.has(v)) return m
+    if (!looksGenerated(v, true) || isStandIn(v) || allows(v, cfg)) return m
     // A MIME boundary is random by design and public.
     if (/boundary=$/i.test(whole.slice(Math.max(0, offset - 9), offset))) return m
     return q + mint('SECRET', v) + q
@@ -2823,16 +2890,16 @@ function unclosedClosers(v: string, opener: string, closer: string): [first: num
 // a value the allow list holds whole; a value that is all closers or empty; a
 // value whose letters and digits all stand inside placeholders; a value
 // holding a placeholder the scanned text carried, as carriesTag reads one;
-// and a value without its run that is one placeholder, allowed or a
-// stand-in, as pairOut leaves one.
+// and a value without its run that is one placeholder, allowed as allows
+// reads one, or a stand-in, as pairOut leaves one.
 function lateHide(cfg: Config, read: string): number {
-  if (cfg.allow.has(read)) return -1
+  if (listed(read, cfg)) return -1
   const n = read.length - closerRun(read)
   if (n === 0) return -1
   const kept = read.slice(0, n)
   // search() starts at the first character and leaves TAG_BODY's lastIndex as it found it.
   if (kept.search(TAG_BODY) !== -1 && (!/[\p{L}\p{N}]/u.test(kept.replace(TAG, () => '')) || carriesTag(kept))) return -1
-  return WHOLE_TAG.test(kept) || cfg.allow.has(kept) || isStandIn(kept) ? -1 : n
+  return WHOLE_TAG.test(kept) || allows(kept, cfg) || isStandIn(kept) ? -1 : n
 }
 
 // The late password pass: each pair LATE_KV_PASSWORD reads, over the text the
@@ -2869,7 +2936,7 @@ function latePasswordPairs(text: string, cfg: Config): string {
   while ((m = LATE_KV_PASSWORD.exec(whole)) !== null) {
     const [pair, head, v] = m as unknown as [string, string, string]
     const at = m.index
-    if (cfg.allow.has(v)) continue
+    if (listed(v, cfg)) continue
     const closer = LATE_CLOSER[head[0]!]
     const [first, shut] = closer === undefined ? [-1, -1] : unclosedClosers(v, head[0]!, closer)
     if (first >= 0 && /[\p{L}\p{N}]/u.test(v.slice(first + 1)) && lateHide(cfg, v.slice(0, first)) < 0) {
@@ -2940,7 +3007,7 @@ function decideQuotedPairs(text: string, cfg: Config, read: PairRead | 'late', d
     const decided = read === 'late' && p.close === undefined && (p.start === 0 || EARLY_LEAD.test(text[p.start - 1]!))
     const carried = read !== 'early' && carriesTag(p.v)
     let written = kept || decided || carried ? head + p.v + tail : pairOut(cfg, head, p.v, tail)
-    if (read !== 'early' && kept && depth < 3 && !WHOLE_TAG.test(p.v) && !cfg.allow.has(p.v) && !isStandIn(p.v)) {
+    if (read !== 'early' && kept && depth < 3 && !WHOLE_TAG.test(p.v) && !listed(p.v, cfg) && !isStandIn(p.v)) {
       written = head + decideQuotedPairs(p.v, cfg, 'all', depth + 1) + tail
     }
     built += text.slice(at, p.start) + written
@@ -2955,7 +3022,7 @@ function scrubAssignments(text: string, cfg: Config): string {
   // A value whose name sits in a sibling field.
   const sibling = (head: string, name: string, v: string, tail = ''): string => {
     if (PW_NAME.test(name)) return value(head, name, v, tail)
-    if (KEY_NAME.test(name) && !/public|publishable/i.test(name) && !cfg.allow.has(v) && looksSecret(withFixedHashes(v), 'key=', cfg)) return head + mint('SECRET', v) + tail
+    if (KEY_NAME.test(name) && !/public|publishable/i.test(name) && !listed(v, cfg) && looksSecret(withFixedHashes(v), 'key=', cfg)) return head + mint('SECRET', v) + tail
     return head + v + tail
   }
   if (/pass|secret|key|token|pw/i.test(out)) {
@@ -2982,7 +3049,7 @@ function scrubAssignments(text: string, cfg: Config): string {
     // writes no placeholder at the pair. Both values are read in their
     // restored forms, the ones stored.
     out = clocked(out).replace(KV_PASSWORD, (m, head: string, v: string, at: number, whole: string) => {
-      let cut = KV_PWD_HEAD.test(head) || cfg.allow.has(v) || isStandIn(v) ? 0 : closerRun(v)
+      let cut = KV_PWD_HEAD.test(head) || listed(v, cfg) || isStandIn(v) ? 0 : closerRun(v)
       if (cut > 0 && isStandIn(v.slice(0, v.length - cut))) cut = 0
       if (cut === v.length) return m
       const kept = v.slice(0, v.length - cut)
@@ -2994,7 +3061,7 @@ function scrubAssignments(text: string, cfg: Config): string {
   }
   if (PW_SYMBOL.test(out)) {
     out = clocked(out).replace(QUOTED_VALUE, (m, q: string, v: string, offset: number, whole: string) => {
-      if (!looksGenerated(withFixedHashes(v)) || isStandIn(v) || cfg.allow.has(v)) return m
+      if (!looksGenerated(withFixedHashes(v)) || isStandIn(v) || allows(v, cfg)) return m
       // A MIME boundary is random by design and public.
       if (/boundary=$/i.test(whole.slice(Math.max(0, offset - 9), offset))) return m
       return q + mint('SECRET', v) + q
@@ -3008,7 +3075,7 @@ function scrubAssignments(text: string, cfg: Config): string {
     out = clocked(out).replace(TF_OUTPUT, (_m, head: string, name: string, v: string) => (PW_NAME.test(name) ? value(head, name, v, '"') : _m))
   }
   if (/"random_(?:password|string)"/.test(out)) {
-    out = clocked(out).replace(TF_RESULT, (m, head: string, v: string) => (WHOLE_TAG.test(v) || cfg.allow.has(v) ? m : `${head}${mint('SECRET', v)}"`))
+    out = clocked(out).replace(TF_RESULT, (m, head: string, v: string) => (WHOLE_TAG.test(v) || allows(v, cfg) ? m : `${head}${mint('SECRET', v)}"`))
   }
   if (/-[ \t]+name:/.test(out)) {
     out = clocked(out).replace(YAML_NAME_VALUE, (_m, indent: string, head: string, name: string, q: string, v: string) => sibling(indent + head, name, v, q))
@@ -3043,7 +3110,7 @@ function scrubSqlInserts(text: string, cfg: Config): string {
           const v = text.slice(from, i)
           i++
           const kind = kinds[col]
-          if (kind && v.length >= 3 && !cfg.allow.has(v) && (kind === 'pw' ? !isStandIn(v) : looksSecret(withFixedHashes(v), 'key=', cfg))) ranges.push([from, from + v.length])
+          if (kind && v.length >= 3 && !allows(v, cfg) && (kind === 'pw' ? !isStandIn(v) : looksSecret(withFixedHashes(v), 'key=', cfg))) ranges.push([from, from + v.length])
         } else {
           while (i < limit && text[i] !== ',' && text[i] !== ')') i++
         }
@@ -3072,7 +3139,7 @@ function scrubSqlInserts(text: string, cfg: Config): string {
 }
 
 function cookieSecret(raw: string, cfg: Config): boolean {
-  if (cfg.allow.has(raw) || raw.includes('[REDACTED-')) return false
+  if (allows(raw, cfg) || raw.includes('[REDACTED-')) return false
   const m = raw.match(COOKIE_VALUE)
   if (!m) return false
   const body = withFixedHashes(m[1]!)
@@ -3099,7 +3166,7 @@ function scrubAuthBlobs(text: string, cfg: Config): string {
   let out = text
   if (/asic|"auth"|'auth'/.test(out)) {
     out = clocked(out).replace(BASIC_AUTH, (m, head: string, v: string) => {
-      if (v.length % 4 !== 0 || cfg.allow.has(v)) return m
+      if (v.length % 4 !== 0 || listed(v, cfg)) return m
       return /^[\x21-\x7e]+:[\x20-\x7e]+$/.test(decodeBase64Head(v)) ? head + mint('SECRET', v) : m
     })
   }
@@ -3172,7 +3239,7 @@ function parkMedia(text: string, cfg: Config): string {
   if (/Content-Transfer-Encoding/i.test(out)) out = mintMimeSecrets(out, cfg)
   out = clocked(out).replace(BLOB, (m, offset: number, whole: string) => {
     tickNow()
-    if (cfg.allow.has(m)) return m
+    if (listed(m, cfg)) return m
     if (m.includes('\n') && !evenlyWrapped(m)) return m
     // The text before it on the same line, at most 120 characters.
     const near = whole.slice(Math.max(0, offset - 120), offset)
@@ -3197,7 +3264,7 @@ function mintMimeSecrets(text: string, cfg: Config): string {
   let last = 0
   for (const [from, to] of ranges) {
     const raw = text.slice(from, to)
-    parts.push(text.slice(last, from), cfg.allow.has(raw) ? raw : mint('SECRET', raw))
+    parts.push(text.slice(last, from), listed(raw, cfg) ? raw : mint('SECRET', raw))
     last = to
   }
   parts.push(text.slice(last))
@@ -3353,7 +3420,10 @@ function scrubTokens(text: string, cfg: Config): string {
     }
     const before = beforeAt(whole, offset)
     const opensLine = offset <= 64 || whole[offset - 65] === '\n'
-    return looksSecret(token, before, cfg, opensLine) ? mint('SECRET', token, scanEvidence(whole, offset, offset + token.length)) : token
+    // The scan can start inside a token, as after a `%` that reads as an
+    // escape, so a piece of an allowed one is asked by the whole.
+    if (!looksSecret(token, before, cfg, opensLine) || standsAllowed(whole, offset, token, cfg)) return token
+    return mint('SECRET', token, scanEvidence(whole, offset, offset + token.length))
   }
   return clocked(text).replace(SCAN, (m: string, slashed: string | undefined, offset: number, whole: string) => {
     if (slashed === undefined) return judge(m, offset, whole)
@@ -3402,8 +3472,8 @@ function readText(text: string, cfg: Config, asWritten: boolean): [out: string, 
     let known = false
     if (!asWritten) {
       // A whole value that is base64 (or base64url) of text holding a secret.
-      if (text.length >= 256 && BASE64_VALUE.test(clocked(text)) && !cfg.allow.has(text) && base64HoldsSecret(text)) return [mint('SECRET', text), false]
-      out = rehideKnown(text)
+      if (text.length >= 256 && BASE64_VALUE.test(clocked(text)) && !listed(text, cfg) && base64HoldsSecret(text)) return [mint('SECRET', text), false]
+      out = rehideKnown(text, cfg)
       // Read once, here: a scan-private placeholder rehideLocal writes later
       // starts no second reading.
       known = own.vault.size > 0
@@ -3421,7 +3491,7 @@ function readText(text: string, cfg: Config, asWritten: boolean): [out: string, 
     out = scrubTokens(out, cfg)
     // A value hidden at one spot in this text is hidden at its other spots
     // too: a HAR repeats each query parameter in `url` and `queryString`.
-    if (local.size > 0) out = rehideLocal(out, local)
+    if (local.size > 0) out = rehideLocal(out, local, cfg)
     // The late passes, and the same-text pass once more where one of them
     // hid a value new to this reading's same-text list.
     const held = local.size
@@ -3429,7 +3499,7 @@ function readText(text: string, cfg: Config, asWritten: boolean): [out: string, 
     out = lateGeneratedValues(out, cfg)
     out = lateQuotedPairs(out, cfg)
     out = latePasswordPairs(out, cfg)
-    if (local.size > held) out = rehideLocal(out, local)
+    if (local.size > held) out = rehideLocal(out, local, cfg)
     const done = unpark(out)
     // A reading in which no known value was hidden again ends here.
     if (own.vault.size === 0) return [done, known]
@@ -3679,7 +3749,7 @@ function allowedEmail(address: string, cfg: Config): boolean {
 
 export function scrubPii(text: string, cfg: Config): string {
   if (!text.includes('@')) return text
-  return text.replace(EMAIL, (m) => (allowedEmail(m, cfg) || cfg.allow.has(m) ? m : mint('EMAIL', m)))
+  return text.replace(EMAIL, (m) => (allowedEmail(m, cfg) || listed(m, cfg) ? m : mint('EMAIL', m)))
 }
 
 // ------------------------------------------------------------- the walkers
