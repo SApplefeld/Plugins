@@ -29,8 +29,10 @@
 //    cluster before a value letter, d (debug) not one; or git rm, mv,
 //    checkout, restore, clean or apply. A copy word's target is its
 //    destination, as writerOf reads it, dd's is its of= value, and every
-//    other writer's is each word after it. So cp .kit/r.md docs/r.md and
-//    rm $(ls docs/x.md) refuse, and cp docs/x.md .kit/x.md runs.
+//    other writer's is each word after it, less the one word of a
+//    perl or ruby call that withoutProgramText reads as program text. So
+//    cp .kit/r.md docs/r.md and rm $(ls docs/x.md) refuse, and
+//    cp docs/x.md .kit/x.md and perl -pi -e 's/a/docs\/x.md/' a.md run.
 // 3. A writer that takes its targets from the pipe, behind xargs or as a
 //    PowerShell writer cmdlet (where read as PowerShell, on that tool or in a
 //    nested payload, its alias rm, mv, cp or rmdir too) with no path of its
@@ -709,6 +711,32 @@ function copyTarget(verb: string, args: readonly string[]): { at: number; from: 
   return null;
 }
 
+// The perl and ruby switch letters a short option cluster is read past. A
+// letter left out, i, e and E aside, takes the rest of the cluster as its
+// value (-MEncode, -rdate), and so does i, as a backup suffix (-pie).
+const SCRIPT_SWITCHES = /[0-9ABGHJLNOPQRSTUVWXYZabcdfghjklnopqstuvwyz]*/.source;
+const SCRIPT_IN_PLACE = new RegExp(`^-${SCRIPT_SWITCHES}i`);
+const SCRIPT_PROGRAM = new RegExp(`^-${SCRIPT_SWITCHES}[eE]$`);
+
+// The words after perl or ruby less one, the word after the first word that
+// holds an e or E, where that first word is a SCRIPT_PROGRAM cluster. No
+// program stands before that cluster, so the word after it is the program
+// text or, where the cluster is the value of a switch before it (-I -e),
+// another switch or the script: never a file the call writes, where the shell
+// passes it as the one word typed. A word the shell expands into a program
+// and a file (-e {1,docs/x.md}) runs unread. ruby's -E takes an encoding,
+// which is no such file either. Where an earlier word holds an e, it may be
+// the program glued to its switch (-e1 -I -e docs/x.md), so every word stays
+// a target. So does every word where the first word with no hyphen, a -- or a
+// lone - stands before the cluster, since what follows may be the script's
+// files. So a program text naming docs/ still refuses behind such a word
+// (perl -pi.save -e, perl -I lib -pi -e), and so does a second -e's text.
+function withoutProgramText(args: readonly string[]): string[] {
+  const end = args.findIndex((a) => !a.startsWith("-") || a === "-" || a === "--");
+  const at = args.findIndex((a) => /e/i.test(a));
+  return at < 0 || (end >= 0 && end < at) || !SCRIPT_PROGRAM.test(args[at]) ? args.slice() : args.filter((_, i) => i !== at + 1);
+}
+
 // The writer a simple command's words make, or null, by rules 2 to 4 of the
 // header, with a leading ( or { taken off each word read up to the command
 // word, a word so emptied and a function keyword with its name read past,
@@ -767,7 +795,7 @@ function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer |
   let writes = false;
   if (verb === "sed" || verb === "gsed") writes = inPlaceRewrite(["sed", ...args]);
   else if (verb === "awk" || verb === "gawk") writes = inPlaceRewrite([verb, ...args]);
-  else if (verb === "perl" || verb === "ruby") writes = args.some((a) => /^-[0-9ABGHJLNOPQRSTUVWXYZabcdfghjklnopqstuvwyz]*i/.test(a));
+  else if (verb === "perl" || verb === "ruby") return args.some((a) => SCRIPT_IN_PLACE.test(a)) ? { targets: withoutProgramText(args), piped: xargs } : null;
   else if (verb === "find") writes = args.some((a, i) => FIND_WRITE_PRIMARIES.has(a) && (!FIND_RUN_PRIMARIES.test(a) || writerOf(args.slice(i + 1), ps, true) !== null));
   else if (verb === "git") {
     let j = 0;

@@ -16,9 +16,14 @@
 # createdAt, ageHours, cpuSeconds (the whole tree's), tree (the subtree's pids, root first) and
 # rule. A still record (kind "still", id <root id>-still-<n>) is written for a root that lives on,
 # once every -RepeatHours after its last notice, and carries the same fields plus
-# cpuSecondsSinceNotice and noticeHours. An ended record (kind "ended", id <root id>-ended-<ticks of
-# the sweep>) is written for every end attempt and carries the same fields plus ended, the pids
-# ended, and refused, pid-and-reason pairs for the pids left alone.
+# cpuSecondsSinceNotice and noticeHours. cpuSecondsSinceNotice is the CPU seconds that the tree's
+# members were seen to use between sweeps since the last notice. It leaves out a member the allowlist
+# spares, and the work of one that exits or leaves the tree before the next sweep. A seen entry made
+# by an earlier build has no such field and reads as zero, so its first still record reports the work
+# since the update and not since the last notice.
+# An ended record (kind "ended", id <root id>-ended-<ticks of the sweep>) is written for
+# every end attempt and carries the same fields plus ended, the pids ended, and refused, pid-and-reason
+# pairs for the pids left alone.
 #
 # The end rule. A tree is ended only when all of these hold: -EndAfterHours was given, so a run
 # without it is report-only whatever else is bound; the root is flagged by the four clauses this

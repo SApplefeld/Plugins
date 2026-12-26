@@ -218,44 +218,57 @@ and carries the seen set forward.
 
 .DESCRIPTION
 -Seen is a hashtable keyed by id whose values are hashtables shaped
-  @{ firstSeen; lastSeen; lastNoticed; notices; cpuSeconds; memberCpuSeconds; lastActive; ends; lastEnded }
+  @{ firstSeen; lastSeen; lastNoticed; notices; cpuSeconds; cpuSecondsSinceNotice; memberCpuSeconds;
+     lastActive; ends; lastEnded }
 each stamp ISO 8601 round-trip text, the last two absent until the wrapper records an end attempt.
-cpuSeconds is the whole tree's figure at the last notice. memberCpuSeconds is the reading the rise is
-judged from: a hashtable, the root's MemberCpuSeconds at the last sweep that flagged it. lastActive is
-the last sweep that found the tree working, absent until one does.
+cpuSeconds is the whole tree's figure at the last notice. No line here reads it; it is written for an
+earlier build of this function, which does. cpuSecondsSinceNotice is the CPU seconds that the tree's
+members were seen to use between sweeps since the last notice. It leaves out a member the allowlist
+spares, and the work of one that exits or leaves the tree before the next sweep. A member absent from
+the earlier reading counts whole, so one the allowlist no longer spares brings all its seconds. An
+entry an earlier build made has no such field and reads as zero, so its first repeat notice reports
+the work since the update and not since the last notice. An earlier build that takes over an entry
+holding the field copies it unread, so after a return to this build the first repeat notice also
+counts the sum held from before. memberCpuSeconds is
+the reading the rise is judged from: a hashtable, the root's MemberCpuSeconds at the last sweep that
+flagged it. lastActive is the last sweep that found the tree working, absent until one does.
 A root whose id is already in it is not written again. The returned set keeps a prior entry only
 while a live row still carries its id, so an entry whose process is gone, or whose pid now names a
 later process, is dropped and the set stays the size of the live orphan set. Every root flagged now
 is in the returned set with lastSeen set to -Now.
 
 A root reported before, one whose prior entry carries firstSeen, is due a repeat notice once
--RepeatHours have passed since lastNoticed; its entry then takes notices plus one, lastNoticed set
-to -Now and cpuSeconds set to the tree's figure now. It is overdue an end where -EndAfterHours is
-given, the entry holds a reading from an earlier sweep, and that many hours have passed since the
-latest of firstSeen, lastEnded and lastActive, those the entry carries.
+-RepeatHours have passed since lastNoticed. This sweep's rise is in the figure the notice reports. Its
+entry then takes notices plus one, lastNoticed set to -Now, cpuSeconds set to the tree's figure now and
+cpuSecondsSinceNotice set to zero. It is overdue an end where -EndAfterHours is given, the
+entry holds a reading from an earlier sweep, and that many hours have passed since the latest of
+firstSeen, lastEnded and lastActive, those the entry carries.
 
 A root not reported before, or whose entry lacks firstSeen as entries written before the field
-existed do, takes -Now as firstSeen and lastNoticed with notices 0 and the tree's cpuSeconds, so it
-is neither due nor overdue this sweep, so a root this sweep records for the first time is never
-ended in it. The seen file is the record of earlier reports, so an entry written there by hand
-can still make a root overdue with no earlier report.
+existed do, takes -Now as firstSeen and lastNoticed with notices 0, the tree's cpuSeconds and
+cpuSecondsSinceNotice zero, so it is neither due nor overdue this sweep, so a root this sweep records
+for the first time is never ended in it. The seen file is the record of earlier reports,
+so an entry written there by hand can still make a root overdue with no earlier report.
 
 A tree is working at a sweep where its members' CPU seconds rose by 1 or more in all since the
 reading, and lastActive then takes -Now, so the wait before an end starts again. The rise is summed
 over the members live now. One the reading does not hold counts whole, and one whose figure fell
-counts nothing. One that exited is not in the sum, so the tree's total can fall while it works. An
-entry whose memberCpuSeconds is absent or not a hashtable has no reading, so its tree is neither
+counts nothing. One that exited is not in the sum, so the tree's total can fall while it works. Each
+sweep with a reading adds its rise to cpuSecondsSinceNotice, and one with none adds nothing.
+An entry whose memberCpuSeconds is absent or not a hashtable has no reading, so its tree is neither
 working nor overdue at this sweep. Every flagged root's entry then takes the reading of this sweep.
 
 An empty stamp counts as absent. A value that is read and cannot be parsed throws, so the sweep
 faults and ends nothing. lastNoticed is read at every sweep of a reported root, with firstSeen in its
 place where it is empty. A figure in memberCpuSeconds is read at every sweep where its member is live.
+cpuSecondsSinceNotice is read at every sweep that flags its root, and an absent one reads as zero.
 firstSeen, lastEnded and lastActive are read for the end only where -EndAfterHours is given and the
 entry has a reading, so without it an unparsable lastEnded or lastActive passes unseen.
 
 Returns a hashtable: Write is the array of roots not seen before, in the order given; Repeat is the
 array of PSCustomObjects for the roots due a notice, each Root, Notice (the count after this one),
-CpuSecondsSinceNotice and NoticeHours; Overdue is the array of roots due an end, empty where
+CpuSecondsSinceNotice (the entry's cpuSecondsSinceNotice with this sweep's rise added) and
+NoticeHours; Overdue is the array of roots due an end, empty where
 -EndAfterHours is not given; Seen is the new hashtable of id to entry.
 #>
 function Update-OrphanSeen {
@@ -301,6 +314,9 @@ function Update-OrphanSeen {
             }
             if ($rise -ge $activeCpuSeconds) { $entry['lastActive'] = $stamp }
         }
+        # An absent field reads as null, which casts to 0.
+        $entry['cpuSecondsSinceNotice'] = [double]$entry['cpuSecondsSinceNotice']
+        if ($hasReading) { $entry['cpuSecondsSinceNotice'] += $rise }
         $entry['memberCpuSeconds'] = $root.MemberCpuSeconds
         $reported = $null -ne $prior -and $prior.ContainsKey('firstSeen') -and -not [string]::IsNullOrEmpty([string]$prior['firstSeen'])
         if (-not $reported) {
@@ -308,6 +324,7 @@ function Update-OrphanSeen {
             $entry['lastNoticed'] = $stamp
             $entry['notices'] = 0
             $entry['cpuSeconds'] = $cpu
+            $entry['cpuSecondsSinceNotice'] = [double]0
         } else {
             $noticedText = [string]$entry['lastNoticed']
             if ([string]::IsNullOrEmpty($noticedText)) { $noticedText = [string]$entry['firstSeen'] }
@@ -317,12 +334,13 @@ function Update-OrphanSeen {
                 $repeat.Add([pscustomobject]@{
                     Root                  = $root
                     Notice                = $notice
-                    CpuSecondsSinceNotice = $cpu - [double]$entry['cpuSeconds']
+                    CpuSecondsSinceNotice = $entry['cpuSecondsSinceNotice']
                     NoticeHours           = $sinceNotice
                 })
                 $entry['notices'] = $notice
                 $entry['lastNoticed'] = $stamp
                 $entry['cpuSeconds'] = $cpu
+                $entry['cpuSecondsSinceNotice'] = [double]0
             }
             if ($null -ne $EndAfterHours -and $hasReading) {
                 # Compared as times and never as text, since two stamps can carry different UTC offsets.

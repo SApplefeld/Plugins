@@ -69,7 +69,12 @@
 // and never asks for a flag the call already carries, except that the
 // platform advice names the switch and its timeout as one phrase where either
 // is missing. A literal value off the shape counts as absent, so dotnet test
-// --blame-hang-timeout 10x takes the timeout advice.
+// --blame-hang-timeout 10x takes the timeout advice. The refusal of a runner
+// call ends with the lexer's HEREDOC_BODY_ADVICE: where the refused text is
+// prose or a script inside a heredoc body, write that file with the Write
+// tool, since a guard reads a heredoc body as commands unless the whole call
+// is one quoted cat, tee, gh or memq heredoc. The refusals of a heredoc fault,
+// of a command past the continuation cap and of a failed read do not carry it.
 //
 // The bar: the guard refuses the ordinary call a cooperative session writes
 // without the flag, and fails closed on a command it cannot finish reading. A
@@ -146,7 +151,7 @@
 
 import type { BeforeGuard, GuardCall } from "./runner";
 import {
-  CONTINUATION_CAP_ADVICE, IN_WORD_PAIR_CAP, blankData, commandPositions, delimiterAdvice, delimiterWhat, exactReadingDiffers, heredocBodies, heredocWalk, maskExact, maskQuoted,
+  CONTINUATION_CAP_ADVICE, HEREDOC_BODY_ADVICE, IN_WORD_PAIR_CAP, blankData, commandPositions, delimiterAdvice, delimiterWhat, exactReadingDiffers, heredocBodies, heredocWalk, maskExact, maskQuoted,
   memoized, nestedPayloads, offendingDelimiter, readUnderContinuations, segment, spliceContinuations, tokens, type DelimiterFault, type VerdictMemo,
 } from "./readonly-agent";
 
@@ -225,9 +230,10 @@ const ADD_HANGDUMP_TYPE = "Add --hangdump-type none, since a hang dump of a runa
 const ADD_NODE_TIMEOUT = "Add --test-timeout=<milliseconds>.";
 
 // One refusal line: the call, the advice for each failed condition in order,
-// and the doctrine bullet the refusal enforces.
-function refusal(what: string, advice: readonly string[]): string {
-  return `Blocked: test-hang-gate refuses ${what} without a runner-enforced hang limit. ${advice.join(" ")} (the doctrine's "${HANG_RULE}" rule).\n`;
+// the doctrine bullet the refusal enforces, and a closing sentence where one
+// is given.
+function refusal(what: string, advice: readonly string[], closing = ""): string {
+  return `Blocked: test-hang-gate refuses ${what} without a runner-enforced hang limit. ${advice.join(" ")} (the doctrine's "${HANG_RULE}" rule).${closing && ` ${closing}`}\n`;
 }
 
 // The refusal of a command on the heredoc fault `offendingDelimiter`
@@ -337,7 +343,7 @@ function dotnetReason(args: readonly Word[], quote: (text: string) => string): s
     read.push(blameTimeout, dumpType);
   }
   for (const value of read) if (value !== null && !value.literal) advice.push(spelling(value.text, quote));
-  return advice.length === 0 ? null : refusal(DOTNET_CALL, advice);
+  return advice.length === 0 ? null : refusal(DOTNET_CALL, advice, HEREDOC_BODY_ADVICE);
 }
 
 // Whether a node call's words run the test runner, and the refusal they earn
@@ -364,7 +370,7 @@ function nodeReason(args: readonly Word[], quote: (text: string) => string): { r
   const advice: string[] = [];
   if (!supplied(timeout, MILLISECONDS)) advice.push(ADD_NODE_TIMEOUT);
   if (timeout !== null && !timeout.literal) advice.push(spelling(timeout.text, quote));
-  return { runs, reason: advice.length === 0 ? null : refusal(NODE_CALL, advice) };
+  return { runs, reason: advice.length === 0 ? null : refusal(NODE_CALL, advice, HEREDOC_BODY_ADVICE) };
 }
 
 // A runner call's segment, also ended at the first } outside quotes that

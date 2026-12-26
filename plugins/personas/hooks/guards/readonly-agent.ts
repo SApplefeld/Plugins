@@ -2080,6 +2080,13 @@ export const CONTINUATION_CAP_REASON =
 // instead sentence.
 export const CONTINUATION_CAP_ADVICE = 'Put each command on its own plain line, with no backslash-newline inside a word';
 
+// The closing sentence of a refusal that text in a heredoc body can draw, for
+// the three guards that search every body `dataBodies` does not return. It
+// states the rule and the route and claims nothing about where the refused
+// text sits, so it is true of every call that draws the refusal.
+export const HEREDOC_BODY_ADVICE =
+  'Where the refused text is prose or a script inside a heredoc body, write that file with the Write tool: a guard reads a heredoc body as commands unless the whole call is one quoted cat, tee, gh or memq heredoc.';
+
 // One guard's reading of one text, `text`, under one reading of the splice:
 // `join` and `boundary` as `spliceContinuations` takes them.
 export type ContinuationRead<T> = (text: string, join: boolean, boundary: number) => T | Promise<T>;

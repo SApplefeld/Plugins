@@ -15425,11 +15425,11 @@ function cmdPlanCost(argv, options) {
         }
         if (noCount > 0) text += '; ' + noCount + ' turns carried no token count';
         if (!drained) text += '; this machine\'s newest turns not counted';
-        text += '; not counted: the turn that ran this reading, later turns, and work under no plan';
+        text += '; not counted: the turn that ran this reading, later turns, most dispatched agents that ended between this plan\'s turns, and work under no plan';
         process.stdout.write('plan-cost: ' + text + '\n');
     }
     const lines = detailLines.concat(['left out of this figure: the turn that ran this reading and every later one, '
-        + 'turns with no token count, the plugin\'s own model calls (the compaction summary, the judge and the '
+        + 'most dispatched agents that ended between this plan\'s turns, turns with no token count, the plugin\'s own model calls (the compaction summary, the judge and the '
         + 'classifier), and work under no plan entry']);
     const now = (opts.deps && typeof opts.deps.now === 'function') ? opts.deps.now : Date.now;
     const ageDays = Math.floor((now() - Date.parse(tokenPrices.PRICES_READ + 'T00:00:00Z')) / PLAN_COST_DAY_MS);

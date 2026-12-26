@@ -101,6 +101,13 @@
 // model never wrote and the deny text reaches the model and the decision
 // journal as written.
 //
+// The two compound-command refusals, the one for a git step and the one for a
+// git word read as an operand, end with the lexer's HEREDOC_BODY_ADVICE: where
+// the refused text is prose or a script inside a heredoc body, write that file
+// with the Write tool, since a guard reads a heredoc body as commands unless
+// the whole call is one quoted cat, tee, gh or memq heredoc. No other refusal
+// carries it.
+//
 // The directory a lone add or commit runs in is the session's working
 // directory, moved by each git -C before the verb, so a directory operand and
 // a relative -F path resolve where git resolves them. It is placed once per
@@ -263,7 +270,7 @@
 
 import type { BeforeGuard, GuardCall, GuardContext } from "./runner";
 import {
-  CONTINUATION_CAP_ADVICE, GIT_VALUE_FLAGS, IN_WORD_PAIR_CAP, blankData, commandPositions, delimiterAdvice, delimiterWhat, exactReadingDiffers, heredocBodies, heredocWalk,
+  CONTINUATION_CAP_ADVICE, GIT_VALUE_FLAGS, HEREDOC_BODY_ADVICE, IN_WORD_PAIR_CAP, blankData, commandPositions, delimiterAdvice, delimiterWhat, exactReadingDiffers, heredocBodies, heredocWalk,
   maskExact, maskQuoted, memoized, nestedPayloads, offendingDelimiter, readUnderContinuations, resolveTarget, segment, spliceContinuations,
   tokens, type DelimiterFault, type LexHost, type VerdictMemo,
 } from "./readonly-agent";
@@ -281,10 +288,10 @@ const WINDOW_RULE = "On a checkout another session may commit to, the index is a
 const TITLE_RULE = "A commit title is the index line";
 const SCOPE_RULE = "Stay in scope";
 
-// One refusal line: what the command does, what to do instead, and the
-// doctrine bullet the refusal enforces.
-function refusal(what: string, instead: string, rule: string): string {
-  return `Blocked: git-commit-gate refuses ${what}. ${instead} (the doctrine's "${rule}" rule).\n`;
+// One refusal line: what the command does, what to do instead, the doctrine
+// bullet the refusal enforces, and a closing sentence where one is given.
+function refusal(what: string, instead: string, rule: string, closing = ""): string {
+  return `Blocked: git-commit-gate refuses ${what}. ${instead} (the doctrine's "${rule}" rule).${closing && ` ${closing}`}\n`;
 }
 
 const ADD_AND_COMMIT = refusal(
@@ -303,12 +310,14 @@ const COMPOUND = refusal(
   "a git add, commit or push inside a compound command",
   "Run each git step as its own plain call, and write git -C <dir> in place of cd <dir> && git",
   WINDOW_RULE,
+  HEREDOC_BODY_ADVICE,
 );
 
 const GIT_OPERAND = refusal(
   "a git word it cannot read as a git step inside a compound command",
   "Quote the word git where it stands as an operand (grep 'git' file), and run each git step as its own plain call",
   WINDOW_RULE,
+  HEREDOC_BODY_ADVICE,
 );
 
 const ALIAS_DEFINED = refusal(

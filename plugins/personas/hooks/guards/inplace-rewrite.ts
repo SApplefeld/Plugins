@@ -23,7 +23,12 @@
 //
 // Otherwise the call is refused, with one line naming the call, the verb and
 // its segment's text through the quote dependency, and the three keeping
-// routes.
+// routes. That refusal ends with the lexer's HEREDOC_BODY_ADVICE: where the
+// refused text is prose or a script inside a heredoc body, write that file
+// with the Write tool, since a guard reads a heredoc body as commands unless
+// the whole call is one quoted cat, tee, gh or memq heredoc. The refusals of a
+// command past the continuation cap and of one the guard could not finish
+// reading do not carry it.
 //
 // The bar: the guard refuses the ordinary call a cooperative session writes
 // without thinking of the endings, and fails closed on a command it cannot
@@ -78,7 +83,7 @@
 // path, so the guard takes no LexHost.
 
 import type { BeforeGuard, GuardCall } from "./runner";
-import { CONTINUATION_CAP_ADVICE, IN_WORD_PAIR_CAP, blankData, commandPositions, heredocBodies, maskQuoted, memoized, nestedPayloads, readUnderContinuations, segment, spliceContinuations, tokens, type VerdictMemo } from "./readonly-agent";
+import { CONTINUATION_CAP_ADVICE, HEREDOC_BODY_ADVICE, IN_WORD_PAIR_CAP, blankData, commandPositions, heredocBodies, maskQuoted, memoized, nestedPayloads, readUnderContinuations, segment, spliceContinuations, tokens, type VerdictMemo } from "./readonly-agent";
 import { inPlaceRewrite } from "./docs-write";
 
 // A half-open range of command indexes, the lexer's own span shape.
@@ -113,9 +118,10 @@ function namesVerb(cmd: unknown): cmd is string {
 }
 
 // One refusal line: the call, the reason the rewrite loses the file's
-// endings, and the three routes that keep them.
-function refusal(what: string): string {
-  return `Blocked: inplace-rewrite refuses ${what} under Git Bash, whose sed and awk write the whole file with LF endings. Edit the file with the Edit tool, with perl -pi, or with a script that writes the file's own endings.\n`;
+// endings, the three routes that keep them, and a closing sentence where one
+// is given.
+function refusal(what: string, closing = ""): string {
+  return `Blocked: inplace-rewrite refuses ${what} under Git Bash, whose sed and awk write the whole file with LF endings. Edit the file with the Edit tool, with perl -pi, or with a script that writes the file's own endings.${closing && ` ${closing}`}\n`;
 }
 
 // The call named for a command whose text, at any depth, carries more in-word
@@ -219,7 +225,8 @@ export function inplaceRewriteGuard(deps: InplaceRewriteDeps): BeforeGuard {
           (r) => r !== null,
           () => CAPPED_CONTINUATIONS,
         );
-        return call === null ? {} : { deny: refusal(deps.quote(call)) };
+        if (call === null) return {};
+        return { deny: refusal(deps.quote(call), call === CAPPED_CONTINUATIONS ? "" : HEREDOC_BODY_ADVICE) };
       } catch (err) {
         const failure = (err instanceof Error ? err.message : String(err)).replace(/\s+/g, " ").trim();
         return { deny: refusal(`a command it could not finish reading (${deps.quote(failure)}), rather than pass an unread sed or awk call`) };
