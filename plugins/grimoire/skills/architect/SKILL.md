@@ -77,7 +77,7 @@ The report names the plan's `Feature Pack:` mark as `documentation pack: yes` or
 
 Beside it the report names the plan's `QA Review:` mark as `QA review: yes` or `QA review: no`, with one line of reason.
 
-Once a week the seat sends the operator one summary: the items it weighed, the plans it wrote, the changes it batched and the items it declined, each declined item with its reason, and the count of open drafts against the week before. On the persona surface a weekly routine carries it, added with `routine_add`. A kit session gives it when the operator asks.
+Once a week the seat sends the operator one summary: the items it weighed, the plans it wrote, the changes it batched and the items it declined, each declined item with its reason, the count of open drafts against the week before, and the open switched-off items of the seat's machine, as `board-item.js held` prints them. On the persona surface a weekly routine carries it, added with `routine_add`. A kit session gives it when the operator asks.
 
 ## Answering Records
 

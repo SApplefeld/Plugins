@@ -48,6 +48,22 @@
 //     the section a tester's checks are written in. The fault names the
 //     `QA Review:` line. A `## QA Review` section under a line reading `no`
 //     is no fault.
+//   Shipped Off section: a spec with a second line reading exactly
+//     `## Shipped Off` above its Chapters block, or a feature line of the
+//     first such section, a line opening `- `, that is not SHIPPED_OFF_FORM:
+//     five parts split on ` | `, the last four opening with their labels as
+//     spelled there, each holding text, and the last a real calendar date. A
+//     feature name a line above already holds, in any case, is a fault too.
+//     Any other line of the section is prose and is not read. The section
+//     names each feature the plan ships switched off, and an absent one is no
+//     fault. It is the kit's own row, which the engine does not read.
+//   Shipped Off heading: a spec with a heading above its Chapters block that
+//     opens with the words Shipped Off and is not exactly `## Shipped Off`: in
+//     another case, at another level, with a hyphen between the words, or with
+//     a trailing space or trailing text. No feature under it is read. A
+//     heading holding the words after other text is no fault, nor is one whose
+//     Off runs on into a longer word or a hyphen, such as Offline or Off-Peak.
+//     This checker alone reads the row, and shippedOff does not.
 //   Sections of Work heading: a spec with no line reading exactly
 //     `## Sections of Work`, a line opening with it that carries more text,
 //     or a block holding no `### N.` heading.
@@ -77,8 +93,10 @@
 // Review key, each with its any-case form, are exported for board-item.js,
 // which reads both marks by them. The Feature Pack values are exported for the
 // test, which checks the key board-item.js exports and that `yes` is among
-// them. The script reads only: it writes no file, spawns nothing and reads
-// no git state.
+// them. SHIPPED_OFF_FORM and shippedOff, the form of a feature line and its
+// reader, are exported for board-item.js, whose `hold` works each feature
+// line by them. The script reads only: it writes no file, spawns nothing and
+// reads no git state.
 //
 // Exit codes:
 //   0  no fault, and the summary line printed
@@ -123,6 +141,14 @@ const FEATURE_PACK_ANY_CASE = /^feature pack:/i;
 const QA_REVIEW_KEY = 'QA Review:';
 const QA_REVIEW_ANY_CASE = /^qa review:/i;
 const QA_REVIEW_SECTION = /^## QA Review$/;
+// The section naming the features a plan ships switched off, the form of its
+// feature lines, and the labels that open the parts after the feature's name.
+const SHIPPED_OFF_HEADING = /^## Shipped Off$/;
+// A heading that opens with the section's words, the exact one among them. A
+// word that only begins with Off, such as Offline or Off-Peak, is not one.
+const SHIPPED_OFF_NEAR = /^#{1,6}\s+shipped[\s-]+off(?![\w-])/i;
+const SHIPPED_OFF_FORM = '- <feature> | switch: <the setting or flag> | on when: <the evidence> | read by: <who> | by: YYYY-MM-DD';
+const SHIPPED_OFF_LABELS = ['switch:', 'on when:', 'read by:', 'by:'];
 // The line that ends a section's search for its Model: line.
 const SECTION_END = /^###?\s/;
 
@@ -161,6 +187,49 @@ function markFaults(header, row, key, anyCase, gets, fault) {
         fault(at, row + ' header row: this is a second ' + key + ' line in the header, after the one on line ' + (marks[0] + 1) + ', so the mark reads two ways.');
     }
     return { at: marks[0], yes: wellFormed && value === 'yes' && marks.length === 1 && !otherCase };
+}
+
+// Whether a value is a calendar date written YYYY-MM-DD.
+function isDate(value) {
+    const time = /^\d{4}-\d{2}-\d{2}$/.test(value) ? Date.parse(value + 'T00:00:00Z') : NaN;
+    return !Number.isNaN(time) && new Date(time).toISOString().slice(0, 10) === value;
+}
+
+// The features a plan's lines name as shipped switched off, read from the
+// first Shipped Off section above the Chapters block, as { features, faults }:
+// each feature { feature, switch, when, reader, by }, and each fault
+// { index, why }, `index` the line's place in `lines`.
+function shippedOff(lines) {
+    const features = [];
+    const faults = [];
+    const chapters = lines.findIndex((l) => CHAPTERS_HEADING.test(l));
+    const above = chapters < 0 ? lines : lines.slice(0, chapters);
+    const first = above.findIndex((l) => SHIPPED_OFF_HEADING.test(l));
+    if (first < 0) return { features, faults };
+    const next = above.findIndex((l, i) => i > first && BLOCK_HEADING.test(l));
+    const end = next < 0 ? above.length : next;
+    for (let i = first + 1; i < end; i++) {
+        if (!above[i].startsWith('- ')) continue;
+        const parts = above[i].slice(2).split(' | ');
+        const values = parts.map((part, k) => {
+            const label = k === 0 ? '' : SHIPPED_OFF_LABELS[k - 1] + ' ';
+            return part.startsWith(label) ? part.slice(label.length).trim() : '';
+        });
+        const [feature, setting, when, reader, by] = values;
+        if (parts.length !== SHIPPED_OFF_LABELS.length + 1 || values.includes('')) {
+            faults.push({ index: i, why: 'the feature line is not of the form ' + SHIPPED_OFF_FORM + ' with text in each part' });
+        } else if (!isDate(by)) {
+            faults.push({ index: i, why: 'the feature line\'s by: part is not a calendar date written YYYY-MM-DD' });
+        } else if (features.some((f) => f.feature.toLowerCase() === feature.toLowerCase())) {
+            faults.push({ index: i, why: 'the feature line names a feature a line above already names' });
+        } else {
+            features.push({ feature, switch: setting, when, reader, by });
+        }
+    }
+    above.forEach((l, i) => {
+        if (i > first && SHIPPED_OFF_HEADING.test(l)) faults.push({ index: i, why: 'this is a second ## Shipped Off section, and only the first is read' });
+    });
+    return { features, faults };
 }
 
 // The faults in one document's text, as { line, fault } in line order.
@@ -220,6 +289,13 @@ function checkPlanText(text, relPath) {
         if (qa.yes && !lines.some((l) => QA_REVIEW_SECTION.test(l))) {
             fault(qa.at, 'QA Review section row: the line reads QA Review: yes and the spec has no line reading exactly ## QA Review, so a tester has no list of what to check.');
         }
+        for (const off of shippedOff(lines).faults) fault(off.index, 'Shipped Off section row: ' + off.why + '.');
+        const chaptersAt = lines.findIndex((l) => CHAPTERS_HEADING.test(l));
+        lines.slice(0, chaptersAt < 0 ? lines.length : chaptersAt).forEach((l, i) => {
+            if (SHIPPED_OFF_NEAR.test(l) && !SHIPPED_OFF_HEADING.test(l)) {
+                fault(i, 'Shipped Off heading row: the heading "' + l + '" is not exactly ## Shipped Off, so no feature under it is read.');
+            }
+        });
         if (!lines.some((l) => SECTIONS_HEADING.test(l))) {
             fault(absentAt, 'Sections of Work heading row: the spec has no line reading exactly ## Sections of Work, so the engine counts no section.');
         }
@@ -345,7 +421,7 @@ function main(argv) {
     return 0;
 }
 
-module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, ITEM_VALUE, OWED_VALUE, FEATURE_PACK_KEY, FEATURE_PACK_VALUES, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE };
+module.exports = { checkPlanText, checkPlanFiles, SECTIONS_HEADING, CHAPTERS_HEADING, CHAPTER_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, ITEM_VALUE, OWED_VALUE, FEATURE_PACK_KEY, FEATURE_PACK_VALUES, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE, SHIPPED_OFF_FORM, shippedOff };
 
 if (require.main === module) {
     process.exitCode = main(process.argv.slice(2));

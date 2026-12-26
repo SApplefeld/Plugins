@@ -77,7 +77,7 @@ The Spec Format in `skills/brainstorming/SKILL.md` and the Chapter format in `sk
 
 Changing the shape or value rule of any row is a coordinated, versioned change with the OS repo, never a drive-by edit to plan-doc prose. A value a row's existing rule already decides, `Ready` under the Status row, is not such a change.
 
-None of `## Intent`, `## Assumptions` and `## Dispatch Authorization` appears in any row above, so a plan gains any of them with no contract version change. No row names a section's `Verify:` line either. The `Board Item:` header line is the kit's own: no row names it, and the engine does not read it. `references/board.md` states the rule for that line and the DevOps board item it names. The `Feature Pack:` and `QA Review:` header lines and the `## QA Review` section are the kit's own too, and the engine does not read them.
+None of `## Intent`, `## Assumptions` and `## Dispatch Authorization` appears in any row above, so a plan gains any of them with no contract version change. No row names a section's `Verify:` line either. The `Board Item:` header line is the kit's own: no row names it, and the engine does not read it. `references/board.md` states the rule for that line and the DevOps board item it names. The `Feature Pack:` and `QA Review:` header lines and the `## QA Review` and `## Shipped Off` sections are the kit's own too, and the engine does not read them.
 
 `## Dispatch Authorization` goes **above** `## Sections of Work`. `## Intent` and `## Assumptions` go outside `## Sections of Work` and above `## Chapters`. A misplaced heading truncates the parse silently. Inside `## Sections of Work` it drops every later `### N.` section, and after `## Chapters` every Chapter below it stops registering.
 

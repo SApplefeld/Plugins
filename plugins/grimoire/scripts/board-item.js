@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// board-item: every act a session makes on a plan's item on its machine's
-// DevOps board. No skill tells a session to call `az boards` itself.
+// board-item: every act a session makes on its machine's DevOps board, on a
+// plan's item and on the items of the features a plan ships switched off. No
+// skill tells a session to call `az boards` itself.
 //
 //   node board-item.js resolve
 //   node board-item.js create <plan> [--repo <name>] [--link <address>] [--area <WORD>] [--title "<words>"] [--print]
@@ -13,6 +14,9 @@
 //   node board-item.js check <plan>|--item "<board> <id>" --expect <word>
 //   node board-item.js attach <plan> --file <path> --label <label>
 //   node board-item.js attach <plan> --file <path> --check-only [--label <label>]
+//   node board-item.js hold <plan> [--repo <name>]
+//   node board-item.js held
+//   node board-item.js unhold --item "<board> <id>" --to on|removed --text <reason>
 //
 // A word is started, ready, landed, abandoned or reopened. An area word is 2
 // to 12 letters A to Z, uppercase, and any other value is a usage fault. A
@@ -20,7 +24,9 @@
 // given beside `--area`; any other value, or a `--title` with no `--area`, is
 // a usage fault.
 //
-// It prints one line to stdout and exits with its code:
+// It prints one line to stdout, its `board:` line, and exits with its code.
+// `hold` prints one line for each feature it reached above that line, and
+// `held` one for each item it lists:
 //
 //   0  board: ok <verb>, board: <name> from resolve, or board: none where the
 //      machine has no board or the plan's line reads none
@@ -31,14 +37,17 @@
 //   3  board: owed <verb>, where the board update could not be made: a
 //      machine record was not answered, so nothing was called, the board
 //      was not reached, a text was refused, check met an owed line
-//      naming this machine's board, the lane board answered but holds no
-//      single row for the record's lane or no lane field, or the board
-//      answered but its item type has no state for the item or the word,
-//      which the board's owner can add
-//   4  board: usage, for a usage fault, a plan path that is a symbolic link
-//      among them
+//      naming this machine's board, hold met a plan that names no item yet
+//      or did not make or find an item for each feature, the lane board
+//      answered but holds no single row for the record's lane or no lane
+//      field, or the board answered but its item type has no state for the
+//      item or the word, which the board's owner can add
+//   4  board: usage, for a usage fault, a plan path that is a symbolic link,
+//      a Shipped Off section not of its form given to hold, and an item
+//      without the tag given to unhold among them
 //
-// A move's word follows the verb in its ok and owed lines. Under `create
+// A move's word follows the verb in its ok and owed lines, as an unhold's
+// does. Under `create
 // --print` the one line is the header line where the run would write one or
 // leaves an owed line standing on a machine with no board, with the same exit
 // code, save where the create made the item and the build that follows it
@@ -71,9 +80,10 @@
 // among them, calls nothing and writes nothing, and the reason names the
 // record. An unanswered switch settles the run before the value is read.
 //
-// Where the record names a lane, create reads the lane board for the name of
-// the field it keeps a card's row in, and a read that fails or finds not
-// exactly one row named the lane is the owed line, with no create call.
+// Where the record names a lane, create, and hold before each item it makes,
+// read the lane board for the name of the field it keeps a card's row in, and
+// a read that fails or finds not exactly one row named the lane is the owed
+// line, with no create call.
 //
 // A create that makes an item then places it, after writing the header line
 // where the run writes one: the type's states are read, and where the type
@@ -257,6 +267,46 @@
 // type with no Removed state keeps an abandoned item in Completed. `check
 // --expect reopened` passes where the item is in the InProgress category.
 //
+// A plan names each feature it ships switched off on one line of its
+// `## Shipped Off` section, in the form plugins/grimoire/scripts/plan-contract.js
+// owns, and each such feature has an item of its own, tagged `Switched off`,
+// which stays open after the plan's item closes. `hold` makes those items. A
+// section not of the form, or two features whose names give one title, is a
+// usage fault before any record is read, and a plan with no feature line is
+// `board: ok hold` with none read. The plan's Board Item line then settles the
+// run as it does for `check`, and a plan that names no item yet is owed. For
+// each feature line in order, one list read finds an item of the record's
+// project and type, in any state, that carries the tag, has the feature's name
+// as its title and holds the plan's file name on its description's `Plan:`
+// line. Where there is one none is made, so a second run makes no second item.
+// On Windows az writes its answer in the machine's code page, and one character
+// that page cannot hold makes it drop every character outside ASCII from the
+// whole answer, so text read back holds only its ASCII characters reliably. The
+// title and the `Plan:` line are therefore each compared by those alone, a name
+// with no ASCII letter or digit is a usage fault, and `held` can print a title
+// with characters lost. A double-byte code page, whose characters can hold an
+// ASCII byte, is not read reliably even so.
+// Where there is none, the item is created with the tag, the assignee and the
+// lane, then placed as a plan's item is. A failed list read makes no item. A
+// feature's line is `<board> <id> | made | <feature>`, `<board> <id> | found
+// <state> | <feature>` or `none | failed | <feature>`, and a failed one does
+// not stop the next. `hold` writes nothing into the plan.
+//
+// `held` lists the record's project's and type's tagged items in a state of
+// the Proposed or InProgress category, oldest created first, each as `<board>
+// <id> | <days open> days | by <date> | <title>`, with ` late` after a date
+// before today. The date is read from the description's `By:` line, and an
+// item whose description holds none prints `by unknown`. A failed read prints
+// no item line. The list read is `az boards query`, which cuts its answer at
+// QUERY_CAP items and does not say so, so an answer that long is a failed read.
+//
+// `unhold` closes one tagged item, by `--item` alone: it moves the item to
+// the state a landed move chooses, with the comment `Switched on: <reason>`
+// or `Removed: <reason>`. An item at or past that state is left alone, and an
+// item without the tag is a usage fault that changes nothing. The tag is the
+// one test, so a plan's item a person tagged by hand is closed too. No verb
+// reopens an item `unhold` closed.
+//
 // Every az call but the token call passes `--organization` from the value
 // record, `--detect false` and `--output json`, and `--project` where the
 // command takes one, so
@@ -264,11 +314,12 @@
 // failed sign-in, a non-zero exit, or output that is not the JSON expected is
 // the owed line. The script never deletes an item and never sets an item's
 // area, iteration or priority. It sets an assignee on the create call alone,
-// from the machine's record. It sets a lane, from the same record, on the
-// create call, on the placing update that follows it in the same run and on
-// that update's one lane-only resend, and the placed state on that placing
-// update alone. It prints no token and no
-// environment value, and writes the organization's address to no file.
+// from the machine's record. It sets the tag `Switched off` on hold's create
+// call. It sets a lane, from the same record, on the create call, on the
+// placing update that follows it in the same run and on that update's one
+// lane-only resend, and the placed state on that placing update alone. It
+// prints no token and no environment value, and writes the organization's
+// address to no file.
 
 'use strict';
 
@@ -280,7 +331,7 @@ const { spawnSync } = require('child_process');
 const { neutralize } = require('./kit-endpoint-lib.js');
 const { gitOutput } = require('../hooks/kit-git-lib.js');
 const { TREE_END_BOUND_MS } = require('./run-with-limit.js');
-const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE } = require('./plan-contract.js');
+const { SECTIONS_HEADING, CHAPTERS_HEADING, SECTION_HEADING, BLOCK_HEADING, HEADER_END, FEATURE_PACK_KEY, FEATURE_PACK_ANY_CASE, QA_REVIEW_KEY, QA_REVIEW_ANY_CASE, SHIPPED_OFF_FORM, shippedOff } = require('./plan-contract.js');
 
 // The labels a section note and the final note hold, which the usage text
 // states and runNote checks.
@@ -293,13 +344,15 @@ const USAGE = 'usage: board-item.js resolve | create <plan> [--repo <name>] [--l
     + ' | move <plan> --to <word> [--notes <path>|--text <reason>] | move --item "<board> <id>" --to <word> [--text <reason>]'
     + ' | check <plan>|--item "<board> <id>" --expect <word>'
     + ' | attach <plan> --file <path> --label <label> | attach <plan> --file <path> --check-only [--label <label>]'
+    + ' | hold <plan> [--repo <name>] | held | unhold --item "<board> <id>" --to on|removed --text <reason>'
     + '; a word is started, ready, landed, abandoned or reopened'
+    + '; a feature line of the plan\'s ## Shipped Off section, for hold, reads ' + SHIPPED_OFF_FORM
     + '; an attach label is Technical document or User guide, for a .md file, QA test guide, for a file named qa-guide.md, or Explainer video, for a .mp4 file'
     + '; a section note, for comment --section, holds the labels ' + SECTION_LABELS.join(', ') + ', each opening a line and followed by text'
     + '; a final note, for move --notes, holds the labels ' + FINAL_LABELS.join(', ') + ', each opening a line and followed by text,'
     + ' and under Steps: one line for each section, opening with the section\'s number and a period';
 
-const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check', 'attach'];
+const VERBS = ['resolve', 'create', 'sync', 'link', 'move', 'comment', 'check', 'attach', 'hold', 'held', 'unhold'];
 const WORDS = ['started', 'ready', 'landed', 'abandoned', 'reopened'];
 const CATEGORIES = ['Proposed', 'InProgress', 'Resolved', 'Completed', 'Removed'];
 // Completed and Removed share the end. A move goes only forward in this
@@ -312,6 +365,16 @@ const FALLBACK = { abandoned: 'Completed' };
 const REOPENED_FROM = 'Completed';
 // The words whose move takes the final note.
 const END_WORDS = ['ready', 'landed'];
+// The tag an item of a switched-off feature carries, the categories whose
+// items `held` lists, and the words `unhold` takes, each with the opening of
+// its comment.
+const OFF_TAG = 'Switched off';
+const OPEN_CATEGORIES = ['Proposed', 'InProgress'];
+const UNHOLD_COMMENT = { on: 'Switched on: ', removed: 'Removed: ' };
+// The items `az boards query` answers at most. It cuts a longer answer and says
+// so in its log alone, so an answer that long may be a part.
+const QUERY_CAP = 1000;
+const DAY_MS = 86400000;
 
 // The `az devops invoke` names of the work item type states endpoint,
 // GET {organization}/{project}/_apis/wit/workitemtypes/{type}/states.
@@ -423,7 +486,7 @@ const AZ_WORD = /^[A-Za-z0-9 ._\/:=-]+$/;
 // and control characters. It refuses a leading `@`, which az reads as a file
 // to load, and a leading `-`, which az reads as a flag, and a trailing `\`,
 // which would escape the closing quote.
-const TEXT_FLAGS = ['--title', '--description', '--discussion', '--state', '--assigned-to', '--fields'];
+const TEXT_FLAGS = ['--title', '--description', '--discussion', '--state', '--assigned-to', '--fields', '--wiql'];
 const AZ_TEXT = /^(?![@-])[^"%!\x00-\x1f\x7f]*[^"%!\\\x00-\x1f\x7f]$/;
 const CMD_RUNNABLE_PATH = /^[^%"&^@<>|\x00-\x1f]+$/;
 
@@ -436,7 +499,7 @@ const usage = (reason) => result(4, 'board: usage', reason + '; ' + USAGE);
 // `fault`, where given, names the record, and its line where one is at fault,
 // that left the machine with no board or was not answered.
 const noneLine = (reason, fault) => result(0, 'board: none', reason, fault ? { fault } : {});
-const verbWords = (a) => (a.verb === 'move' ? 'move ' + a.to : a.verb);
+const verbWords = (a) => (a.verb === 'move' || a.verb === 'unhold' ? a.verb + ' ' + a.to : a.verb);
 const owed = (a, reason, fault) => result(3, 'board: owed ' + verbWords(a), reason, fault ? { fault } : {});
 // The owed line where a machine record was not answered, `fault` naming which.
 // Every verb answers it before any call and any write.
@@ -485,17 +548,24 @@ function parseArgs(argv) {
         comment: ['path', 'item', 'text', 'file', 'section'],
         move: ['path', 'item', 'to', 'notes', 'text'],
         check: ['path', 'item', 'expect'],
-        attach: ['path', 'file', 'label', 'check-only']
+        attach: ['path', 'file', 'label', 'check-only'],
+        hold: ['path', 'repo'],
+        held: [],
+        unhold: ['item', 'to', 'text']
     }[verb];
     for (const key of ['path', 'item', 'repo', 'link', 'area', 'title', 'print', 'text', 'to', 'expect', 'file', 'section', 'notes', 'label', 'check-only']) {
         if (a[key] !== undefined && !allowed.includes(key)) return { fault: verb + ' takes no ' + (key === 'path' ? 'plan path' : '--' + key) };
     }
-    if (verb === 'resolve') return a;
+    if (verb === 'resolve' || verb === 'held') return a;
     if (a.area !== undefined && !AREA.test(a.area)) return { fault: '--area is not 2 to 12 letters A to Z, uppercase' };
     if (a.title !== undefined && !titleWords(a.title, a.area)) return { fault: '--title is not 3 to 8 words on one line with no colon and no closing period' };
     if (a.title !== undefined && a.area === undefined) return { fault: '--title is given with no --area' };
-    if (verb === 'create' || verb === 'sync' || verb === 'link' || verb === 'attach') {
+    if (verb === 'create' || verb === 'sync' || verb === 'link' || verb === 'attach' || verb === 'hold') {
         if (a.path === undefined) return { fault: verb + ' takes a plan path' };
+    } else if (verb === 'unhold') {
+        if (a.item === undefined) return { fault: 'unhold takes --item' };
+        if (!Object.keys(UNHOLD_COMMENT).includes(a.to)) return { fault: 'unhold takes --to with one of ' + Object.keys(UNHOLD_COMMENT).join(', ') };
+        if (a.text === undefined) return { fault: 'unhold takes --text with its reason' };
     } else if ((a.path === undefined) === (a.item === undefined)) {
         return { fault: verb + ' takes a plan path or --item, one of them' };
     }
@@ -804,8 +874,9 @@ function writeItem(plan, value) {
 // One az call's parsed JSON, or null where az cannot be started, the call did
 // not run to a zero exit, or its stdout is not JSON. `deps.az` is null where
 // az cannot be started, else a function of the words answering like
-// spawnSync: { status, stdout, error, signal }.
-function azJson(deps, words) {
+// spawnSync: { status, stdout, error, signal }. `blank` is the answer where a
+// call that ran to a zero exit wrote nothing.
+function azJson(deps, words, blank = null) {
     if (typeof deps.az !== 'function') return null;
     let res;
     try {
@@ -814,6 +885,7 @@ function azJson(deps, words) {
         return null;
     }
     if (!res || res.error || res.signal || res.status !== 0 || typeof res.stdout !== 'string') return null;
+    if (res.stdout.trim() === '') return blank;
     try {
         return JSON.parse(res.stdout);
     } catch {
@@ -828,12 +900,16 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 // null. The record's assignee is set here and on no other call. Where `field`
 // names the board's row field, its lane is set here, on the placing update
 // that follows in the same run and on that update's one lane-only resend, and
-// on no other call.
-function createItem(deps, board, title, description, field) {
+// on no other call. `tag`, where given, is the item's one tag. `--fields` takes
+// every pair after one flag, and the lane pair goes first, since only the word
+// straight after the flag may hold an apostrophe.
+function createItem(deps, board, title, description, field, tag) {
     const words = ['boards', 'work-item', 'create', '--title', title, '--type', board.type,
         '--description', description, '--project', board.project];
     if (board.assignee !== undefined) words.push('--assigned-to', board.assignee);
-    if (field !== undefined) words.push('--fields', field + '=' + board.lane.name);
+    const pairs = field === undefined ? [] : [field + '=' + board.lane.name];
+    if (tag !== undefined) pairs.push('System.Tags=' + tag);
+    if (pairs.length > 0) words.push('--fields', ...pairs);
     const out = azJson(deps, words.concat(scope(board)));
     if (!isObject(out) || !Number.isSafeInteger(out.id) || out.id <= 0) return null;
     const state = isObject(out.fields) ? out.fields['System.State'] : null;
@@ -859,11 +935,40 @@ function laneField(deps, board) {
     return out.rows.filter((row) => isObject(row) && row.name === board.lane.name).length === 1 ? { field } : failed;
 }
 
-// The item's state name, or null.
+// The item's state name and whether it carries OFF_TAG, { state, off }, or
+// null where the read fails or names no state.
 function itemState(deps, board, id) {
     const out = azJson(deps, ['boards', 'work-item', 'show', '--id', id].concat(scope(board)));
     const state = isObject(out) && isObject(out.fields) ? out.fields['System.State'] : null;
-    return typeof state === 'string' && state !== '' ? state : null;
+    return typeof state === 'string' && state !== '' ? { state, off: taggedOff(out.fields) } : null;
+}
+
+// Whether an item's fields hold OFF_TAG as one whole tag, in any case.
+const taggedOff = (fields) => typeof fields['System.Tags'] === 'string'
+    && fields['System.Tags'].split(';').some((t) => t.trim().toLowerCase() === OFF_TAG.toLowerCase());
+
+// The items of the record's project and type that carry OFF_TAG, in any state,
+// oldest created first, each { id, title, state, created, lines }, `created` in
+// milliseconds and `lines` its description's text lines. Null where the read
+// fails, answers QUERY_CAP items or more, or answers an item without one of
+// those fields. The command writes nothing where the query matches no item. The
+// project and type names pass AZURE_NAME, so neither can end its quotes, and
+// CONTAINS matches a part of a tag, so the tag is checked again here.
+function offItems(deps, board) {
+    const wiql = 'SELECT [System.Id], [System.Title], [System.State], [System.Tags], [System.CreatedDate], [System.Description] FROM WorkItems'
+        + ' WHERE [System.TeamProject] = \'' + board.project + '\' AND [System.WorkItemType] = \'' + board.type
+        + '\' AND [System.Tags] CONTAINS \'' + OFF_TAG + '\'';
+    const out = azJson(deps, ['boards', 'query', '--wiql', wiql, '--project', board.project].concat(scope(board)), []);
+    if (!Array.isArray(out) || out.length >= QUERY_CAP) return null;
+    const items = [];
+    for (const row of out) {
+        if (!isObject(row) || !Number.isSafeInteger(row.id) || row.id <= 0 || !isObject(row.fields)) return null;
+        const [title, state, date] = ['System.Title', 'System.State', 'System.CreatedDate'].map((name) => row.fields[name]);
+        const created = Date.parse(date);
+        if (typeof title !== 'string' || typeof state !== 'string' || Number.isNaN(created)) return null;
+        if (taggedOff(row.fields)) items.push({ id: String(row.id), title, state, created, lines: htmlLines(row.fields['System.Description']) });
+    }
+    return items.sort((x, y) => x.created - y.created);
 }
 
 // The type's states in the order the endpoint lists them, each { name,
@@ -1235,6 +1340,17 @@ async function patchItem(route, id, operations) {
 
 // Text escaped for HTML, so a file's text can hold no tag of its own.
 const escapeHtml = (text) => String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// The text lines of an HTML field as a board answers it: a line ends at a
+// break or at a block tag, every other tag is dropped, and the character
+// references escapeHtml writes, an apostrophe's and a hard space's are read
+// back. A value that is no text has none.
+function htmlLines(html) {
+    if (typeof html !== 'string') return [];
+    const references = { lt: '<', gt: '>', quot: '"', '#39': '\'', nbsp: ' ', amp: '&' };
+    return html.replace(/\s+/g, ' ').replace(/<(?:br|\/?(?:p|div|ul|ol|li))\b[^>]*>/gi, '\n').replace(/<[^>]*>/g, '')
+        .replace(/&(lt|gt|quot|#39|nbsp|amp);/g, (m, name) => references[name]).split('\n').map(neutralize);
+}
 
 // Each paragraph of a text, its control and invisible characters stripped and
 // its lines joined, escaped and set in `<p>`.
@@ -1875,6 +1991,96 @@ async function create(a, deps) {
     return withPlacing(built.why === undefined ? result(0, 'board: ok create', reason) : result(3, 'board: owed sync', 'the item was created and its build failed: ' + built.why), placing);
 }
 
+// A line of a switched-off feature's item's description as the board is sent
+// it, less its escaping. Each line is cut on its own, so a long evidence text
+// never cuts the `Plan:` or the `By:` line off.
+const offText = (label, text) => boardText(label + ': ' + text, COMMENT_CAP);
+
+// The part of a text that az answers as it was sent, on a machine whose code
+// page is not a double-byte one: its ASCII characters, runs of spaces read as
+// one.
+const asciiKey = (text) => text.replace(/[^\x20-\x7e]/g, '').replace(/ +/g, ' ').trim();
+
+// `hold`: an item for each feature the plan's Shipped Off section names. The
+// list is read before each create, so no create runs on a board the script did
+// not read.
+function holdFeatures(a, deps) {
+    const plan = readPlan(a.path);
+    if (plan === null) return usage('the plan cannot be read');
+    const off = shippedOff(plan.lines);
+    if (off.faults.length > 0) return usage('line ' + (off.faults[0].index + 1) + ' of the plan: ' + off.faults[0].why);
+    const features = off.features.map((f) => ({ ...f, title: boardText(f.feature, TITLE_CAP) }));
+    const titles = features.map((f) => asciiKey(f.title).toLowerCase());
+    const clash = titles.findIndex((t, i) => !/[a-z0-9]/.test(t) || titles.indexOf(t) !== i);
+    if (clash >= 0) return usage('the feature ' + neutralize(features[clash].feature) + ' has no ASCII letter or digit, or has the ASCII characters of a feature above it, so its item could not be told apart');
+    if (features.length === 0) return result(0, 'board: ok hold', 'the plan names no feature it ships switched off');
+    const item = plan.item;
+    if (item.kind === 'malformed') return usage('the plan\'s Board Item line is not of the header\'s form');
+    if (item.kind === 'none') return noneLine('the line reads none');
+    const machine = machineBoard(deps);
+    if (machine.unanswered) return unansweredLine(a, machine);
+    const board = machine.board;
+    const elsewhere = owedElsewhere(item, machine);
+    if (elsewhere !== null) return elsewhere;
+    if (board === null) return noneLine('the machine has no board, so nothing was called', machine.fault);
+    if (item.kind !== 'board') return owed(a, 'the plan names no item yet, and its own item comes first');
+    if (item.board !== board.name) return result(2, 'board: foreign ' + item.board, 'the plan\'s item is not on this machine\'s board, so nothing was called');
+    const planLine = offText('Plan', path.basename(plan.file));
+    const planKey = asciiKey(planLine);
+    const repo = neutralize(whereParts(plan, a, deps).repo) || 'not known';
+    const lines = [];
+    const failed = [];
+    const placings = [];
+    for (const f of features) {
+        const name = neutralize(f.feature);
+        const items = offItems(deps, board);
+        const found = items === null ? undefined : items.find((i) => asciiKey(i.title) === asciiKey(f.title) && i.lines.some((l) => asciiKey(l) === planKey));
+        if (found !== undefined) {
+            lines.push(board.name + ' ' + found.id + ' | found ' + boardText(found.state, STATE_SHOWN_CAP) + ' | ' + name);
+            continue;
+        }
+        const read = items === null ? { why: 'the list read failed' } : board.lane === undefined ? {} : laneField(deps, board);
+        const description = [planLine, offText('Repository', repo), offText('Plan item', item.board + ' ' + item.id), offText('Switch', f.switch),
+            offText('On when', f.when), offText('Read by', f.reader), offText('By', f.by)].map(escapeHtml).join('<br>');
+        const created = read.why !== undefined ? null : createItem(deps, board, f.title, description, read.field, OFF_TAG);
+        if (created === null) {
+            lines.push('none | failed | ' + name);
+            failed.push(name + ': ' + (read.why || 'the create call failed'));
+            continue;
+        }
+        lines.push(board.name + ' ' + created.id + ' | made | ' + name);
+        const placing = placeItem(deps, board, created.id, read.field, created.state);
+        if (placing !== undefined) placings.push(name + ': ' + placing);
+    }
+    const out = failed.length > 0 ? owed(a, 'not made: ' + failed.join('; ')) : result(0, 'board: ok hold', 'each feature has its item');
+    return { ...withPlacing(out, placings.length > 0 ? placings.join('; ') : undefined), lines };
+}
+
+// `held`: the open items of the switched-off features on the machine's board.
+// `deps.now`, where given, is the time the ages and the late mark are read at.
+function listHeld(a, deps) {
+    const machine = machineBoard(deps);
+    if (machine.unanswered) return unansweredLine(a, machine);
+    const board = machine.board;
+    if (board === null) return noneLine('the machine has no board', machine.fault);
+    const items = offItems(deps, board);
+    if (items === null) return owed(a, 'the list read failed');
+    const states = typeStates(deps, board);
+    if (states === null) return owed(a, 'the states read failed');
+    const category = new Map(states.map((s) => [s.name, s.category]));
+    const strange = items.find((i) => !category.has(i.state));
+    if (strange !== undefined) return owed(a, 'the state of the item ' + strange.id + ' is not one of its type\'s states');
+    const now = deps.now || new Date();
+    const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+    const lines = items.filter((i) => OPEN_CATEGORIES.includes(category.get(i.state))).map((i) => {
+        const by = i.lines.map((l) => /^By: (\d{4}-\d{2}-\d{2})$/.exec(l)).find((m) => m !== null);
+        const date = by === undefined ? 'unknown' : by[1] + (by[1] < today ? ' late' : '');
+        const days = Math.max(0, Math.floor((now - i.created) / DAY_MS));
+        return board.name + ' ' + i.id + ' | ' + days + ' days | by ' + date + ' | ' + neutralize(i.title);
+    });
+    return result(0, 'board: ok held', 'the list was read', { lines });
+}
+
 async function act(a, deps) {
     let plan = null;
     let item;
@@ -2007,13 +2213,15 @@ async function actOn(a, route, item, plan, note, pack) {
             ? result(0, 'board: ok ' + a.verb, 'the comment was added')
             : owed(a, 'the comment call failed');
     }
-    const state = itemState(deps, board, item.id);
-    if (state === null) return owed(a, 'the item read failed');
+    const read = itemState(deps, board, item.id);
+    if (read === null) return owed(a, 'the item read failed');
+    if (a.verb === 'unhold' && !read.off) return usage('the item does not carry the tag ' + OFF_TAG + ', so nothing was changed');
+    const state = read.state;
     const states = typeStates(deps, board);
     if (states === null) return owed(a, 'the states read failed');
     const now = states.find((s) => s.name === state);
     if (!now) return owed(a, 'the item\'s state is not one of its type\'s states');
-    const word = a.verb === 'move' ? a.to : a.expect;
+    const word = a.verb === 'move' ? a.to : a.verb === 'unhold' ? 'landed' : a.expect;
     const target = targetState(states, word);
     if (target === null) return owed(a, 'the type has no state for ' + word);
     // A reopened item is in the InProgress category, and the rank rule is not
@@ -2026,7 +2234,7 @@ async function actOn(a, route, item, plan, note, pack) {
     if (word === 'reopened' && now.category !== REOPENED_FROM) {
         return result(0, 'board: ok move reopened', 'the item is not in the Completed category, so nothing was called');
     }
-    if (word !== 'reopened' && reached) return result(0, 'board: ok move ' + word, 'the item is at or past ' + word + ', so nothing was called');
+    if (word !== 'reopened' && reached) return result(0, 'board: ok ' + verbWords(a), 'the item is at or past ' + word + ', so nothing was called');
     if (END_WORDS.includes(word) && plan !== null && note.html === undefined) {
         return usage('the item is behind ' + word + ', and a move to it on a plan path takes --notes');
     }
@@ -2042,13 +2250,15 @@ async function actOn(a, route, item, plan, note, pack) {
             ? result(0, 'board: ok move ' + word, 'the item moved with its final note and was built from the plan')
             : result(3, 'board: owed sync', 'the item moved with its final note and the build failed: ' + built.why);
     }
-    const comment = word === 'reopened' ? boardText('Plan reopened: ' + a.text, COMMENT_CAP) : 'Plan ' + word;
+    const comment = a.verb === 'unhold' ? boardText(UNHOLD_COMMENT[a.to] + a.text, COMMENT_CAP)
+        : word === 'reopened' ? boardText('Plan reopened: ' + a.text, COMMENT_CAP) : 'Plan ' + word;
     return updateItem(deps, board, item.id, ['--state', target.name, '--discussion', comment])
-        ? result(0, 'board: ok move ' + word, 'the item moved')
+        ? result(0, 'board: ok ' + verbWords(a), 'the item moved')
         : owed(a, 'the move call failed');
 }
 
-// One run, answering { code, line, reason, fault }. `deps` holds `az` (a
+// One run, answering { code, line, reason, fault, lines }, `lines` the lines
+// `hold` and `held` print above `line`. `deps` holds `az` (a
 // runner or null), `request` (the HTTPS sender), `git` (a git read, or absent
 // where none is made), `read` (the record reader) and `host` (the lowercased
 // hostname).
@@ -2062,8 +2272,10 @@ async function run(argv, deps) {
             ? noneLine('the machine has no board', machine.fault)
             : result(0, 'board: ' + machine.board.name, 'the machine\'s board');
     }
+    if (a.verb === 'held') return listHeld(a, deps);
     if (a.path !== undefined && isLink(a.path)) return usage('the plan path is a symbolic link');
     if (a.verb === 'create') return create(a, deps);
+    if (a.verb === 'hold') return holdFeatures(a, deps);
     return act(a, deps);
 }
 
@@ -2085,7 +2297,7 @@ if (require.main === module) {
         const f = out.fault;
         const why = f ? ' (' + f.record + ' record' + (f.line ? ', ' + f.line + ' line' : '') + ': ' + f.why + ')' : '';
         process.stderr.write('board-item: ' + out.reason + why + '\n');
-        process.stdout.write(out.line + '\n');
+        process.stdout.write((out.lines || []).concat(out.line).join('\n') + '\n');
         process.exitCode = out.code;
     });
 }

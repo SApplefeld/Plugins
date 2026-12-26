@@ -12,7 +12,7 @@ Explore the problem with me in conversation, then capture the agreement as a spe
 | File | When to read it | What it holds |
 |---|---|---|
 | [references/understanding-the-ask.md](references/understanding-the-ask.md) | at step 1, before the first design question, at step 3 while the why questions run, and at step 9, before writing the spec | step 1, **Understand before proposing**: the `memq recall` opening and its applied stamp, the backlog read, the direction ledgers, the interview and its why chain, the altitude interview and the three sources of a written ask's whys, and the code read with the Explore subagent |
-| [references/writing-the-spec.md](references/writing-the-spec.md) | at step 9, before writing the spec, and again at step 10, before the self-review | step 9, **Write the spec**: the plan's path and title, the plan brief, the board item and the create path, the `Needs pull request:` line, `## Intent` with its `Serves:` line and its bound, `## Dispatch Authorization` and the approvals that count, the `Feature Pack:` line and its test, the `QA Review:` line, its test and the plan's `## QA Review` section, the gating definition, a store and its exit, and the acceptance commands' trunk run; and step 10, **Spec self-review**: the coverage check, the installed-copy declaration, the plugin validator run, the blind read and the outside read, the plan review, and the skip for a session that cannot dispatch |
+| [references/writing-the-spec.md](references/writing-the-spec.md) | at step 9, before writing the spec, and again at step 10, before the self-review | step 9, **Write the spec**: the plan's path and title, the plan brief, the board item and the create path, the `Needs pull request:` line, `## Intent` with its `Serves:` line and its bound, `## Dispatch Authorization` and the approvals that count, the `Feature Pack:` line and its test, the `QA Review:` line, its test and the plan's `## QA Review` section, the `## Shipped Off` section and its test, the gating definition, a store and its exit, and the acceptance commands' trunk run; and step 10, **Spec self-review**: the coverage check, the installed-copy declaration, the plugin validator run, the blind read and the outside read, the plan review, and the skip for a session that cannot dispatch |
 
 ## Worth Before Design
 
@@ -121,6 +121,9 @@ Never write one of these as a Section of Work. Finishing-work owns their complet
 
 ## QA Review
 Present only on a plan whose `QA Review:` line reads `yes`. Step 9 states what it holds.
+
+## Shipped Off
+Present only on a plan that ships a feature switched off. Step 9 states what it holds.
 
 ## Open Questions
 Unresolved items and who owns the answer. An item the operator owns is filed with `ask_open`, and the line names the ask's id.
