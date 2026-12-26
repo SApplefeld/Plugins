@@ -10,13 +10,13 @@
 # minute, it replaces each one whose bytes differ from its own build's (bin/Start-Fleet.ps1), and
 # each fire after that runs the replaced file. At each fire the script reads the installed plugin's
 # record from installed_plugins.json, checks that the version's bin folder holds orphan-sweep.ps1,
-# orphan-sweep-functions.ps1 and orphan-sweep-allowlist.json, runs that orphan-sweep.ps1 with
-# -FindingsPath, and with -EndAfterHours and -RepeatHours where the action named them, and exits with
-# its exit code, so the task's last result is the sweep's.
+# orphan-sweep-functions.ps1, orphan-sweep-allowlist.json and orphan-sweep-quiet.json, runs that
+# orphan-sweep.ps1 with -FindingsPath, and with -EndAfterHours and -RepeatHours where the action
+# named them, and exits with its exit code, so the task's last result is the sweep's.
 #
 # The sweeper runs from the folder the install record names, with no snapshot: a sweep takes
-# seconds, so no update moves its files under it, and it reads the allowlist the installed version
-# ships.
+# seconds, so no update moves its files under it, and it reads the allowlist and the quiet
+# file the installed version ships.
 #
 # A refusal (a missing shared functions file, an unreadable or missing record, a version folder
 # missing a sweeper file, a sweeper call that raises an error) is one line in
@@ -44,8 +44,8 @@ param(
 $script:Utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 $script:LogPath = Join-Path $PSScriptRoot 'orphan-sweep-launcher.log'
 
-# What the version's bin folder must hold: the sweeper loads the other two from its own folder.
-$script:SweeperFiles = @('orphan-sweep.ps1', 'orphan-sweep-functions.ps1', 'orphan-sweep-allowlist.json')
+# What the version's bin folder must hold: the sweeper loads the other three from its own folder.
+$script:SweeperFiles = @('orphan-sweep.ps1', 'orphan-sweep-functions.ps1', 'orphan-sweep-allowlist.json', 'orphan-sweep-quiet.json')
 
 <#
 .SYNOPSIS

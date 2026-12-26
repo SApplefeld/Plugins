@@ -1,14 +1,14 @@
-# Reports tool-call processes that outlived their session, and ends a reported one once the task's
-# action says so. This is the script the KitOrphanSweep scheduled task runs every fifteen minutes,
-# under Windows PowerShell 5.1:
+# Reports tool-call processes that outlived their session, and ends one seen in an earlier sweep once
+# the task's action says so. This is the script the KitOrphanSweep scheduled task runs every fifteen
+# minutes, under Windows PowerShell 5.1:
 #
 #   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File bin\orphan-sweep.ps1 -FindingsPath <path> [-MinAgeHours <n>] [-EndAfterHours <n>] [-RepeatHours <n>]
 #   powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File bin\orphan-sweep.ps1 -Report [-MinAgeHours <n>]
 #
 # The script reads the process table once through Get-CimInstance Win32_Process, applies the rule
 # in Select-OrphanRoots (bin/orphan-sweep-functions.ps1) with the allowlist beside it
-# (bin/orphan-sweep-allowlist.json), and writes one record per event. A finding is a hypothesis
-# for the operator; the end is the operator's own switch.
+# (bin/orphan-sweep-allowlist.json), and writes one record for each notice and each end. A finding is
+# a hypothesis for the operator; the end is the operator's own switch.
 #
 # Every record is one line of compact JSON with a non-empty id and a kind. A found record (kind
 # "found", the line a root gets the first time it is flagged) carries id (<pid>-<CreationDate
@@ -25,6 +25,14 @@
 # every end attempt and carries the same fields plus ended, the pids ended, and refused, pid-and-reason
 # pairs for the pids left alone.
 #
+# A quiet root is one whose own command line holds every string of one shape in the quiet file beside
+# this script (bin/orphan-sweep-quiet.json), a list of { all, why }, compared without case. A run
+# given -EndAfterHours writes no found record and no still record for it. It is tracked in the seen
+# file, its due notices counted, and ended as any other root, so an ended record is the only kind it
+# gets. A run without -EndAfterHours treats it as any other root. A tree that keeps working is not
+# ended where the hours are above zero, so a quiet one is then neither ended nor reported, and -Report
+# lists it.
+#
 # The end rule. A tree is ended only when all of these hold: -EndAfterHours was given, so a run
 # without it is report-only whatever else is bound; the root is flagged by the four clauses this
 # sweep; its seen entry carries a firstSeen and a reading of its processes' CPU seconds, both from an
@@ -35,8 +43,8 @@
 # and left alone where its creation time differs from the row this sweep read, so a reused id is
 # never ended; and the sweeper's own pid, its ancestors read from the live table, and pids 0 and 4
 # are never ended whatever the rows say. Every process-ending call sits inside Stop-OrphanTree and
-# nowhere else. A survivor keeps its seen entry, with ends and lastEnded recorded, so its still
-# records keep climbing and the next attempt comes a grace after lastEnded, or after a later
+# nowhere else. A survivor keeps its seen entry, with ends and lastEnded recorded, so its count of
+# notices keeps climbing and the next attempt comes a grace after lastEnded, or after a later
 # lastActive. A member of the tree whose command line carries an allowlisted token is never ended,
 # and neither is any pid below it in the tree, so a keeper started under a flagged root lives on.
 #
@@ -53,14 +61,15 @@
 # exiting, so the persona plugin's drain can tell a sweep that failed from one that stopped landing.
 # The status write never creates the findings directory, so a fault before that directory exists
 # leaves no file and the drain's stale notice covers it. -Report neither reads nor writes the seen
-# file, ends nothing, writes no status and prints every flagged root's line to stdout, so a hand run
-# shows the whole live set and consumes nothing the task would write. Every file is written as UTF-8
-# without a byte-order mark, since the drain parses each line as JSON.
+# file, ends nothing, writes no status and prints every flagged root's line to stdout, a quiet
+# root's among them, so a hand run shows the whole live set and consumes nothing the task would
+# write. Every file is written as UTF-8 without a byte-order mark, since the drain parses each line
+# as JSON.
 #
 # Exit codes: 0 on a completed sweep; 1 on a fault of the script's own (no -FindingsPath without
-# -Report, an allowlist or seen file that cannot be read, a write that fails); 2 when the process
-# table cannot be read, in which case nothing but the status file is written, and that only where
-# the findings directory exists.
+# -Report, an allowlist, quiet file or seen file that cannot be read, a quiet file with a malformed
+# entry, a write that fails); 2 when the process table cannot be read, in which case nothing but the
+# status file is written, and that only where the findings directory exists.
 #
 # [CmdletBinding()] makes an unknown switch a binding error (exit 1) rather than a value that lands
 # in $args while the body runs anyway.
@@ -72,12 +81,12 @@ param(
     [ValidateRange(0, [double]::MaxValue)]
     [double]$MinAgeHours = 3,
     # The switch that turns the end on. Left off the command line, the sweep is report-only. Given,
-    # a root reported in an earlier sweep and still flagged is ended once this many hours have passed
-    # since it was first reported, last attempted or last found working, whichever is latest. Zero is
+    # a root seen in an earlier sweep and still flagged is ended once this many hours have passed
+    # since it was first seen, last attempted or last found working, whichever is latest. Zero is
     # allowed.
     [ValidateRange(0, [double]::MaxValue)]
     [double]$EndAfterHours,
-    # Hours between repeat notices for a root that lives on after its first report.
+    # Hours between repeat notices for a root that lives on after it was first seen.
     [ValidateRange(0, [double]::MaxValue)]
     [double]$RepeatHours = 1,
     [switch]$Report,
@@ -92,6 +101,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'orphan-sweep-functions.ps1')
 
 $allowlistPath = Join-Path $PSScriptRoot 'orphan-sweep-allowlist.json'
+$quietPath = Join-Path $PSScriptRoot 'orphan-sweep-quiet.json'
 $utf8NoBom = New-Object System.Text.UTF8Encoding $false
 $invariant = [System.Globalization.CultureInfo]::InvariantCulture
 $counts = @{ rows = 0; flagged = 0; written = 0; ended = 0 }
@@ -145,6 +155,22 @@ try {
     $allowlist = @((Get-Content -LiteralPath $allowlistPath -Raw -Encoding UTF8 | ConvertFrom-Json))
 } catch {
     Exit-Fault -Text ('the allowlist ' + $allowlistPath + ' could not be read: ' + $_.Exception.Message) -Code 1
+}
+
+try {
+    # Parenthesized as the allowlist is. The text goes in as an argument and not down the pipeline,
+    # since an empty file sends nothing down it and would read as an empty list.
+    $quiet = @((ConvertFrom-Json -InputObject (Get-Content -LiteralPath $quietPath -Raw -Encoding UTF8)))
+    foreach ($shape in $quiet) {
+        if ($shape -isnot [System.Management.Automation.PSCustomObject]) { throw 'an entry is not an object' }
+        if ($shape.why -isnot [string] -or $shape.why.Length -eq 0) { throw 'an entry has no why that is a non-empty string' }
+        if ($shape.all -isnot [array] -or $shape.all.Count -eq 0) { throw 'an entry has no all that is a list of one or more strings' }
+        foreach ($text in $shape.all) {
+            if ($text -isnot [string] -or $text.Length -eq 0) { throw 'a member of all is not a non-empty string' }
+        }
+    }
+} catch {
+    Exit-Fault -Text ('the quiet file ' + $quietPath + ' could not be read: ' + $_.Exception.Message) -Code 1
 }
 
 $now = Get-Date
@@ -317,9 +343,16 @@ try {
     Exit-Fault -Text ('the seen file ' + $seenPath + ' could not be read or updated: ' + $_.Exception.Message) -Code 1
 }
 
+# Only a run given -EndAfterHours withholds a quiet root's notices, since a report-only run ends
+# nothing and would hide the root for good.
+$withholds = $PSBoundParameters.ContainsKey('EndAfterHours')
 $lines = New-Object 'System.Collections.Generic.List[string]'
-foreach ($root in $update.Write) { $lines.Add((ConvertTo-OrphanFindingLine -Root $root)) }
+foreach ($root in $update.Write) {
+    if ($withholds -and (Test-OrphanQuiet -Root $root -Shapes $quiet)) { continue }
+    $lines.Add((ConvertTo-OrphanFindingLine -Root $root))
+}
 foreach ($due in $update.Repeat) {
+    if ($withholds -and (Test-OrphanQuiet -Root $due.Root -Shapes $quiet)) { continue }
     $rootId = Get-OrphanId -Row $due.Root.Row
     $lines.Add((ConvertTo-OrphanRecordLine -Root $due.Root -Kind 'still' -Id ($rootId + '-still-' + ([int]$due.Notice).ToString($invariant)) -Extra ([ordered]@{
         cpuSecondsSinceNotice = [Math]::Round([double]$due.CpuSecondsSinceNotice, 3)

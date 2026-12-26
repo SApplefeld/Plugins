@@ -7,7 +7,7 @@
 # -FindingsPath <path>. The sweeper reads the process table, appends findings to that file and
 # rewrites the seen file beside it, creating their folder if it is missing, and writes the status
 # file beside them wherever that folder exists. It
-# ends a reported process tree only where the action carries -EndAfterHours, as below, and the
+# ends a tree seen in an earlier sweep only where the action carries -EndAfterHours, as below, and the
 # session's drain reads the findings and status files. The operator registers the task
 # by running this script from an elevated session. Nothing else registers it.
 #
@@ -32,7 +32,7 @@
 # -EndAfterHours and -RepeatHours are handed to the sweeper on the action's command line, each only
 # when this script is given it. Left off, the action carries neither, the sweeper stays report-only
 # and repeats its notice at its own default. -EndAfterHours is the switch that lets the sweeper end a
-# reported process tree, so it is the operator's to name. The sweeper's header states the rule, and
+# tree seen in an earlier sweep, so it is the operator's to name. The sweeper's header states the rule, and
 # a re-registration without it turns the end back off. Zero is allowed for both.
 #
 # The task's only trigger is a one-time trigger at the registration moment, repeating every fifteen

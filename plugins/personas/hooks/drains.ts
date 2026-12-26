@@ -809,7 +809,7 @@ export async function drainSupervisorMailbox(
 // --- The record files: the orphan sweeper's findings and the box notices ---
 //
 // bin/orphan-sweep.ps1, run by the KitOrphanSweep scheduled task, appends one
-// JSON line per orphaned process tree to the file the orphanSweepFindings
+// JSON line per notice of an orphaned process tree to the file the orphanSweepFindings
 // option names, and this plugin writes the ack file beside it, the findings
 // path with .ack.jsonl appended, as the sweeper names its seen file with
 // .seen.json appended. The sweeper is the findings file's only writer and

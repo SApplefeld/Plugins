@@ -191,6 +191,32 @@ function Get-OrphanAllowlistedIds {
 
 <#
 .SYNOPSIS
+Returns whether a flagged root is quiet: its command line holds every string of one shape.
+
+.DESCRIPTION
+-Root is an object Select-OrphanRoots returned. Its Row's CommandLine alone is read, never a child's.
+-Shapes is the quiet file's list, each entry's all a list of one or more non-empty strings. Each is
+found anywhere in the line as plain text, ordinal and case-insensitive, never as a pattern. A null or
+empty command line holds no such string, so its root is not quiet, and an empty list makes no root quiet.
+#>
+function Test-OrphanQuiet {
+    param(
+        [Parameter(Mandatory)][object]$Root,
+        [Parameter(Mandatory)][AllowEmptyCollection()][object[]]$Shapes
+    )
+    $line = [string]$Root.Row.CommandLine
+    foreach ($shape in $Shapes) {
+        $holdsAll = $true
+        foreach ($text in $shape.all) {
+            if ($line.IndexOf($text, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $holdsAll = $false; break }
+        }
+        if ($holdsAll) { return $true }
+    }
+    return $false
+}
+
+<#
+.SYNOPSIS
 Returns the id the sweeper gives a process: its pid and its CreationDate's DateTime.Ticks.
 
 .DESCRIPTION
@@ -232,23 +258,23 @@ holding the field copies it unread, so after a return to this build the first re
 counts the sum held from before. memberCpuSeconds is
 the reading the rise is judged from: a hashtable, the root's MemberCpuSeconds at the last sweep that
 flagged it. lastActive is the last sweep that found the tree working, absent until one does.
-A root whose id is already in it is not written again. The returned set keeps a prior entry only
+A root whose id is already in it is not in Write again. The returned set keeps a prior entry only
 while a live row still carries its id, so an entry whose process is gone, or whose pid now names a
 later process, is dropped and the set stays the size of the live orphan set. Every root flagged now
 is in the returned set with lastSeen set to -Now.
 
-A root reported before, one whose prior entry carries firstSeen, is due a repeat notice once
+A root seen before, one whose prior entry carries firstSeen, is due a repeat notice once
 -RepeatHours have passed since lastNoticed. This sweep's rise is in the figure the notice reports. Its
 entry then takes notices plus one, lastNoticed set to -Now, cpuSeconds set to the tree's figure now and
 cpuSecondsSinceNotice set to zero. It is overdue an end where -EndAfterHours is given, the
 entry holds a reading from an earlier sweep, and that many hours have passed since the latest of
 firstSeen, lastEnded and lastActive, those the entry carries.
 
-A root not reported before, or whose entry lacks firstSeen as entries written before the field
+A root not seen before, or whose entry lacks firstSeen as entries written before the field
 existed do, takes -Now as firstSeen and lastNoticed with notices 0, the tree's cpuSeconds and
 cpuSecondsSinceNotice zero, so it is neither due nor overdue this sweep, so a root this sweep records
-for the first time is never ended in it. The seen file is the record of earlier reports,
-so an entry written there by hand can still make a root overdue with no earlier report.
+for the first time is never ended in it. The seen file is the record of earlier sweeps,
+so an entry written there by hand can still make a root overdue with no earlier sweep.
 
 A tree is working at a sweep where its members' CPU seconds rose by 1 or more in all since the
 reading, and lastActive then takes -Now, so the wait before an end starts again. The rise is summed
@@ -259,7 +285,7 @@ An entry whose memberCpuSeconds is absent or not a hashtable has no reading, so 
 working nor overdue at this sweep. Every flagged root's entry then takes the reading of this sweep.
 
 An empty stamp counts as absent. A value that is read and cannot be parsed throws, so the sweep
-faults and ends nothing. lastNoticed is read at every sweep of a reported root, with firstSeen in its
+faults and ends nothing. lastNoticed is read at every sweep of a root seen before, with firstSeen in its
 place where it is empty. A figure in memberCpuSeconds is read at every sweep where its member is live.
 cpuSecondsSinceNotice is read at every sweep that flags its root, and an absent one reads as zero.
 firstSeen, lastEnded and lastActive are read for the end only where -EndAfterHours is given and the

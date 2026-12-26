@@ -1,0 +1,3 @@
+[
+  { "all": ["MSBuild.dll", "/nodemode:1"], "why": "A .NET build helper that stays open so a later build can reuse it." }
+]
