@@ -369,6 +369,9 @@ rename one can put a folder of its own at the KB's path. So no other account may
 be able to rename, delete or modify a folder between the drive root and the KB.
 Read access there does no harm. On the drive root itself, no other account may
 hold full control or the rights to delete a child, change permissions or take
-ownership. SYSTEM and Administrators do not count as other accounts in this
-test. Step 4 of `docs/runbook_rollout.md`, which the published plugin does
-not include, gives the commands that read and close such a folder.
+ownership. No other account may own the KB folder, the root or a folder between
+them, since an owner can always change the permissions. `(Get-Acl <folder>).Owner`
+prints the owner. SYSTEM, Administrators and `NT SERVICE\TrustedInstaller` do
+not count as other accounts in this test. Step 4 of `docs/runbook_rollout.md`,
+which the published plugin does not include, gives the commands that read and
+close such a folder.

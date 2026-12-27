@@ -299,9 +299,13 @@ this computer's account named `kbuser`. The registrar does two things:
   as not counted. The remedy is a grant to the account by name. A nested group, a domain group
   and a local group whose members cannot be listed are not consulted, and a
   refusal names the identities that were and any group skipped. The
-  registrar checks only the read, so name a folder only that account,
-  SYSTEM and Administrators can write: whoever can write the launcher runs
-  code as the account every hour.
+  registrar checks only the read, so name a folder no other account owns, and
+  only that account, SYSTEM and Administrators can write: whoever can write
+  the launcher runs code as the account every hour. The folders above it
+  count too, so choose one where they pass the test for the folders above a KB in
+  [instantiation.md](instantiation.md), "A hard invariant: one Windows account
+  per entity": an account that can rename one of them can put a launcher of
+  its own at that path.
 - It registers `wiki-walk` under the task folder
   `\llm-wiki\<domain>.<account>\`, whose `<domain>` the verification
   checklist below defines, so each account's task is its own and one
