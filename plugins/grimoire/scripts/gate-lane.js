@@ -101,7 +101,9 @@
 // delete it, where a changed path that still exists sits in a row whose every
 // test and suite the delta deleted, where git cannot read the base or the
 // delta, the reason then naming the failed call, and where the repository has
-// no fresh green daily trunk gate on record. That record is the newest line of
+// no fresh green daily trunk gate on record. That last reason is dropped where
+// the delta holds at least one path and every changed path is prose a row
+// places. The record is the newest line of
 // .kit/trunk-gate/runs.jsonl, at the parent of the directory
 // `git rev-parse --git-common-dir` names, whose
 // outcome is green, red or did_not_run. That parent is the main checkout, so a
@@ -263,8 +265,11 @@ function classify({ map, mapProblem, changes, recordText, now, exists }) {
     const contention = contentionOf(map);
     const places = changes.map((p) => ({ path: p, place: placePath(map, p) }));
     // The record is held apart from the reasons the paths give, since it leads
-    // the verdict text wherever it stands.
-    const record = recordProblem(recordText, now);
+    // the verdict text wherever it stands. The daily gate skips a day whose
+    // changes are prose alone, so its record promises no run over such a delta
+    // and is no reason there. An empty delta still reads the record.
+    const proseAlone = places.length > 0 && places.every(({ path: p, place }) => isProse(p) && place.kind === 'row');
+    const record = proseAlone ? null : recordProblem(recordText, now);
     const reasons = [];
     for (const { path: p, place } of places) {
         if (place.self) reasons.push(place.reason);
