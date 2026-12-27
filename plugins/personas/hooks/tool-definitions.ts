@@ -160,10 +160,10 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
     hold: "owner",
     description:
       "File one question to the operator on your ask ledger, where the operator sees it and answers it. " +
-      "File only a decision that is the operator's to make, a fork the plan does not settle and that is not yours to settle, a check only the operator can run, a release only the operator can give, or the one wait awaitsReport names below. " +
-      "File such a check with recommend naming what the work does meanwhile, blocking left out unless a plan waits on it, and awaitsReport left out. " +
+      "File only a decision that is the operator's to make, a fork the plan does not settle and that is not yours to settle, a check only the operator can run that a plan, a section or an act is held for, a release only the operator can give, or the one wait awaitsReport names below. " +
+      "File such a check with recommend naming what the work does meanwhile, blocking left out unless your own next step cannot go on without it, and awaitsReport left out. " +
       "File such a release with recommend naming what the work does without it, never the release: only the operator's own answer gives one. " +
-      "Never file an offer of more work, a status question or a check the work does not owe. " +
+      "Never file an offer of more work, a status question or a check nothing waits on: a check that can only reopen finished work is no ask, and its steps go in the board item's final note. " +
       "The ask rises from the entry this turn started on. " +
       "A call with no title, or with a title longer than 60 characters, is refused. " +
       "One turn opens at most 4 asks, and at most 16 stand open at once. A blocking ask, or one with awaitsReport, is admitted past that open bound, up to 20 open. A question still carrying an angle-bracket placeholder outside single backticks on one line, a question already open on the entry, or one closed on the entry recently is refused. " +
@@ -196,6 +196,7 @@ export const TOOL_DEFINITIONS: readonly ToolDefinition[] = [
           description:
             "blocking is optional and false by default, for a question the work proceeds past on recommend. " +
             "Set it true only where the next step is irreversible without the answer or a plan waits on it: a blocking ask stops the controller's nudges until the operator answers or the wait runs out. " +
+            "A check held for another plan does not block. " +
             "A blocking ask is paired with a closing text that opens with a BLOCKED: line in the same turn, so the thread shows the stop.",
         },
         awaitsReport: {
