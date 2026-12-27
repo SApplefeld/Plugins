@@ -316,9 +316,9 @@ emit_settings_json() {
   # may read Jev's live answer. An unset or empty JEV_LIVE, or one holding
   # only commas and whitespace, omits the key, the same "leave it out" state
   # jevMode's own check above uses, so the file leaves the plugin to its own
-  # default, which names controller-decision, turn-score, memory-kind and
-  # turn-disposition. This emitter never writes an empty jevLive, which the
-  # plugin would read as no question live.
+  # default, which names controller-decision, turn-score, memory-kind,
+  # turn-disposition, turn-open and step-effort. This emitter never writes
+  # an empty jevLive, which the plugin would read as no question live.
   if [ -n "${JEV_LIVE:-}" ]; then
     local jev_live_ids
     jev_live_ids=$(jev_live_to_csv emit_settings_json "$JEV_LIVE") || return 1
