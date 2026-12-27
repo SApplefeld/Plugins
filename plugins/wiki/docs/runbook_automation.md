@@ -1291,8 +1291,11 @@ rights to any account or group other than the owning account, SYSTEM and
 Administrators lets the accounts it names reach the KB. Users, Authenticated
 Users and Everyone are such groups. The boundary does not hold until those
 rights are removed, and this runbook gives no command for removing them. The
-simple course is to keep each account's KBs under that account's profile
-folder.
+folders above the KB folder count too, by a lighter test, since an account that
+can rename one can put a folder of its own at the KB's path. Read access there
+does no harm. [instantiation.md](instantiation.md), "A hard invariant: one
+Windows account per entity", states that test. The simple course is to keep each
+account's KBs under that account's profile folder.
 
 ## Troubleshooting
 

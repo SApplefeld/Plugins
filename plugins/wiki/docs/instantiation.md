@@ -364,4 +364,11 @@ states in full. The boundary holds only where each KB's folder is closed to
 the other accounts on the machine. A folder under the owning account's profile
 is closed to other standard accounts by default. A folder elsewhere, such as
 the `D:\Wikis` example above, may not be, and the runbook's section says how
-to read a folder's rules.
+to read a folder's rules. The folders above a KB count too. An account that can
+rename one can put a folder of its own at the KB's path. So no other account may
+be able to rename, delete or modify a folder between the drive root and the KB.
+Read access there does no harm. On the drive root itself, no other account may
+hold full control or the rights to delete a child, change permissions or take
+ownership. SYSTEM and Administrators do not count as other accounts in this
+test. Step 4 of `docs/runbook_rollout.md`, which the published plugin does
+not include, gives the commands that read and close such a folder.
