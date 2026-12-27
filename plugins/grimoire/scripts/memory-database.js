@@ -1441,7 +1441,8 @@ function sqlcmdPath() {
     return null;
 }
 
-// The child's whole environment: an allowlist, built rather than copied.
+// What this client passes as the child's environment: an allowlist, built
+// rather than copied. Node on Windows may add a few system names of its own.
 //
 // sqlcmd reads its own behaviour out of a dozen SQLCMD* variables, one of them
 // SQLCMDINI, which names a startup script the tool runs before the batch. A
@@ -1462,12 +1463,17 @@ function sqlcmdPath() {
 // and no line of a payload can begin with a colon because each is prefixed with
 // a SET statement.
 //
-// PATH is not on the list, and the spawn names the child's working directory
-// for the same reason. The Windows loader searches the working directory and
-// then PATH for a dependent library it has not already found, so both are ways
-// a directory somebody else writes gets a say in which code runs inside a
-// process holding the login's password. The tool is launched from its own
-// directory, where the client libraries it loads sit beside it.
+// PATH is not copied and is passed empty, and the spawn names the child's
+// working directory for the same reason. The Windows loader searches the
+// working directory and then PATH for a dependent library it has not already
+// found, so both are ways a directory somebody else writes gets a say in which
+// code runs inside a process holding the login's password. The tool is launched
+// from its own directory, where the client libraries it loads sit beside it.
+//
+// Leaving the name out is not enough on Windows. Node there gives the parent's
+// PATH to a child whose environment has no such name, and passes a name that is
+// present and empty as it stands. Of the system names node may add, PATH is the
+// one a loader searches, so it is the one set here.
 const CHILD_ENV_ALLOWED = [
     'SystemRoot', 'windir', 'PATHEXT', 'COMSPEC', 'ComSpec',
     'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
@@ -1481,6 +1487,7 @@ function childEnvironment(config) {
     for (const [name, value] of Object.entries(process.env)) {
         if (allowed.has(name.toLowerCase())) env[name] = value;
     }
+    env.PATH = '';
     // The password reaches the child here and nowhere else, so the value lives
     // in one object that goes out of scope with the call. Under Windows
     // authentication the child is given none at all: a secret it has no use
