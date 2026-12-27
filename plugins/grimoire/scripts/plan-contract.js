@@ -51,12 +51,14 @@
 //   Shipped Off section: a spec with a second line reading exactly
 //     `## Shipped Off` above its Chapters block, or a feature line of the
 //     first such section, a line opening `- `, that is not SHIPPED_OFF_FORM:
-//     five parts split on ` | `, the last four opening with their labels as
-//     spelled there, each holding text, and the last a real calendar date. A
-//     feature name a line above already holds, in any case, is a fault too.
-//     Any other line of the section is prose and is not read. The section
-//     names each feature the plan ships switched off, and an absent one is no
-//     fault. It is the kit's own row, which the engine does not read.
+//     six parts split on ` | `, the last five opening with their labels as
+//     spelled there, each holding text, and the last a real calendar date. The
+//     why: part opens with `cannot undo`, `outside` or `not ready`, in any
+//     case, then a comma and the reason, so a feature is off only for one of
+//     those three. A feature name a line above already holds, in any case, is
+//     a fault too. Any other line of the section is prose and is not read. The
+//     section names each feature the plan ships switched off, and an absent
+//     one is no fault. It is the kit's own row, which the engine does not read.
 //   Shipped Off heading: a spec with a heading above its Chapters block that
 //     opens with the words Shipped Off and is not exactly `## Shipped Off`: in
 //     another case, at another level, with a hyphen between the words, or with
@@ -147,8 +149,12 @@ const SHIPPED_OFF_HEADING = /^## Shipped Off$/;
 // A heading that opens with the section's words, the exact one among them. A
 // word that only begins with Off, such as Offline or Off-Peak, is not one.
 const SHIPPED_OFF_NEAR = /^#{1,6}\s+shipped[\s-]+off(?![\w-])/i;
-const SHIPPED_OFF_FORM = '- <feature> | switch: <the setting or flag> | on when: <the evidence> | read by: <who> | by: YYYY-MM-DD';
-const SHIPPED_OFF_LABELS = ['switch:', 'on when:', 'read by:', 'by:'];
+const SHIPPED_OFF_FORM = '- <feature> | why: <cannot undo, outside or not ready>, <the reason> | switch: <the setting or flag> | on when: <what ends the reason> | read by: <who> | by: YYYY-MM-DD';
+const SHIPPED_OFF_LABELS = ['why:', 'switch:', 'on when:', 'read by:', 'by:'];
+// The phrases that may open a why: part, and the opening each makes, a phrase
+// with a comma straight after it and then text.
+const SHIPPED_OFF_PHRASES = ['cannot undo', 'outside', 'not ready'];
+const SHIPPED_OFF_WHY = new RegExp('^(?:' + SHIPPED_OFF_PHRASES.join('|') + '),\\s*\\S', 'i');
 // The line that ends a section's search for its Model: line.
 const SECTION_END = /^###?\s/;
 
@@ -197,8 +203,9 @@ function isDate(value) {
 
 // The features a plan's lines name as shipped switched off, read from the
 // first Shipped Off section above the Chapters block, as { features, faults }:
-// each feature { feature, switch, when, reader, by }, and each fault
-// { index, why }, `index` the line's place in `lines`.
+// each feature { feature, why, switch, when, reader, by }, its `why` the why:
+// part as written, and each fault { index, why }, `index` the line's place in
+// `lines` and its `why` the fault's sentence.
 function shippedOff(lines) {
     const features = [];
     const faults = [];
@@ -215,15 +222,17 @@ function shippedOff(lines) {
             const label = k === 0 ? '' : SHIPPED_OFF_LABELS[k - 1] + ' ';
             return part.startsWith(label) ? part.slice(label.length).trim() : '';
         });
-        const [feature, setting, when, reader, by] = values;
+        const [feature, reason, setting, when, reader, by] = values;
         if (parts.length !== SHIPPED_OFF_LABELS.length + 1 || values.includes('')) {
             faults.push({ index: i, why: 'the feature line is not of the form ' + SHIPPED_OFF_FORM + ' with text in each part' });
+        } else if (!SHIPPED_OFF_WHY.test(reason)) {
+            faults.push({ index: i, why: 'the feature line\'s why: part does not open with one of ' + SHIPPED_OFF_PHRASES.join(', ') + ', then a comma and the reason' });
         } else if (!isDate(by)) {
             faults.push({ index: i, why: 'the feature line\'s by: part is not a calendar date written YYYY-MM-DD' });
         } else if (features.some((f) => f.feature.toLowerCase() === feature.toLowerCase())) {
             faults.push({ index: i, why: 'the feature line names a feature a line above already names' });
         } else {
-            features.push({ feature, switch: setting, when, reader, by });
+            features.push({ feature, why: reason, switch: setting, when, reader, by });
         }
     }
     above.forEach((l, i) => {

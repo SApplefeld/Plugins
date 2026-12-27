@@ -4,7 +4,7 @@ Part of the curating-docs skill: the rule a plan's DevOps board item follows, fr
 
 ## One Item per Plan
 
-Every plan a session writes or runs has one item on its machine's DevOps board. A feature a plan ships switched off has its own item, as Switched-Off Features states. The item's reader is a person on the team who knows nothing of the fleet, such as a tester, a project manager or another developer. The item's state follows the plan's state, so no one asks a session to bring the DevOps board level with the plan. `scripts/board-item.js` under the kit plugin root makes every act on a board item, and no skill tells a session to call `az boards` itself. The script builds the item's content from the plan and its brief, and a session writes only the notes, as Team Notes states. The script takes the organization from the machine's records alone, never from the account the session runs under or from a connector.
+Every plan a session writes or runs has one item on its machine's DevOps board. A feature a plan ships switched off has its own item, as Switched-Off Features states. The item's reader is a person on the team who knows nothing of the fleet, such as a tester, a project manager or another developer. The item's state follows the plan's state. `scripts/board-item.js` under the kit plugin root makes every act on a board item, and no skill tells a session to call `az boards` itself. The script builds the item's content from the plan and its brief, and a session writes only the notes, as Team Notes states. The script takes the organization from the machine's records alone, never from the account the session runs under or from a connector.
 
 ## Machine Records
 
@@ -24,7 +24,7 @@ Before its first act on the DevOps board, a session reads the switch record and 
 
 ## Team Notes
 
-A session writes each note for the item's reader, in the prose register: plain words, no persona names, no session ids and no Chapter terms. That reader has not seen the plan's run, so a word only the fleet uses tells them nothing.
+A session writes each note for the item's reader, in the prose register: plain words, no persona names, no session ids and no Chapter terms.
 
 A section note holds three parts, each label opening a line: `Delivered:` what the section delivered, `Changed from the plan:` what changed from the plan, and `Concerns:` any concern. The final note holds five: `Delivered:` what the plan delivered, `How to test:` how a tester checks it, step by step, `Follow-up:` what follow-up is left, `Steps:` one line for each section, opening with the section's number and a period, and `Cost:` the cost text of the final Chapter's `Token cost:` line. A part with nothing to report reads `none`. The session copies the cost text from the first line `memq plan-cost` prints and writes no figure of its own, so the board and the Chapter give one figure. The script refuses a note that lacks a part or a section's line, and sets `Step <n> of <m>: <the section's title>` above a section note.
 
@@ -46,7 +46,7 @@ Each moment names who acts and the script's verb. A Chapter records each run as 
 
 ## Switched-Off Features
 
-A plan's `## Shipped Off` section holds one line for each feature it ships switched off: `- <feature> | switch: <the setting or flag> | on when: <the evidence> | read by: <who> | by: YYYY-MM-DD`. The feature's item, tagged `Switched off`, stays open after the plan's closes.
+A plan's `## Shipped Off` section holds one line for each feature it ships switched off: `- <feature> | why: <cannot undo, outside or not ready>, <the reason> | switch: <the setting or flag> | on when: <what ends the reason> | read by: <who> | by: YYYY-MM-DD`. The `why:` value opens with `cannot undo`, `outside` or `not ready`, as brainstorming's `references/writing-the-spec.md` defines each, and `on when:` says what ends that reason. The feature's item, tagged `Switched off`, stays open after the plan's closes.
 
 The finishing session runs `hold` at the Ended moment, right after the ending's first `move`, which makes the plan's own item where none stands. It runs under a shell timeout of a minute or more per feature. The final Chapter's `DevOps:` line carries each line `hold` printed. `hold` writes nothing into the plan. A rerun makes no second item while the feature keeps its name, and leaves the first as it was.
 

@@ -1992,7 +1992,7 @@ async function create(a, deps) {
 }
 
 // A line of a switched-off feature's item's description as the board is sent
-// it, less its escaping. Each line is cut on its own, so a long evidence text
+// it, less its escaping. Each line is cut on its own, so a long on-when text
 // never cuts the `Plan:` or the `By:` line off.
 const offText = (label, text) => boardText(label + ': ' + text, COMMENT_CAP);
 
@@ -2040,8 +2040,8 @@ function holdFeatures(a, deps) {
             continue;
         }
         const read = items === null ? { why: 'the list read failed' } : board.lane === undefined ? {} : laneField(deps, board);
-        const description = [planLine, offText('Repository', repo), offText('Plan item', item.board + ' ' + item.id), offText('Switch', f.switch),
-            offText('On when', f.when), offText('Read by', f.reader), offText('By', f.by)].map(escapeHtml).join('<br>');
+        const description = [planLine, offText('Repository', repo), offText('Plan item', item.board + ' ' + item.id), offText('Why', f.why),
+            offText('Switch', f.switch), offText('On when', f.when), offText('Read by', f.reader), offText('By', f.by)].map(escapeHtml).join('<br>');
         const created = read.why !== undefined ? null : createItem(deps, board, f.title, description, read.field, OFF_TAG);
         if (created === null) {
             lines.push('none | failed | ' + name);
