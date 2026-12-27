@@ -66,6 +66,11 @@
 //     heading holding the words after other text is no fault, nor is one whose
 //     Off runs on into a longer word or a hyphen, such as Offline or Off-Peak.
 //     This checker alone reads the row, and shippedOff does not.
+//   Needs pull request: a spec with a line opening `Needs pull request:` above
+//     its Chapters block that does not sit between the Sections of Work
+//     heading and the first section heading, the one place the start walk in
+//     skills/executing-work/references/starting.md reads it. An absent line is
+//     no fault. It is the kit's own row, which the engine does not read.
 //   Sections of Work heading: a spec with no line reading exactly
 //     `## Sections of Work`, a line opening with it that carries more text,
 //     or a block holding no `### N.` heading.
@@ -155,6 +160,8 @@ const SHIPPED_OFF_LABELS = ['why:', 'switch:', 'on when:', 'read by:', 'by:'];
 // with a comma straight after it and then text.
 const SHIPPED_OFF_PHRASES = ['cannot undo', 'outside', 'not ready'];
 const SHIPPED_OFF_WHY = new RegExp('^(?:' + SHIPPED_OFF_PHRASES.join('|') + '),\\s*\\S', 'i');
+// The line naming the pull requests a plan needs landed before its start.
+const NEEDS_KEY = 'Needs pull request:';
 // The line that ends a section's search for its Model: line.
 const SECTION_END = /^###?\s/;
 
@@ -303,6 +310,13 @@ function checkPlanText(text, relPath) {
         lines.slice(0, chaptersAt < 0 ? lines.length : chaptersAt).forEach((l, i) => {
             if (SHIPPED_OFF_NEAR.test(l) && !SHIPPED_OFF_HEADING.test(l)) {
                 fault(i, 'Shipped Off heading row: the heading "' + l + '" is not exactly ## Shipped Off, so no feature under it is read.');
+            }
+        });
+        const needsFrom = lines.findIndex((l) => SECTIONS_HEADING.test(l));
+        const needsTo = needsFrom < 0 ? -1 : lines.findIndex((l, i) => i > needsFrom && (SECTION_HEADING.test(l) || BLOCK_HEADING.test(l)));
+        lines.slice(0, chaptersAt < 0 ? lines.length : chaptersAt).forEach((l, i) => {
+            if (l.startsWith(NEEDS_KEY) && !(needsFrom >= 0 && i > needsFrom && (needsTo < 0 || i < needsTo))) {
+                fault(i, 'Needs pull request row: the start walk reads it only between ## Sections of Work and the first ### N. heading, so this line is skipped and the plan starts without what it needs. Move it there.');
             }
         });
         if (!lines.some((l) => SECTIONS_HEADING.test(l))) {

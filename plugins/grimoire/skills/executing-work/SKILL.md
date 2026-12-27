@@ -32,8 +32,6 @@ Once execution starts, run every remaining unblocked section to completion in th
   - The one in-turn option is a synchronous dispatch (`run_in_background: false`), chosen per step 1's wait-shape bullet.
   - Read completion from task status, never transcript quiescence, since a mid-run pause reads as done. Only finishing-work's wedge hallmark makes a stall out of silence.
 
-Any stop with unblocked work left, for a reason outside the blocker set, is wrong.
-
 **Stop only for a true blocker, and make it loud.** The blocker set:
 
 - an external dependency only I can satisfy,
@@ -41,7 +39,7 @@ Any stop with unblocked work left, for a reason outside the blocker set, is wron
 - an act the doctrine's stop-for-a-yes rule gates and no proceed-ahead covers,
 - a systematic-debugging dead end.
 
-The set is closed, and capacity is never on it. The two `WAITING:` occasions below are not on it either, since each ends a turn with no work stranded.
+The set is closed, and capacity is never on it.
 
 **Before any BLOCKED at all, the expert ask goes out, and it goes ahead of the consult.** Send the blocker to the repo's live expert seat, and on declaring notify this machine's live coordinator seat, on the route, bounds and record rule the peer-sessions skill's Worker seat bullet states. With no live expert seat, go straight to the consult. The ask and the notice carry the same public-board cap as the declaration's first line. `docs/security-model.md` carries the readership analysis, and the coordinator skill owns the precondition it names.
 

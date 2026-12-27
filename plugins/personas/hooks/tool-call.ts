@@ -4608,7 +4608,7 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     const target = addressedRecordOf(given, await listInboxRecords(store, persona));
     if (!target) {
       setToolErrorsThisTurn(toolErrorsThisTurn() + 1);
-      return { deny: `no record '${given}' addressed to persona ${persona}.` };
+      return { deny: `no record '${given}' addressed to persona ${persona}. The store drops a record some hours after it is delivered. If the id is right and was sent to this persona, the record is gone: send the note with agentic_say.` };
     }
     const id = target.id;
     if (target.status === "pending") {

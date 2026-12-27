@@ -68,7 +68,7 @@ Verify on every pass:
 
 **Cryptography (A02):** homegrown or weak crypto, hardcoded keys or IVs, missing TLS on outbound calls, and `System.Random` or `Random.Shared` generating anything security-bearing, where `RandomNumberGenerator` belongs.
 
-**Dependencies (A06):** run `dotnet list package --vulnerable --include-transitive` where a project file exists, and report known-vulnerable packages.
+**Dependencies (A06):** run `dotnet list package --vulnerable --include-transitive` where a project file exists, and report known-vulnerable packages. It asks an outside service, as `npm audit` and `pnpm audit` do, so where your brief bars outside requests, run none of the three and return the check as not run.
 
 **Permission grants (A05):** for any shell-command allow rule or grant a change composes or widens (`Bash(<prefix>:*)`-shaped rules and equivalents), run the two-question grant audit. Flag a grant failing either screen, one failing both being the worst case. First, does the verb mutate its target. Second, does it reach past what the grant is for: writing a file, reaching the network, running a command it was handed (`xargs`, `find -exec`), or reading what the holder should not see (`Bash(cat:*)` reads every secret on the disk). In a settings file, a companion deny rule cannot carve an option back out of a granted verb. A rule grants the whole tail after its leading whole tokens within one simple command, and a deny binds an option only at the front of that tail. Only the deny half is measured, so read the allow side conservatively. A hook that parses the whole command, or emits an allow keyed on an absolute path, is read on its own terms.
 

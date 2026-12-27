@@ -111,8 +111,10 @@
 // same folder as a tracked *.csproj, *.fsproj, *.vbproj or *.sqlproj. It is
 // removed where it passes two tests, and printed `kept` where either fails.
 // The ignored test: `git check-ignore --no-index` reads it ignored, by the
-// ignore rules alone. The tracked test: `git ls-files` finds no tracked file
-// in it. Anything else is no candidate and prints nothing.
+// ignore rules alone, or reads a made-up name in it and every entry directly in it
+// ignored, since a rule such as `bin/*` names a folder's contents and never the
+// folder. The tracked test: `git ls-files` finds no tracked file in it. Anything
+// else is no candidate and prints nothing.
 //
 // `--idle` clears what no finishing pass cleared, in three passes. It removes
 // a path only where the path is quiet and passes the hold test.
@@ -222,6 +224,10 @@ const { safePath, repoRelative } = require('./kit-size.js');
 // Bounds on one git call. The shared runner's default is sized for a small
 // read, and each call here answers about a whole tree or moves one.
 const READ_TIMEOUT_MS = 60000;
+// The most paths one check-ignore call takes, so its command line stays short.
+const IGNORE_BATCH = 50;
+// A file name no ignore rule names, asked about inside a build folder.
+const IGNORE_PROBE = 'plan-cleanup-probe-name';
 const FETCH_TIMEOUT_MS = 120000;
 const REMOVE_TIMEOUT_MS = 900000;
 
@@ -641,6 +647,35 @@ function trackedUnder(repo, rel) {
     return git(repo, 'ls-files', ['ls-files', '-z', '--', ':(icase,literal)' + rel], READ_TIMEOUT_MS);
 }
 
+// The ignored test's answer for a folder, as `git` answers: status 0 where the
+// ignore rules cover the folder itself, or cover a made-up name in it and
+// every entry directly in it, and 1 where they do not. The made-up name shows
+// a rule for the folder's contents. Without it, a folder holding only a file
+// another rule ignores, such as a settings file, would pass. git prints one
+// line per ignored path it was given, so a batch passes only where it prints
+// as many lines as the batch holds.
+function ignoredWhole(repo, rel) {
+    const check = (flags, paths) => git(repo, 'check-ignore', ['check-ignore', ...flags, '--no-index', '--', ...paths], READ_TIMEOUT_MS);
+    const whole = check(['-q'], [rel]);
+    if (whole.status !== 1) return whole;
+    let entries;
+    try {
+        entries = fs.readdirSync(path.join(repo, rel)).map((n) => path.posix.join(rel, n));
+    } catch {
+        return whole;
+    }
+    if (entries.length === 0) return whole;
+    const contents = check(['-q'], [path.posix.join(rel, IGNORE_PROBE)]);
+    if (contents.status !== 0) return contents;
+    for (let i = 0; i < entries.length; i += IGNORE_BATCH) {
+        const batch = entries.slice(i, i + IGNORE_BATCH);
+        const res = check([], batch);
+        if (res.status !== 0) return res;
+        if (res.out.split('\n').filter(Boolean).length !== batch.length) return whole;
+    }
+    return { status: 0, out: '', why: '' };
+}
+
 function clearScratch(run, repo, stem) {
     const anchor = path.join(repo, SCRATCH);
     const target = path.join(anchor, stem);
@@ -685,7 +720,7 @@ function clearBuildOutput(run, repo, cutoffMs, listed) {
             // The ignore rules are read without the index, so the two tests
             // are independent: a folder holding a tracked file passes this
             // one on its rule and is kept by the tracked test.
-            const ignored = git(repo, 'check-ignore', ['check-ignore', '-q', '--no-index', '--', rel], READ_TIMEOUT_MS);
+            const ignored = ignoredWhole(repo, rel);
             const tracked = ignored.status === 0 ? trackedUnder(repo, rel) : null;
             if (ignored.status === 1) run.kept(full, 'ignored test: git does not read it ignored');
             else if (ignored.status !== 0) run.kept(full, 'ignored test: ' + ignored.why);

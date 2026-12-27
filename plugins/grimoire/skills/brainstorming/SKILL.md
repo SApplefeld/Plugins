@@ -60,9 +60,9 @@ A session does not run `board-item.js create` on a spec, or send a spec for the 
 
    Where a section's deliverable is a document for a reader, its body carries the review inputs: an `Audience:` line naming each persona and its knowledge level, the questions the document must answer for each, a `Voice:` line, and the fact-base paths its claims are checked against. The `Voice:` value names a voice reference in the `prose-register` skill, or names none. When any persona is outside the operator and the operator's sessions, the body also carries a `Disclosure:` list of what the documents must not reveal.
 
-   Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill. Executing-work's capacity reading and finishing-work's unavailability rule state how a session detects exhaustion and what it does to a dispatch.
+   Fable is included in the plan's allotment, and an exhausted allotment yields no work rather than a bill.
 
-   Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context. Such a session writes in its own thread only a section whose Files in scope all sit under `docs/`, that section's fixes, and the `docs/` files a dispatched section leaves the orchestrator.
+   Execution belongs to a session on the execution model (Opus-led), whatever the plan's size. A Fable-led session asked to execute hands off instead: the spec plus a fresh Opus-led session, with the plan doc carrying the context.
 
 ## Spec Format
 

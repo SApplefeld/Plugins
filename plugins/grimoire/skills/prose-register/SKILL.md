@@ -68,8 +68,6 @@ A `Corrected by:` line, where an entry gains one, is its last header line. Each 
 - **What to Check.** A list of where to look and what to test again, one check to an item, from the Chapters the plan's sections closed.
 - **Not Included.** A list of what the plan left out, from `## Out of Scope`.
 
-The bullets above name the parts, and an entry writes no marker before a part's label.
-
 Where the plan records no such behavior, By Design reads `None recorded.` and nothing is invented. An `## Out of Scope` item goes to one part. One that leaves behavior a user will meet looking broken or odd goes to By Design, and one that is a feature the plan did not build goes to Not Included. The bar below on a security weakness's detail wins over this rule, so an item that tells a reader what still passes a security refusal is left out of the entry.
 
 The entry takes the doctrine's client-briefing register with no `Voice:` layer. The entry names no customer, no person, no credential or internal host, and no detail of a security weakness beyond that one was fixed. An entry for work with no plan holds the header and the What Changed and What to Check parts.
