@@ -6474,6 +6474,8 @@ module.exports = {
     modelIdentity,
     PINNED_SQLCMD_PATHS,
     sqlcmdPath,
+    CHILD_ENV_ALLOWED,
+    CHILD_ENV_FIXED,
     childEnvironment,
     clockSeconds,
     callBudget,

@@ -13,6 +13,7 @@
 #   pwsh -File Test-MemoryDatabaseHost.ps1
 #   pwsh -File Test-MemoryDatabaseHost.ps1 -ConfigPath C:\path\to\config.json
 #   pwsh -File Test-MemoryDatabaseHost.ps1 -Quick
+#   pwsh -File Test-MemoryDatabaseHost.ps1 -SqlcmdPath D:\path\to\sqlcmd.exe
 #
 # OUTPUT IS A CONTRACT, not a convenience. Every line is
 #
@@ -72,13 +73,13 @@
 # of these calls.
 #
 # THE PASSWORD NEVER LEAVES THE ENVIRONMENT BLOCK. The config carries a SQL
-# login's password, and it reaches sqlcmd through SQLCMDPASSWORD, which this
-# script sets for the length of one spawn and restores afterwards. It is never
-# a command-line argument (a command line is readable in the process list),
-# never an output line, and never part of an error message. A config that sets
-# windowsAuth to true connects as the current Windows account instead, carries
-# no login and no password, and spawns its child with SQLCMDPASSWORD removed,
-# restoring the value it found afterwards.
+# login's password, and it reaches sqlcmd through SQLCMDPASSWORD in the
+# environment this script builds for that one child. This script never puts it
+# in its own environment. It is never a command-line argument (a command line is
+# readable in the process list), never an output line, and never part of an
+# error message. A config that sets windowsAuth to true connects as the
+# current Windows account instead, carries no login and no password, and its
+# child gets no SQLCMDPASSWORD at all.
 #
 # The checks connect to `master`, never to the configured database, because at
 # first run that database does not exist yet. Whether it exists is itself
@@ -97,7 +98,10 @@
 [CmdletBinding()]
 param(
     [string]$ConfigPath = (Join-Path $(if ($env:USERPROFILE) { $env:USERPROFILE } else { $HOME }) ".claude\kit-memory-db.json"),
-    [switch]$Quick
+    [switch]$Quick,
+    # Where sqlcmd is. Empty means the pinned client tools paths, which
+    # Resolve-Sqlcmd states.
+    [string]$SqlcmdPath = ""
 )
 
 $script:failCount = 0
@@ -125,14 +129,45 @@ $script:LatencyDecisionMs = 2000
 
 # The two places the SQL client tools install to, in the memory client's order:
 # the older build's (ODBC 170) first, so a machine holding both probes the
-# program it ran before, then the newer build's (ODBC 180). Tried before PATH,
-# because resolving by name alone hands the login's password to whatever sqlcmd
-# sits earliest in the list, and a user-writable directory ahead of the real one
-# is the ordinary way that becomes someone else's process.
+# program the client runs, then the newer build's (ODBC 180).
 $script:PinnedSqlcmdRelativePaths = @(
     "Microsoft SQL Server\Client SDK\ODBC\170\Tools\Binn\SQLCMD.EXE",
     "Microsoft SQL Server\Client SDK\ODBC\180\Tools\Binn\SQLCMD.EXE"
 )
+
+# The folder those two paths sit under, as a literal. The resolved program
+# receives the login's password, so no environment variable has a say in which
+# program it is. Resolving by name hands the password to whatever sqlcmd sits
+# earliest in PATH. The environment's own program files folder is the same
+# hazard: a terminal environment committed in a repository can point it at a
+# directory that holds a planted sqlcmd. A machine that keeps its client tools
+# elsewhere fails check 6, and -SqlcmdPath names them. Where Windows sits on
+# another drive, any local account can write C:\, so a pinned path there is safe
+# only until someone plants a file at it.
+$script:SqlcmdBase = "C:\Program Files"
+
+# The environment a sqlcmd child gets, as the memory client builds it in
+# childEnvironment: the first list is copied from this process, the second is
+# set to these literals, and no other name but PATH and SQLCMDPASSWORD is
+# passed. The names and values are the client's CHILD_ENV_ALLOWED and
+# CHILD_ENV_FIXED, and test/memory-database.test.js holds the two files equal.
+# The second list says where Windows and its program folders are, which a
+# terminal environment committed in a repository can set to anything, so those
+# names are never copied.
+$script:ChildEnvAllowed = @(
+    "PATHEXT", "TEMP", "TMP", "HOME", "USERPROFILE", "HOMEDRIVE", "HOMEPATH",
+    "APPDATA", "LOCALAPPDATA", "COMPUTERNAME", "USERDOMAIN", "USERNAME",
+    "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "LANG", "LC_ALL", "TZ"
+)
+$script:ChildEnvFixed = @{
+    "SystemRoot" = "C:\Windows"
+    "windir" = "C:\Windows"
+    "SystemDrive" = "C:"
+    "ProgramFiles" = "C:\Program Files"
+    "ProgramFiles(x86)" = "C:\Program Files (x86)"
+    "ProgramData" = "C:\ProgramData"
+    "ComSpec" = "C:\Windows\System32\cmd.exe"
+}
 
 # A database name this script will interpolate into a batch. Conservative on
 # purpose: the value is the operator's own, but it crosses into T-SQL text, and
@@ -318,32 +353,85 @@ function Read-ClientConfig {
 # The sqlcmd boundary.
 # ---------------------------------------------------------------------------
 
-# The sqlcmd this run spawns: the two pinned client tools paths, the older
-# build's first, then whatever PATH resolves. The resolved path is printed at
-# check 6, so which one answered is never a guess.
+# The full path of the sqlcmd this run spawns, or "" for none. A requested path
+# is the whole answer: where it names no file, nothing else is tried. With none
+# requested, the answer is the first pinned path that is a file. Check 6 prints
+# the resolved path, so which one answered is never a guess.
 function Resolve-Sqlcmd {
-    if ($env:ProgramFiles) {
-        foreach ($relative in $script:PinnedSqlcmdRelativePaths) {
-            $pinned = Join-Path $env:ProgramFiles $relative
-            if (Test-Path -LiteralPath $pinned) { return $pinned }
-        }
+    param([string]$Requested)
+    if ($Requested -ne "") {
+        if (Test-Path -LiteralPath $Requested -PathType Leaf) { return (Convert-Path -LiteralPath $Requested) }
+        return ""
     }
-    $found = Get-Command sqlcmd -ErrorAction SilentlyContinue
-    if ($null -ne $found) { return [string]$found.Source }
+    foreach ($relative in $script:PinnedSqlcmdRelativePaths) {
+        $pinned = "$script:SqlcmdBase\$relative"
+        if (Test-Path -LiteralPath $pinned -PathType Leaf) { return $pinned }
+    }
     return ""
+}
+
+# Starts sqlcmd and returns @{ Code; Lines }: its exit code, and every line it
+# wrote to either stream. The lines of standard output come first, then those of
+# standard error, whatever order the tool wrote them in. A batch's answers are
+# found by their tag, so the order does not change them. A failure line joins the
+# lines and cuts the text, so it shows standard output first. A tool that cannot
+# start throws, which is the caller's to answer. No clock runs here, so the child
+# is bounded by the -l and -t it is given.
+#
+# The child's environment is built and never copied, because this process's can
+# come from a terminal environment committed in a repository, and the child can
+# hold the login's password. sqlcmd takes orders from SQLCMD* variables, one of
+# them SQLCMDINI, which names a script the tool runs before the batch. Only the
+# names of the two lists reach the child, with an empty PATH, and
+# SQLCMDPASSWORD where the caller passes a password.
+#
+# PATH is empty and the child starts in the tool's own folder for one reason:
+# Windows searches both for a library it has not found, so each is a way for a
+# folder somebody else writes to put code in this child. The call operator is
+# not used because it hands a child this process's whole environment.
+function Invoke-SqlcmdChild {
+    param(
+        [Parameter(Mandatory = $true)][string]$SqlcmdPath,
+        [Parameter(Mandatory = $true)][string[]]$Arguments,
+        [string]$Password = ""
+    )
+    $start = [System.Diagnostics.ProcessStartInfo]::new($SqlcmdPath)
+    $start.UseShellExecute = $false
+    $start.RedirectStandardOutput = $true
+    $start.RedirectStandardError = $true
+    $start.WorkingDirectory = [System.IO.Path]::GetDirectoryName($SqlcmdPath)
+    foreach ($argument in $Arguments) { $start.ArgumentList.Add($argument) }
+    $start.Environment.Clear()
+    foreach ($name in $script:ChildEnvAllowed) {
+        $value = [Environment]::GetEnvironmentVariable($name)
+        if ($null -ne $value) { $start.Environment[$name] = $value }
+    }
+    foreach ($name in $script:ChildEnvFixed.Keys) { $start.Environment[$name] = $script:ChildEnvFixed[$name] }
+    $start.Environment["PATH"] = ""
+    if ($Password -ne "") { $start.Environment["SQLCMDPASSWORD"] = $Password }
+
+    $process = [System.Diagnostics.Process]::Start($start)
+    try {
+        # Both reads run at once. Reading one stream to its end first leaves a
+        # child that fills the other one's pipe waiting forever.
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $lines = @($stdout.Result, $stderr.Result) | ForEach-Object { $_ -split "`r`n|`n|`r" }
+        return @{ Code = $process.ExitCode; Lines = @($lines) }
+    }
+    finally { $process.Dispose() }
 }
 
 # One sqlcmd run over a batch, as @{ Code; Lines; Spawned }. Spawned is false
 # where the tool was never started, which is what keeps this script's own -1
 # from being reported as an exit code sqlcmd returned.
 #
-# Four things here are load-bearing. The password reaches the child through
-# SQLCMDPASSWORD, saved and restored around the spawn so a value the caller's
-# environment already held survives this script; under windowsAuth the
-# variable is removed for the spawn and restored the same way. The batch goes in a temp file
-# rather than on the command line, which keeps a quoting bug from becoming a
-# syntax error on the server, written with a byte-order mark so the tool reads
-# it as UTF-8.
+# Two things here are load-bearing. The password goes to Invoke-SqlcmdChild,
+# which puts it in the child's environment and nowhere else; under windowsAuth
+# none is passed. The batch goes in a temp file rather than on the command
+# line, which keeps a quoting bug from becoming a syntax error on the server,
+# written with a byte-order mark so the tool reads it as UTF-8.
 #
 # WHAT -x DOES AND DOES NOT DO, stated exactly, because sections 3 and 4 copy
 # this spawn for text that is lower trust than a config file. Per the tool's
@@ -355,20 +443,16 @@ function Resolve-Sqlcmd {
 # unusable whichever ones it covers: taking the environment variables away
 # takes SQLCMDPASSWORD with them, which makes the login fail and the tool
 # prompt for a password instead. Neither branch passes -X, the -E branch
-# included. Apart from SQLCMDPASSWORD, the child inherits this process's
-# environment on both branches, so a startup script named by SQLCMDINI is
-# not turned off. What keeps a directive out of the batch is therefore the
-# batch's authorship rather than a flag: every line is written
-# by this script, and the one value interpolated into one is the database
-# name, screened against a plain-identifier pattern at the config read. That
-# authorship guards the batch's own lines only, and nothing here guards a
-# startup script. A caller that puts text it did not author into a batch
-# needs its own answer to this and cannot inherit one from here.
-#
-# And the run is captured whole before anything filters it: piping a native
-# command through a filter that closes the pipeline early makes PowerShell
-# report exit -1 on a healthy run, so $LASTEXITCODE is read off the assignment
-# and the lines are picked over afterwards.
+# included. The startup script is off on both branches without it, because the
+# environment Invoke-SqlcmdChild builds holds no SQLCMDINI. What keeps a
+# directive out of the batch as it is written is the batch's authorship rather
+# than a flag: every line is written by this script, and the one value
+# interpolated into one is the database name, screened against a
+# plain-identifier pattern at the config read. Nothing checks the file after
+# that. The tool reads it back from the temp folder the session's TMP or TEMP
+# names, so whoever can change a file there can change the batch. A caller that
+# puts text it did not author into a batch needs its own answer to this and
+# cannot inherit one from here.
 function Invoke-SqlBatch {
     param(
         [Parameter(Mandatory = $true)][string]$SqlcmdPath,
@@ -390,17 +474,12 @@ function Invoke-SqlBatch {
         }
     }
     $batchFile = Join-Path ([System.IO.Path]::GetTempPath()) ("kit-memory-db-probe-" + [guid]::NewGuid().ToString("n") + ".sql")
-    # SQLCMDPASSWORD holds the config's password for a SQL login's spawn and is
-    # removed for an -E spawn, whose child has no use for a secret. Either way
-    # the value this process held is put back afterwards. No other variable is
-    # touched, so the child inherits the rest of this process's environment,
-    # SQLCMDINI included, and no -X is passed on either branch.
+    # A SQL login's child is given the config's password. An -E child has no use
+    # for a secret, so it is given none, even where the config holds one.
     $sqlAuth = -not $Config.WindowsAuth
-    $savedPassword = [Environment]::GetEnvironmentVariable("SQLCMDPASSWORD", "Process")
+    $password = if ($sqlAuth) { $Config.Password } else { "" }
     try {
         Set-Content -LiteralPath $batchFile -Value $Batch -Encoding utf8BOM -ErrorAction Stop
-        if ($sqlAuth) { $env:SQLCMDPASSWORD = $Config.Password }
-        else { Remove-Item "Env:\SQLCMDPASSWORD" -ErrorAction SilentlyContinue }
         # The account is -E under windowsAuth and -U <login> otherwise, the
         # same form the installer's Invoke-KitSqlcmd and the client's spawn
         # use, though each of the three places it at its own point in the
@@ -417,17 +496,14 @@ function Invoke-SqlBatch {
         $arguments += '-N'
         if ($Config.WindowsAuth -and $Config.TrustServerCertificate) { $arguments += '-C' }
         $arguments += @('-b', '-I', '-h', '-1', '-W', '-x', '-l', $seconds, '-t', $seconds, '-i', $batchFile)
-        $output = & $SqlcmdPath @arguments 2>&1
-        $code = $LASTEXITCODE
-        $lines = @($output | ForEach-Object { ([string]$_).Trim() } | Where-Object { $_ -ne "" })
-        return @{ Code = $code; Lines = $lines; Spawned = $true }
+        $ran = Invoke-SqlcmdChild -SqlcmdPath $SqlcmdPath -Arguments $arguments -Password $password
+        $lines = @($ran.Lines | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" })
+        return @{ Code = $ran.Code; Lines = $lines; Spawned = $true }
     }
     catch {
         return @{ Code = -1; Spawned = $false; Lines = @("could not run sqlcmd: " + $_.Exception.Message) }
     }
     finally {
-        if ($null -eq $savedPassword) { Remove-Item "Env:\SQLCMDPASSWORD" -ErrorAction SilentlyContinue }
-        else { Set-Item "Env:\SQLCMDPASSWORD" $savedPassword }
         Remove-Item -LiteralPath $batchFile -Force -ErrorAction SilentlyContinue
     }
 }
@@ -598,8 +674,11 @@ $script:Deadline = (Get-Date).AddMilliseconds($config.TimeoutMs)
 
 # Resolved here rather than at check 6, because checks 1 through 3 spawn it.
 # Check 6 still reports on it in its own place, which is where the spec puts
-# the reading sections 3 and 4 depend on.
-$sqlcmdPath = Resolve-Sqlcmd
+# the reading sections 3 and 4 depend on. PowerShell ignores case in a name, so
+# $sqlcmdPath is the -SqlcmdPath parameter itself, and the argument is kept
+# apart for check 6's failure line.
+$requestedSqlcmd = $SqlcmdPath
+$sqlcmdPath = Resolve-Sqlcmd -Requested $requestedSqlcmd
 
 # --- 1. The encrypted connection.
 # The proof is the driver's own refusal behaviour under the probe's flags. Every
@@ -625,7 +704,7 @@ $sqlcmdPath = Resolve-Sqlcmd
 $connectionState = "failed"
 $budget = Get-RemainingMs
 if ($sqlcmdPath -eq "") {
-    Write-Check "FAIL" 1 "Connection" "sqlcmd resolved at neither installed client path nor on PATH, so no connection was attempted"
+    Write-Check "FAIL" 1 "Connection" "no sqlcmd was resolved, so no connection was attempted"
 }
 elseif ($budget -le 0) {
     $connectionState = "starved"
@@ -918,19 +997,21 @@ else {
 }
 
 # --- 6. The local sqlcmd, which sections 3 and 4 spawn.
-if ($sqlcmdPath -eq "") {
-    Write-Check "FAIL" 6 "sqlcmd" "resolved neither at the installed client path nor on PATH"
+if ($sqlcmdPath -eq "" -and $requestedSqlcmd -ne "") {
+    Write-Check "FAIL" 6 "sqlcmd" ("-SqlcmdPath names no file: " + (Get-SanitizedLine $requestedSqlcmd 200))
+}
+elseif ($sqlcmdPath -eq "") {
+    Write-Check "FAIL" 6 "sqlcmd" ("at neither pinned path under " + $script:SqlcmdBase + "; -SqlcmdPath names another")
 }
 else {
-    # Captured whole and read afterwards: a filter in the live pipeline would
-    # close it early and turn a healthy run into exit -1. Two invocations
-    # because two tools answer to this name: the ODBC client prints its version
-    # in the -? banner, while the Go sqlcmd prints a usage block there and puts
-    # its version behind --version.
+    # Two invocations because two tools answer to this name: the ODBC client
+    # prints its version in the -? banner, while the Go sqlcmd prints a usage
+    # block there and puts its version behind --version. Neither needs a login,
+    # so neither child is given the password.
     $version = ""
     foreach ($versionArg in @("-?", "--version")) {
         $banner = @()
-        try { $banner = @(& $sqlcmdPath $versionArg 2>&1 | ForEach-Object { [string]$_ }) } catch { $banner = @() }
+        try { $banner = (Invoke-SqlcmdChild -SqlcmdPath $sqlcmdPath -Arguments $versionArg).Lines } catch { $banner = @() }
         foreach ($line in $banner) {
             if ($line -match 'Version\s+([0-9][0-9.]*)' -or $line -match '^\s*([0-9]+\.[0-9][0-9.]*)\s*$') {
                 $version = $matches[1]
