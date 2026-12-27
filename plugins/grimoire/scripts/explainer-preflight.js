@@ -15,10 +15,14 @@
 //   settings line CHANNEL_SPEECH_KEY_FILE: found
 //   settings line CHANNEL_SPEECH_VOICE: found
 //   key file: found <path>, <n> bytes
+//   3d tool: found <path>
 //
-// A piece the machine lacks reads `<piece>: missing: <why>; <what to do>`.
-// Exits 0 where every piece is found, 1 where any is missing, and 2 for a
-// refused argument.
+// A piece the machine lacks reads `<piece>: missing: <why>; <what to do>`. The
+// 3D tool is optional, so its absence reads `3d tool: absent (optional)` and
+// changes no exit code. It is found and absent as explainer-3d.js states, and
+// that script's check command says why a file at its path reads absent.
+// Exits 0 where every piece but the 3D tool is found, 1 where any is missing,
+// and 2 for a refused argument.
 //
 // WHAT IT READS. The browser and ffmpeg are looked for as explainer-lib.js
 // states, from closed lists or the flags, never from PATH. The settings file
@@ -31,13 +35,15 @@
 // is, and no call leaves the machine. So a key file reads found where it
 // exists and is not empty by size, and the narration script makes the final
 // call on its content, refusing there a key of whitespace alone or one a
-// request header cannot carry.
+// request header cannot carry. A file at the 3D tool's install path is read
+// whole, to compare its hash with the pinned one, and is never started.
 
 'use strict';
 
 const fs = require('fs');
 const path = require('path');
-const { locate, defaultSettingsPath, isInside, settingValue } = require('./explainer-lib.js');
+const { locate, scultaPath, defaultSettingsPath, isInside, settingValue } = require('./explainer-lib.js');
+const { findTool } = require('./explainer-3d.js');
 
 const KEY_FILE_LINE = 'CHANNEL_SPEECH_KEY_FILE';
 const VOICE_LINE = 'CHANNEL_SPEECH_VOICE';
@@ -102,13 +108,16 @@ const SEAMS = {
     stat: fs.statSync,
     realpath: fs.realpathSync,
     platform: process.platform,
-    env: process.env
+    env: process.env,
+    toolPath: scultaPath()
 };
 
 // Names each piece. Returns { code, stdout, stderr }, each stream a list of
 // lines. `seams` replaces any of SEAMS: `readFile`, `stat` and `realpath` take
-// the fs module's arguments, and the test passes its own. The settings file is
-// the one path `readFile` is called on.
+// the fs module's arguments, and `toolPath` is where the 3D tool is looked for.
+// `pins` holds the hashes findTool compares with, which are explainer-3d.js's
+// own where none is passed. The settings file is the one path `readFile` is
+// called on.
 function preflight(options, seams = {}) {
     const io = { ...SEAMS, ...seams };
     const out = { code: 0, stdout: [], stderr: [] };
@@ -147,6 +156,7 @@ function preflight(options, seams = {}) {
         const key = keyFileLine(keyFile, path.dirname(file), io);
         report('key file', key.found, key.line);
     }
+    out.stdout.push(findTool(io.toolPath, io.pins).found ? `3d tool: found ${io.toolPath}` : '3d tool: absent (optional)');
     return out;
 }
 

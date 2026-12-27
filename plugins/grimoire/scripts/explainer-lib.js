@@ -1,6 +1,6 @@
 // explainer-lib: finds the programs the explainer scripts start, for
-// explainer-capture.js, explainer-check.js and explainer-preflight.js alike,
-// and reads the Channels broker's settings file one way for
+// explainer-capture.js, explainer-check.js, explainer-preflight.js and
+// explainer-3d.js alike, and reads the Channels broker's settings file one way for
 // explainer-voice.js and explainer-preflight.js.
 //
 // Each program is the first existing path of a closed list of literals, or the
@@ -11,6 +11,12 @@
 // starts on it.
 // ffprobe is looked for where ffmpeg is: the same list with ffprobe in place of
 // ffmpeg, or the file beside the ffmpeg that --ffmpeg names.
+//
+// The 3D tool has one literal path, which scultaPath returns and no flag
+// replaces. The folder names the tool's version, so another version never
+// stands at this path. Windows' own tar.exe, which unpacks the tool's release
+// file, has one literal path too. scultaEnvironment is what both are started
+// with.
 //
 // The settings file's default place is broker.env in the folder
 // sapplefeld-channels under the account's local application data, a Windows
@@ -31,6 +37,16 @@ const FFMPEGS = Object.freeze([
     '/usr/local/bin/ffmpeg',
     '/opt/homebrew/bin/ffmpeg'
 ]);
+
+// The 3D tool's one install path, and the one tar.exe that unpacks its release
+// file.
+const SCULTA = path.join(os.homedir(), 'AppData', 'Local', 'grimoire-tools', 'sculta-0.5.1', 'sculta.exe');
+const WINDOWS_TAR = 'C:\\Windows\\System32\\tar.exe';
+
+// Where the 3D tool is installed on this machine, whether or not it is there.
+function scultaPath() {
+    return SCULTA;
+}
 
 // The file named ffprobe, with the ffmpeg's own extension, in the ffmpeg's folder.
 function besideFfmpeg(ffmpeg) {
@@ -93,4 +109,24 @@ function ffmpegEnvironment() {
     return Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== 'FFREPORT'));
 }
 
-module.exports = { locate, seedProfile, ffmpegEnvironment, besideFfmpeg, FFMPEGS, FFPROBES, defaultSettingsPath, isInside, settingValue };
+// The variables a Windows program needs to run at all.
+const SCULTA_ENV_ALLOWED = [
+    'SystemRoot', 'windir', 'SystemDrive', 'ComSpec', 'PATHEXT', 'OS',
+    'TEMP', 'TMP', 'USERPROFILE', 'APPDATA', 'LOCALAPPDATA', 'ProgramData',
+    'ProgramFiles', 'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE'
+];
+
+// The environment handed to the 3D tool and to tar.exe: those variables,
+// matched in any case, and an empty PATH. On Windows node's spawn copies a few
+// fixed names, PATH and the account's names among them, from this process where
+// they are left out. So PATH is set, to nothing, and the Windows loader takes no
+// library from a folder the session's PATH names. The session's keys do not
+// reach an outside program this way, and no variable the program reads its own
+// behavior from does (tar.exe has several).
+function scultaEnvironment() {
+    const allowed = new Set(SCULTA_ENV_ALLOWED.map((name) => name.toUpperCase()));
+    const kept = Object.entries(process.env).filter(([name]) => allowed.has(name.toUpperCase()));
+    return { ...Object.fromEntries(kept), PATH: '' };
+}
+
+module.exports = { locate, seedProfile, ffmpegEnvironment, besideFfmpeg, FFMPEGS, FFPROBES, WINDOWS_TAR, scultaPath, scultaEnvironment, defaultSettingsPath, isInside, settingValue };

@@ -1,6 +1,6 @@
 # Builder Brief
 
-Fill one copy per build in the build folder, and hand it to the builder as its prompt. A field with nothing to say reads `none`.
+A field with nothing to say reads `none`.
 
 ## Goal
 
@@ -16,7 +16,7 @@ The kit plugin root, as an absolute path.
 
 ## Paths
 
-Each absolute path the session passed to the preflight with `--browser`, `--ffmpeg` or `--settings`, never a path it printed. For a diagram, the browser only where `render-html.js` named a missing browser and the session found one.
+Each absolute path the session passed to the preflight with `--browser`, `--ffmpeg` or `--settings`, never a path it printed, and the entry `3d tool: found`, with no path, where it found the tool. For a diagram, the browser only where `render-html.js` named a missing browser and the session found one.
 
 ## Invented Names
 
@@ -50,4 +50,3 @@ Return:
 - Each scene's start against its narration's start.
 - Each settled spelling with its last read-back line.
 - The capture method, with its reason where it is not the kit's script.
-- `not checked` for each check not run.
