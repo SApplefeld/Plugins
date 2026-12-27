@@ -11,7 +11,7 @@ A skill is behavior-shaping prose, not documentation.
 
 - **Do not create** for a one-off, a restatement of standard practice, or anything a hook or regex can enforce.
 - **A rule enters by displacing what it supersedes.** Before adding to curated prose, sweep it for every passage the addition supersedes, contradicts or restates, and cut or reword each in the same change. A plan's Approach lists each passage cut with its word count, or says the sweep found none.
-- **The size budget is a ledger rather than a ceiling.** A file that grows raises its cap in `test/size-budget.json` in the same change, and one that shrinks lowers it. Move the caps with `node <plugin-root>/scripts/kit-size.js sync --repo <the project's root> <path>...`, naming the files the change touched, a new file's first cap included, tracked or not. The `corpus-cap` key rises once the change states its trim effort, in the plan's Approach or the section's Chapter: what the sweep above searched, and what it cut, merged or reworded before adding, or that it found nothing. Where `check` reds on the corpus line, name the key in that `sync`, which writes the measured sum, and record the sum before and after. A raise goes to the operator only where no trim effort is stated.
+- **The size budget is a ledger rather than a ceiling.** A file that grows raises its cap in `test/size-budget.json` in the same change, and one that shrinks lowers it. Move the caps with `node <plugin-root>/scripts/kit-size.js sync --repo <the project's root> <path>...`, naming the files the change touched, a new file's first cap included, tracked or not. The `corpus-cap` key only falls by a `sync`: a change that adds words to a file the budget lists outside `test/` cuts as many in the same change, and a `sync` that would raise the key is refused. Only the operator's word raises it, by a hand edit of the number, his word quoted in that change.
 
 ## Anatomy
 
@@ -52,7 +52,7 @@ Curated prose in the kit's own voice meets three sentence-shape bars:
 
 ## Correcting a Curated Claim
 
-**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** Re-derive the whole paragraph from the corrected claim. The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it.
+**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** Re-derive the whole paragraph from the corrected claim. The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it. A lesson or a review finding's fix lands the same way: rewrite the passage that owns the rule, never by appending to it. A case the passage cannot hold goes to a script or a test, or other words leave to make room.
 
 An insertion anchored on a block's tail, or on the next entry's first line, restores every byte of that anchor in the replacement. It then re-greps the neighbour's lead-in, with a control at HEAD proving the pattern matches the intact form.
 
@@ -60,15 +60,15 @@ An insertion anchored on a block's tail, or on the next entry's first line, rest
 - A deliberate restatement across surfaces the section's scope already covers lands on all of them in the same edit.
 - A carrier in a file the section's `Files in scope:` never listed takes the fix-round step's route in `skills/executing-work/SKILL.md` under the kit plugin root, never an in-place edit.
 
-A carrier fitting none of these is named as such and routed deliberately, never edited in place by default.
+A carrier fitting none of these is named and routed, never edited in place by default.
 
 ## Testing a Skill
 
 1. **RED:** give a fresh subagent a realistic task that tempts the failure, without the new wording. Watch it fail and record the rationalization verbatim. If it does not fail, there is nothing to fix, so stop.
-2. **GREEN:** add the minimal wording for that specific failure, and re-run until the agent complies.
+2. **GREEN:** rewrite the passage with the minimal wording for that specific failure, and re-run until the agent complies.
 3. **REFACTOR:** counter each new loophole and re-run until it holds.
 
-Run several reps, since one sample lies. Read every flagged result yourself, since template echoes masquerade as both failures and successes.
+Run several reps, since one sample lies. Read every flagged result yourself, since template echoes masquerade as failures and successes.
 
 ## Probe Runner Pair
 

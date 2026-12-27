@@ -370,19 +370,23 @@ const REASONS = {
 // entry in the map (unreadable, or not yet measured) contributes nothing, since
 // evaluate's own failures already say why that path carries no size.
 //
-// `extraKeys` widens the set summed past the budget's own keys, to a path
-// named in the same sync as `corpus-cap` that the budget does not carry yet:
-// without it, a new corpus file's first cap and the corpus cap moved beside it
-// in one command would sum over the budget as it stood before either write,
-// leaving the new file's words out of the very sum meant to cover it.
-function corpusSum(budget, measuredByPath, extraKeys) {
+// `extraKeys` widens the set summed past the budget's own keys, to a path a
+// sync names that the budget does not carry yet: without it, a new corpus
+// file's first cap would land beside a corpus cap summed over the budget as it
+// stood before that write, leaving the new file's words out of the very sum
+// meant to cover it.
+//
+// `holdsAtCap`, where given, says which of the budget's own keys count at the
+// larger of their cap and their size rather than at their size, which is how a
+// sync reads the files its command does not name.
+function corpusSum(budget, measuredByPath, extraKeys, holdsAtCap) {
     let sum = 0;
     const seen = new Set();
     for (const key of Object.keys(budget)) {
         if (!isCorpusPath(key)) continue;
         seen.add(key);
         const m = measuredByPath.get(key);
-        if (m && m.size !== null) sum += m.size;
+        if (m && m.size !== null) sum += holdsAtCap && holdsAtCap(key) ? Math.max(m.size, budget[key]) : m.size;
     }
     if (extraKeys) {
         for (const key of extraKeys) {
@@ -392,6 +396,13 @@ function corpusSum(budget, measuredByPath, extraKeys) {
         }
     }
     return sum;
+}
+
+// A corpus sum above its cap, in the one wording check's failure and sync's
+// refusal share: the figures, then the two ways out. No verb raises the key.
+function corpusOverText(sum, cap) {
+    const over = sum - cap;
+    return sum + ' words against a cap of ' + cap + ', ' + over + ' over; either cut ' + over + ' words in the same change, or take the operator\'s word for a raise and edit the number by hand';
 }
 
 // The corpus cap's own failure, or null where the budget carries no such key or
@@ -411,7 +422,7 @@ function corpusCapFailure(budget, measuredByPath) {
         reason: REASONS.CORPUS_OVER_CAP,
         size: sum,
         cap,
-        detail: sum + ' words against a cap of ' + cap + ', ' + (sum - cap) + ' over; a sync naming corpus-cap raises it once the change states its trim effort, else the raise is the operator\'s, per the writing-skills size budget bullet'
+        detail: corpusOverText(sum, cap)
     };
 }
 
@@ -1789,16 +1800,28 @@ function initBudget(repoDir, budgetFile, containRoot) {
 }
 
 // Moves the caps the budget already holds to their files' current sizes, in
-// both directions. With no path named after the verb it moves every cap and is
-// an audit's form over a clean tree: where a cap it would move belongs to a file
+// both directions, save the corpus cap, which only falls. Every sync over a
+// budget holding that key measures the corpus sum, whether or not the command
+// names the key. A sum above the key refuses the run, so nothing is written for
+// any path it named. Otherwise the key falls to a sum that takes a named file at
+// its size, an unnamed file at the larger of its cap and its size, and a corpus
+// file the budget does not list yet at its size, and the key stands where that
+// sum is not below it. So a cut in an unnamed file, a peer's uncommitted one
+// among them, never lowers the key, and the key keeps room for a new file's
+// words until its own sync. The bare form counts as naming every file the budget
+// lists. A budget without the key gains it only where the command names it, at
+// the measured sum.
+//
+// With no path named after the verb it moves every cap and is an audit's form
+// over a clean tree: where a cap it would move belongs to a file
 // differing from HEAD or not yet added to git, or where the budget file it would
 // overwrite itself differs from HEAD, it refuses before writing, since on a shared
 // checkout a peer's uncommitted growth would otherwise land as a raised cap in
 // this session's change, or a peer's uncommitted cap edit would be written over,
 // and neither would ride in a diff as what it is. With
-// paths named it moves those alone, leaves every other entry as it stands and
-// says how many it left, and adds a first cap for a named path the budget lacks,
-// tracked or not yet added, since init refuses an existing budget and a new
+// paths named it moves those and the corpus cap, leaves every other entry as it
+// stands and says how many it left, and adds a first cap for a named path the
+// budget lacks, tracked or not yet added, since init refuses an existing budget and a new
 // curated file would otherwise have no command that caps it. A named path is
 // resolved against the repository before it is matched, so any spelling the
 // shell hands over names the key, and one resolving outside the repository is
@@ -1818,10 +1841,12 @@ function initBudget(repoDir, budgetFile, containRoot) {
 //
 // Every failure check() reports other than an over-cap file (the state a move
 // answers) and a file with no cap (the state `unlisted` names) refuses the
-// write: a stale entry, an unreadable file, an invalid cap, an unclassified
-// file or a pathspec-blind path is a reading the ratchet reds on and a cap
-// move cannot answer, and a rewrite that proceeded past one would print a
-// clean move list over a budget the next check still refuses. That refusal is
+// write. A corpus over its cap refuses on its own, with its two ways out, once
+// the named paths are known. The rest refuse together: a stale entry, an
+// unreadable file, an invalid cap, an unclassified file or a pathspec-blind
+// path is a reading the ratchet reds on and a cap move cannot answer, and a
+// rewrite that proceeded past one would print a clean move list over a budget
+// the next check still refuses. That refusal is
 // also what makes the loop below total: every key left in the budget then has
 // a measurement, tracked or pending, so an entry is moved, unchanged, or
 // outside the named set, and the three counts sum to the budget.
@@ -1837,16 +1862,19 @@ function initBudget(repoDir, budgetFile, containRoot) {
 // over that edit. Two runs racing between this read and the rename are not
 // refused: the second rename wins. A discarded raise or add is loud, since the
 // next check reds on the file; a discarded lowering is silent to the gate,
-// leaving headroom the next report shows and the next bare sync retakes; every
-// move either run made is on its own stdout. The rewrite keeps the file's own
-// line endings, indent and key order (a file with no newline at all takes the
-// CRLF init writes; one whose keys sit at column 0 or on a single line keeps its
-// endings and takes init's four-space indent, since there is no indent to keep), places an added key before the first existing key that
-// sorts after it, which on the sorted budget init writes is sorted order, and
-// lands by rename from a sibling temporary file, so an interrupted run leaves
-// the committed budget whole. A refused exclusive create is a refusal, that
-// file being another run's and not this one's to delete; a failed rename unlinks
-// the file this run wrote.
+// leaving headroom the next report shows. The next sync that names the file, or
+// the next bare one, retakes it, and the corpus cap falls with the file caps
+// under it. Every move either run made is on its own stdout.
+//
+// The rewrite keeps the file's own line endings, indent and key order (a file
+// with no newline at all takes the CRLF init writes; one whose keys sit at
+// column 0 or on a single line keeps its endings and takes init's four-space
+// indent, since there is no indent to keep), places an added key before the
+// first existing key that sorts after it, which on the sorted budget init
+// writes is sorted order, and lands by rename from a sibling temporary file, so
+// an interrupted run leaves the committed budget whole. A refused exclusive
+// create is a refusal, that file being another run's and not this one's to
+// delete; a failed rename unlinks the file this run wrote.
 function sync(repoDir, budgetFile, containRoot, onlyPaths) {
     mustHaveLibs();
     const checked = check(repoDir, budgetFile, containRoot);
@@ -1892,22 +1920,15 @@ function sync(repoDir, budgetFile, containRoot, onlyPaths) {
     if (onlyPaths && onlyPaths.length > 0) {
         const untrackedMeasured = new Set(untrackedMeasuredPaths(checked.untracked));
         named = new Set();
-        // Set once the corpus cap itself is named, and read after the loop below
-        // rather than inline: a new corpus file's first cap is added to
-        // measuredByPath by this same loop, in whatever order the command line
-        // gave the two paths, so the sum has to wait for every named path to be
-        // known before it is taken.
-        let corpusCapNamed = false;
         for (const raw of onlyPaths) {
             if (raw === '') {
                 return { status: 'refused', detail: 'an empty path names nothing to cap' };
             }
             // The corpus cap is a key rather than a path, so it takes no path
-            // resolution: naming it moves it to the corpus's current sum, whether the
-            // budget already carries the key or gains it here as a first cap, exactly
-            // as an unnamed file's first cap arrives below.
+            // resolution. Naming it adds a first cap where the budget lacks the key,
+            // and changes nothing where the budget holds it, since every sync reads
+            // the key then.
             if (raw === CORPUS_CAP_KEY) {
-                corpusCapNamed = true;
                 named.add(CORPUS_CAP_KEY);
                 continue;
             }
@@ -1935,9 +1956,32 @@ function sync(repoDir, budgetFile, containRoot, onlyPaths) {
             }
             named.add(rel);
         }
-        if (corpusCapNamed) {
-            measuredByPath.set(CORPUS_CAP_KEY, { path: CORPUS_CAP_KEY, metric: 'words', size: corpusSum(budget, measuredByPath, named) });
+    }
+    // The sum is taken after the loop above rather than inside it: that loop adds
+    // a new corpus file's words to measuredByPath in whatever order the command
+    // line gave the paths, and the sum has to count every one of them.
+    const holdsCorpusCap = Object.prototype.hasOwnProperty.call(budget, CORPUS_CAP_KEY);
+    if (holdsCorpusCap || (named !== null && named.has(CORPUS_CAP_KEY))) {
+        const sum = corpusSum(budget, measuredByPath, named);
+        // The key only falls by a sync. A sum above it refuses the whole run, named
+        // files' caps included, so the party that added the words cannot land them
+        // by moving the limit on them.
+        if (holdsCorpusCap && sum > budget[CORPUS_CAP_KEY]) {
+            return { status: 'refused', detail: 'a sync never raises corpus-cap, so the budget is left as it stands for every path: ' + corpusOverText(sum, budget[CORPUS_CAP_KEY]) };
         }
+        let size = sum;
+        if (holdsCorpusCap) {
+            // No sync can undo a fall, so the key falls only by what this run
+            // settles. An unnamed file holds its standing cap, since its cut can be
+            // a peer's and uncommitted, and a corpus file with no cap yet counts, so
+            // its first cap still fits under the key. Untracked files are measured
+            // here because check() measures only those the budget lists.
+            const uncapped = untrackedMeasuredPaths(checked.untracked).filter((p) => !measuredByPath.has(p));
+            for (const m of pendingMeasuredFrom(repoDir, uncapped)) measuredByPath.set(m.path, m);
+            const settled = corpusSum(budget, measuredByPath, measuredByPath.keys(), (key) => named !== null && !named.has(key));
+            size = Math.min(settled, budget[CORPUS_CAP_KEY]);
+        }
+        measuredByPath.set(CORPUS_CAP_KEY, { path: CORPUS_CAP_KEY, metric: 'words', size });
     }
     const next = Object.create(null);
     const moved = [];
@@ -1946,17 +1990,9 @@ function sync(repoDir, budgetFile, containRoot, onlyPaths) {
     let outside = 0;
     for (const key of Object.keys(budget)) {
         const cap = budget[key];
-        // The corpus cap moves only where it is named on the command line: a bare
-        // sync leaves it exactly as it stands, uncounted, since a whole-corpus
-        // figure is not a file's own size to move by default and a bare sync
-        // prints no outside count to hold it to. A named sync that does not name
-        // it falls to the ordinary outside branch below, so it is counted there
-        // like any other cap the run left alone.
-        if (key === CORPUS_CAP_KEY && named === null) {
-            next[key] = cap;
-            continue;
-        }
-        if (named !== null && !named.has(key)) {
+        // The corpus cap is in every sync's set, named or not, so it is counted
+        // moved or unchanged and never outside.
+        if (named !== null && !named.has(key) && key !== CORPUS_CAP_KEY) {
             next[key] = cap;
             outside += 1;
             continue;
@@ -2009,13 +2045,10 @@ function sync(repoDir, budgetFile, containRoot, onlyPaths) {
         .filter((m) => m.size !== null && !Object.prototype.hasOwnProperty.call(budget, m.path) && (named === null || !named.has(m.path)))
         .map((m) => m.path)
         .sort();
-    // A file's own over-cap answers to the named set the ordinary way: it is
-    // still over only where it was left out of a named move. The corpus cap's
-    // is over wherever it was left alone, bare sync included, since a bare sync
-    // never moves it and a corpus over its cap must still say so.
+    // A file is still over its cap only where it was left out of a named move. A
+    // corpus over its cap never reaches here, since the run refuses on it above.
     const stillOver = checked.failures
-        .filter((f) => (f.reason === REASONS.OVER_CAP && named !== null && !named.has(f.path))
-            || (f.reason === REASONS.CORPUS_OVER_CAP && (named === null || !named.has(f.path))))
+        .filter((f) => f.reason === REASONS.OVER_CAP && named !== null && !named.has(f.path))
         .map((f) => ({ path: f.path, size: f.size, cap: f.cap }));
     if (moved.length > 0 || added.length > 0) {
         let ordered = next;
@@ -2083,7 +2116,7 @@ const USAGE = [
     '  check   every classified file against its cap, plus the coverage control (exit 1 on any failure)',
     '  report  one line per file whose size moved since HEAD, plus every untracked file under a measured root and every tracked path the pathspec listing missed, then totals',
     '  init    write the budget from current sizes, refusing an existing one',
-    '  sync    move every existing cap to its file\'s current size, in both directions, over a clean tree, or only the caps of the paths named after it, adding a first cap for a named path the budget lacks, tracked or not yet added; an unnamed measured path the budget lacks is named, never added, and the run exits 1'
+    '  sync    move every existing cap to its file\'s current size, in both directions, over a clean tree, or only the caps of the paths named after it, adding a first cap for a named path the budget lacks, tracked or not yet added; an unnamed measured path the budget lacks is named, never added, and the run exits 1; corpus-cap only moves down, named or not, to a sum that counts an unnamed file at no less than its cap, and a corpus above it refuses the run'
 ].join('\n');
 
 // Nothing past the verb is ignored. A flag whose value is missing or is itself
