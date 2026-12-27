@@ -61,7 +61,6 @@ import { refusalHoldStands, refusalWaitStands } from "./refusal-hold";
 import { runLineRefusalOf } from "./run-lines";
 import { asciiLower, rosterNameTaken, rosterPathWithin, rosterRepoTaken, validateRosterEntry, writeRoster } from "./roster";
 import type { addGoalEntry as addGoalEntryFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, promoteOpenRecord as promoteOpenRecordFromModule } from "./records";
-import { skillPickTool } from "./skill-pick";
 import { PULL_REQUEST_LINK_FORMS_TEXT, isPullRequestLink, pullRequestLinkOf } from "./pull-request-host";
 import { GOAL_HISTORY_SERIES_TEXT, HANDOVER_FILENAME, readPersonaStore, stateNotLoadedText } from "./store-files";
 import { ROSTER_SOURCE, TURN_BUDGET_PAUSED_REASON, TURN_BUDGET_REASON, holdsForGoalDone, readyRootToClose, turnBudgetResumeRefusedText } from "./goal-persona";
@@ -768,7 +767,6 @@ export async function serveToolCall(ctx: ToolCallContext, e: ToolCallInput): Pro
     // Section 5 (goal-every-turn): the main loop's call joins the turn's tool
     // activity, on the same ground the nudge count excludes a subagent's.
     if (!inSubagent && !pluginReply && typeof e.tool === "string") noteTurnToolCall(e.tool, e as { file_path?: unknown; path?: unknown; notebook_path?: unknown; command?: unknown });
-    if (!inSubagent && !pluginReply) skillPickTool(e);
   }
   // The recall chain's outcome input: a shell command of any loop that
   // fetches a record through memq get without --no-stamp names it as acted

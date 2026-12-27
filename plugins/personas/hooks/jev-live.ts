@@ -1,13 +1,12 @@
 // jev-live.ts: the live reading of a controller decision: the answers a call keeps while
-// the shadow budget holds, the live filter and its default, and the journal
-// values of an answer.
+// the shadow budget holds, and the live filter and its default.
 //
 // No import of the engine handle and no state of its own: every function takes what it
 // reads as arguments, so the tick harness, which loads a fresh hooks/index.ts per
 // case, shares nothing through it.
 
-import { type ChoiceAnswer, HOLD_TIMEOUT, type HoldTimeout, type JevAnswer, type SeamFailureReason, SHADOW_TIMEOUT_MS, shadowBoundMs } from "./decision-seam";
-import { CONTROLLER_DECISION, MEMORY_KIND, PROMOTABLE_SET_IDS, TURN_DISPOSITION, TURN_SCORE } from "./question-catalog";
+import { type ChoiceAnswer, HOLD_TIMEOUT, type HoldTimeout, type SeamFailureReason, SHADOW_TIMEOUT_MS, shadowBoundMs } from "./decision-seam";
+import { CONTROLLER_DECISION, MEMORY_KIND, PROMOTABLE_SET_IDS, STEP_EFFORT, TURN_DISPOSITION, TURN_OPEN, TURN_SCORE } from "./question-catalog";
 
 // What a hook handler hands down to the calls it makes: a reader of the
 // engine's remaining budget for the hook, and whether the handler is still
@@ -42,18 +41,6 @@ export function answeredOrThrow<T>(held: T | HoldTimeout): T {
 export type LiveAskResult =
   | { stampId: string; answer: ChoiceAnswer }
   | { stampId: string; reason: SeamFailureReason | "rejected" };
-
-/**
- * The answer line's three value columns for one answer, by its shape. A
- * Choice's value is the option id it chose, a Score's its position on the
- * levels, a Noul's the probability of yes; the last carries no distribution
- * and no confidence.
- */
-export function journalValuesOf(answer: JevAnswer): { value: string; probabilities: Record<string, number>; confidence: number | null } {
-  if (answer.type === "choice") return { value: answer.choice, probabilities: answer.probabilities, confidence: answer.confidence };
-  if (answer.type === "score") return { value: String(answer.score), probabilities: answer.probabilities, confidence: answer.confidence };
-  return { value: String(answer.noul), probabilities: {}, confidence: null };
-}
 
 /**
  * The registration-time jevLive read's own filter, pulled out of register()
@@ -94,8 +81,8 @@ export function filterJevLive(raw: unknown): { kept: readonly string[]; dropped:
   return { kept, dropped };
 }
 
-// The live list a configuration carrying no jevLive value reads: the four
-// promotable questions that act on Jev's answer by default. A configured
+// The live list a configuration carrying no jevLive value reads: all six
+// promotable questions, each acting on Jev's answer by default. A configured
 // value, the empty string included, replaces it whole, so a roster can still
-// name fewer live questions or none.
-export const JEV_LIVE_DEFAULT = [CONTROLLER_DECISION, TURN_SCORE, MEMORY_KIND, TURN_DISPOSITION].join(",");
+// name fewer live questions.
+export const JEV_LIVE_DEFAULT = [CONTROLLER_DECISION, TURN_SCORE, MEMORY_KIND, TURN_DISPOSITION, TURN_OPEN, STEP_EFFORT].join(",");

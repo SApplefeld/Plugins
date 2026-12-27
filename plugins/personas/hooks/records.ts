@@ -145,16 +145,22 @@ async function wordNewRecordText(deps: RecordsDeps, message: string, budget: Hoo
  * persona's own intention. A turn that answered an open ask opens one record
  * attached to the entry the ask named, supersedes whatever was open, and asks
  * nothing: the prompt.submit handler in hooks/index.ts has already closed that ask, so what the message
- * is about is settled without a classifier.
+ * is about is settled without a classifier. A message that opens with the
+ * harness's `<task-notification>` block, the report of a finished background
+ * task or subagent, asks nothing either and takes the fallback below, because a
+ * `new-goal` or `step` verdict on it would supersede the record of what the
+ * operator asked. A message holding the block anywhere but its opening is asked
+ * as any other.
  *
  * What the rules leave goes to the turn-open question, through liveAsk, the one
  * wrapper whose answer a branch may read. Live, `new-goal` supersedes the open
  * record and opens one worded by Haiku, `step` opens one attached to the active
  * entry, and `continuation` keeps the open record for the turn about to open.
- * Not live, or on a failed live call, the fallback is continue-or-attach-or-bare-
- * record: an open record carries over until it expires, a message arriving on
- * an active entry attaches to it, and anything else opens a bare record holding
- * the message's own opening. No route opens a goal, which is the plan's ruling.
+ * Not live, not asked, or on a failed live call, the fallback is
+ * continue-or-attach-or-bare-record: an open record carries over until it
+ * expires, a message arriving on an active entry attaches to it, and anything
+ * else opens a bare record holding the message's own opening. No route opens a
+ * goal, which is the plan's ruling.
  *
  * The store write is the one failure this step catches, and the handler's job
  * is to deliver the message: a write that fails leaves the record in memory and
@@ -199,12 +205,13 @@ export async function holdMessageAsRecord(
   // was, which is the next_prompt_kind outcome every turn-disposition call
   // still pending on a record is waiting for. It carries a live verdict's own
   // option id where one was read, and the token `fallback` where none was:
-  // the question not live, not asked, or failed. The arm the fallback then
-  // runs is a function of the record's own status, so writing the arm would
-  // restate the verdict the outcome exists to score. The shadow verdict for a
-  // fallback call sits on the journal's answer line for that call, joined by
-  // the stamp id, which is where a labelling pass reads it. Null until an act
-  // runs.
+  // the question not live or failed, or not asked, as for a message that
+  // answered an open ask and for a background task's notice. The arm the
+  // fallback then runs is a function of the record's own status, so writing the
+  // arm would restate the verdict the outcome exists to score. The shadow
+  // verdict for a question asked but not live sits on the journal's answer line
+  // for that call, joined by the stamp id, which is where a labelling pass reads
+  // it. Null until an act runs.
   let promptKind: string | null = null;
   // Closes the open record as the act that replaced it. The record layer holds
   // at most one open record, so every route that opens one runs this first. The
@@ -262,7 +269,10 @@ export async function holdMessageAsRecord(
     // on the not-live path too, whose null return carries no id. Null where no
     // journal line was written at all.
     const call: { stampId: string | null } = { stampId: null };
-    const live = await deps.liveAsk(
+    // The whole message is tested rather than the excerpt, by the test
+    // hooks/turn-complete.ts makes before its memory call.
+    const isTaskNotice = message.trimStart().startsWith("<task-notification>");
+    const live = isTaskNotice ? null : await deps.liveAsk(
       deps.host,
       "prompt.submit",
       budget,
@@ -280,7 +290,7 @@ export async function holdMessageAsRecord(
     // runs this same step, so the record read before it may already be closed
     // and a record it opened is the one this act has to answer to.
     const open = openTurnRecord(deps.session.state);
-    // A failed live call reads as the not-live path does: no verdict.
+    // A failed live call and a notice read as the not-live path does: no verdict.
     const verdict = live !== null && "answer" in live ? live.answer.choice : null;
     // The outcome is the verdict itself, whichever arm below it lands in: a
     // live `step` with nothing active or a live `continuation` with nothing
@@ -924,12 +934,13 @@ export async function addGoalEntry(
  * Either line is logged only where its own text moved for that record since the
  * last boundary, which is what holds the log to one line per reading rather than
  * one per turn end: this runs at every own-turn end while the record stays open,
- * and under the shipped fallback an open record continues across messages until
- * the timeout reaps it. The text carries the record, the rule and the path, so a
- * path this turn moved and a rule that now refuses for another reason are both
- * logged, and only an unchanged reading is silent. The comparison is one reading
- * held on the session object as lastPlanRouteLine, which is never persisted, so
- * a relaunched session logs its record's current reading once more.
+ * and a `continuation` verdict or the fallback carries an open record across
+ * messages until an act closes it or the timeout reaps it. The text carries the
+ * record, the rule and the path, so a path this turn moved and a rule that now
+ * refuses for another reason are both logged, and only an unchanged reading is
+ * silent. The comparison is one reading held on the session object as
+ * lastPlanRouteLine, which is never persisted, so a relaunched session logs its
+ * record's current reading once more.
  *
  * The record's own text is the entry's title. It arrives cut to the record
  * field's bound and with its brackets already neutralized, by the one clamp

@@ -51,7 +51,7 @@ import { RECORD_VERDICT_WORDS, RECORD_WAIT_FALLBACK_MS, THING_WAIT_FALLBACK_MS, 
 import { lookupQuote } from "./quote-lookup";
 import { nudgeSha256Hex } from "./recognition";
 import { isPlanEntry, reactivateAskedEntry, roundSummaryText } from "./plan-route";
-import { CONTROLLER_DECISION, PLAN_SWITCH, PLAN_SWITCH_NO_MATCH, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
+import { CONTROLLER_DECISION, controllerLabelsOf, controllerLastAnswerText, controllerStateText, kaizenLine, resolverOf, type ControllerStateFact } from "./question-catalog";
 import { scrubText } from "./redactor";
 import { REFUSAL_COORDINATOR_TEXT, REFUSAL_TELL_TRIES_MAX, REFUSAL_THREAD_TEXT, refusalHoldStands, refusalTellingDue, refusalTextOf, refusalWaitStands } from "./refusal-hold";
 import { routineDue, scheduleWords } from "./routines";
@@ -4701,7 +4701,7 @@ export async function idleTick(ctx: TickContext): Promise<void> {
       }
 
       // The controller's state, one text for Haiku and for the shadow
-      // call. The catalog builds it, so .kit/jev-gold/replay.mjs builds
+      // call. The catalog builds it, so test-personas/jev-gold/replay.mjs builds
       // the same state from a sampled record. Its option list is the
       // labels in force, so the text names switch only where it is
       // offered, each with the description of the question as resolved
@@ -4884,20 +4884,6 @@ export async function idleTick(ctx: TickContext): Promise<void> {
           if (switchText === null) noteCompletionShape("plan-switch", switchRaw);
           const switchId = (switchText ?? "").trim().split(/\s/)[0];
           const target = pendingPlans.find((p) => p.id === switchId);
-          // The decision seam, in shadow. This one site answers in free
-          // text rather than from a label array, so the options in force
-          // are the pending plan ids the prompt listed plus the catalog's
-          // own "no_match", and Haiku's value is its reply where that is
-          // exactly one of those ids and "no_match" where it is not.
-          shadowAsk(
-            ctx.host(),
-            "plan-switch",
-            PLAN_SWITCH,
-            [...pendingPlans.map((p) => p.id), PLAN_SWITCH_NO_MATCH],
-            switchPrompt,
-            jevMode,
-            target ? switchId : PLAN_SWITCH_NO_MATCH,
-          );
           if (target && skipForOpenTurn()) {
             finalDecision = "skipped";
           } else if (target) {

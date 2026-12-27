@@ -159,14 +159,6 @@ export interface SessionState {
   // to, so ASK_TURN_MAX caps both routes together. Reset at every main-loop
   // turn.start.
   asksOpenedThisTurn: number;
-  // The plan health request's memory, per plan entry: `closingTexts` is the
-  // entry's last few closing texts, oldest first, which the next request's
-  // state carries. Session memory rather than persisted state: a restart or
-  // the entry completing drops the record.
-  jevPlanHealth: Map<string, { closingTexts: string[] }>;
-  // The stamp id of the latest plan health call, awaiting the next turn's
-  // origin for its next_speaker outcome. Null where none is held.
-  jevNextSpeakerStampId: string | null;
   // The worker's most recent answer, raw, and the entry the turn that gave
   // it started on, which the controller's state carries as its Last answer
   // line where that entry is the tick's own node. Moved only by the persona's

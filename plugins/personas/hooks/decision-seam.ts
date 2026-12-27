@@ -710,8 +710,7 @@ async function send(
     const wanted = asks[i];
     if (question.primitive === "choice" && wanted.primitive === "choice") {
       // Exactly the ids in force, each with the catalog's description where the
-      // set carries one and null where it does not (the plan switch's pending
-      // plan ids are the caller's own and have no catalog entry).
+      // set carries one and null where it does not.
       // Prototype-free for the reason the catalog builds its own maps that way: a
       // literal's __proto__ setter would swallow an option of that id and null the
       // map's prototype for a null description, so what is sent would differ from
@@ -921,9 +920,9 @@ export async function ask(
 // never rejects, for the reason `ask` does not: both go through the one
 // request path.
 //
-// There is no Haiku value here. These questions are measured against
-// outcomes the plugin observes later rather than against a classifier answer,
-// so nothing on the result claims agreement.
+// There is no Haiku value here, so nothing on the result claims agreement
+// with one. No question the plugin asks goes through this function: each asks
+// alone, through `ask`.
 export async function askAll(
   host: SeamHost,
   asks: readonly QuestionAsk[],

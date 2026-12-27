@@ -1,9 +1,8 @@
 // ask-layer.ts: the ask layer, the questions the persona module puts to Jev
 // and to the operator. It holds the shadow measurement beside a Haiku call,
-// the live ask whose answer a branch may read, the plan health measurement
-// at a turn's end, the outcome joiner, the held tick's open blocking asks
-// with their re-raise and timeout, the ledger's open and its withdraw of a
-// lifted entry, and the one path a worker's ask opens by.
+// the live ask whose answer a branch may read, the outcome joiner, the held
+// tick's open blocking asks with their re-raise and timeout, the ledger's open
+// and its withdraw of a lifted entry, and the one path a worker's ask opens by.
 // hooks/index.ts holds the wiring: the deps each call takes, the session
 // object these functions read and write, the turn's Jev call counters the
 // journal's call lines bump, and the [STILL WAITING] turn's frame and
@@ -21,13 +20,12 @@ import { type AgentState, type AskEntry, type AskOpener, type AskOpenRefusal, cl
 import type { ExpectedTurn } from "./channel-text";
 import type { CommonsStore } from "./commons";
 import { newStampId, writeAnswers, writeCall, writeOutcome, type JournalWrite, type OutcomeKind } from "./decision-journal";
-import { ask, askAll, heldFailure, holdFor, HOLD_TIMEOUT, type HoldHost, type HoldTimeout, type QuestionAsk, type QuestionResolver, type SeamResult, type SeamSetResult } from "./decision-seam";
+import { ask, heldFailure, holdFor, HOLD_TIMEOUT, type HoldHost, type HoldTimeout, type QuestionResolver, type SeamResult } from "./decision-seam";
 import type { PluginHost } from "./host";
-import { journalValuesOf, shadowMsOf, type HookBudget, type LiveAskResult } from "./jev-live";
+import { shadowMsOf, type HookBudget, type LiveAskResult } from "./jev-live";
 import { askKey, readAskRecord, writeAskRecord } from "./operator";
-import { PLAN_HEALTH_SITE } from "./plan-route";
 import type { BodyWriteHost } from "./record-bodies";
-import { PLAN_HEALTH_SET_IDS, PLAN_HEALTH_STATE_CLOSING, PLAN_HEALTH_STATE_RECENT, resolverOf, SHIPPED_QUESTIONS } from "./question-catalog";
+import { resolverOf } from "./question-catalog";
 import type { SessionState } from "./session-state";
 import { ASK_MARKER_LINE_BREAK, ASK_TURN_MAX, newAskId, openAskBy, shouldSuppressReask, type WorkerAskRefusal } from "./worker-ask";
 
@@ -305,89 +303,6 @@ export async function liveAsk(
       // measurement.
     });
   return result.ok ? { stampId, answer: result.answer } : { stampId, reason: result.reason };
-}
-
-/**
- * Start the plan health measurement at the end of a turn on a plan entry:
- * block-owner alone, in one request over one state, journaled once it
- * settles as one call line and one answer line. Returns the stamp id its
- * lines carry, or null where the kill switch is off, which is also what the
- * next_speaker joiner reads as having no call to cite.
- *
- * Not awaited by the caller, for the reason shadowAsk is not: a slow,
- * failing or hung Jev cannot delay the turn's end. Nothing it produces
- * reaches a branch, a state field, a decision action or a nudge text; the
- * only state it touches is the one decision an unwritable journal earns.
- * There is no Haiku value beside the answer, since no classifier asks it:
- * what it is measured against is the next_speaker outcome the plugin writes
- * from what it observes afterwards.
- */
-export function shadowAskPlanHealth(
-  deps: AskJournalDeps,
-  host: PluginHost,
-  closingText: string,
-  recentClosingTexts: readonly string[],
-  mode: string,
-  budget?: HookBudget,
-): string | null {
-  if (mode !== "shadow") return null;
-  // Read as the call fires, for shadowAsk's reason.
-  const shadowMs = shadowMsOf(budget);
-  const persona = deps.session.persona;
-  const session = deps.session.mySessionId;
-  const stampId = newStampId(persona, session);
-  // PLAN_HEALTH_SET_IDS decides both the sets this request asks and the
-  // questionSet its call line journals. Each ask takes its primitive and
-  // option ids from the set's shipped catalog entry, and the seam resolves
-  // its wording through the catalog's resolver.
-  const asks: readonly QuestionAsk[] = PLAN_HEALTH_SET_IDS.map((questionSetId): QuestionAsk => {
-    const shipped = SHIPPED_QUESTIONS[questionSetId];
-    return shipped.primitive === "choice"
-      ? { questionSetId, primitive: "choice", optionIds: Object.keys(shipped.options) }
-      : { questionSetId, primitive: shipped.primitive };
-  });
-  // The one state the request carries, whose fields a question names by
-  // their field names. The replay's byte-identity check in
-  // .kit/jev-gold/replay.mjs rebuilds this object from the journaled text and
-  // compares it byte for byte, so it holds while recentClosingTexts stays in
-  // the state and the two fields keep this order.
-  const state = {
-    [PLAN_HEALTH_STATE_CLOSING]: closingText,
-    [PLAN_HEALTH_STATE_RECENT]: recentClosingTexts,
-  };
-  void askAll(host, asks, state, mode, resolverOf(host), shadowMs)
-    .then(async (result: SeamSetResult) => {
-      const callWrite = await writeCall(host, {
-        stampId,
-        persona,
-        session,
-        site: PLAN_HEALTH_SITE,
-        questionSet: PLAN_HEALTH_SET_IDS.join(","),
-        mode,
-        result,
-      });
-      deps.noteJevCallLine(callWrite, result);
-      deps.noteJournalWrite(callWrite, PLAN_HEALTH_SITE);
-      if (!result.ok) return;
-      deps.noteJournalWrite(await writeAnswers(host, {
-        persona,
-        session,
-        answers: result.answers.map((answered) => ({
-          callStampId: stampId,
-          questionId: answered.questionId,
-          questionVersion: answered.questionVersion,
-          overrideRefused: answered.overrideRefused,
-          primitive: answered.primitive,
-          ...journalValuesOf(answered.answer),
-          haikuValue: null,
-        })),
-      }), PLAN_HEALTH_SITE);
-    })
-    .catch(() => {
-      // As in shadowAsk: nothing awaits this chain, so a host that broke a
-      // never-rejects contract is caught here rather than ending the process.
-    });
-  return stampId;
 }
 
 /**

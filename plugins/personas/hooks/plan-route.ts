@@ -1,24 +1,12 @@
 // plan-route.ts: the plan route: how a path under the session directory is read as a plan
 // document, the one-line texts a plan document is quoted by, and the bounds the
-// plan walk and plan health request carry.
+// plan walk carries.
 //
 // No import of the engine handle and no state of its own: every function takes what it
 // reads as arguments, so the tick harness, which loads a fresh hooks/index.ts per
 // case, shares nothing through it.
 
 import { type AgentState, bracketSafeText, type GoalNode, headPoints, oneLine, PLAN_PATH_PATTERN, resolvePlanPath } from "./agent-state";
-
-// The plan health request: block-owner, asked at a plan entry's turn end.
-// The journal site its call line carries.
-export const PLAN_HEALTH_SITE = "plan-health";
-
-// How many of an entry's closing texts the request's state carries, and the
-// most characters any closing text carries in that state: the one cut bounds
-// the request's closingText, each entry of its recent list, and so the
-// journal's state column, which is exempt from the field clamp.
-export const PLAN_HEALTH_RECENT_MAX = 5;
-
-export const PLAN_HEALTH_TEXT_MAX = 1000;
 
 // Section 6 (goal-every-turn): the plan documents this turn wrote or edited, as
 // the model wrote them, in call order. It sits beside TurnToolFlags (hooks/turn-state-text.ts) rather

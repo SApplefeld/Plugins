@@ -168,9 +168,9 @@
     },
     "jevLive": {
       "type": "string",
-      "default": "controller-decision,turn-score,memory-kind,turn-disposition",
+      "default": "controller-decision,turn-score,memory-kind,turn-disposition,turn-open,step-effort",
       "title": "Jev live questions",
-      "description": "Comma-separated question-set ids, each one of PROMOTABLE_SET_IDS, naming which question may read Jev's live answer through liveAsk instead of always shadowing it. The default names controller-decision, turn-score, memory-kind and turn-disposition. A configured value replaces the default whole, so an empty value makes no question live. An id outside the promotable set is dropped, logged as one jev_live_invalid decision naming it."
+      "description": "Comma-separated question-set ids, each one of PROMOTABLE_SET_IDS, naming which question may read Jev's live answer through liveAsk instead of always shadowing it. The default names controller-decision, turn-score, memory-kind, turn-disposition, turn-open and step-effort. A configured value replaces the default whole, so an empty value makes no question live. An id outside the promotable set is dropped, logged as one jev_live_invalid decision naming it."
     },
     "restartRecap": {
       "type": "string",

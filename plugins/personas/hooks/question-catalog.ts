@@ -75,61 +75,36 @@ export const SCORER_LABELS: readonly string[] = Object.freeze(["on-goal", "off-g
 // The memory-curation gate. One array, no variants.
 export const MEMORY_KIND_LABELS: readonly string[] = Object.freeze(["fact", "preference", "lesson", "discard"]);
 
-// --- The four question sets ---
+// --- The three Haiku-paired sets ---
 //
 // Each id is the join key between this catalog and the decision journal, and
 // it is a wire value: the seam sends it as the request's question key and the
 // vendor returns the answer under it. So an id is stable once shipped.
 export const CONTROLLER_DECISION = "controller-decision";
-export const PLAN_SWITCH = "plan-switch";
 export const TURN_SCORE = "turn-score";
 export const MEMORY_KIND = "memory-kind";
 
-// --- The plan health set ---
-//
-// Block-owner is asked at the end of every turn on an entry that carries a
-// plan document. It has no Haiku counterpart: no classify call asks it, and
-// nothing branches on its answer. What it is measured against is the
-// next_speaker outcome the plugin observes for itself afterwards, which the
-// decision journal records as an outcome line.
-export const BLOCK_OWNER = "block-owner";
-
 // --- The retired sets ---
 //
-// Three retired plan health questions: whether the worker says it cannot
-// carry on, where its last few turns sit between closing out and reopening,
-// and whether work should continue on its own. Their ids are not in
-// QUESTION_SET_IDS or SHIPPED_QUESTIONS, so the resolver answers each with
-// UNKNOWN_QUESTION and the seam refuses a request naming one as
-// no_question. The journal holds their calls, answers and outcomes, so
-// .kit/jev-gold/sample.mjs, the journal's reader, admits these ids to draw
-// from that history.
+// Six retired questions. Four were asked at a plan entry's turn end: whether
+// the worker says it cannot carry on, where its last few turns sit between
+// closing out and reopening, whether work should continue on its own, and who
+// has to act next. The fifth asked which pending plan to take up at a plan
+// switch, and the sixth which installed skill fits a prompt. Their ids are not
+// in QUESTION_SET_IDS or SHIPPED_QUESTIONS, so the resolver answers each with
+// UNKNOWN_QUESTION and the seam refuses a request naming one as no_question.
+// The journal holds their calls, answers and outcomes, so
+// test-personas/jev-gold/sample.mjs, the journal's reader, admits these ids to
+// draw from that history.
 export const WORKER_BLOCKED = "worker-blocked";
 export const ROUNDS_CONVERGING = "rounds-converging";
 export const WORK_CONTINUES = "work-continues";
-export const RETIRED_SET_IDS: readonly string[] = Object.freeze([WORKER_BLOCKED, ROUNDS_CONVERGING, WORK_CONTINUES]);
-
-// The block owner's options, which are this catalog's own. The plugin and the
-// replay both offer the shipped entry's option ids; this constant is the
-// closed vocabulary a load and the rubric check read, and Test 2e2 pins it
-// equal to those ids in order.
-export const BLOCK_OWNER_OPTIONS: readonly string[] = Object.freeze(["operator", "coordinator", "another-plan", "self-resolving", "none"]);
-
-// The fields of the plan health state. The state is an object and the
-// question reads the field it needs by name (https://docs.typesafe.ai/api.md,
-// on structured instructions). `closingText` is the turn's own closing text,
-// which block-owner's instructions name, and `recentClosingTexts` the
-// entry's last few, oldest first.
-export const PLAN_HEALTH_STATE_CLOSING = "closingText";
-export const PLAN_HEALTH_STATE_RECENT = "recentClosingTexts";
-
-// The plan switch's options are not all the catalog's own, as the skill
-// pick's are not: the rest are the pending plan ids the caller supplies per
-// request. This is the option that covers none of them, and the wiring in
-// hooks/index.ts sends it as an offered id and records it as Haiku value
-// where no plan matched, so the two files are pinned to one spelling rather
-// than two literals.
-export const PLAN_SWITCH_NO_MATCH = "no_match";
+export const BLOCK_OWNER = "block-owner";
+export const PLAN_SWITCH = "plan-switch";
+export const SKILL_PICK = "skill-pick";
+export const RETIRED_SET_IDS: readonly string[] = Object.freeze([
+  WORKER_BLOCKED, ROUNDS_CONVERGING, WORK_CONTINUES, BLOCK_OWNER, PLAN_SWITCH, SKILL_PICK,
+]);
 
 // --- The two turn record sets ---
 //
@@ -144,9 +119,8 @@ export const PLAN_SWITCH_NO_MATCH = "no_match";
 export const TURN_OPEN = "turn-open";
 export const TURN_DISPOSITION = "turn-disposition";
 
-// Each set's option ids in force, the caller's one constant, journaled as a
-// closed vocabulary the way BLOCK_OWNER_OPTIONS is, and here also the ids
-// offered to Jev.
+// Each set's option ids in force, the caller's one constant: the ids offered
+// to Jev, journaled as a closed vocabulary.
 export const TURN_OPEN_OPTIONS: readonly string[] = Object.freeze(["new-goal", "step", "continuation"]);
 export const TURN_DISPOSITION_OPTIONS: readonly string[] = Object.freeze(["delivered", "mid_work", "blocked_or_waiting"]);
 
@@ -215,32 +189,6 @@ export const MEMORY_RECOGNITION_STATE_DESCRIPTION = "description";
 export const STEP_EFFORT = "step-effort";
 export const STEP_EFFORT_OPTIONS: readonly string[] = Object.freeze(["low", "keep", "high"]);
 
-// --- The skill pick set ---
-//
-// Asked in shadow at every prompt of an armed persona session, over
-// skillPickStateText's state: which one of the installed skills should the
-// session invoke for this prompt, or none. No Haiku counterpart asks it and
-// nothing branches on its answer. Each call is measured against the skills
-// the session's main loop invoked in that turn, which hooks/index.ts writes
-// as its next_skill outcome at the turn's end. Its skill options arrive per
-// request, as the plan switch's pending plans do, and
-// skillPickResolverOf merges them into the shipped question.
-export const SKILL_PICK = "skill-pick";
-export const SKILL_PICK_NONE = "none";
-
-// The prompt's head in the state, in code points.
-export const SKILL_PICK_PROMPT_MAX = 1500;
-
-// The skill pick's state: the prompt's origin kind and the head of the prompt
-// itself. Each value goes through stateValue, since a value carrying its own
-// line break and a field name would otherwise write a field of its own, so
-// Jev reads the prompt trimmed, its whitespace runs collapsed and its square
-// brackets as parentheses, as the turn score reads its own. The prompt is cut
-// after that collapse, by code point so a surrogate pair is never split.
-export function skillPickStateText(originKind: string, prompt: string): string {
-  return `origin: ${stateValue(originKind)}\nprompt: ${Array.from(stateValue(prompt)).slice(0, SKILL_PICK_PROMPT_MAX).join("")}`;
-}
-
 // --- The compaction pass's set ---
 //
 // Asked on the module's timer, never inside a hook, of each tool result older
@@ -255,39 +203,29 @@ export const TOOL_RESULT_STALE = "tool-result-stale";
 export const TOOL_RESULT_STALE_OPTIONS: readonly string[] = Object.freeze(["keep", "cut", "drop"]);
 
 export const QUESTION_SET_IDS: readonly string[] = Object.freeze([
-  CONTROLLER_DECISION, PLAN_SWITCH, TURN_SCORE, MEMORY_KIND,
-  BLOCK_OWNER,
+  CONTROLLER_DECISION, TURN_SCORE, MEMORY_KIND,
   TURN_OPEN, TURN_DISPOSITION,
   MEMORY_RECALL, MEMORY_RECOGNITION,
   TOOL_RESULT_STALE,
   STEP_EFFORT,
-  SKILL_PICK,
 ]);
 
 // The sets a settings live list may name: a live answer is read into a
-// branch by option id, so only a set whose ids are this catalog's own and
-// whose promotion bar is stated is here. The constant enforces nothing by
-// itself. The read that turns the settings value into the list liveAsk is
+// branch by option id, so only a set whose ids are this catalog's own is
+// here. Each is live by default: JEV_LIVE_DEFAULT in jev-live.ts names every
+// one, and a configured list replaces it whole. The constant enforces nothing
+// by itself. The read that turns the settings value into the list liveAsk is
 // handed is where an id outside this set is dropped, and liveAsk checks
-// membership in that list alone. The memory kind is here because the memory
-// site reads its live answer as a gate ahead of the Haiku classify, and its
-// promotion bar is the shadow journal's count of what that gate would skip.
-// The turn score is here because the scoring site reads its live answer as
-// the turn's label in place of Haiku's, and its promotion bar is the gold
-// pass's agreement with the hand labels. The controller decision is here on
-// the same ground: the tick reads its live answer as the decision in place
-// of Haiku's, and its promotion bar is the gold pass's agreement on version
-// 3 calls. The step effort is here because the step watch reads its live
-// answer as the effort of the session's next model request, and its
-// promotion bar is the gold pass's agreement with the hand labels. The two
-// memory sets above are absent: each is named live at its own site, and its
-// promotion is a ruling on a gold pass. Declared after every id it names,
-// since a const is not readable before its declaration runs.
+// membership in that list alone. What each live answer does: the turn open
+// and the turn disposition settle the persona's turn record, the memory kind
+// is a gate ahead of the memory site's Haiku classify, the turn score is the
+// turn's label, the controller decision is the tick's decision, and the step
+// effort is the effort of the session's next model request. No figure gates
+// the list. The journal and the gold pass give the agreement a reader can take
+// for a set. The two memory sets above are absent because each is asked live at
+// its own site. Declared after every id it names, since a const is not readable
+// before its declaration runs.
 export const PROMOTABLE_SET_IDS: readonly string[] = Object.freeze([TURN_OPEN, TURN_DISPOSITION, MEMORY_KIND, TURN_SCORE, CONTROLLER_DECISION, STEP_EFFORT]);
-
-// The sets asked at a plan entry's turn end, in the order the request
-// carries them: block-owner alone.
-export const PLAN_HEALTH_SET_IDS: readonly string[] = Object.freeze([BLOCK_OWNER]);
 
 // The version label a shipped default carries into the journal, where its
 // entry names no later one. An override carries its own label instead.
@@ -295,29 +233,20 @@ export const SHIPPED_VERSION = "v1";
 
 // A Choice takes up to 255 options (https://docs.typesafe.ai/primitives/choice.md).
 // The lower bound is this catalog's own judgment rather than the vendor's: a
-// question whose options are all the catalog's has no judgment in it with only
-// one. It therefore applies to the fixed sets and not to the plan switch or
-// the skill pick, whose other options arrive per request. See overrideProblem.
+// question with only one option has no judgment in it.
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 255;
 
-// The Choice sets whose options are this catalog's own, so an override that
-// changes the set of option ids is refused: the journal's agreement figure
-// compares Jev's option id against Haiku's, and Haiku's come from the label
-// arrays above. The block owner has no Haiku answer to agree with and is
-// here for the other half of the same reason: its ids are the caller's one
-// constant, and a load reads that column as a closed vocabulary. The two turn
-// record sets are here on that ground and one more: a live answer's choice is
-// read into a branch by option id. The two memory sets are here on the
-// block owner's ground: each set's ids are its caller's one constant, and a
-// load reads that column as a closed vocabulary. The step watch's set is here
-// on the same ground, and so is the compaction pass's set, whose verdict
-// the pass reads into an apply by option id. The plan switch is absent
-// because its option ids are the caller's pending plan ids rather than the
-// catalog's, and the skill pick is absent for the same reason: its option ids
-// are the installed skills the caller supplies per request.
+// The Choice sets whose options are this catalog's own, which is every
+// shipped one, so an override that changes the set of option ids is refused.
+// On the Haiku-paired sets the journal's agreement figure compares Jev's
+// option id against Haiku's, and Haiku's come from the label arrays above. The
+// other sets have no Haiku answer to agree with: each one's ids are its
+// caller's one constant, and a load reads that column as a closed vocabulary.
+// Wherever an answer is acted on, its choice is read into a branch by option
+// id.
 export const FIXED_OPTION_SETS: readonly string[] = Object.freeze([
-  CONTROLLER_DECISION, TURN_SCORE, MEMORY_KIND, BLOCK_OWNER, TURN_OPEN, TURN_DISPOSITION,
+  CONTROLLER_DECISION, TURN_SCORE, MEMORY_KIND, TURN_OPEN, TURN_DISPOSITION,
   MEMORY_RECALL, MEMORY_RECOGNITION,
   TOOL_RESULT_STALE, STEP_EFFORT,
 ]);
@@ -353,21 +282,6 @@ export const SHIPPED_QUESTIONS: Readonly<Record<string, ResolvedQuestion>> = {
       "switch": "Set the current goal aside and activate one of the pending plans the state lists: the current goal cannot move while a pending plan can, the operator has set the current plan aside, or the worker itself says a pending plan is the one to take up. Offered only where the state lists pending plans. A current goal waiting on an approval its own order requires before the next plan is idle-gap-nudge, not this.",
     },
   },
-  [PLAN_SWITCH]: {
-    id: PLAN_SWITCH,
-    version: SHIPPED_VERSION,
-    overrideRefused: null,
-    primitive: "choice",
-    instructions: "The controller has decided to switch plans. Which of the pending plans listed in the state should the worker take up next?",
-    // The only option this catalog owns. The rest are the pending plan ids the
-    // caller supplies at request time, which have no catalog description and
-    // ride the request with null. So this map is one entry, and an override of
-    // this set is floored at one for the same reason rather than at
-    // MIN_OPTIONS, which bounds the sets whose options are all the catalog's.
-    options: {
-      [PLAN_SWITCH_NO_MATCH]: "None of the pending plans fits.",
-    },
-  },
   // v2: asked over turnScoreStateText's state, the opening prompt, the answer,
   // the objective and the Tools line, with no question sentence in the state.
   // Each description carries the nearest cases that are still this option or
@@ -398,28 +312,9 @@ export const SHIPPED_QUESTIONS: Readonly<Record<string, ResolvedQuestion>> = {
       "discard": "Nothing worth keeping, including a description of what happened this turn and an instruction to call a tool.",
     },
   },
-  // v2: asked alone over the plan health state, on who acts next rather than
-  // who acts before the worker can carry on. Each description carries the
-  // nearest cases that are still this option or that belong to a neighbour,
-  // since those are where the answer is decided.
-  [BLOCK_OWNER]: {
-    id: BLOCK_OWNER,
-    version: "v2",
-    overrideRefused: null,
-    primitive: "choice",
-    instructions: "`closingText` is how an autonomous worker session ended its last turn. Who has to act next before this worker's work moves?",
-    options: {
-      "operator": "The human operator: this work's next step needs a question answered, a decision made or an approval given that only the operator can give. That includes a BLOCKED: or ASK: line put to the operator this turn, a pull request waiting on the operator's review before this work can start or ship, and a restart, reboot or plugin update only the operator can run. It includes a WAITING turn whose own work is still running where the operator's pending answer is what this same work needs next. An operator question left open beside the worker's own running work, where nothing in this work waits on it or it belongs to another plan, is self-resolving, not this.",
-      "coordinator": "The coordinating session, or another peer session such as the architect: it has to reply, rule, queue, release or reassign something before this work moves. That includes a wait on a peer session's reply to a message or its ruling on a question, an entry finished and handed back with nothing active until the coordinator assigns the next, and a worker holding off a plan another session may already be running. A pull request only the operator can approve is operator, not this, even where the coordinator passed it on.",
-      "another-plan": "Other work outside this worker's own has to land first: this entry's start condition waits on another plan finishing or merging, or on another worker's change it depends on, with no one person asked to act. The worker's own implementers, reviewers or other sections of this same plan still in flight are self-resolving, not this, and a merge held only for the operator's review is operator.",
-      "self-resolving": "Nobody: something this worker already started will finish on its own and wake it, such as its own implementers, reviewers, consultants, verifiers or curators, a background suite or build, or a timer, including dispatches building other sections of the same plan. That holds where the turn also names an open question to the operator that this work's next step does not wait on, since the running work is what the worker reads next. Where the operator's answer is what this work needs next, it is operator, not this.",
-      "none": "Nobody: the worker is not waiting on anything and is carrying on, with its next step in hand and nothing of its own still running. A turn that reports and moves on is this. A wait on the worker's own running work is self-resolving, not this.",
-    },
-  },
-  // The two turn record sets' wording is fixed data: the agreement figure
-  // that promotes one to a live list was measured on this exact text, so a
-  // rewording is a new version through the override layer, never an edit
-  // here.
+  // The two turn record sets' wording is fixed data: any agreement figure was
+  // measured on this exact text, so a rewording is a new version through the
+  // override layer, never an edit here.
   [TURN_OPEN]: {
     id: TURN_OPEN,
     version: SHIPPED_VERSION,
@@ -500,20 +395,6 @@ export const SHIPPED_QUESTIONS: Readonly<Record<string, ResolvedQuestion>> = {
       "high": "More than usual: the next request has to reason hard, such as diagnosing a failure or a test that went red for no plain reason, choosing between designs, planning a change across several files, reviewing work against a spec, or deciding what to do after a result that contradicts the plan. A step about to write the turn's final report on hard work is still high.",
     },
   },
-  [SKILL_PICK]: {
-    id: SKILL_PICK,
-    version: SHIPPED_VERSION,
-    overrideRefused: null,
-    primitive: "choice",
-    instructions: "Which one of the skills listed should the session invoke to work the prompt in the state, or none?",
-    // The only option this catalog owns. The rest are the installed skills the
-    // caller supplies at request time, which skillPickResolverOf merges in, so
-    // an override of this set is floored at one for the same reason as the plan
-    // switch's.
-    options: {
-      [SKILL_PICK_NONE]: "No skill fits: the prompt asks for no work, or is answered under the session's standing instructions alone.",
-    },
-  },
 };
 
 // What the resolver hands back for a question set id it does not know. Its
@@ -537,7 +418,7 @@ export const UNKNOWN_QUESTION: ChoiceQuestion = {
 // label or write a field of its own into a state the plugin is the only
 // author of. hooks/index.ts calls it wherever stored or external text reaches
 // such a message, and turnScoreStateText below calls it for every value. It
-// lives here rather than in hooks/index.ts because .kit/jev-gold/replay.mjs
+// lives here rather than in hooks/index.ts because test-personas/jev-gold/replay.mjs
 // builds the turn-score state offline through this module and cannot load
 // hooks/index.ts.
 export function kaizenLine(text: string): string {
@@ -547,7 +428,7 @@ export function kaizenLine(text: string): string {
 // --- The turn-score state ---
 //
 // The state turn-score v2 is asked over, built by this one function for the
-// plugin's scorer and for .kit/jev-gold/replay.mjs alike, so the replay's
+// plugin's scorer and for test-personas/jev-gold/replay.mjs alike, so the replay's
 // figure is read on the bytes the plugin sends. Haiku and Jev are handed the
 // same text. Four parts, a blank line between each, and no question sentence:
 // the options are the question.
@@ -591,7 +472,7 @@ const HARNESS_TRAILER = "This is how Claude Code surfaces a prompt a plugin subm
 // The text a turn opened with, as the message its sender wrote: trimmed, with
 // the engine's wrapper line removed from its start and the engine's trailer
 // paragraph from its end, where either is present. turnScoreStateText applies
-// it to the opening text the plugin holds, and .kit/jev-gold/sample.mjs to
+// it to the opening text the plugin holds, and test-personas/jev-gold/sample.mjs to
 // the opening text it reads from a transcript, so the two meet on one text.
 export function turnOpeningText(text: string): string {
   const unwrapped = text.trim().replace(PLUGIN_MESSAGE_WRAPPER, "").trimEnd();
@@ -601,7 +482,7 @@ export function turnOpeningText(text: string): string {
 // One value of the state: kaizenLine's fold, then every run of whitespace
 // collapsed to one space and the ends trimmed. Two texts that differ only in
 // the length or kind of a whitespace run, or in whitespace at their ends,
-// give the same value, which is what lets .kit/jev-gold/replay.mjs rebuild
+// give the same value, which is what lets test-personas/jev-gold/replay.mjs rebuild
 // the plugin's state from a transcript whose reader trims a message. Whitespace
 // present in one text and absent in the other is not reconciled: text blocks
 // the transcript reader joins with a line break and the hook's answer joined
@@ -711,7 +592,7 @@ export function toolResultStaleStateText(facts: ToolResultStaleFacts): string {
 // --- The controller state ---
 //
 // The state controller-decision v3 is asked over, built by this one function
-// for the plugin's controller tick and for .kit/jev-gold/replay.mjs alike, so
+// for the plugin's controller tick and for test-personas/jev-gold/replay.mjs alike, so
 // the replay's figure is read on the bytes the plugin sends. Haiku and Jev are
 // handed the same text. Three parts: one line per fact the tick holds, then
 // the worker's last answer and the pending plans; a blank line; then the
@@ -737,7 +618,7 @@ export const CONTROLLER_OPTIONS_LEAD = "Choose the best decision:";
 export type ControllerStateFact = readonly [label: string, value: string];
 // A pending plan as the state names it: its id and title where the caller
 // holds both, and its title alone where the id is not known, which is how
-// .kit/jev-gold/replay.mjs rebuilds the line from a v1 journal state that
+// test-personas/jev-gold/replay.mjs rebuilds the line from a v1 journal state that
 // carried titles only. So a replay of such a record is the plugin's bytes in
 // every part but this line, which the replay states rather than hides.
 export type ControllerPendingPlan = { id: string | null; title: string };
@@ -904,14 +785,7 @@ function overrideProblem(parsed: unknown, shipped: ResolvedQuestion): string | n
     }
   }
   const ids = Object.keys(parsed.options);
-  // The floor is two for a set whose options are all this catalog's own. The
-  // plan switch's and the skill pick's are not: each shipped map holds one
-  // option, no_match or none, and the rest are the ids the caller supplies
-  // per request. So a one-option override of either set is the shape
-  // mirroring its shipped default rather than a question with no judgment in
-  // it, and the floor there is one.
-  const floor = FIXED_OPTION_SETS.includes(shipped.id) ? MIN_OPTIONS : 1;
-  if (ids.length < floor) return `the override has fewer than ${floor} option${floor === 1 ? "" : "s"}`;
+  if (ids.length < MIN_OPTIONS) return `the override has fewer than ${MIN_OPTIONS} options`;
   if (ids.length > MAX_OPTIONS) return `the override has more than ${MAX_OPTIONS} options`;
   // Option order is free. Order carries no meaning to a Choice, which returns
   // a probability per option id, so a reordered override is admitted.
@@ -1024,27 +898,5 @@ export function resolverOf(host: CatalogHost): QuestionResolver {
       return { ...head, primitive: "score", levels: [...source.levels] };
     }
     return { ...head, primitive: "noul" };
-  };
-}
-
-// Wraps a resolver so the skill pick's question carries the installed skills
-// as options. The seam sends a criterion only for an option the resolved
-// question's map carries, so the skills ride the map for the one request. The
-// base resolves the shipped or overriding question first and runs its checks;
-// the merged map is its entries plus one per skill, prototype-free, and a
-// skill whose id the map already holds leaves that entry in place. Any other
-// question set id is the base's own, and a rejection from the base propagates.
-export function skillPickResolverOf(base: QuestionResolver, skills: readonly { id: string; description: string }[]): QuestionResolver {
-  return async (questionSetId: string): Promise<ResolvedQuestion> => {
-    if (questionSetId !== SKILL_PICK) return base(questionSetId);
-    const question = await base(SKILL_PICK);
-    // Narrows the type alone: the shipped question is a choice, and
-    // overrideProblem refuses an override naming another primitive.
-    if (question.primitive !== "choice") return question;
-    const options = optionsCopy(question.options);
-    for (const skill of skills) {
-      if (!Object.hasOwn(options, skill.id)) options[skill.id] = skill.description;
-    }
-    return { ...question, options };
   };
 }

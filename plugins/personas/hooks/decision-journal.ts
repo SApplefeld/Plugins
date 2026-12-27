@@ -65,18 +65,17 @@
 // vocabulary agreement is measured in: the seam validates the vendor's answer
 // against the same ids it sent, and agreement is exact equality of option id
 // between that answer and Haiku's. Rewriting them would corrupt the instrument
-// rather than protect it. Every Choice set but one draws those ids from the
-// catalog's own constants; that one is the plan switch, whose ids are
-// pending plan ids the caller supplies. They are bounded by the clamp and
-// carried on a prototype-free map, and they are not scrubbed.
+// rather than protect it. Every Choice set draws those ids from the
+// catalog's own constants. They are bounded by the clamp and carried on a
+// prototype-free map, and they are not scrubbed.
 //
 // A line's `primitive` names which question type answered, since the three
 // share the answer line's columns. A Score's `value` is its position on the
 // levels and its probabilities are keyed by level number; a Noul's `value` is
 // the probability of yes, with no distribution and no confidence beside it.
-// The four questions asked of a plan entry have no Haiku counterpart, so
-// their `haikuValue` is null and their `agrees` is null with it: there is no
-// agreement to record, and their measurement is the outcome lines instead.
+// A question no Haiku site asks journals a null `haikuValue` and a null
+// `agrees` with it: there is no agreement to record, and its measurement is
+// the outcome lines instead.
 
 import type { PluginHost } from "./host";
 import type { SeamResult, SeamSetResult } from "./decision-seam";
@@ -116,19 +115,15 @@ export const SEGMENT_MAX = 64;
 // call: a `next_score` is the first turn scored after one, and an
 // `ask_marker` the first worker ASK: line matched after one.
 //
-// The other four belong to the plan health call, each recording something
-// the plugin observed for itself after it. A `next_speaker` is what opened
-// the next turn: a channel message, a delivered record, or neither. The
-// plugin writes it at the end of the next turn in the same session, so a
-// plan health call with no later turn in that session carries none. It is
-// block-owner's outcome. The other three belong to the three retired plan
-// health questions, and nothing in the plugin writes them: a `lead_blocked` is
-// whether the same turn's closing text opened with the worker's own BLOCKED:
-// lead, a `chapter_within` whether the entry's plan document gained a
-// Chapter within the next few turns on that entry, and a
-// `continued_unprompted` whether work continued on its own with nobody else
-// acting first. They stay in the set because the journal holds lines of each
-// and its reader takes them as they are.
+// The next four belong to retired plan health questions, and nothing in the
+// plugin writes them. A `next_speaker` is what opened the next turn: a channel
+// message, a delivered record, or neither. A `lead_blocked` is whether the same
+// turn's closing text opened with the worker's own BLOCKED: lead, a
+// `chapter_within` whether the entry's plan document gained a Chapter within
+// the next few turns on that entry, and a `continued_unprompted` whether work
+// continued on its own with nobody else acting first. They stay in the set
+// because the journal holds lines of each and its reader takes them as they
+// are.
 //
 // The next two belong to the two turn record questions. A
 // `record_delivered_within` answers turn-open: whether the record that call
@@ -187,11 +182,11 @@ export const SEGMENT_MAX = 64;
 // within thirty calls, `false` at the call after the thirtieth or at the
 // next compaction, whichever comes first.
 //
-// The last belongs to the skill pick question. A `next_skill` names the
-// distinct skills the session's main loop invoked in the turn the prompt
-// opened, joined with commas in invocation order, or `none` where it invoked
-// no skill. It is written once against the call, at the turn's end, or at the
-// next prompt where that turn never completed.
+// The last belongs to the retired skill pick question, and nothing in the
+// plugin writes it. A `next_skill` names the distinct skills the session's
+// main loop invoked in the turn the prompt opened, joined with commas in
+// invocation order, or `none` where it invoked no skill. It stays for the same
+// reason: the journal holds its lines.
 //
 // Older files also carry `applied_since_call` and `turn_score_label` lines,
 // the outcomes of memory-value and step-drift, two questions no site asks.

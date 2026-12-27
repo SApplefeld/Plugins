@@ -163,18 +163,15 @@ import { fleetPromptText, type FleetLine } from "./fleet";
 import { boundedText, safeErrorText } from "./text";
 // The single source of the label arrays the three $.model.classify sites below
 // pass to Haiku, so the question catalog and those calls cannot drift, plus
-// the question set ids the shadow and live calls name and the resolver they
-// read the wording through.
+// the question set ids the shadow and live calls name.
 import {
   controllerLabelsOf,
   SCORER_LABELS,
   SCORER_LABELS_AFTER_NUDGE,
   MEMORY_KIND_LABELS,
   CONTROLLER_DECISION,
-  PLAN_SWITCH,
   TURN_SCORE,
   MEMORY_KIND,
-  PLAN_SWITCH_NO_MATCH,
   PROMOTABLE_SET_IDS,
   RECORD_OUTCOME_TURNS,
   STEP_EFFORT,
@@ -187,11 +184,9 @@ import {
   controllerStateText,
   controllerLastAnswerText,
   type ControllerStateFact,
-  resolverOf,
 } from "./question-catalog";
-// The decision seam, which puts the same closed question to Jev that the four
-// Haiku-paired sites below put to Haiku, and also carries the one plan
-// health question no classifier asks, plus the journal that records every
+// The decision seam, which puts the same closed question to Jev that the three
+// classify sites below put to Haiku, plus the journal that records every
 // answer.
 import { COMPLETE_TIMEOUT_MS, holdFor, type HoldHost } from "./decision-seam";
 import { segment, writeEvent, type JournalWrite } from "./decision-journal";
@@ -215,7 +210,6 @@ import { emitGoalDiff, emitGoalDiffFrom, emitKitEvent, followKitEventsOwner, new
 // lists, and its four sources: the documentation check, the memory fork, the
 // stretch fork and the registry check.
 import { docsCheckFindings, enqueueFollowUps, markFollowUpsShown, readFollowUps, registryCheckAtTurnEnd, settleFollowUps, unshownFollowUps, writeFollowUps, followUpId, followUpPathNames, followUpScanCut, launchPrimed, type DocsCheckFs, type FollowUpDecide, type FollowUpEntry, type RegistryCheckFs } from "./follow-ups";
-import { skillPickPrompt, skillPickStart } from "./skill-pick";
 // The compaction veto's rule, the release marker reads behind it, and the
 // texts the skip and the reminder render.
 import { COMPACT_CUT_MARKER, COMPACT_REMINDER_INTERVAL_MS, COMPACT_VALVE_PERCENT, CONSENT_MAX_AGE_MS, ROLE_BOUNDARY_MAX_AGE_MS, apiResultIdsOf, breakdownPercentOfWindow, cacheExpired, consentPath, consumeMarker, cutSkipText, cutWorthStarting, decideCompaction, keysPrefix, markerMatches, markerMomentHolds, percentOf, protectedResultIdsOf, readMarker, roleBoundaryPath, skipReasonText, tokensOf, type CompactionFs, type PercentSource } from "./compaction";
@@ -255,7 +249,7 @@ import { isWorkTool, isNudgeCountWork, type StepWatch, stepWatchOf, nextStepTool
 import { ASK_MARKER_LINE, ASK_MARKER_LINE_BREAK, LEAD_REASON_MAX, askAnswerLineOf, askMarkerQuestionsOf, askRecommendOf, unnamedExpiredAskQuestion, readStatusLine } from "./worker-ask";
 import { type HookBudget, type LiveAskResult as LiveAskResultFromModule, filterJevLive as filterJevLiveFromModule, JEV_LIVE_DEFAULT as JEV_LIVE_DEFAULTFromModule } from "./jev-live";
 import type { SessionState } from "./session-state";
-import { liveAsk as liveAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, openLedgerAsk as openLedgerAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule, type AskJournalDeps, type AskLayerDeps } from "./ask-layer";
+import { liveAsk as liveAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, tickOpenAsk as tickOpenAskFromModule, openLedgerAsk as openLedgerAskFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule, type AskJournalDeps, type AskLayerDeps } from "./ask-layer";
 import { addGoalEntry as addGoalEntryFromModule, closeTurnRecordAtTurnEnd as closeTurnRecordAtTurnEndFromModule, holdMessageAsRecord as holdMessageAsRecordFromModule, promoteOpenRecord as promoteOpenRecordFromModule, promotePlanTouchingRecord as promotePlanTouchingRecordFromModule, settleExpiredDispositionStamps as settleExpiredDispositionStampsFromModule, clearChildBlockedAncestors as clearChildBlockedAncestorsFromModule, type RecordsDeps } from "./records";
 import { drainAskBriefOwed as drainAskBriefOwedFromModule, drainMemoryOwed as drainMemoryOwedFromModule, drainPairDraftOwed as drainPairDraftOwedFromModule, drainOrphanSweep as drainOrphanSweepFromModule, drainBoxNotices as drainBoxNoticesFromModule, drainRecordWakes as drainRecordWakesFromModule, drainSupervisorMailbox as drainSupervisorMailboxFromModule, noteMemoryOwedDropped as noteMemoryOwedDroppedFromModule, noteMemoryWrite as noteMemoryWriteFromModule, notePairDraftsDropped as notePairDraftsDroppedFromModule, writeMemoryRecord as writeMemoryRecordFromModule, type DrainsDeps, type RecordWakeMemory } from "./drains";
 import type { RecordWake } from "./proven-record";
@@ -681,7 +675,6 @@ export async function liveAsk(
 ): Promise<LiveAskResult | null> {
   return liveAskFromModule(askJournalDepsOf(), host, event, budget, site, questionSetId, optionIds, state, jevMode, jevLive, onStamp);
 }
-function shadowAskPlanHealth(...args: AfterDeps<typeof shadowAskPlanHealthFromModule>): string | null { return shadowAskPlanHealthFromModule(askJournalDepsOf(), ...args); }
 function shadowOutcome(...args: AfterDeps<typeof shadowOutcomeFromModule>): void { shadowOutcomeFromModule(askJournalDepsOf(), ...args); }
 
 // The prompt-cache clock (hooks/cache-clock.ts), never persisted, so a fresh
@@ -2058,8 +2051,6 @@ const sess: SessionState = {
   stepWatch: stepWatchOf(null),
   askSeenAtStep: null,
   asksOpenedThisTurn: 0,
-  jevPlanHealth: new Map(),
-  jevNextSpeakerStampId: null,
   lastAnswer: null,
   stateNotLoaded: "plugin start-up did not finish, and the debug log's `session.start hook skipped` line names why",
   storeCopiesHeld: false,
@@ -6802,7 +6793,6 @@ export const register: Register = async (on, options) => {
       });
       jevLiveDropped = [];
     }
-    sess.state.decisions.push(...await skillPickStart(docsCheckFsOf($), jevMode, $.plugin.root, () => kitInstallPathOf($)));
 
     // The memory gate's floor was read at registration, above the state this
     // decision needs, so a clamp is logged here for the reason and on the
@@ -8957,7 +8947,6 @@ export const register: Register = async (on, options) => {
       originReadings.push(originReading);
       originReadingHere = originReading;
       if (originReadings.length > ORIGIN_READINGS_CAP) originReadings.shift();
-      skillPickPrompt((...o) => shadowOutcome(hostOf($), ...o), originReading.kind, keptText, (wrap, ...a) => shadowAsk(hostOf($), ...a, jevMode, null, wrap(resolverOf(hostOf($))), undefined, hookBudget));
 
       // D5b (bullet 1): an open ask never silences the worker. The guard at
       // the top of this handler has already passed the plugin's own submits
@@ -9382,7 +9371,7 @@ export const register: Register = async (on, options) => {
         closeTurnRecordAtTurnEnd: (activeGoal, closingText, askedText, activityText, endedOnLead, readLiveAgent, newerTurnStarted, mode, live, budget) => closeTurnRecordAtTurnEnd($, activeGoal, closingText, askedText, activityText, endedOnLead, readLiveAgent, newerTurnStarted, mode, live, budget),
         answerMemoryCheck: (goalId, goalIds, answer) => answerMemoryCheck($, goalId, goalIds, answer),
         followUpsAtTurnEnd: (turnId, reply, hitIds) => followUpsAtTurnEnd($, turnId, reply, hitIds, primedByLauncher),
-        liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt,
+        liveAsk, shadowAsk, shadowOutcome, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt,
         steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns,
         compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget,
         jevTurnCalls: () => jevTurnCalls,

@@ -7,7 +7,7 @@
 // submit and the register-scope values behind closures, so this module
 // never receives the engine object and holds no state of its own.
 import { ASKS_OPEN_BLOCKING_MAX, ASKS_OPEN_MAX, ASK_TITLE_TURN_BUDGET, activateNext, applyTurnToErrors, closedPlanVerdicts, headPoints, openAsksOnLiveEntries, openBlockingAsks, planHolderOf, planVerdictSuffix, reapTurnRecords, stampAskBriefTurnEnd, takeFreeTurn, type AgentState, type GoalNode, type TurnRecordStamp } from "./agent-state";
-import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowAskPlanHealth as shadowAskPlanHealthFromModule, shadowOutcome as shadowOutcomeFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
+import type { liveAsk as liveAskFromModule, openLedgerAsk as openLedgerAskFromModule, openWorkerAsk as openWorkerAskFromModule, shadowAsk as shadowAskFromModule, shadowOutcome as shadowOutcomeFromModule, withdrawLiftedAskBy as withdrawLiftedAskByFromModule } from "./ask-layer";
 import { meterSessionKnown } from "./beat";
 import type { ChannelSender, ExpectedTurn, SubmitOutcome } from "./channel-text";
 import type { ProvenHoldReading } from "./proven-record";
@@ -29,7 +29,7 @@ import { MEMORY_OWED_MAX, pushMemoryOwed } from "./memory-writer";
 import { chainReprompt, openRepromptWindow, repromptIsOwed } from "./mid-turn-reprompt";
 import { listInboxRecords, parseStoreRecord, writeReplyRecord, type InboxRecord } from "./operator";
 import type { PlanRecordReading } from "./plan-record";
-import { PLAN_HEALTH_RECENT_MAX, PLAN_HEALTH_TEXT_MAX, isPlanEntry } from "./plan-route";
+import { isPlanEntry } from "./plan-route";
 import { MEMORY_KIND, MEMORY_KIND_LABELS, RECORD_OUTCOME_TURNS, SCORER_LABELS, SCORER_LABELS_AFTER_NUDGE, STEP_EFFORT_OPTIONS, TURN_SCORE, kaizenLine, turnOpeningText, turnScoreStateText } from "./question-catalog";
 import { PROMPT_HEAD_MAX, memqKindOf } from "./recall-text";
 import type { closeTurnRecordAtTurnEnd as closeTurnRecordAtTurnEndFromModule, promotePlanTouchingRecord as promotePlanTouchingRecordFromModule } from "./records";
@@ -37,7 +37,6 @@ import { scrubText } from "./redactor";
 import { REFUSED_RETURNS_MAX, applyTurnToRefusals, promptHoldOf, type PromptHold } from "./refusal-hold";
 import { RUN_LINE_BY_PLUGIN, RUN_LINE_BY_TURN, RUN_LINE_ERROR_MAX_CHARS, RUN_LINE_TOOL, activeLeafHolderOf, hourLineHeld, hourLineOwed, hourLineSince, hourLineText, hourPositionOf, isWorkerSession, newRunLines, releaseHourLineMark, runLineDetailOf, runLineMomentOf, runLineRefusalOf, runLineText, runLineTitleOf, runLineUnsentOf, runOpens, sendHourLine, takeHourLineMark, threadLineAt, type HourLineMark } from "./run-lines";
 import { KAIZEN_LONG_TURN_MS } from "./self-review";
-import { skillPickSettle } from "./skill-pick";
 import { safeErrorText } from "./text";
 import { stepWatchOf, turnScoreToolsOf, turnToolActivityText, type TurnToolFlags } from "./turn-state-text";
 import { ASK_TURN_MAX, askMarkerQuestionsOf, askQuestionKey, askRecommendOf, ownAskStands, readStatusLine } from "./worker-ask";
@@ -116,7 +115,6 @@ export interface TurnCompleteContext extends SharedHandlerState {
   liveAsk: (...args: AfterDeps<typeof liveAskFromModule>) => ReturnType<typeof liveAskFromModule>;
   shadowAsk: (...args: AfterDeps<typeof shadowAskFromModule>) => ReturnType<typeof shadowAskFromModule>;
   shadowOutcome: (...args: AfterDeps<typeof shadowOutcomeFromModule>) => ReturnType<typeof shadowOutcomeFromModule>;
-  shadowAskPlanHealth: (...args: AfterDeps<typeof shadowAskPlanHealthFromModule>) => ReturnType<typeof shadowAskPlanHealthFromModule>;
   notePairDraftsDropped: (...args: AfterDeps<typeof notePairDraftsDroppedFromModule>) => void;
   noteMemoryOwedDropped: (...args: AfterDeps<typeof noteMemoryOwedDroppedFromModule>) => void;
   openClosingLeafOf: (plan: GoalNode) => GoalNode | undefined;
@@ -252,7 +250,7 @@ function memoryCheckHeldDecision(goalId: string, hold: PromptHold): AgentState["
 // before its `next(e)`, from the delete of the turn's open entry to the
 // completion drain it fires after itself.
 export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnCompleteInput): Promise<void> {
-  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, provenHold, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, declareExam, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, shadowAskPlanHealth, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, takeTurnAskLines, takePageAnswers, closePageAnswers, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
+  const { log, status, toast, toolCall, classifyTurnScore, classifyMemoryKind, host, commonsStore, stampTurnEndBeat, meterTurnComplete, submitReplyBackstop, queueMidTurnReprompt, openWorkerAsk, persist, activate, runHealth, completeLeafReturningClosed, provenHold, queueMemoryCheck, memoryCheckWouldAsk, queueBlockedTurnBack, readPlanDocument, declareExam, readPlanCheckout, readPlanPullRequestDraft, closeAsksOnCompletedNodes, foldSettledPlans, rollSettledRootEntries, liveTopLevelAgentRunning, settleExpiredDispositionStamps, promotePlanTouchingRecord, closeTurnRecordAtTurnEnd, answerMemoryCheck, followUpsAtTurnEnd, liveAsk, shadowAsk, shadowOutcome, notePairDraftsDropped, noteMemoryOwedDropped, openClosingLeafOf, turnIsOpen, deriveTurnStartedAt, compactionPass, memoryCheckTurns, planCompleteHeldLogged, planRecordDirResolvedLogged, planRecordUnreadableLogged, jevLive, hookBudget, jevTurnCalls, setJevTurnCalls, jevTurnLatencyMs, setJevTurnLatencyMs, toolErrorsThisTurn, setToolErrorsThisTurn, toolCallsThisTurn, nudgeCountWorkThisTurn, goalDoneClosedThisTurn, turnToolFlags, turnToolRing, turnWorkToolCalls, replyAnsweredThisTurn, replyLineThisTurn, replyCallsThisTurn, lastReplyCallAt, takeTurnAskLines, takePageAnswers, closePageAnswers, hourLineInFlight, turnPlanEditedPaths, turnFollowUps, countResetSinceNudgeOpened, currentGateTurnId, setCurrentGateTurnId, currentTurnKind, setCurrentTurnKind, currentPrompt, currentTurnAskedText, currentTurnNudged, setCurrentTurnNudged, currentTurnIsChannelOrigin, setCurrentTurnIsChannelOrigin, currentTurnIsReprompt, setCurrentTurnIsReprompt, currentTurnIsPriming, setCurrentTurnIsPriming, setCurrentTurnSenderClass, setCurrentTurnOriginKind, setCurrentTurnAuthor, setCurrentTurnEntry, isPrimingTurn, nudgedTurnId, setNudgedTurnId, turnLeafId, setTurnLeafId, turnStartSeq, setPendingCompactionBank, memoryGateDiscardPercent, drainInboxNow, inboxDeliverableNow, openLedgerAsk, withdrawLiftedAskBy, emitKitEvent, checkpoint, readContextPercent, writeCheckpointEvent, readHandoverNote, writeHandoverNote, dropDecision, sess, cfg, expectedTurns, openTurns, coordinatorPersona, architectPersona, jevMode, steppedTurns, unsteppedTicks, outlivedLogged, droppedTurns } = ctx;
   // The answer with its secrets hidden, scanned once here and read by
   // these copies this handler sends or stores: the reply backstop's
   // direct reply and its fallback re-prompt, the memory queue's answer head
@@ -331,7 +329,6 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     : null;
   const askSeenAtStepAtDelete = sess.askSeenAtStep;
   if (stepWatchAtDelete !== null) sess.stepWatch = stepWatchOf(null);
-  if (!completesSubagentLoop) skillPickSettle((...o) => shadowOutcome(host(), ...o));
   const turnOpenAfterDelete = turnIsOpen();
   const turnStartSeqAtDelete = turnStartSeq();
   // A main turn's end is the clock each owed decision brief's life counts
@@ -663,8 +660,8 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     : undefined;
   if (memoryCheck !== undefined) memoryCheckTurns.delete(e.turnId);
   // A [MEMORY CHECK] turn's answer names records rather than work on the
-  // active entry, so the last-answer writer, plan health and memory
-  // curation below leave it unread.
+  // active entry, so the last-answer writer and memory curation below
+  // leave it unread.
   const isMemoryCheckTurn = wasMemoryCheck || memoryCheck !== undefined;
   if (!completesSubagentLoop) setCurrentTurnKind("unaccounted");
   if (e.turnId === currentGateTurnId() && !(typeof e.agentId === "string" && e.agentId.length > 0)) {
@@ -1150,7 +1147,7 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
           : SCORER_LABELS;
         try {
           // Bound to a name so the same bytes reach Haiku and Jev, whether
-          // Jev is asked live or in shadow. The catalog builds it, so .kit/jev-gold/replay.mjs
+          // Jev is asked live or in shadow. The catalog builds it, so test-personas/jev-gold/replay.mjs
           // builds the same state from a sampled turn.
           const scoreState = turnScoreStateText(askedTextAtDelete, e.answer, g.objective, scoreToolsAtDelete);
           // Where turn-score is named live, Jev is asked live over the same
@@ -1854,51 +1851,6 @@ export async function serveTurnComplete(ctx: TurnCompleteContext, e: TurnComplet
     // its own reply calls.
     const repliesRun = closedHolder?.runLines ?? (planHolder?.runLines?.closedAt === undefined ? planHolder?.runLines : undefined);
     if (repliesRun !== undefined) repliesRun.replies += replyCallsAtDelete;
-  }
-
-  // The plan health request and its one outcome joiner. Everything here
-  // writes journal lines and session memory and nothing else: no branch
-  // above or below reads a value from it, and the one decision it can push
-  // is the journal's own write-failure line.
-  //
-  // The origin of this turn settles the next_speaker outcome of the
-  // previous plan health call, whatever entry that call was on. Every
-  // record held for an entry that has completed, been abandoned or left
-  // the tree is dropped, whichever entry this turn was on. Last, on a
-  // completed turn on a plan entry, block-owner is asked over this turn's
-  // closing text and the entry's last few.
-  if (jevMode === "shadow") {
-    const nextSpeakerStampId = sess.jevNextSpeakerStampId;
-    if (nextSpeakerStampId !== null) {
-      sess.jevNextSpeakerStampId = null;
-      shadowOutcome(host(), nextSpeakerStampId, "next_speaker", wasChannelOrigin ? "channel" : wasDelivery ? "delivery" : "neither");
-    }
-    for (const heldId of [...sess.jevPlanHealth.keys()]) {
-      const heldEntry = sess.state.goals.find((g) => g.id === heldId);
-      if (!heldEntry || heldEntry.status === "complete" || heldEntry.status === "abandoned") sess.jevPlanHealth.delete(heldId);
-    }
-    if (turnLeaf && isPlanEntry(sess.state, turnLeaf)) {
-      const entryId = turnLeaf.id;
-      const entryOver = turnLeaf.status === "complete" || turnLeaf.status === "abandoned";
-      // A subagent's completion is its report, not the worker's closing
-      // text, so it asks nothing and enters no recent text.
-      if (!skipped && !isMemoryCheckTurn && !completesSubagentLoop && sess.isOwner && !entryOver) {
-        let record = sess.jevPlanHealth.get(entryId);
-        if (record === undefined) {
-          record = { closingTexts: [] };
-          sess.jevPlanHealth.set(entryId, record);
-        }
-        // The one cut of the closing text, which both the request's
-        // closingText and the recent list carry: the journal's state
-        // column is exempt from the field clamp, so what bounds a call
-        // line and the request body is this cut alone.
-        const closingText = headPoints(e.answer, PLAN_HEALTH_TEXT_MAX);
-        record.closingTexts.push(closingText);
-        while (record.closingTexts.length > PLAN_HEALTH_RECENT_MAX) record.closingTexts.shift();
-        const stampId = shadowAskPlanHealth(host(), closingText, [...record.closingTexts], jevMode, hookBudget);
-        if (stampId !== null) sess.jevNextSpeakerStampId = stampId;
-      }
-    }
   }
 
   // Memory curation: distill, don't snapshot.
