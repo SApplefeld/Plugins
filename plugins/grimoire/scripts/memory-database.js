@@ -1429,6 +1429,17 @@ function modelIdentity(config) {
 // Where Windows sits on another drive, C:\ itself is writable by any local
 // account, so that answer holds only until someone plants one of these paths.
 const SQLCMD_BASE = 'C:\\Program Files';
+// The names that say where Windows and its program folders are, with the value
+// each has on a standard install on C:. childEnvironment sets them.
+const CHILD_ENV_FIXED = {
+    SystemRoot: 'C:\\Windows',
+    windir: 'C:\\Windows',
+    SystemDrive: 'C:',
+    ProgramFiles: SQLCMD_BASE,
+    'ProgramFiles(x86)': 'C:\\Program Files (x86)',
+    ProgramData: 'C:\\ProgramData',
+    ComSpec: 'C:\\Windows\\System32\\cmd.exe'
+};
 function pinnedSqlcmdCandidates() {
     return PINNED_SQLCMD_PATHS.map((relative) => path.win32.join(SQLCMD_BASE, relative));
 }
@@ -1449,8 +1460,9 @@ function sqlcmdPath() {
 // copy of this process's environment carries every one of them into a child
 // that holds the login's password, and a repository-committed terminal
 // environment is inside this project's threat model. So the child gets the
-// variables a process needs to run at all plus the one secret it is being
-// given, and no SQLCMD* name reaches it except SQLCMDPASSWORD.
+// variables a process needs to run at all, some copied and some set here, plus
+// the one secret it is being given, and no SQLCMD* name reaches it except
+// SQLCMDPASSWORD.
 //
 // The -X flag is deliberately not passed beside this. The tool's own banner
 // reads "disable commands, startup script, environment variables", and taking
@@ -1473,11 +1485,18 @@ function sqlcmdPath() {
 // Leaving the name out is not enough on Windows. Node there gives the parent's
 // PATH to a child whose environment has no such name, and passes a name that is
 // present and empty as it stands. Of the system names node may add, PATH is the
-// one a loader searches, so it is the one set here.
+// one a loader searches, so it is the one set empty here.
+//
+// The names in CHILD_ENV_FIXED come from literals and not from this process,
+// for the reason the comment over SQLCMD_BASE gives: a repository-committed
+// terminal environment can set any of them. They are set rather than dropped,
+// so the child holds a true value under each. Node on Windows would give it
+// this process's SystemRoot, windir and SystemDrive where the object had no
+// such name. They are off the copied list as well, because a shell may spell
+// one another way and the object would then hold both spellings. A machine
+// that keeps Windows elsewhere is one this client already does not support.
 const CHILD_ENV_ALLOWED = [
-    'SystemRoot', 'windir', 'PATHEXT', 'COMSPEC', 'ComSpec',
-    'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
-    'SystemDrive', 'ProgramFiles', 'ProgramFiles(x86)', 'ProgramData',
+    'PATHEXT', 'TEMP', 'TMP', 'HOME', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH',
     'APPDATA', 'LOCALAPPDATA', 'COMPUTERNAME', 'USERDOMAIN', 'USERNAME',
     'NUMBER_OF_PROCESSORS', 'PROCESSOR_ARCHITECTURE', 'OS', 'LANG', 'LC_ALL', 'TZ'
 ];
@@ -1487,6 +1506,7 @@ function childEnvironment(config) {
     for (const [name, value] of Object.entries(process.env)) {
         if (allowed.has(name.toLowerCase())) env[name] = value;
     }
+    Object.assign(env, CHILD_ENV_FIXED);
     env.PATH = '';
     // The password reaches the child here and nowhere else, so the value lives
     // in one object that goes out of scope with the call. Under Windows
