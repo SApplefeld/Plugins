@@ -48,9 +48,9 @@ export function decidedAt(at: number): string {
 export const MAX_DOOR_ANSWER_WORDS_LENGTH = 3_500;
 
 /**
- * The line an agreement through the local door sends: the page's Agree line, the ask's id quoted
- * and cut, the recommendation as the ledger holds it on one line and the decision time, ending in
- * the portal where the page's line names the page.
+ * The line an agreement through the local door sends: the page's batch Agree line, the ask's id
+ * quoted and cut, the recommendation as the ledger holds it on one line and the decision time,
+ * ending in the portal where the page's line names the page.
  */
 export function doorAgreeLine(askId: string, recommend: string, at: number): string {
   return `Agree: proceed on your recommendation on ask "${quoted(askId)}", "${oneLine(recommend)}". Decided ${decidedAt(at)} from the portal.`;

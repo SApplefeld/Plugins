@@ -1349,9 +1349,12 @@ export type ActStatus =
  * the session closes that ask, the recommendation as the ledger holds it on one line, ending in an
  * ellipsis where the ledger cut it, then the decision time. The kit lifts
  * a hold on any operator-class line whatever its words, and the worker reads these as the operator's answer.
+ * With `alone`, which a single Agree passes, it ends "from the page, on this ask alone." Without it, as for
+ * each item of a batch, a batch of one included, it ends "from the page." A session tells the two apart by
+ * those words.
  */
-export function agreeLine(askId: string, recommend: string, at: number): string {
-  return `Agree: proceed on your recommendation on ask "${quoted(askId)}", "${oneLine(recommend)}". Decided ${decidedAt(at)} from the page.`;
+export function agreeLine(askId: string, recommend: string, at: number, alone = false): string {
+  return `Agree: proceed on your recommendation on ask "${quoted(askId)}", "${oneLine(recommend)}". Decided ${decidedAt(at)} from the page${alone ? ", on this ask alone" : ""}.`;
 }
 
 /**
@@ -1554,7 +1557,7 @@ export function registerAgreeHandlers(register: WebHandler["register"], options:
       recommend,
       inBatch,
       deliver: deliverTo(repo, login),
-      line: (entry, recommended, at) => agreeLine(entry.id, recommended, at),
+      line: (entry, recommended, at) => agreeLine(entry.id, recommended, at, !inBatch),
       how: "agreed",
       label: askLabel("agree", repo),
     });
