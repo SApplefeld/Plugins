@@ -238,7 +238,7 @@ import { testHangGateGuard } from "./guards/test-hang-gate";
 import { inplaceRewriteGuard } from "./guards/inplace-rewrite";
 // The memq grant, answered on tool.check.
 import { MEMQ_GRANT_REASON, memqGrantMatches, memqGrantable, type MemqGrantDeps } from "./guards/memq-grant";
-import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, REFUSED_TOOLS, REFUSED_TOOL_REASON, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, serverOf, setRecordNames, setRedactorOn, setRestoreTools, storesMemq, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
+import { ATTACHMENT_WITHHELD, BLOCK_WITHHELD, bodyFileRefusal, notScannedRefusal, PROMPT_WITHHELD, SPAWN_WITHHELD, scrubAttachment, scrubContextBlocks, scrubPrompt, scrubServed, scrubSpawn, scrubText, seedFiles, seedVault, setKeepTools, setRecordNames, setRedactorOn, storesMemq, toolCallBack, toolCallDown, toolCallRefusal, unplacedMatchRefusal, unreadPartRefusal, unrestoredNotice, withheldContextBlocks, withheldToolResult, type SeedFile, type ToolCallDown } from "./redactor";
 import { ROUTINE_LEAD_TEXT } from "./routines";
 import { drainOwnIdNote, setOwnSessionId } from "./redactor-detect";
 import { type ExpectedTurn, turnTextEquals, findExpectedTurn, type ChannelSender as ChannelSenderFromModule, OPERATOR_SENDER, ASKED_BY_MAX_CHARS as ASKED_BY_MAX_CHARSFromModule, channelSenderOf as channelSenderOfFromModule, operatorChannelLinesOf, TASK_TEXT_MAX_CHARS as TASK_TEXT_MAX_CHARSFromModule, TASK_ID_MAX_CHARS as TASK_ID_MAX_CHARSFromModule, type SubmitOutcome, removeExpectedTurn, CHANNEL_SEGMENT_PATTERN, CHANNEL_SEGMENT_MAX_BYTES, channelSegmentPath } from "./channel-text";
@@ -6199,11 +6199,11 @@ export const register: Register = async (on, options) => {
   // scrubs in redactor.ts read their own copy.
   redactorOn = cfg.redactor !== false && cfg.redactor !== "false";
   setRedactorOn(redactorOn);
-  // The MCP tools and servers the redactor restores into beside the six
-  // local tools, read from redactorRestoreTools into redactor.ts's own set.
-  // The entries it dropped are logged once at session.start below, where the
-  // session can log.
-  const restoreDropped = setRestoreTools(cfg.redactorRestoreTools);
+  // The MCP tools and servers the redactor restores nothing into, read from
+  // redactorKeepTools into redactor.ts's own set beside its built-in servers.
+  // Every other MCP tool restores but a refused one. The entries it dropped
+  // are logged once at session.start below, where the session can log.
+  const keepDropped = setKeepTools(cfg.redactorKeepTools);
 
   // jevLive names, by question-set id, which of PROMOTABLE_SET_IDS's
   // questions may read Jev's live answer through liveAsk instead of always
@@ -6301,13 +6301,9 @@ export const register: Register = async (on, options) => {
     // text is undefined where it is missing or not read and null where its read
     // failed, and any other throw seeds nothing more; the start runs on.
     if (redactorOn) {
-      // Each redactorRestoreTools entry the setter dropped, with its reason:
-      // an MCP tool name REFUSED_TOOLS holds as refused, and any other entry,
-      // WebFetch among them, as not an MCP name.
-      for (const entry of restoreDropped) {
-        const reason = serverOf(entry) !== null && REFUSED_TOOLS.has(entry) ? REFUSED_TOOL_REASON : "not an MCP tool or server name";
-        $.ui.log(`redactor: restore entry '${entry}' dropped: ${reason}`);
-      }
+      // Each redactorKeepTools entry the setter dropped, WebFetch among them:
+      // only an MCP tool or server name keeps anything.
+      for (const entry of keepDropped) $.ui.log(`redactor: keep entry '${entry}' dropped: not an MCP tool or server name`);
       try {
         const envNames = ["TYPESAFE_API_KEY", "ANTHROPIC_API_KEY", "GH_TOKEN", "GITHUB_TOKEN", "DEEPGRAM_API_KEY", "TMW_REPORTING_TOKEN"];
         const env = await Promise.allSettled([$.env.get("TYPESAFE_API_KEY"), $.env.get("ANTHROPIC_API_KEY"), $.env.get("GH_TOKEN"), $.env.get("GITHUB_TOKEN"), $.env.get("DEEPGRAM_API_KEY"), $.env.get("TMW_REPORTING_TOKEN")]);

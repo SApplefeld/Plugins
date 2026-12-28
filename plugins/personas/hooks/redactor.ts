@@ -2,9 +2,11 @@
 // hooks/index.ts imports. It keeps secrets out of the session transcript: a
 // value a tool prints, a prompt carries, a context block holds or a subagent
 // task quotes is swapped for a stable placeholder before the model reads it,
-// and the real value comes back only inside one of six local tools, or an
-// MCP tool the redactorRestoreTools setting names, in a call the store list
-// does not name. A use line can still write somewhere off that list.
+// and the real value comes back only inside one of nine local tools or an
+// MCP tool that is neither refused nor kept, in a call the store list does
+// not name. A kept tool is one of the jev or personas servers, or one the
+// redactorKeepTools setting names. A use line can still write somewhere off
+// that list.
 // Everything that decides what a secret is lives in ./redactor-detect.ts, the
 // detector ported from the transcript-redactor mod; this file turns it into
 // the plain steps index.ts runs inside its own handlers, at the events where
@@ -132,12 +134,9 @@
 // and a line ending inside an open quote is refused with a sentence naming
 // the cause.
 //
-// The comment at redactor-detect.ts:61-64 (detect.ts:42-45 in the mod) is the
-// mod's own: it says a tool that hands its input to the network gets the
-// placeholder as written. That file is ported whole and its comment stays as
-// the mod wrote it; for Bash and PowerShell on this engine the rule above
-// supersedes it, since each restores every line the store rule does not
-// catch, and so does an MCP tool the redactorRestoreTools setting names.
+// The detector's DEFAULT_RESTORE_TOOLS decides nothing here: DETECTOR_OPTIONS
+// below hands makeConfig this file's own nine. restoresInto alone says which
+// call restores.
 //
 // The vault is seeded at session start. index.ts reads the six environment
 // names, the three files under the home's .claude directory and each path in
@@ -198,19 +197,18 @@ import {
   type WalkState,
 } from "./redactor-detect";
 
-// The detector's knobs: the six local tools, the two shells among them,
-// plus the MCP tools the redactorRestoreTools setting names through
-// setRestoreTools; an allow list that holds the stored record names
-// setRecordNames was handed and nothing else, empty until then; email hiding
-// off, restore on, notices on, the entropy floors 3.6 and 3.0, the length
-// floor 24, no extra prefixes.
-// restoresInto reads the set, the server set and REFUSED_TOOLS: a tool none
-// admits restores nothing, whatever the store rule says of its line.
-// FILE_WRITERS is the file-writing part of the six: the four whose input
+// The detector's knobs: the nine engine tools that restore, the two shells
+// and the three read tools among them; an allow list that holds the stored
+// record names setRecordNames was handed and nothing else, empty until then;
+// email hiding off, restore on, notices on, the entropy floors 3.6 and 3.0,
+// the length floor 24, no extra prefixes.
+// An engine tool outside the nine restores nothing. An MCP tool is never in
+// the set: restoresInto admits every one but a refused or a kept one.
+// FILE_WRITERS is the file-writing part of the nine: the four whose input
 // becomes a file's content, where toolCallRefusal refuses a placeholder the
 // vault cannot restore.
 const FILE_WRITERS: ReadonlySet<string> = new Set(["Write", "Edit", "MultiEdit", "NotebookEdit"]);
-const RESTORE_TOOLS = ["Bash", "PowerShell", ...FILE_WRITERS].join(",");
+const RESTORE_TOOLS = ["Bash", "PowerShell", ...FILE_WRITERS, "Read", "Grep", "Glob"].join(",");
 const DETECTOR_OPTIONS: Record<string, unknown> = {
   secrets: true,
   pii: false,
@@ -225,8 +223,7 @@ const DETECTOR_OPTIONS: Record<string, unknown> = {
   allowPrefixes: "",
   denyPrefixes: "",
 };
-// Reassigned by setRestoreTools and setRecordNames, each of which carries the
-// other's set over; every closure below reads it at the call.
+// Reassigned by setRecordNames; every closure below reads it at the call.
 let cfg: Config = makeConfig(DETECTOR_OPTIONS);
 
 // The program and verb pairs that write a store that outlives the session.
@@ -289,13 +286,13 @@ export const STORE_WRITERS: readonly (readonly [string, string])[] = [
   ["az", "invoke"],
 ];
 
-// The tools outside the restore set whose input is refused where it carries
-// a raw secret: the persona MCP tools whose free-text fields reach the goal
-// store the coordinator and the fleet cards read, the roster every persona
-// launches from or a check's declaration a later reader reads, the relay's
-// reply tool, and the four engine tools that hand
-// their input to another model or the network. Every other non-restore tool
-// passes its input as written.
+// The tools that never receive a real value, whatever any setting names, and
+// whose input is refused where it carries a raw secret: the persona MCP tools
+// whose free-text fields reach the goal store the coordinator and the fleet
+// cards read, the roster every persona launches from or a check's declaration
+// a later reader reads, the relay's reply tool, and the four engine tools
+// that hand their input to another model or the network. A raw secret in any
+// other call but a shell store line passes as written.
 export const REFUSED_TOOLS: ReadonlySet<string> = new Set([
   "mcp__personas__agentic_say",
   "mcp__personas__memory_add",
@@ -320,19 +317,29 @@ export const REFUSED_TOOLS: ReadonlySet<string> = new Set([
   "WebSearch",
 ]);
 
-// The MCP servers the redactorRestoreTools setting names, each as the
-// `mcp__<server>` prefix: a tool restores where serverOf its name is in this
-// set. The tool names the setting names sit in cfg.restoreTools beside the
-// six. setRestoreTools replaces both.
-let restoreServers: ReadonlySet<string> = new Set();
+// The MCP servers kept whatever the setting names, each as the
+// `mcp__<server>` prefix. A Jev server sends its input to a model provider
+// that keeps its own transcript, and is matched only where the host registers
+// it as `jev`. The persona plugin answers its own tools and needs no real
+// value in them.
+const KEPT_SERVERS: readonly string[] = ["mcp__jev", "mcp__personas"];
+
+// The kept set: the entries of the redactorKeepTools setting that read as an
+// MCP tool name, and those that read as a server name beside KEPT_SERVERS.
+// isKept matches a tool against both. A kept tool receives the placeholder as
+// written; every other MCP tool off REFUSED_TOOLS restores. setKeepTools
+// replaces both.
+let keptTools: ReadonlySet<string> = new Set();
+let keptServers: ReadonlySet<string> = new Set(KEPT_SERVERS);
 
 // The server prefix of an MCP tool name, `mcp__<server>` for
 // `mcp__<server>__<tool>`: the text before the second `__`. Null where the
 // name is not a string, does not open with `mcp__`, holds no second `__`, or
 // has an empty server or tool part, so `mcp__eleos`, `mcp____x` and
-// `mcp__a__` each give null and `mcp__a__b__c` gives `mcp__a`. index.ts
-// reads it to tell an MCP tool name from any other dropped entry.
-export function serverOf(tool: unknown): string | null {
+// `mcp__a__` each give null and `mcp__a__b__c` gives `mcp__a`. A name it
+// reads a server for is an MCP tool's, which restores unless it is refused or
+// kept.
+function serverOf(tool: unknown): string | null {
   if (typeof tool !== "string" || !tool.startsWith("mcp__")) return null;
   const cut = tool.indexOf("__", 5);
   return cut > 5 && cut + 2 < tool.length ? tool.slice(0, cut) : null;
@@ -344,27 +351,43 @@ function isServerName(entry: string): boolean {
   return entry.startsWith("mcp__") && entry.length > 5 && !entry.includes("__", 5);
 }
 
-// Reads plugin.json's `redactorRestoreTools` setting, which index.ts hands
-// over at register, and rebuilds the restore set from it: the six fixed
-// tools plus each entry that is an MCP tool name, and the server set from
-// each entry that is an MCP server name. An entry is trimmed and read
-// case-sensitively, since tool names are. Any other entry, and a tool entry
-// REFUSED_TOOLS names, is dropped, and the dropped entries come back as the
-// bare strings, in order, for index.ts to log. A setting that is not a
-// string reads as empty. Each call replaces the last call's set.
-export function setRestoreTools(setting: unknown): string[] {
-  const tools: string[] = [];
-  const servers = new Set<string>();
+// Reads plugin.json's `redactorKeepTools` setting, which index.ts hands
+// over at register, and rebuilds the kept set from it: each entry that is an
+// MCP tool name, and KEPT_SERVERS plus each entry that is an MCP server name.
+// An entry is trimmed and read case-sensitively, since tool names are. A
+// trailing `__*` is cut before the entry is read. An entry that then holds any
+// character but an ASCII letter, a digit, `_` or `-` is dropped, since a tool
+// name holds no other character and the entry would keep nothing. A tool entry
+// REFUSED_TOOLS names is kept as any other is, and changes nothing. Any other
+// entry is dropped, and the dropped entries come back trimmed and otherwise as
+// written, in order, for index.ts to log. A setting that is not a string reads
+// as empty. Each call replaces the last call's set.
+export function setKeepTools(setting: unknown): string[] {
+  const tools = new Set<string>();
+  const servers = new Set<string>(KEPT_SERVERS);
   const dropped: string[] = [];
   const entries = typeof setting === "string" ? setting.split(",").map((s) => s.trim()).filter((s) => s !== "") : [];
   for (const entry of entries) {
-    if (serverOf(entry) !== null && !REFUSED_TOOLS.has(entry)) tools.push(entry);
-    else if (isServerName(entry)) servers.add(entry);
+    const name = entry.endsWith("__*") ? entry.slice(0, -3) : entry;
+    if (/[^A-Za-z0-9_-]/.test(name)) dropped.push(entry);
+    else if (serverOf(name) !== null) tools.add(name);
+    else if (isServerName(name)) servers.add(name);
     else dropped.push(entry);
   }
-  cfg = makeConfig({ ...DETECTOR_OPTIONS, restoreTools: [...RESTORE_TOOLS.split(","), ...tools], allow: [...cfg.allow] });
-  restoreServers = servers;
+  keptTools = tools;
+  keptServers = servers;
   return dropped;
+}
+
+// Whether a tool is kept: the setting names it, its server is a kept one, or
+// its name opens with a kept entry of either form followed by `__`. The last
+// is there because a tool name does not say where its server's name ends: that
+// name can itself hold `__` or end in `_`. An entry that already ends in `__`
+// keeps every tool whose name opens with the entry as it stands.
+function isKept(tool: string): boolean {
+  const server = serverOf(tool);
+  if (keptTools.has(tool) || (server !== null && keptServers.has(server))) return true;
+  return [...keptTools, ...keptServers].some((entry) => tool.startsWith(entry.endsWith("__") ? entry : `${entry}__`));
 }
 
 // The names the set admits: a kind word, a hyphen, then one or more letters a
@@ -389,7 +412,7 @@ const RECORD_NAME_CAP = 80;
 // the last call's set.
 export function setRecordNames(names: Iterable<string>): void {
   const kept = [...names].filter((name) => name.length <= RECORD_NAME_CAP && RECORD_NAME.test(name));
-  cfg = makeConfig({ ...DETECTOR_OPTIONS, restoreTools: [...cfg.restoreTools], allow: kept });
+  cfg = makeConfig({ ...DETECTOR_OPTIONS, allow: kept });
 }
 
 // The surfaces a refused shell line is named by: a memq line by the memq
@@ -1149,25 +1172,26 @@ export async function bodyFileRefusal(
   return null;
 }
 
-// Whether a call restores: its tool is in the restore set, or its server
-// prefix is in the server set, and it is not on REFUSED_TOOLS, and it is not
-// a shell store line. The refused check runs here, at the call, since a
-// server entry can cover a refused tool, and a restore after the refusal
-// would carry the real value into the store the refusal protects.
+// Whether a call restores. The order is the rule. A tool on REFUSED_TOOLS and
+// a shell store line restore nothing, since a restore after the refusal would
+// carry the real value into the store the refusal protects. Then a kept tool
+// restores nothing. Then every other MCP tool restores, one on another
+// machine included. An engine tool restores only where the fixed nine name
+// it.
 function restoresInto(e: ToolCallInput): boolean {
   if (!cfg.restore || REFUSED_TOOLS.has(e.tool) || storingShell(e)) return false;
-  if (cfg.restoreTools.has(e.tool)) return true;
-  const server = serverOf(e.tool);
-  return server !== null && restoreServers.has(server);
+  if (isKept(e.tool)) return false;
+  return serverOf(e.tool) !== null || cfg.restoreTools.has(e.tool);
 }
 
-// The four reasons a live placeholder went down as written, each the tail
+// The five reasons a live placeholder went down as written, each the tail
 // of the notice unrestoredNotice builds.
-export const NOT_RESTORE_TOOL_REASON = "it is not a restore tool; name an MCP tool in redactorRestoreTools, or use Bash, PowerShell, Write or Edit";
+export const NOT_RESTORE_TOOL_REASON = "it is not a restore tool; use Bash, PowerShell, Write or Edit";
 export const STORE_LINE_REASON = "a shell line that writes a store keeps its placeholders";
 export const REFUSED_TOOL_REASON = "a refused tool never receives a real value";
 export const SERVED_TOOL_REASON = "the plugin serves this tool itself and restores nothing into it";
-// The fifth reason, for a placeholder the vault cannot restore on any tool
+export const KEPT_TOOL_REASON = "a built-in kept server serves it, or the host's redactorKeepTools setting names it";
+// The sixth reason, for a placeholder the vault cannot restore on any tool
 // but the file writers.
 export const UNKNOWN_PLACEHOLDER_REASON = "the redactor cannot restore this placeholder; read the value's source again in this session";
 
@@ -1234,9 +1258,10 @@ function cannotRestoreRefusal(tool: string, count: number): string {
 // is not one. A call that restores earns no notice for its live ones. For
 // any other call holding one, the reason is the first rule that kept the
 // value out: a shell store line, then the refused list, then a call the
-// module served, then the restore set. A call holding no live placeholder
-// and an unknown one, on any tool but the file writers, which are refused
-// before they run, names UNKNOWN_PLACEHOLDER_REASON, whether or not it
+// module served, then a kept tool, then an engine tool outside the fixed
+// nine. A call holding no live placeholder and an unknown one, on any tool
+// but the file writers, which are refused before they run, names
+// UNKNOWN_PLACEHOLDER_REASON, whether or not it
 // restores; a call holding both kinds keeps the live one's answer. The text
 // names the tool and the reason, never a value. It never throws: an input
 // the search cannot read earns no notice.
@@ -1245,7 +1270,7 @@ export function unrestoredNotice(e: ToolCallInput, nextRan: boolean): string | n
     let reason: string;
     if (holdsLivePlaceholder(e)) {
       if (nextRan && restoresInto(e)) return null;
-      reason = storingShell(e) ? STORE_LINE_REASON : REFUSED_TOOLS.has(e.tool) ? REFUSED_TOOL_REASON : !nextRan ? SERVED_TOOL_REASON : NOT_RESTORE_TOOL_REASON;
+      reason = storingShell(e) ? STORE_LINE_REASON : REFUSED_TOOLS.has(e.tool) ? REFUSED_TOOL_REASON : !nextRan ? SERVED_TOOL_REASON : isKept(e.tool) ? KEPT_TOOL_REASON : NOT_RESTORE_TOOL_REASON;
     } else if (!FILE_WRITERS.has(e.tool) && unknownPlaceholders(e).size > 0) {
       reason = UNKNOWN_PLACEHOLDER_REASON;
     } else {

@@ -235,7 +235,7 @@
       "type": "boolean",
       "default": true,
       "title": "Transcript redactor",
-      "description": "Whether the redactor hides secrets from the transcript: a value a tool prints, a prompt carries, a context block holds or a subagent task quotes is swapped for a placeholder before the model reads it, the real value is restored only inside Bash, PowerShell, Write, Edit, MultiEdit and NotebookEdit, in a call that writes no store, or inside an MCP tool redactorRestoreTools names, and a store surface carrying a raw secret is refused. true by default. false passes every event through untouched."
+      "description": "Whether the redactor hides secrets from the transcript: a value a tool prints, a prompt carries, a context block holds or a subagent task quotes is swapped for a placeholder before the model reads it, and a store surface carrying a raw secret is refused. The real value is restored inside nine local tools, Bash, PowerShell, Write, Edit, MultiEdit, NotebookEdit, Read, Grep and Glob, and inside every MCP tool, so an MCP server on another machine receives real values by default. These calls keep the placeholder: a shell line that writes a store, a tool on the redactor's refused list, and a tool of the jev server, of the persona plugin's own server or that redactorKeepTools names. true by default. false passes every event through untouched."
     },
     "relayAdapter": {
       "type": "string",
@@ -253,7 +253,13 @@
       "type": "string",
       "default": "",
       "title": "Redactor restore tools",
-      "description": "A comma-separated list of the MCP tools that receive a secret's real value in place of its placeholder, as Bash, PowerShell, Write, Edit, MultiEdit and NotebookEdit do, with their results scanned and the handed values re-hidden. An entry is either a tool name, mcp__<server>__<tool>, which restores that tool, or a server name, mcp__<server>, which restores every tool of that server except the refused ones. Any other entry is dropped and logged once at session start. A tool on the redactor's refused list never restores, whatever this setting names, and the persona tools whose text another persona or a shared store reads and the relay's reply tool are on it. The setting applies only while redactor is true. Empty by default, which restores into the six local tools alone."
+      "description": "This setting is no longer read, and its key stays declared because a host's settings file can still carry it."
+    },
+    "redactorKeepTools": {
+      "type": "string",
+      "default": "",
+      "title": "Redactor keep tools",
+      "description": "A comma-separated list of the MCP tools that receive a secret's placeholder as written, never its real value, such as those of a model provider that keeps what it is sent. An entry is either a tool name, mcp__<server>__<tool>, which keeps that tool, or a server name, mcp__<server>, which keeps every tool of that server. A trailing __* on either is ignored. An entry of either form also keeps every tool whose name continues it after a double underscore, and a tool name entry may itself end in that double underscore. Any other entry, one holding a character other than an ASCII letter, a digit, _ or - included, is dropped and logged once at session start. A server registered as jev and the persona plugin's own server are always kept, whatever this setting names. A host that registers Jev under another name lists that name here. An MCP tool that writes a lasting record, such as an issue or a comment, receives the real value by default, and a host can name that tool here to keep it on the placeholder. The setting applies only while redactor is true. Empty by default, which keeps those two servers alone."
     }
   }
 }

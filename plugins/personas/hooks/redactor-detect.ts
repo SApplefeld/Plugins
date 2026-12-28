@@ -36,9 +36,8 @@
 // place: `[REDACTED-SECRET-1a2b3c4d]`. Within one session the same value always
 // mints the same placeholder, so the model can still tell one customer from
 // another, and the placeholder is swapped back for the real value on the way
-// into a local restore tool or an MCP tool the host's redactorRestoreTools
-// setting names, so a `Bash` command or a `Write` still carries the real
-// key.
+// into a local restore tool or an MCP tool that is neither refused nor kept,
+// so a `Bash` command or a `Write` still carries the real key.
 //
 // Nothing is written to disk. The vault dies with the session.
 
@@ -59,10 +58,11 @@ export type Config = {
   denyPrefix: readonly string[]
 }
 
-// The tools that run on this machine. A placeholder is only swapped back for
-// its real value in these: a tool that hands its input to another model or to
-// the network (Agent, WebFetch, WebSearch, SendMessage, an MCP tool) gets the
-// placeholder as written.
+// The restoreTools makeConfig uses where its caller passes none. It decides no
+// tool call: restoresInto in redactor.ts does, with its own list. There nine
+// local tools and every MCP tool that is neither refused nor kept receive the
+// real value. A refused or kept tool, a shell line that writes a store and any
+// other engine tool get the placeholder as written.
 export const DEFAULT_RESTORE_TOOLS = 'Bash,Write,Edit,MultiEdit,NotebookEdit'
 
 // ---------------------------------------------------------------- the vault
