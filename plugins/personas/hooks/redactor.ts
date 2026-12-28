@@ -28,8 +28,9 @@
 // real value before the shell runs, unless the command writes a store. A
 // use line, one that sends the value to a host, such as a curl call with a
 // key in its header or a gh secret set, is the use the redactor exists to
-// allow: it receives the real value before it runs, and what it prints of
-// that value comes back to the model hidden. A store line, one that writes
+// allow: it receives the real value before it runs, and where it prints that
+// value as written, as a JSON string writes it or percent-encoded, the copy
+// comes back to the model hidden. A store line, one that writes
 // text into a store that outlives the session, a memq record, a git commit,
 // tag or note, a GitHub issue, draft issue, pull request, release, gist or
 // discussion body, a GitHub Actions variable, or an Azure DevOps pull
@@ -145,8 +146,8 @@
 // keepSecret. Where that id is a UUID, keepSecret keeps no part of it of
 // eight characters or more either. A kept value of eight characters
 // or more is hidden everywhere for the rest of the session, a stored record
-// name among them, and a shorter one only in the
-// tool call that restored it. A file that is missing or could not be
+// name among them, and a shorter one only in a
+// tool call handed it or an escaped copy of it. A file that is missing or could not be
 // read, a JSON file that does not parse, a home directory that could not be
 // read, and a credentialFiles entry that is not an absolute path each seed
 // nothing and earn one log line. The logins file is the exception: it is
@@ -184,6 +185,7 @@ import { dataBodies, effectiveDirs, maskQuoted, resolveTarget, type LexHost } fr
 import {
   collect,
   escapeLiteralTags,
+  hideAlso,
   hideClasses,
   keepSecret,
   makeConfig,
@@ -194,6 +196,7 @@ import {
   standsAllowed,
   walk,
   type Config,
+  type Stretch,
   type WalkState,
 } from "./redactor-detect";
 
@@ -574,8 +577,9 @@ export function setScanClock(now: () => number): void {
 // the tick's throw once the first reading has finished, and the text keeps
 // its first reading. Its second charge stays charged. Where the call holds
 // a string not yet scanned at that moment, that string's first tick throws,
-// and where the text holds a value the call was handed, toolCallBack's own
-// tick throws. Either withholds the whole call, as when a first reading passes the
+// and where the text holds a value the call was handed as written, or the
+// search for an escaped copy runs over the text, toolCallBack's own tick
+// throws. Either withholds the whole call, as when a first reading passes the
 // deadline. A budget told no bound takes no second reading: its
 // caller reads whether a scan changed its text and where that scan hid each
 // span, and the first reading settles both.
@@ -1287,10 +1291,15 @@ export function unrestoredNotice(e: ToolCallInput, nextRan: boolean): string | n
 // call, the input as written, placeholders included. Every placeholder
 // kind the mod's restore covers is restored, a
 // LITERAL one giving back the placeholder text it stands for. `handed` holds
-// the real values this call was given, the SECRET restores alone, so whatever
-// the tool prints of them comes back hidden, even bare and short, where no
-// detector would fire, save where standsAllowed spares it, which it never does
-// for a seeded value.
+// the values toolCallBack hides in this call's answer, each as written and in
+// its two escaped forms, even bare and short, where no detector would fire,
+// save under four characters and where standsAllowed spares one as written,
+// which it never does for a seeded value. They are the real values this call
+// was given, the SECRET restores alone, and, where one of those holds an
+// escaped copy toolCallBack hid earlier, the plain value that copy reads back
+// as, since a tool that decodes its input answers with the plain value. A
+// plain value that is itself such a copy brings its own plain value in the
+// same way, so the set ends at values that hold no known copy.
 export type ToolCallDown = { input: ToolCallInput; handed: Set<string> };
 export function toolCallDown(e: ToolCallInput): ToolCallDown {
   const handed = new Set<string>();
@@ -1304,14 +1313,135 @@ export function toolCallDown(e: ToolCallInput): ToolCallDown {
     }
     return out;
   };
-  return { input: walk({ ...e }, restoreTracked) as ToolCallInput, handed };
+  const input = walk({ ...e }, restoreTracked) as ToolCallInput;
+  // The loop reads the values it adds, since a Set is walked in the order its
+  // values join it.
+  for (const v of handed) {
+    for (const [copy, values] of copiesHidden) if (v.includes(copy)) for (const value of values) handed.add(value);
+  }
+  return { input, handed };
+}
+
+// Each escaped copy toolCallBack hid this session, with every handed value it
+// reads back as. A `+` in a percent-encoded copy is a plus or a space, so the
+// copy alone does not say which value it came from.
+const copiesHidden = new Map<string, Set<string>>();
+
+// The characters both escaped forms leave as they are: the ASCII letters, the
+// digits, `-`, `.` and `_`. `~` is not one, since a web-form encoder, such as
+// URLSearchParams, writes it as `%7E`.
+const UNESCAPED = /^[A-Za-z0-9._-]$/;
+const literalSource = (text: string): string => text.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&");
+// A number as `width` hex digits, each letter in either case.
+const hexSource = (n: number, width: number): string => n.toString(16).padStart(width, "0").replace(/[a-f]/g, (d) => `[${d}${d.toUpperCase()}]`);
+
+// The spellings of one character outside UNESCAPED in the text of a JSON
+// string: its `\u` escape, one for each of its UTF-16 units, `\/` for a slash,
+// and the character itself, or for a quote, a backslash and a control
+// character, which a JSON string never holds bare, its short escape.
+function jsonSpellings(c: string): string[] {
+  const units = c.split("").map((unit) => `\\\\u${hexSource(unit.charCodeAt(0), 4)}`).join("");
+  const written = c < " " || c === '"' || c === "\\" ? JSON.stringify(c).slice(1, -1) : c;
+  return [units, ...(c === "/" ? ["\\\\\\/"] : []), literalSource(written)];
+}
+
+// The spellings of one character outside UNESCAPED in percent-encoded text:
+// the percent form of its UTF-8 bytes, `+` for a space, and the character
+// itself. Half of a surrogate pair has no UTF-8 bytes and stands as itself.
+const utf8 = new TextEncoder();
+function percentSpellings(c: string): string[] {
+  const bytes = /^[\uD800-\uDFFF]$/.test(c) ? [] : [[...utf8.encode(c)].map((b) => `%${hexSource(b, 2)}`).join("")];
+  return [...bytes, ...(c === " " ? ["\\+"] : []), literalSource(c)];
+}
+
+// The patterns that read one form of a value, `spellings` giving the form's
+// spellings of a character: the first finds where a copy starts, and each
+// later one goes on where the one before it ended. There is more than one
+// only for a long value, since the engine refuses a pattern of a very long
+// one. No spelling of a character opens another spelling of it but `%`, which
+// opens `%25`, and which of the two stands is settled by the first character
+// after it that is no `%`, `2` or `5`. So a pattern ends only after such a
+// character, and tries `%25` first.
+const PATTERN_CHARS = 1_000;
+function formPatterns(value: string, spellings: (c: string) => string[]): RegExp[] {
+  const sources: string[] = [];
+  let source = "";
+  let chars = 0;
+  for (const c of value) {
+    source += UNESCAPED.test(c) ? literalSource(c) : `(?:${spellings(c).join("|")})`;
+    if (++chars < PATTERN_CHARS || c === "%" || c === "2" || c === "5") continue;
+    sources.push(source);
+    source = "";
+    chars = 0;
+  }
+  if (source !== "") sources.push(source);
+  return sources.map((s, i) => new RegExp(s, i === 0 ? "g" : "y"));
+}
+
+// The search for the escaped copies of the handed values: a function that
+// gives, for a text, where each copy of a value in its JSON string form or its
+// percent-encoded form stands, and records in copiesHidden what the copy reads
+// back as. A value under four characters is not searched for, as rehideHanded
+// searches for none, and neither is one of UNESCAPED characters alone, which
+// neither form changes. A form is searched for only in a text that holds the
+// character its escapes open with and is no shorter than the value, since no
+// spelling is shorter than its character, and its patterns are built at the
+// first such text. A match that is the value as written is no escaped copy:
+// rehideHanded hides or spares it. The clock is read before a form's pass over
+// a text, once its patterns are built, at each match, before each later
+// pattern of a long value and at the end of the pass, so a deadline passed in
+// the search withholds the whole answer, a copy found or not. One pattern's
+// run over the text is not broken into: a deadline passed in it is read when
+// it returns. A form not searched for in a text reads no clock there.
+function escapedCopySearch(handed: Set<string>, tick: () => void): (text: string) => Stretch[] {
+  const forms: { value: string; opens: RegExp; spellings: (c: string) => string[]; patterns?: RegExp[] }[] = [];
+  for (const value of handed) {
+    if (value.length < 4 || [...value].every((c) => UNESCAPED.test(c))) continue;
+    forms.push({ value, opens: /\\/, spellings: jsonSpellings });
+    forms.push({ value, opens: value.includes(" ") ? /[%+]/ : /%/, spellings: percentSpellings });
+  }
+  return (text) => {
+    const found: Stretch[] = [];
+    for (const form of forms) {
+      const { value } = form;
+      if (text.length < value.length || !form.opens.test(text)) continue;
+      const [first, ...rest] = (form.patterns ??= formPatterns(value, form.spellings));
+      tick();
+      first.lastIndex = 0;
+      for (let m = first.exec(text); m !== null; m = first.exec(text)) {
+        tick();
+        let end = first.lastIndex;
+        const whole = rest.every((next) => {
+          tick();
+          next.lastIndex = end;
+          const goesOn = next.test(text);
+          end = next.lastIndex;
+          return goesOn;
+        });
+        const copy = text.slice(m.index, end);
+        if (!whole || copy === value) {
+          first.lastIndex = m.index + 1;
+          continue;
+        }
+        first.lastIndex = end;
+        found.push({ at: m.index, end });
+        copiesHidden.set(copy, (copiesHidden.get(copy) ?? new Set<string>()).add(value));
+      }
+      tick();
+    }
+    return found;
+  };
 }
 
 // The answer the handler reads: the result, the text the model reads, any
 // attached context and any deny text from beneath, with secrets replaced by
-// placeholders and the values the call was handed re-hidden, save a stored
-// record name that stands whole and was not seeded; the same object where
-// nothing was hidden.
+// placeholders and the values in `handed` hidden again; the same object where
+// nothing was hidden. A handed value of four characters or more, a shorter one
+// not being searched for, is hidden as written, save a stored
+// record name that stands whole and was not seeded, and in its JSON string
+// form and its percent-encoded form, where the placeholder restores to the
+// copy as the tool wrote it. A copy escaped twice, or in any other form, is
+// hidden only where the detector finds it.
 // `hidden` is the count index.ts puts under the tool row. A hidden value
 // beside a part of the result the walk cannot rewrite withholds the whole
 // result, since that part may hold the same secret.
@@ -1333,10 +1463,14 @@ export function toolCallBack(tool: string, r: ToolCallResult, handed: Set<string
     }
     return out;
   };
+  // The two forms are searched for in the text as the tool wrote it, so a
+  // copy the detector hid a part of is still found and hidden whole.
+  const escapedCopies = escapedCopySearch(handed, budget.tick);
+  const scrubbed = (text: string): string => hideAlso(text, () => rehideHanded(budget.scrub(text)), () => escapedCopies(text));
   if (r.deny !== undefined) {
     // A refusal from beneath may quote the input it refused, real values
     // and all, and the model reads it as the tool's answer.
-    const d = collect(() => (budget.charge(r.deny), rehideHanded(budget.scrub(escapeLiteralTags(r.deny)))));
+    const d = collect(() => (budget.charge(r.deny), scrubbed(escapeLiteralTags(r.deny))));
     return { r: d.tags.size === 0 ? r : { deny: d.value }, hidden: 0 };
   }
   const escape = !LIVE_TAG_TOOLS.has(tool);
@@ -1347,7 +1481,7 @@ export function toolCallBack(tool: string, r: ToolCallResult, handed: Set<string
     const done = memo.get(s);
     if (done !== undefined) return done;
     budget.charge(s);
-    const out = rehideHanded(budget.scrub(escape ? escapeLiteralTags(s) : s));
+    const out = scrubbed(escape ? escapeLiteralTags(s) : s);
     memo.set(s, out);
     return out;
   };

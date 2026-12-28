@@ -402,7 +402,8 @@ const seeded = new Set<string>()
 // pair, a URL part and a vendor shape among such evidence, and is what a
 // caller that passes nothing records. `known` records nothing: its caller
 // hides again a value the vault already holds, as the re-hide passes here
-// and rehideHanded in redactor.ts do. `token` records nothing either:
+// and rehideHanded in redactor.ts do, or an escaped copy of one, as hideAlso
+// does. `token` records nothing either:
 // widenKnown hides with it the token or slash run around a distinctive
 // known value, and that text joins no search, as mint states.
 type Evidence = 'named' | 'shape' | 'known' | 'token'
@@ -483,8 +484,9 @@ function scannedHashes(m: Marks): Set<string> {
 // scan in hand was handed already showed, a LITERAL placeholder
 // escapeLiteralTags wrote and a live one among them. Such a placeholder is
 // carried text, and restore gives back what it stands for, never the
-// placeholder as the text holds it, so a hide whose value holds one cannot be
-// laid over the text the scan was handed. A placeholder a pass of the scan
+// placeholder as the text holds it, so the join of a scan's two readings
+// cannot lay a hide whose value holds one over the text the scan was handed.
+// hideAlso's join can. A placeholder a pass of the scan
 // wrote shows a hash no placeholder body in that text shows, save where the
 // text carried the same placeholder too, and then it counts as carried. Read
 // against the scan's own text, so it is false outside a scan.
@@ -3646,8 +3648,12 @@ type Hide = { at: number; end: number; tag: string }
 // equal the scanned text at the same place. A placeholder the scanned text
 // holds as written at that place is carried, and is no hide. Any other
 // placeholder must restore, through the vault, to the scanned text at that
-// place, and is a hide of that length.
-function layOver(text: string, out: string): Hide[] | null {
+// place, and is a hide of that length. With `carried`, a hide may also cover
+// placeholders the scanned text holds, and its length is then the one
+// carriedLength reads: its placeholder restores to that stretch with the
+// placeholders in it restored, and not to the stretch as scanned. Without
+// `carried` such an output cannot be laid.
+function layOver(text: string, out: string, carried = false): Hide[] | null {
   const hides: Hide[] = []
   let p = 0
   let q = 0
@@ -3663,14 +3669,35 @@ function layOver(text: string, out: string): Hide[] | null {
       continue
     }
     const value = same ? byTag.get(tag) : undefined
-    if (value === undefined || !text.startsWith(value, p)) {
+    const length = value === undefined ? -1 : text.startsWith(value, p) ? value.length : carried ? carriedLength(text, p, value) : -1
+    if (length === -1) {
       TAG.lastIndex = 0
       return null
     }
-    hides.push({ at: p, end: p + value.length, tag })
-    p += value.length
+    hides.push({ at: p, end: p + length, tag })
+    p += length
   }
   return out.length - q === text.length - p && text.startsWith(out.slice(q), p) ? hides : null
+}
+
+// The length of the stretch of `text` at `p` that reads as `value` once each
+// placeholder in it is restored, as mint stores a hide's value, or -1 where
+// the text there does not read so.
+function carriedLength(text: string, p: number, value: string): number {
+  let at = p
+  for (let q = 0; q < value.length; ) {
+    TAG_AT.lastIndex = at
+    const tag = text[at] === '[' ? TAG_AT.exec(text)?.[0] : undefined
+    const held = tag === undefined ? undefined : byTag.get(tag)
+    if (tag !== undefined && held !== undefined && value.startsWith(held, q)) {
+      at += tag.length
+      q += held.length
+    } else if (text[at] === value[q]) {
+      at++
+      q++
+    } else return -1
+  }
+  return at - p
 }
 
 // What the session's record says of a hide's value: `seeded` where keepSecret
@@ -3698,23 +3725,26 @@ export function hideClasses(text: string, out: string): { at: number; end: numbe
   })
 }
 
-// The scan's output from its two readings' hides, or null where a joined
-// range cannot be written as one placeholder that restores to its text. Two
-// hides that share one or more characters join into one range, and hides
-// that only touch stay apart. Each range is written as one placeholder, and
-// the text outside every range is the text as scanned, so the output hides
-// every character either reading hides. The placeholder is the first
-// reading's where one hide of the first reading has the range's extent, and
-// the second reading's where one of its hides has that extent and none of
-// the first has. Any other range is minted over its text with the evidence
-// `token`, so it joins no search, as widenKnown mints a wider hide.
-function joinReadings(text: string, first: Hide[], second: Hide[]): string | null {
+// One output from two lists of hides over a text, those of a scan's two
+// readings or those of a scan and the stretches hideAlso was given, or null
+// where a joined range cannot be written as one placeholder that restores to
+// its text. With `carried`, a range that holds placeholders the vault
+// restores can be written too, under one that restores to the range with
+// those restored, as mint stores it. Two hides that share one or more
+// characters join into one range, and hides that only touch stay apart. Each
+// range is written as one placeholder, and the text outside every range is
+// the text as scanned, so the output hides every character either list hides.
+// The placeholder is the first list's where one hide of the first list has the
+// range's extent, and the second list's where one of its hides has that extent
+// and none of the first has. Any other range is minted over its text with the
+// evidence `token`, so it joins no search, as widenKnown mints a wider hide.
+function joinReadings(text: string, first: Hide[], second: Hide[], carried = false): string | null {
   const parts: string[] = []
   let last = 0
   for (let i = 0, j = 0; i < first.length || j < second.length; ) {
     let at = -1
     let end = 0
-    // The longest hide of each reading that starts where the range starts.
+    // The longest hide of each list that starts where the range starts.
     let one: Hide | undefined
     let two: Hide | undefined
     for (;;) {
@@ -3737,16 +3767,51 @@ function joinReadings(text: string, first: Hide[], second: Hide[]): string | nul
     if (tag === undefined) {
       const span = text.slice(at, end)
       tag = mint('SECRET', span, 'token')
-      // The session's own id, which mint hands back as written, and a span
-      // whose own text holds a placeholder the vault restores cannot stand
-      // under one placeholder.
-      if (byTag.get(tag) !== span) return null
+      // The session's own id, which mint hands back as written, cannot stand
+      // under one placeholder, and neither can a span whose own text holds a
+      // placeholder the vault restores, save with `carried`.
+      if (byTag.get(tag) !== (carried ? restore(span) : span)) return null
     }
     parts.push(text.slice(last, at), tag)
     last = end
   }
   parts.push(text.slice(last))
   return parts.join('')
+}
+
+// A stretch of a text: where it starts and where it ends.
+export type Stretch = { at: number; end: number }
+
+// The output of `scan`, a function that hides values in `text`, with every
+// stretch `find` gives hidden too, each whole. `find` runs once the scan has
+// ended, and where it gives none the scan's output comes back as it is. The
+// stretches are laid over the text beside the scan's own hides, as
+// joinReadings states, so one the scan hid a part of, or hid inside a longer
+// hide, stands under one placeholder that restores to the text as written.
+// Where such a placeholder covers one the text already carried, it restores
+// to the text with that one restored, as any hide over a placeholder does.
+// Throws where the output cannot be laid over the text, since a stretch would
+// then stay in it. The placeholders minted on the way are collected apart, as
+// scrubSecrets collects a scan's, and where a stretch was found only those the
+// output shows count.
+export function hideAlso(text: string, scan: () => string, find: () => Stretch[]): string {
+  const outerMinted = minted
+  minted = new Set()
+  try {
+    const scanned = scan()
+    const found = find()
+    if (found.length === 0) return scanned
+    const hides = layOver(text, scanned, true)
+    const more = found.sort((a, b) => a.at - b.at).map(({ at, end }) => ({ at, end, tag: mint('SECRET', text.slice(at, end), 'known') }))
+    const out = hides === null ? null : joinReadings(text, hides, more, true)
+    if (out === null) throw new Error('redactor: a hide cannot be laid over the text')
+    const shown = new Set<string>(out.match(TAG) ?? [])
+    for (const tag of minted) if (!shown.has(tag)) minted.delete(tag)
+    return out
+  } finally {
+    if (outerMinted !== null) for (const tag of minted) outerMinted.add(tag)
+    minted = outerMinted
+  }
 }
 
 // `tick`, where given, is called before every whole-text pass and before
