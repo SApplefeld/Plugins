@@ -1945,7 +1945,8 @@ const NAMED = new RegExp(
 //      a whole Slack or Discord webhook URL takes it.
 //   h. A token in a run that holds parked text, where the parked text held
 //      the key's name or carried the run to RUN_MAX characters.
-// This changes only what a hide records, never what is hidden.
+// The read decides what a hide records, and whether looksSecret reads the
+// word rule for a token. It decides no other hide.
 const RUN_MAX = 512
 const RUN_BREAK = /[\s"'`<>]/
 const NAMED_IN_RUN = new RegExp(`${NAMED.source.slice(0, -1)}[^${RUN_BREAK.source.slice(1)}{0,${RUN_MAX}}$`, 'i')
@@ -2061,6 +2062,95 @@ function isWordish(part: string): boolean {
   return segs.every((seg) => WORDY.test(seg) || /^[A-Z]{2,4}$/.test(seg) || /^[0-9]{1,4}$/.test(seg))
 }
 
+// A long name made only of words and short pieces, such as a test method's,
+// read piece by piece across all its parts, so `Step1` is a word and a number.
+// The share of words is the guard against a random key, which seldom cuts into
+// three words with so few other pieces. A part of 16 characters or more must
+// carry that share itself, with two words at most lent by the other parts.
+// Inside a part, these runs of pieces are held to the same share: from each
+// piece on, and back from the last piece, the shortest run that reaches 16
+// characters. The pieces outside a run lend it two words at most. No other
+// run is held to it, and neither is a random part under 16 characters. A
+// piece is 12 characters at most, since a longer run of letters in a random
+// part can read as one word.
+const SHORT_PIECE = /^(?:[A-Z]{1,4}|[0-9]{1,4}|[A-Z]?[a-z])$/
+function isWordName(parts: string[]): boolean {
+  let words = 0
+  let pieces = 0
+  const stretches: { own: number; count: number }[] = []
+  const hold = (run: string[]): void => void stretches.push({ own: run.filter((seg) => WORDY.test(seg)).length, count: run.length })
+  for (const part of parts) {
+    const segs = part.match(SEGMENTS)
+    if (!segs || segs.join('') !== part) return false
+    let own = 0
+    for (const seg of segs) {
+      if (seg.length > 12) return false
+      if (WORDY.test(seg)) own++
+      else if (!SHORT_PIECE.test(seg)) return false
+    }
+    words += own
+    pieces += segs.length
+    if (part.length >= 16) stretches.push({ own, count: segs.length })
+    for (let from = 0; from < segs.length; from++) {
+      let length = 0
+      let to = from
+      while (to < segs.length && length < 16) length += segs[to++]!.length
+      if (length < 16) break
+      hold(segs.slice(from, to))
+    }
+    let length = 0
+    let from = segs.length
+    while (from > 0 && length < 16) length += segs[--from]!.length
+    if (length >= 16) hold(segs.slice(from))
+  }
+  if (words < 3 || words * 3 < pieces * 2) return false
+  return stretches.every(({ own, count }) => {
+    const lent = Math.min(words - own, 2)
+    return (own + lent) * 3 >= (count + lent) * 2
+  })
+}
+
+// A key word near the token. looksSecret reads the word rule for no token with
+// one in the 64 characters before it, whatever stands between: a bold label, a
+// line break, a call. `pass` counts at the end of a longer name (`dbPass`),
+// before `=`, before `:` and a quote, and before a quote that stands right before
+// the token. `pass: ` alone does not count, since it opens a line of test output.
+const KEY_WORD_NEAR = new RegExp(
+  String.raw`${NAME_WORDS}|pass(?:phrase|code)|(?<![a-z])pw(?![a-z])|\wpass(?![a-z])` +
+    String.raw`|pass${Q}?[ \t]*(?:=|:[ \t]*${Q}|${Q}$)|securestring`,
+  'i',
+)
+
+// A value's place, whatever its label says. looksSecret reads the word rule
+// for no token that stands right after `=`, `:`, `>`, the word `is`,
+// `IDENTIFIED BY` or a command's flag. Any run of characters can stand between
+// that holds no letter, no digit and no line break. Quote marks, Markdown marks,
+// brackets, a table's bar and a no-break space are examples. An HTML character
+// reference can stand in the run too. It is read by its shape and not decoded:
+// `&`, then `amp;` any number of times, then a name of letters and digits that
+// opens with a letter, or `#` and digits, or `#x` and hex digits, then `;`. So
+// one that names a letter or a line break counts as well. A line break itself
+// cannot stand in the run, so a heading such as `Failed tests:` does not hide
+// the name on the line under it. A flag is one dash or two and a letter, with
+// no word character and no dash before it, and its name can hold a dot. The scan
+// starts one or two characters after a `%`, as if the sign opened an escape, so
+// the run can end with a `%` and the characters the scan passed over. The test
+// reads the 64 characters before the token, so a mark farther back does
+// not count.
+const SPACER_ENTITY = String.raw`&(?:amp;)*(?:[a-z][a-z0-9]*|#[0-9]+|#x[0-9a-f]+);`
+const VALUE_PLACE = new RegExp(
+  String.raw`(?:[=:>]|(?<![\p{L}\p{Nd}])(?:is|identified[ \t]+by)|(?<![\w\-])--?[A-Za-z][\w.\-]*(?![\w.\-]))` +
+    String.raw`(?:${SPACER_ENTITY}|[^\p{L}\p{Nd}\r\n])*(?:%(?:25)?[a-z0-9]{1,2})?$`,
+  'iu',
+)
+
+// A placeholder the scrubber wrote. Its `SECRET` names no key, so looksSecret
+// reads KEY_WORD_NEAR and VALUE_PLACE with a `]` in its place, which joins to no
+// word on either side. The 64 characters can cut its head off, so at their
+// start what is left of the head is enough, or none of it. Anywhere else the
+// whole head must stand.
+const PLACEHOLDER_NEAR = /(?:\[REDACTED-|^(?:R?EDACTED-|DACTED-|ACTED-|CTED-|TED-|E?D-|-)?)SECRET-[0-9a-f]{8}\]/g
+
 function looksLikeName(token: string, named: boolean): boolean {
   if (isCamelName(token)) return true
   // A name beside the token outweighs the alphabet rule.
@@ -2071,8 +2161,9 @@ function looksLikeName(token: string, named: boolean): boolean {
   // `django-insecure-<random>`, `live-secret-<random>`.
   if (named && parts.some((p) => p.length >= 16 && /[0-9]/.test(p) && /[A-Za-z]/.test(p) && entropy(p) >= 3.0)) return false
   // A long random remainder outweighs any words in front of it
-  // (`vercel_blob_rw_<random>`, `dckr_pat_<random>`). Mixed case is asked
-  // for, so a hex cache key or a timestamp is not a remainder.
+  // (`vercel_blob_rw_<random>`, `dckr_pat_<random>`), save in a token
+  // looksSecret shows by the word rule. Mixed case is asked for, so a hex
+  // cache key or a timestamp is not a remainder.
   const residue = parts.filter((p) => !WORD_PART.test(p) && !isCamelName(p) && !isWordish(p)).join('')
   // Words plus one long number (a LinkedIn post slug, a Zoom recording, an
   // Amazon ref tag): the number is an id, not part of a random remainder.
@@ -2476,7 +2567,27 @@ function isNodeId(token: string): boolean {
   return at === bytes.length
 }
 
-function looksSecret(token: string, before: string, cfg: Config, opensLine = false): boolean {
+// The name of the field whose value `walk` is handing its callback, or empty.
+// looksSecret reads its last 64 characters, with an equals sign after them, as the
+// line above the value. So a field named `pass` counts and one named `passes` does
+// not. The string the callback gets is the value alone. The callback returns a string
+// and never a promise, so no other scan runs while the name is set.
+let fieldName = ''
+
+// `before` is the text right before the token. `inKeyPlace` asks whether what
+// stands around the token marks it as a key. The word rule is asked last, only
+// of a token every other test would hide, so it can show a token and never hide
+// one. `inKeyPlace` is asked after it, since that reads the whole run.
+function looksSecret(token: string, before: string, cfg: Config, opensLine = false, inKeyPlace = (): boolean => false): boolean {
+  if (!looksLikeKey(token, before, cfg, opensLine)) return false
+  if (NAMED.test(before)) return true
+  const above = fieldName !== '' && before.length < 64 ? `${fieldName.slice(Math.max(0, fieldName.length - 64))}=\n${before}` : before
+  const near = above.replace(PLACEHOLDER_NEAR, ']')
+  return KEY_WORD_NEAR.test(near) || VALUE_PLACE.test(near) || !isWordName(token.split(/[_-]/)) || inKeyPlace()
+}
+
+// Every test of a token but the word rule.
+function looksLikeKey(token: string, before: string, cfg: Config, opensLine: boolean): boolean {
   if (token.startsWith('REDACTED-')) return false
   if (allows(token, cfg) || DIGITS_ONLY.test(token)) return false
   const named = NAMED.test(before)
@@ -3422,8 +3533,11 @@ function scrubTokens(text: string, cfg: Config): string {
     const opensLine = offset <= 64 || whole[offset - 65] === '\n'
     // The scan can start inside a token, as after a `%` that reads as an
     // escape, so a piece of an allowed one is asked by the whole.
-    if (!looksSecret(token, before, cfg, opensLine) || standsAllowed(whole, offset, token, cfg)) return token
-    return mint('SECRET', token, scanEvidence(whole, offset, offset + token.length))
+    const evidence = (): Evidence => scanEvidence(whole, offset, offset + token.length)
+    // Right between `:` and `@` is the password's place in `user:<password>@host`.
+    const inKeyPlace = (): boolean => (whole[offset - 1] === ':' && whole[offset + token.length] === '@') || evidence() === 'named'
+    if (!looksSecret(token, before, cfg, opensLine, inKeyPlace) || standsAllowed(whole, offset, token, cfg)) return token
+    return mint('SECRET', token, evidence())
   }
   return clocked(text).replace(SCAN, (m: string, slashed: string | undefined, offset: number, whole: string) => {
     if (slashed === undefined) return judge(m, offset, whole)
@@ -3774,7 +3888,15 @@ export type WalkState = { incomplete: boolean; tick?: Tick }
 
 export function walk(value: unknown, fn: (s: string) => string, st: WalkState = { incomplete: false }, depth = 0, key = ''): unknown {
   if (typeof value === 'string') {
-    if (!MEDIA_KEYS.has(key) || !BASE64_VALUE.test(value)) return fn(value)
+    if (!MEDIA_KEYS.has(key) || !BASE64_VALUE.test(value)) {
+      const outerField = fieldName
+      fieldName = key
+      try {
+        return fn(value)
+      } finally {
+        fieldName = outerField
+      }
+    }
     st.tick?.()
     return base64HoldsSecret(value) ? fn(value) : value
   }
