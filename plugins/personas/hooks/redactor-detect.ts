@@ -113,8 +113,8 @@ export function setOwnSessionId(id: string | undefined): void {
 // floor is PREFIX because no detector finds a value under PREFIX characters
 // again, so a shorter part is kept as any short secret is: only a tool call
 // that was handed it hides it again, in that call's own result, as
-// rehideHanded in redactor.ts does. The part rule holds only where the id is
-// a UUID from its first character to its last, as SESSION_UUID reads one.
+// rehideHanded in redactor.ts finds it. The part rule holds only where the id
+// is a UUID from its first character to its last, as SESSION_UUID reads one.
 // The harness draws its session id as a random version 4 UUID, so a real
 // secret equals one of its parts only by chance, while an id that is a word
 // has parts that are words, and there only equality refuses. SESSION_UUID
@@ -402,10 +402,10 @@ const seeded = new Set<string>()
 // pair, a URL part and a vendor shape among such evidence, and is what a
 // caller that passes nothing records. `known` records nothing: its caller
 // hides again a value the vault already holds, as the re-hide passes here
-// and rehideHanded in redactor.ts do, or an escaped copy of one, as hideAlso
-// does. `token` records nothing either:
-// widenKnown hides with it the token or slash run around a distinctive
-// known value, and that text joins no search, as mint states.
+// do, or a handed value or an escaped copy of one, as hideAlso does.
+// `token` records nothing either: widenKnown hides with it the token or
+// slash run around a distinctive known value, and that text joins no search,
+// as mint states.
 type Evidence = 'named' | 'shape' | 'known' | 'token'
 // The values hidden by their shape alone, and the values hidden on any other
 // evidence. A value may be in both, and no mark is ever removed.
@@ -661,9 +661,10 @@ function allows(value: string, cfg: Config): boolean {
 }
 
 // True where the token the known value found at `at` in `text` stands in is
-// one the allow list holds whole, as listed reads it, so the re-hide passes,
-// rehideHanded in redactor.ts among them, leave the value as written. The
-// token is the value,
+// one the allow list holds whole, as listed reads it, so the re-hide passes
+// and rehideHanded in redactor.ts leave the value as written. Each reads
+// the token in the text it is handed, which for rehideHanded is the text
+// before the scan. The token is the value,
 // without the punctuation bareSpan leaves out, and every candidate character
 // that touches it on either side. The value is the token itself or a piece of
 // it, such as a cut of a name a display shortened, which says nothing of the
@@ -3779,8 +3780,19 @@ function joinReadings(text: string, first: Hide[], second: Hide[], carried = fal
   return parts.join('')
 }
 
-// A stretch of a text: where it starts and where it ends.
-export type Stretch = { at: number; end: number }
+// A stretch of a text: where it starts and where it ends, and for one that is
+// a placeholder the text carries, as carriedTags gives it, that placeholder.
+export type Stretch = { at: number; end: number; tag?: string }
+
+// Where each placeholder the vault holds stands in `text`, in order. Text in a
+// placeholder's shape that the vault does not hold is plain text and is left
+// out.
+export function carriedTags(text: string): Stretch[] {
+  const carried: Stretch[] = []
+  if (!text.includes('[REDACTED-')) return carried
+  for (const m of text.matchAll(TAG)) if (byTag.has(m[0])) carried.push({ at: m.index, end: m.index + m[0].length, tag: m[0] })
+  return carried
+}
 
 // The output of `scan`, a function that hides values in `text`, with every
 // stretch `find` gives hidden too, each whole. `find` runs once the scan has
@@ -3789,12 +3801,17 @@ export type Stretch = { at: number; end: number }
 // joinReadings states, so one the scan hid a part of, or hid inside a longer
 // hide, stands under one placeholder that restores to the text as written.
 // Where such a placeholder covers one the text already carried, it restores
-// to the text with that one restored, as any hide over a placeholder does.
-// Throws where the output cannot be laid over the text, since a stretch would
-// then stay in it. The placeholders minted on the way are collected apart, as
-// scrubSecrets collects a scan's, and where a stretch was found only those the
-// output shows count.
-export function hideAlso(text: string, scan: () => string, find: () => Stretch[]): string {
+// to the text with that one restored, as any hide over a placeholder does. A
+// stretch given with its placeholder is a carried one, which a stretch that
+// shares characters with it takes in whole, and which stands as it is where
+// none does. A stretch mint refuses, as the session's own id or a part of it,
+// is no hide and takes nothing from the scan's. `tick` is called before each
+// stretch is minted, and may throw to end the hiding there, since a mint
+// reads the whole stretch. Throws where the output cannot be laid over the
+// text, since a stretch would then stay in it. The placeholders minted on the
+// way are collected apart, as scrubSecrets collects a scan's, and where a
+// stretch was found only those the output shows count.
+export function hideAlso(text: string, scan: () => string, find: () => Stretch[], tick: Tick): string {
   const outerMinted = minted
   minted = new Set()
   try {
@@ -3802,7 +3819,14 @@ export function hideAlso(text: string, scan: () => string, find: () => Stretch[]
     const found = find()
     if (found.length === 0) return scanned
     const hides = layOver(text, scanned, true)
-    const more = found.sort((a, b) => a.at - b.at).map(({ at, end }) => ({ at, end, tag: mint('SECRET', text.slice(at, end), 'known') }))
+    const more = found
+      .sort((a, b) => a.at - b.at)
+      .map(({ at, end, tag }) => {
+        if (tag !== undefined) return { at, end, tag, carried: true }
+        tick()
+        return { at, end, tag: mint('SECRET', text.slice(at, end), 'known'), carried: false }
+      })
+      .filter(({ at, end, tag, carried }) => carried || tag !== text.slice(at, end))
     const out = hides === null ? null : joinReadings(text, hides, more, true)
     if (out === null) throw new Error('redactor: a hide cannot be laid over the text')
     const shown = new Set<string>(out.match(TAG) ?? [])

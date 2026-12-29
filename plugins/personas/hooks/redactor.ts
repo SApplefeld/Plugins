@@ -183,6 +183,7 @@ import type {
 import { headPoints } from "./agent-state";
 import { dataBodies, effectiveDirs, maskQuoted, resolveTarget, type LexHost } from "./guards/readonly-agent";
 import {
+  carriedTags,
   collect,
   escapeLiteralTags,
   hideAlso,
@@ -190,7 +191,6 @@ import {
   keepSecret,
   makeConfig,
   MAX_DEPTH,
-  mint,
   restore,
   scrubSecrets,
   standsAllowed,
@@ -1287,19 +1287,21 @@ export function unrestoredNotice(e: ToolCallInput, nextRan: boolean): string | n
 }
 
 // What the handler's `next` receives: for a tool restoresInto admits, the
-// input with its placeholders restored; for a store line and any other
-// call, the input as written, placeholders included. Every placeholder
-// kind the mod's restore covers is restored, a
-// LITERAL one giving back the placeholder text it stands for. `handed` holds
-// the values toolCallBack hides in this call's answer, each as written and in
-// its two escaped forms, even bare and short, where no detector would fire,
-// save under four characters and where standsAllowed spares one as written,
-// which it never does for a seeded value. They are the real values this call
-// was given, the SECRET restores alone, and, where one of those holds an
-// escaped copy toolCallBack hid earlier, the plain value that copy reads back
-// as, since a tool that decodes its input answers with the plain value. A
-// plain value that is itself such a copy brings its own plain value in the
-// same way, so the set ends at values that hold no known copy.
+// input with its placeholders restored; for a store line and any other call,
+// the input as written, placeholders included. Every placeholder kind the
+// mod's restore covers is restored, a LITERAL one giving back the placeholder
+// text it stands for. `handed` holds the values toolCallBack hides in this
+// call's answer, each as written and in its two escaped forms, even bare and
+// short, where no detector would fire, save under four characters, where one
+// as written stands wholly inside a placeholder the answer carries, where one
+// begins or ends inside a live placeholder's text, and where standsAllowed
+// spares one as written, which it never does for a seeded value. They are the
+// real values this call was given, the SECRET restores alone, and, where one
+// of those holds an escaped copy toolCallBack hid earlier, the plain value
+// that copy reads back as, since a tool that decodes its input answers with
+// the plain value. A plain value that is itself such a copy brings its own
+// plain value in the same way, so the set ends at values that hold no known
+// copy.
 export type ToolCallDown = { input: ToolCallInput; handed: Set<string> };
 export function toolCallDown(e: ToolCallInput): ToolCallDown {
   const handed = new Set<string>();
@@ -1387,12 +1389,13 @@ function formPatterns(value: string, spellings: (c: string) => string[]): RegExp
 // character its escapes open with and is no shorter than the value, since no
 // spelling is shorter than its character, and its patterns are built at the
 // first such text. A match that is the value as written is no escaped copy:
-// rehideHanded hides or spares it. The clock is read before a form's pass over
-// a text, once its patterns are built, at each match, before each later
-// pattern of a long value and at the end of the pass, so a deadline passed in
-// the search withholds the whole answer, a copy found or not. One pattern's
-// run over the text is not broken into: a deadline passed in it is read when
-// it returns. A form not searched for in a text reads no clock there.
+// rehideHanded finds, leaves or spares it. The clock is read before a form's
+// pass over a text, once its patterns are built, at each match, before each
+// later pattern of a long value and at the end of the pass, so a deadline
+// passed in the search withholds the whole answer, a copy found or not. One
+// pattern's run over the text is not broken into: a deadline passed in it is
+// read when it returns. A form not searched for in a text reads no clock
+// there.
 function escapedCopySearch(handed: Set<string>, tick: () => void): (text: string) => Stretch[] {
   const forms: { value: string; opens: RegExp; spellings: (c: string) => string[]; patterns?: RegExp[] }[] = [];
   for (const value of handed) {
@@ -1433,40 +1436,97 @@ function escapedCopySearch(handed: Set<string>, tick: () => void): (text: string
   };
 }
 
+// The search for the handed values as written: a function that gives, for a
+// text, where each stands. The text is the one the scan is handed, so a value
+// the detector hides a piece of is still found, and a placeholder the scan
+// writes is never read. A value that holds a live placeholder's text is
+// searched for as written, as an answer the walk leaves unquoted holds it,
+// and with that placeholder quoted, as escapeLiteralTags leaves it in every
+// other text. Agent's is the one answer left unquoted, and a call of it is
+// handed no value. A value that holds only a part of such a text is searched
+// for with that part as written, so it is not found where the placeholder is
+// quoted. A value under four characters is not searched for, and one
+// standsAllowed spares is left. So is a value found wholly inside a
+// placeholder the text carries, whose characters show nothing of the secret.
+// Where a value starts or ends inside such a placeholder, the placeholder is
+// given too, so hideAlso hides both under one and cuts neither.
+// The finds of one value can overlap, as those of `abab` do in `ababab`.
+// Where the value stands again right after a find, the search goes on there.
+// Otherwise it goes on at the last find that shares characters with this one
+// and is not left, since the two cover every find between them. So the finds
+// given for a value grow with the text and not with the value's length. The
+// clock is read at each find the search comes to, given or left, so a deadline
+// passed in the search withholds the whole answer.
+function rehideHanded(handed: Set<string>, tick: () => void): (text: string) => Stretch[] {
+  const values = [...new Set([...handed].flatMap((v) => [v, escapeLiteralTags(v)]))].filter((v) => v.length >= 4);
+  return (text) => {
+    const found: Stretch[] = [];
+    let carried: Stretch[] | undefined;
+    // True where the find is left: it stands inside `near`, the first carried
+    // placeholder that ends after the find starts, or it is spared.
+    const left = (at: number, value: string, near: Stretch | undefined): boolean =>
+      (near !== undefined && near.at <= at && at + value.length <= near.end) || standsAllowed(text, at, value, cfg);
+    for (const value of values) {
+      // The first carried placeholder that ends after the find in hand starts.
+      let next = 0;
+      for (let at = text.indexOf(value); at !== -1; ) {
+        tick();
+        const end = at + value.length;
+        carried ??= carriedTags(text);
+        while (next < carried.length && carried[next].end <= at) next++;
+        if (left(at, value, carried[next])) {
+          at = text.indexOf(value, at + 1);
+          continue;
+        }
+        found.push({ at, end });
+        for (let i = next; i < carried.length && carried[i].at < end; i++) {
+          if (carried[i].at < at || carried[i].end > end) found.push(carried[i]);
+        }
+        if (text.startsWith(value, end)) {
+          at = end;
+          continue;
+        }
+        let last = text.lastIndexOf(value, end - 1);
+        for (; last > at; last = text.lastIndexOf(value, last - 1)) {
+          tick();
+          let i = next;
+          while (i < carried.length && carried[i].end <= last) i++;
+          if (!left(last, value, carried[i])) break;
+        }
+        at = last > at ? last : text.indexOf(value, end);
+      }
+    }
+    return found;
+  };
+}
+
 // The answer the handler reads: the result, the text the model reads, any
 // attached context and any deny text from beneath, with secrets replaced by
 // placeholders and the values in `handed` hidden again; the same object where
-// nothing was hidden. A handed value of four characters or more, a shorter one
-// not being searched for, is hidden as written, save a stored
-// record name that stands whole and was not seeded, and in its JSON string
-// form and its percent-encoded form, where the placeholder restores to the
-// copy as the tool wrote it. A copy escaped twice, or in any other form, is
-// hidden only where the detector finds it.
+// nothing was hidden. A handed value of four characters or more, a shorter
+// one not being searched for, is hidden as written, whether or not its own
+// text holds a live placeholder, save a stored record name that stands whole
+// and was not seeded, a value wholly inside a placeholder the answer carries,
+// and a value that begins or ends inside a live placeholder's text, which is
+// quoted before the search. It is hidden in its JSON string form and its
+// percent-encoded form too, where the placeholder restores to the copy as the
+// tool wrote it. A copy that holds a live placeholder's text as written is
+// not found in either form, since that placeholder is quoted before the
+// search. A value or a copy that shares characters with a hide of the
+// detector's, or with another handed value, stands with it under one
+// placeholder, as hideAlso states. A copy escaped twice, or in any other
+// form, is hidden only where the detector finds it.
 // `hidden` is the count index.ts puts under the tool row. A hidden value
 // beside a part of the result the walk cannot rewrite withholds the whole
 // result, since that part may hold the same secret.
 export function toolCallBack(tool: string, r: ToolCallResult, handed: Set<string>, remainingMs: number): { r: ToolCallResult; hidden: number } {
   const budget = scanBudget(remainingMs, r.deny !== undefined ? r.deny.length : charsUnder(r.result) + charsUnder(r.text) + charsUnder(r.context));
-  const rehideHanded = (text: string): string => {
-    let out = text;
-    for (const v of [...handed].sort((a, b) => b.length - a.length)) {
-      if (v.length < 4 || !out.includes(v)) continue;
-      // A handed value is spared where the detector's re-hide passes spare
-      // one. The placeholder is made at the first spot hidden. Each spot reads
-      // the clock, since the token around it is walked there, and a deadline
-      // passed withholds the whole answer as one passed in the scan does.
-      let tag: string | undefined;
-      out = out.replaceAll(v, (m, at: number, whole: string) => {
-        budget.tick();
-        return standsAllowed(whole, at, m, cfg) ? m : (tag ??= mint("SECRET", m, "known"));
-      });
-    }
-    return out;
-  };
-  // The two forms are searched for in the text as the tool wrote it, so a
-  // copy the detector hid a part of is still found and hidden whole.
+  // A handed value as written and its two escaped forms are searched for in
+  // the text the scan is handed and not in the scan's output, so one the
+  // detector hid a part of is still found and hidden whole.
+  const handedValues = rehideHanded(handed, budget.tick);
   const escapedCopies = escapedCopySearch(handed, budget.tick);
-  const scrubbed = (text: string): string => hideAlso(text, () => rehideHanded(budget.scrub(text)), () => escapedCopies(text));
+  const scrubbed = (text: string): string => hideAlso(text, () => budget.scrub(text), () => [...handedValues(text), ...escapedCopies(text)], budget.tick);
   if (r.deny !== undefined) {
     // A refusal from beneath may quote the input it refused, real values
     // and all, and the model reads it as the tool's answer.
