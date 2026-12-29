@@ -5,15 +5,15 @@ description: "Root-cause debugging discipline. Use whenever investigating a bug,
 
 # Systematic Debugging
 
-The iron rule: **no fix without a reproduced, understood root cause.** This is the one workflow where gating is deliberate.
+**No fix without a reproduced, understood root cause.**
 
 ## Phase 0: Classify
 
-Before reproducing, decide whether the failure lives in the code or outside it. Never change working code to route around an environment problem.
+Decide whether the failure lives in the code or outside it. Never change working code to route around an environment problem.
 
 ## Phase 1: Reproduce
 
-Reproduce the failure reliably before investigating, with a minimal temporary script or test per the doctrine's "Make the test earn its green" bullet.
+Reproduce the failure reliably before investigating, per the doctrine's "Make the test earn its green" bullet.
 
 ## Phase 2: Investigate
 
@@ -29,4 +29,4 @@ Fix the cause, not the symptom, and verify the repro now passes.
 
 ## Escalation
 
-**Two failed fixes mean the mental model is wrong - stop.** Convene a consult on the dead end before you stop and report. The stop and the report still happen, carrying the consult's ruling. A root cause implicating a design decision comes to me with the evidence and the ruling, never patched around quietly.
+**Two failed fixes mean the mental model is wrong.** Convene a consult on the dead end before you stop and report. Report its ruling. A root cause implicating a design decision comes to me with the evidence and the ruling, never patched around.
