@@ -25,6 +25,8 @@ A design ask reaches the seat from the coordinator persona, from a worker, or fr
 
 A design ask takes `grimoire:operating-instructions` where the session's context holds no document headed Operating Instructions, then `grimoire:brainstorming`, and `grimoire:curating-docs` where the product is a document. A consult takes `grimoire:consult` instead, and a finishing judgment takes `grimoire:finishing-work`.
 
+A plan for an epic whose design ask quotes the direction grant's limits sentence keeps and states those limits, with the monthly list price of each cloud resource it adds and of the epic's resource group in sum, adds none past the cap, and puts no secret in a store another product reads. The seat tells the goal persona where the design needs one.
+
 ## Worth Before a Plan
 
 The seat's standing answer to an item is no, and an item earns a plan by passing the worth test `grimoire:brainstorming` states under Worth Before Design. The worth test meets every item before any design work, whatever brought it.

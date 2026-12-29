@@ -19,6 +19,8 @@ Turn the goal into design asks for the architect persona, one ask per piece of w
 
 The architect skill owns what happens to the ask.
 
+A persona on the direction grant quotes its objective's limits sentence, from `This epic runs on` to the objective's end, in each design ask. It restarts a spent turn budget only on the operator's word, and asks him for each act those limits shut out, and each shared secret the architect says a design needs.
+
 ## Plans and Outcomes
 
 Report each plan the architect returns to the coordinator persona by `agentic_say`, naming the plan's filename, its pull request and the goal it serves.
