@@ -1,0 +1,7 @@
+# Missing Goal Tree
+
+Part of the coordinator skill, read by a persona's seat with no goal tree, or one it cannot read.
+
+Where the store holds no tree, the seat is under the no-board rule. Where it then owes an act, it tells the operator, naming each, and files that report as one ask with `ask_open`, not blocking, the record that the report went, unless a report ask of its own stands open. It creates the tree with `goal_create`, its objective the coordination of this machine, only in a turn the operator opened, never one the seat's timer or a worker's record opened, in which it has an act to add, and adds that act in the same turn. `goal_create` closes every open ask, so in that turn first close with `ask_close` the report ask, `answered` where the operator's words spoke to it and `withdrawn` where they did not, and each ask those words answer. Never file the report again. Directly after the create, and before any `goal_add`, ask each question still unanswered again under item 3 of the Persona Surface section, as a new ask in its own words, since an ask filed after an add hangs on the active entry.
+
+- A seat whose own store came up empty is a seat with no tree. Its report says that what only its store held is lost and lists each plan an open pull request names, read from the host. It adds an entry for one only on the operator's word or a persona's record. A seat whose store cannot be read is under the no-board rule with its report in its reply alone, since the plugin refuses every goal and ask tool until the store loads.
