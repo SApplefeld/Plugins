@@ -105,7 +105,6 @@ Amending: a row changes when ownership moves. It lands in the same change as the
 | A plan's trunk: what it is, who names it and where a later reader takes the name | `coordinator` (Dispatch and Redirect Rule, the queue record's `Base branch:` field; Reconciliation Pass for the seat's own read) |
 | An open pull request whose base's own pull request closed or merged while no session held it: who reads it, who moves it and what goes to the operator | `coordinator` (`references/stranded-bases.md`; `scripts/stranded-prs.js` makes the read and the retarget; `executing-work/references/starting.md` for the worker's retarget at the take-in) |
 | What a worker's act is on a delegated seat's steer: a push, a deploy or a commit-model change, and the settings edit the steer never covers | `role` (the delegation model) |
-| A seat running git in the memory store | `coordinator` (Ledger) |
 | A repeating watch over a live system: tick order, ledger, wake prompt | `standing-watch` |
 | The liaison seat's conduct in a shared client thread | `liaison` |
 | The Architect seat's conduct: a design ask, the plan written for a worker and never run, the clone, branch and report rules | `architect` |
