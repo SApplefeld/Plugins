@@ -65,14 +65,16 @@ Tell the sender which state the plan reached, in the reply vocabulary the peer-s
 
 ## Section Loop
 
-1. Confirm the approach, then implement: read [references/implementing.md](references/implementing.md) before acting.
-2. Verify with evidence: read [references/implementing.md](references/implementing.md) before acting.
-3. Review: read [references/review.md](references/review.md) before acting.
-4. Address findings: read [references/findings.md](references/findings.md) before acting.
-5. Update the plan doc: read [references/closing.md](references/closing.md) before acting.
-6. Adjudicate the applied stamps, then append a Chapter: read [references/closing.md](references/closing.md) before acting.
-7. Apply the commit model: read [references/closing.md](references/closing.md) before acting.
-8. Declare the compaction boundary: read [references/closing.md](references/closing.md) before acting.
+Read a step's file before acting on the step.
+
+1. Confirm the approach, then implement: [references/implementing.md](references/implementing.md).
+2. Verify with evidence: [references/implementing.md](references/implementing.md).
+3. Review: [references/review.md](references/review.md).
+4. Address findings: [references/findings.md](references/findings.md).
+5. Update the plan doc: [references/closing.md](references/closing.md).
+6. Adjudicate the applied stamps, then append a Chapter: [references/closing.md](references/closing.md).
+7. Apply the commit model: [references/closing.md](references/closing.md).
+8. Declare the compaction boundary: [references/closing.md](references/closing.md).
 
 Then continue to the next section. Do not stop here.
 
