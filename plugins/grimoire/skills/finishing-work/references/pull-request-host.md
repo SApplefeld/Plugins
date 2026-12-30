@@ -1,38 +1,38 @@
 # Pull Request Host
 
-Part of the finishing-work skill: the command for each pull request act on GitHub and on Azure DevOps, and what a session does where the act, the tool or the login is missing. Every skill line that names a pull request act states its rule and points here for the command.
+Part of the finishing-work skill: the command for each pull request act on GitHub and on Azure DevOps, and what a session does where the act, the tool or the login is missing.
 
 ## Remote Address Names the Host
 
-The repository's remote address names its host. Read it with `git remote get-url origin` in the repository's checkout. The kit's `landing-protection.js` script reads an address the same way, in its `parseAddress`.
+Read the host from the repository's remote address, with `git remote get-url origin` in the repository's checkout.
 
-- **GitHub.** `https://github.com/<owner>/<repo>` or `git@github.com:<owner>/<repo>`, either one with or without a closing `.git`.
+- **GitHub.** `https://github.com/<owner>/<repo>` or `git@github.com:<owner>/<repo>`, with or without a closing `.git`.
 - **Azure DevOps.** `https://dev.azure.com/<organization>/<project>/_git/<repository>`, where a `<user>@` may stand before the host. Also `https://<organization>.visualstudio.com/<project>/_git/<repository>`, with or without `DefaultCollection/` before `<project>`, `git@ssh.dev.azure.com:v3/<organization>/<project>/<repository>` and `<user>@vs-ssh.visualstudio.com:v3/<organization>/<project>/<repository>`.
-- **Any other address.** It is neither host. No command below runs, and each act reads as a failed read.
+- **Any other address.** Neither host. Run no command below, and take each act as a failed read.
 
-The host name is read with case aside. One machine can hold repositories on both hosts, so read the address in each repository.
+Read the host name with case aside, and read the address in each repository.
 
 ## Links Name One Pull Request
 
-A link names one pull request, in one of two forms:
+A link takes one of two forms:
 
 - GitHub: `https://github.com/<owner>/<repo>/pull/<n>`.
 - Azure DevOps: `https://dev.azure.com/<organization>/<project>/_git/<repository>/pullrequest/<number>`.
 
-A `Pull request:` field takes a link alone, in either form. Each entry on a `Needs pull request:` line is a link in either form or a bare pull request number, its digits alone. The number a link ends in is digits alone too. Write the number where the plan's `Disclosure:` list bars a web address or a login name, and either one elsewhere. An Azure DevOps link's organization, project and repository match the remote address's. A bare number names a pull request of the repository the plan sits in. On GitHub, take `<owner>/<name>` from the remote address, without a closing `.git`. Read a bare number with `-R github.com/<owner>/<name>`, which wins over `GH_REPO` and `GH_HOST`. Hand a link to the read whole, and only where its owner and name hold letters, digits, `.`, `_` and `-` alone. The address a link's read prints must be the GitHub form above with exactly the owner and name `gh repo view github.com/<owner>/<name> --json nameWithOwner` prints, case aside, before any other value of the read is used. Take that name once for the walk. On Azure DevOps a number belongs to the whole organization, so for either form `az repos pr show --id <number> --query "[repository.project.name,repository.name]" -o tsv` must print the project and the repository the remote address names, a line each, compared case aside with the address percent-decoded. Any other print of either is a failed read.
+A `Pull request:` field takes a link alone, in either form. Each entry on a `Needs pull request:` line is a link in either form or a bare pull request number. Either number is digits alone. Write the number where the plan's `Disclosure:` list bars a web address or a login name, and either one elsewhere. An Azure DevOps link's organization, project and repository match the remote address's. On GitHub, take `<owner>/<name>` from the remote address, without a closing `.git`. Read a bare number with `-R github.com/<owner>/<name>`. Hand a link to the read whole, and only where its owner and name hold letters, digits, `.`, `_` and `-` alone. The address a link's read prints must be the GitHub form above with exactly the owner and name `gh repo view github.com/<owner>/<name> --json nameWithOwner` prints, case aside, before any other value of the read is used. Take that name once for the walk. On Azure DevOps, for either form, `az repos pr show --id <number> --query "[repository.project.name,repository.name]" -o tsv` must print the project and the repository the remote address names, a line each, compared case aside with the address percent-decoded. Any other print of either is a failed read.
 
 ## Operands Reach the Tool Intact
 
 - **Branch names.** Every branch-name operand is written and reported as finishing-work's step 7 states, in its paragraph opening "Before every push to a branch with a pull request".
 - **Azure DevOps names a pull request by its id.** Read `<id>` from the branch first, with the id read in the table. An empty `<id>` is a failed read, save where the id read says the branch has none.
 - **Azure DevOps prints a branch as `refs/heads/<name>`.** Drop the `refs/heads/` before the name is used.
-- **The organization comes from the remote.** Run each `az` command in the repository's checkout, where `az` reads the organization and project from the Azure DevOps remote. An `az` error that it cannot find them is a failed read.
-- **The quotes are the calling shell's.** Git Bash removes each cell's single quotes before the tool sees the word. On Windows `az` then runs through cmd.exe, which reads no single quote, so an Azure DevOps branch outside `^[A-Za-z0-9][A-Za-z0-9._/-]*$` is carried by no `az` command and is reported. cmd.exe ends an argument at its first line break, so a body always goes through a file.
-- **A body never rides the command line.** `gh` takes it by `--body-file <path>`, and `az` by `--description '@<path>'`, the Azure CLI's own file form.
+- **The organization comes from the remote.** Run each `az` command in the repository's checkout. An `az` error that it cannot find the organization or project is a failed read.
+- **The quotes are the calling shell's.** On Windows `az` runs through cmd.exe, which reads no single quote and ends an argument at a line break. Carry an Azure DevOps branch outside `^[A-Za-z0-9][A-Za-z0-9._/-]*$` in no `az` command, and report it.
+- **A body never rides the command line.** `gh` takes it by `--body-file <path>`, and `az` by `--description '@<path>'`.
 
 ## Each Act's Command per Host
 
-A failed read takes the outcome the step that ran it gives a failed read. The last column says what the session does where the host lacks the act, or the machine lacks `gh`, `az` or a login reaching the repository.
+A failed read takes the outcome its step gives one. The last column says what the session does where the host lacks the act, or the machine lacks `gh`, `az` or a login reaching the repository.
 
 | Act | GitHub | Azure DevOps | No such act, tool or login |
 |---|---|---|---|
