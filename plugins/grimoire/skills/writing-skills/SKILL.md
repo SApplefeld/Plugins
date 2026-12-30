@@ -15,10 +15,10 @@ A skill is behavior-shaping prose, not documentation.
 
 ## Anatomy
 
-- **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; each guarded act's bar; and, for an ordered procedure, every step's number and name. A passage so named that meets the next bullet's test may sit in a reference file where the main file keeps the name the pointer uses, as a step's number and bold lead or as a bold lead of its own, with one sentence that says when the passage binds and a link to the file. A session that follows the pointer loads the skill and meets the name and the link.
-- **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and it is named for that moment.
-- **The contents table.** The contents table has one row per reference file, in three columns: the file as a relative link, when to read it, and what it holds.
-- **A guarded act keeps its bar in the main file.** Where a reference file holds a passage that says a session may take, or may not take, an act the doctrine's stop-for-a-yes test gates, the main file keeps one sentence that names the act and the file and says the session does not take the act before it has read the file.
+- **What a main file holds.** This bullet and the next three bind a skill on either list of `test/skill-compaction-fit.test.js` and a skill a plan splits under this rule, and they put no other skill out of rule. A moment is one act, one step or one condition a session can tell it has reached, and that one row of a contents table can name. The main file holds these parts, and the set is closed: the frontmatter; the opening paragraph; a `## Contents` section; each rule that binds at two or more moments no single row can name together; each passage the doctrine, its mirror, the output style or a script names by a heading, a bold lead or a handle; each passage a section's scenario run returned to it, named in that section's Chapter; each guarded act's bar; and, for an ordered procedure, every step's number and name. A passage so named that meets the next bullet's test may sit in a reference file where the main file keeps the name the pointer uses, as a step's number and bold lead or as a bold lead of its own, with one sentence that says when the passage binds and a link to the file.
+- **What a reference file holds.** A reference file holds the passages a session needs at one moment, or at the moments of one procedure that one seat runs, and is named for that moment.
+- **The contents table.** One row per reference file, in three columns: the file as a relative link, when to read it, and what it holds.
+- **A guarded act keeps its bar in the main file.** Where a reference file permits or forbids an act the doctrine's stop-for-a-yes test gates, the main file keeps one sentence that names the act and the file and says the session does not take the act before it has read the file.
 - **One owner per rule.** When editing a rule, grep its key phrases across the kit and fix the owner, not the nearest copy.
 - `curating-docs/SKILL.md`'s "Plan Doc Machine Contract" section owns the plan-doc header and structure.
 
@@ -47,14 +47,14 @@ Three rules govern any rule you write:
 Curated prose in the kit's own voice meets three sentence-shape bars:
 
 - **One idea.** A sentence is one idea, about twenty words.
-- **The literal phrase.** Where a literal phrase for the thing exists, the sentence uses it.
+- **The literal phrase.** Where a literal phrase for the thing exists, use it.
 - **A pointer where another site owns the rule.**
 
 ## Correcting a Curated Claim
 
-**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** Re-derive the whole paragraph from the corrected claim. The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it. A lesson or a review finding's fix lands the same way: rewrite the passage that owns the rule, never by appending to it. A case the passage cannot hold goes to a script or a test, or other words leave to make room.
+**When an amendment corrects a claim a curated document states, the edit unit is the paragraph, never the sentence.** Re-derive the whole paragraph from the corrected claim. The unit spans the claim's carriers: the neighbouring clauses that qualified or restated it, and every surface stating the same behavior, whether or not anything here names it. Land a lesson or a review finding's fix by rewriting the passage that owns the rule, never by appending to it. A case the passage cannot hold goes to a script or a test, or other words leave to make room.
 
-An insertion anchored on a block's tail, or on the next entry's first line, restores every byte of that anchor in the replacement. It then re-greps the neighbour's lead-in, with a control at HEAD proving the pattern matches the intact form.
+An insertion anchored on a block's tail, or on the next entry's first line, restores every byte of that anchor in the replacement. Then re-grep the neighbour's lead-in, with a control at HEAD proving the pattern matches the intact form.
 
 - A deliberate byte-identical set lands every copy in one edit or none, and the set is as large as the parity pin says.
 - A deliberate restatement across surfaces the section's scope already covers lands on all of them in the same edit.
@@ -68,11 +68,11 @@ A carrier fitting none of these is named and routed, never edited in place by de
 2. **GREEN:** rewrite the passage with the minimal wording for that specific failure, and re-run until the agent complies.
 3. **REFACTOR:** counter each new loophole and re-run until it holds.
 
-Run several reps, since one sample lies. Read every flagged result yourself, since template echoes masquerade as failures and successes.
+Run several reps. Read every flagged result yourself, since template echoes masquerade as failures and successes.
 
 ## Probe Runner Pair
 
-In the kit's own repository, a change to a passage a probe's scenario turns on, in a file that probe's shape under `test/probes/` names, runs the probe runner's before-and-after pair. Match the changed and untracked paths since `<sha>` against the shapes' `files:` lists, then the changed hunks against those probes' scenarios. A hunk no scenario turns on runs nothing.
+In the kit's own repository, a change to a passage a probe's scenario turns on, in a file that probe's shape under `test/probes/` names, runs the probe runner's before-and-after pair. Match the changed and untracked paths since `<sha>` against the shapes' `files:` lists, then the changed hunks against those probes' scenarios.
 
 For a `ruled` probe, the pair stands in for the reps as the RED and GREEN. A before leg that matches is not step 1's nothing-to-fix case.
 
@@ -86,6 +86,6 @@ The pair runs once at the section's close over its whole change, never at each f
 
 ## Doctrine Probes
 
-A GREEN probe for a doctrine change runs in a fresh session (a headless `claude -p`), never as a subagent of the session that made the edit. Do not stage probe wording in `~/.claude/grimoire-doctrine.md`. Where the probe pair does not supply the GREEN, stage the candidate wording in the installed plugin cache's copy of the operating-instructions skill for the probe run and restore it after. A headless run that loads a checkout with `--plugin-dir` beside an installed copy reads the installed copy's doctrine, never the checkout's, since the refresh hook leaves an existing doctrine file alone there.
+A GREEN probe for a doctrine change runs in a fresh session (a headless `claude -p`), never as a subagent of the session that made the edit. Do not stage probe wording in `~/.claude/grimoire-doctrine.md`. Where the probe pair does not supply the GREEN, stage the candidate wording in the installed plugin cache's copy of the operating-instructions skill for the probe run and restore it after. A headless run that loads a checkout with `--plugin-dir` beside an installed copy reads the installed copy's doctrine, never the checkout's.
 
-**Doctrine-adjacent rules have a contaminated RED.** A subagent loads the user's CLAUDE.md by default, so absence of failure is weak evidence, not proof the rule is dead weight. A RED is genuine from an agent that loads no user CLAUDE.md, such as the built-in Explore agent or one whose agent file sets `omitClaudeMd: true` in its frontmatter. Such a rule may ship on its point-of-action value, surviving compaction and reaching contexts the doctrine does not, and the record says it stands on that rationale. A rule with neither a reproduced RED nor that rationale is left out.
+**Doctrine-adjacent rules have a contaminated RED.** A subagent loads the user's CLAUDE.md by default, so absence of failure is weak evidence. A RED is genuine from an agent that loads no user CLAUDE.md, such as the built-in Explore agent or one whose agent file sets `omitClaudeMd: true` in its frontmatter. Such a rule may ship on its point-of-action value, surviving compaction and reaching contexts the doctrine does not, and the record says it stands on that rationale. A rule with neither a reproduced RED nor that rationale is left out.
