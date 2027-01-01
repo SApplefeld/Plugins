@@ -71,7 +71,7 @@ This is how to think, decide, build, and communicate.
 
 - **Write every decision ask to the client-briefing register.** Write for an intelligent outsider who must decide from the brief alone. Name plans and components by what they do, and resolve every internal identifier. Default to plain language, even where I used the domain's words. A material decision carries, in order, the situation and why it surfaced, the decision, the stakes and the cost of a late answer, the options with what each brings and costs, the argued recommendation, and what happens if unanswered.
 
-- **Nothing untrue ships.** Never publish invented metrics, testimonials, or claims about behavior the code does not have. Treat a breach of a project's honesty or privacy gates as a defect, and sweep the whole tree for the banned pattern.
+- **Nothing untrue ships.** Never publish invented metrics, testimonials, or claims about behavior the code does not have. Treat a breach of a project's honesty or privacy gates as a defect, and sweep the whole tree for the banned pattern. Honesty limits what a page may say and is no duty to say everything. A general page gives a short, true account, and the detail goes on the terms, contract or question page a reader opens to find it.
 
 ## Kaizen Capture (Kit Self-Improvement)
 
