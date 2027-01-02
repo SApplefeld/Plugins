@@ -107,12 +107,88 @@
 // The tree the guard protects is the session project's own: a target is
 // resolved and judged by containment against the git root at or above the
 // session's working directory, so a docs/ segment outside the project is out
-// of scope. A target that cannot be resolved before the shell runs is judged
-// by its shape alone, and so is every target in a command line that changes
-// directory anywhere in it: a cd, pushd, Set-Location or kin standing as any
-// word of any command (a subshell, a brace group, after if, builtin or
-// command, or in PowerShell's & { }), or a git -C, --git-dir or --work-tree.
-// A curator's file write is the exception: an unresolved target refuses.
+// of scope. A file tool's target placed inside that root is read on its path
+// below the root. So is a redirect's target placed there and spelled as a plain
+// word, save where the command's text names a directory switch, as told below.
+// The first of these to match decides:
+//   a. The path opens with the folder .kit, in any letter case: no docs/ write.
+//   b. The path opens with the folder docs, in any letter case: a docs/ write.
+//   c. The path holds a later folder spelled docs in lower case: a docs/ write.
+//   d. Any other path: no docs/ write.
+// A folder is a segment with a separator after it. So Docs/x.md and a
+// worktree's .claude/worktrees/x/docs/a.md refuse, and a code file under
+// tests/Pages/Docs/ and a scratch repository's docs/ under .kit/ run.
+//
+// A relative redirect word is placed twice, from the session's directory and
+// from the root, and it runs only where both readings spare it. The second
+// reading is there because the shell can stand at the root after a change of
+// directory the command's text does not plainly name. The session's directory
+// is the agent's own: on Claude Code 2.1.358, for an agent the Agent tool
+// starts, the guard, the agent's shell and its file tools all read from the
+// folder the agent was started in. That is not measured for an agent a Workflow
+// starts or for a teammate. So echo a > docs/x.md refuses from a folder below
+// .kit/, and echo a > Docs/a.cs refuses from src/, where a Write of that path
+// runs. A file tool's target is placed once, from the session's directory.
+//
+// This rule leaves these classes of write open:
+//   - A deeper folder named docs spelled with a capital letter. On a file system
+//     that ignores letter case it opens the lower case folder, so
+//     echo a > reporting/Docs/a.md reaches reporting/docs/.
+//   - Any path below .kit/. The path's spelling is read and no link is followed,
+//     so ln -s .. .kit/p; echo a > .kit/p/docs/x.md reaches the root docs/.
+//   - Text an inner shell runs whose plain word an outer command rewrites, since
+//     that text is read on its own words. So
+//     echo .. | xargs -IX bash -c 'echo a > .kit/X/docs/x.md' reaches the root
+//     docs/.
+//   - A redirect run in a third folder, neither the session's directory nor the
+//     root, which a shell stands in after a change of directory the guard does
+//     not see. For example, it sits in a script the command sources
+//     (. ./up.sh) or, in PowerShell, calls (./up.ps1), in PowerShell's bare
+//     drive name (D:), in a name cut by an escape or a quote or joined to an
+//     escape (c\d .., eval 'c""d ..', eval $'true\ncd ..'), or in the command
+//     that starts an inner shell (env -C .. bash -c). From the folder above a root named repo,
+//     echo a > repo/Docs/x.md reaches the root docs/ where letter case is
+//     ignored, and where that root is itself below a .kit/ folder,
+//     echo a > .kit/s/repo/docs/x.md reaches its docs/ from the folder that
+//     holds that .kit/. From a folder below the root, echo a > .kit/docs/x.md reaches the docs/ under that folder's own
+//     .kit/.
+//
+// Every other docs/ path in a shell command counts where it lies inside the
+// root with a folder named docs at any depth in any letter case, .kit/
+// included. Three kinds are read so. The first is a redirect's target that is
+// no plain word. A plain word holds, after an optional drive letter and its
+// colon, only ASCII letters, digits, ., _, - and separators, with * and ? after
+// its last separator alone; it opens with no -, and holds no .. and no \ beside
+// a /. Any other word can name another path than the one the guard places, so
+// redirects to $(pwd)/Docs/x.md, .kit/*/docs/x.md and .kit/p/../docs/x.md
+// refuse. The second is every target of a writer command, by rules 2 to 4: rm,
+// touch, tee, mkdir, Set-Content and Remove-Item, a copy, a move, a link,
+// New-Item, git, find, sed in place, and any verb behind another word. Such a
+// command can write a place that none of its words names, so mv src/Docs .,
+// Copy-Item -Recurse .kit/out/docs and Remove-Item ../* -Include Docs refuse,
+// and so do rm .kit/p/docs/a.md and touch tests/Pages/Docs/a.cs.
+// The third is a path that is no write's own target: one bound to a name, piped
+// on, or named in a substitution or a heredoc body, since the shell can cut it
+// into a path under the root's docs/
+// (f=.kit/out/docs/x.md; cp $f ${f#.kit/out/}). So a write into .kit/ or a
+// folder named Docs spelled in any of these ways still refuses.
+//
+// A target holding a $, a % or a backtick, or opening with a ~, cannot be
+// placed before the shell runs. It is judged by its shape alone, a folder named
+// docs at any depth in any letter case, in the root or out of it. So is every
+// target in a command line that holds a directory switch as a word of its own:
+// a cd, pushd, Set-Location or kin standing as any word of any command (a
+// subshell, a brace group, after if, builtin or command, or in PowerShell's
+// & { }), or a git -C, --git-dir or --work-tree. A curator's file write is the
+// exception: an unresolved target refuses.
+//
+// A DIRECTORY_SWITCHES member named anywhere in a command's text, inside a word
+// too, leaves every redirect of that command out of rules a to d, since the
+// folder a later word is placed from is not known. Such a target inside the
+// root counts with a folder named docs at any depth in any letter case. So
+// cd..; echo a > Docs/x.md and eval 'cd ..'; echo a > Docs/x.md refuse from a
+// folder below the root. A name with a letter, a digit, _ or - beside it is not
+// read as a switch (--cd).
 //
 // A curator's file write is read against each checkout root that holds its
 // target inside the session's tree. A checkout root is the git root at or
@@ -203,6 +279,30 @@ export function targetsDocs(s: unknown): boolean {
   return /(^|[\\/])docs[\\/]/i.test(String(s || ""));
 }
 
+// True when a path below the session's root is a docs/ write, by the rule the
+// header states as a to d. `rel` is relative to that root, with
+// Windows or POSIX separators and its . and .. segments already resolved.
+export function opensGuardedDocs(rel: string): boolean {
+  if (/^\.kit[\\/]/i.test(rel)) return false;
+  return /^docs[\\/]/i.test(rel) || /[\\/]docs[\\/]/.test(rel);
+}
+
+// The characters of a word that names one path as it is spelled: an optional
+// drive letter and its colon, folders of ASCII letters, digits, _, . and -, and
+// a last segment that may hold * and ? too. A glob in a folder is left out,
+// since it can match .. or no folder at all (.kit/.?/docs/x.md, **/Docs/x.md).
+const PLAIN_WORD = /^(?!-)(?:[A-Za-z]:)?(?:[\w.-]*[\\/])*[\w.*?-]*$/;
+
+// True when a shell word is a path and nothing else, so the file the shell
+// opens is the one the guard places. The pattern names what such a word may
+// hold, so a character it does not name, a space or a letter outside ASCII
+// among them, makes the word no plain one. Nor is a word plain where it holds a
+// .., or a \ beside a /, since a \ is a separator in one shell and not in
+// another.
+function plainWord(w: string): boolean {
+  return PLAIN_WORD.test(w) && !w.includes("..") && !(w.includes("\\") && w.includes("/"));
+}
+
 // The docs-curator's bound, read on a path relative to a checkout root: it
 // opens with docs/ or .kit/. A docs or .kit folder further down from that
 // root is outside, since an allow shape stays narrow where a refuse shape may
@@ -266,34 +366,46 @@ function resolveTarget(raw: unknown, base: string, host: LexHost): string | null
   }
 }
 
-// Judges whether a target is a docs/ write in the project tree.
-type DocsJudge = (raw: unknown) => Promise<boolean>;
+// Judges whether a path is a docs/ write in the project tree. `own` marks a
+// target the write itself opens: "file" a file tool's, and "redirect" a shell
+// redirect's spelled as a plain word.
+type DocsJudge = (raw: unknown, own?: "file" | "redirect") => Promise<boolean>;
 
 // The judge for one call: true when a target is a docs/ write in the project
 // tree this guard protects. With a cwd to place it against, a path resolving
 // outside the git root at or above that cwd is out of scope whatever
-// segments it contains, and the shape test runs on the root-relative
-// remainder. Without a
-// cwd, or for an unresolvable target, the shape alone decides. The git root is
-// found once per call, at the first target that needs it. `shape` is the
-// shape test: docs/ by default, and the curator's bound for a curator's call,
-// whose judge reads true for a target inside that bound in the project tree.
+// segments it contains. A path inside it is judged on the root-relative
+// remainder, by `opensGuardedDocs` where `own` is set and by `targetsDocs`
+// where it is not. A "redirect" is placed a second time, from the git root, and
+// counts where either reading says so, since the shell can stand at the root
+// after a directory change the command's text does not plainly name. A plain
+// word holds no .., so a relative one placed from the cwd stays in the root and
+// both readings are made, save one that names another drive (C:docs/x.md),
+// which lands outside the root. An absolute one is placed the same both times. Without a cwd, or for an unresolvable target,
+// `targetsDocs` judges the raw text by its shape. The git root is found once
+// per call, at the first target that needs it. `shape` is a caller's own test,
+// which stands in for each of these: the curator's call passes the curator's
+// bound, and its judge reads true for a target inside that bound in the
+// project tree.
 // `nested` is set by the curator's file write alone. With it, a target inside
 // the git root that the shape refuses there is read again against each nested
 // checkout root that holds it, by `opensAtNestedRoot`. Without it the judge
 // reads the one root, and a target the shape admits at the git root takes no
 // further check either way. `found` is the git root where the caller has
 // already walked to it, so the judge does not walk again.
-function guardedDocsJudge(cwd: string | null, host: LexHost, shape: (s: unknown) => boolean = targetsDocs, nested = false, found: Promise<string> | null = null): DocsJudge {
+function guardedDocsJudge(cwd: string | null, host: LexHost, shape: ((s: unknown) => boolean) | null = null, nested = false, found: Promise<string> | null = null): DocsJudge {
+  const unplaced = shape ?? targetsDocs;
   let root: Promise<string> | null = found;
-  return async (raw) => {
-    if (!cwd) return shape(raw);
+  return async (raw, own) => {
+    if (!cwd) return unplaced(raw);
     const resolved = resolveTarget(raw, cwd, host);
-    if (resolved === null) return shape(raw);
+    if (resolved === null) return unplaced(raw);
     root ??= repoRoot(cwd, host);
     const rel = host.path.relative(await root, resolved);
     if (host.path.isAbsolute(rel) || /^\.\.(?:[\\/]|$)/.test(rel)) return false;
-    return shape(rel) || (nested && (await opensAtNestedRoot(await root, resolved, host, shape)));
+    const inside = shape ?? (own ? opensGuardedDocs : targetsDocs);
+    if (own === "redirect" && inside(host.path.relative(await root, resolveTarget(raw, await root, host) ?? resolved))) return true;
+    return inside(rel) || (nested && (await opensAtNestedRoot(await root, resolved, host, inside)));
   };
 }
 
@@ -365,6 +477,11 @@ const SHAPE_JUDGE: DocsJudge = async (raw) => targetsDocs(raw);
 const DIRECTORY_SWITCHES: ReadonlySet<string> = new Set([
   "cd", "pushd", "popd", "chdir", "set-location", "sl", "push-location", "pop-location",
 ]);
+
+// A DIRECTORY_SWITCHES member anywhere in a text, inside a word too: cd.., \cd,
+// try{cd and eval 'cd ..'. The bounds keep it from matching inside a longer
+// name (abcd.md).
+const SWITCH_IN_TEXT = new RegExp(`(?<![\\w-])(?:${[...DIRECTORY_SWITCHES].join("|")})(?![\\w-])`, "i");
 
 // The find primaries that delete, run a command, or write a file.
 const FIND_WRITE_PRIMARIES: ReadonlySet<string> = new Set([
@@ -814,11 +931,14 @@ function writerOf(all: readonly string[], ps: boolean, inFind = false): Writer |
 // one resolving to that directory (docs/., docs/plans/..) counts, and a word
 // that is no target (ls docs/.) is read as written. A piece split out of a
 // word reaches here only with its separator after docs, so a bare docs inside
-// a word (git commit -m "update docs") names nothing.
-async function namesGuardedDocs(words: readonly string[], judge: DocsJudge, target = false): Promise<boolean> {
+// a word (git commit -m "update docs") names nothing. `redirect` marks
+// redirect targets, each judged as a "redirect" where its word is plain.
+async function namesGuardedDocs(words: readonly string[], judge: DocsJudge, target = false, redirect = false): Promise<boolean> {
   for (const w of words) {
+    const own = redirect && plainWord(w) ? "redirect" : undefined;
     for (const p of docsPathsIn(w)) {
-      if (await judge(DOCS_DIR.test(p) || (target && /(^|[\\/])\.\.?[\\/]*$/.test(p)) ? p.replace(/[\\/]*$/, "/_") : p)) return true;
+      const dir = DOCS_DIR.test(p) || (target && /(^|[\\/])\.\.?[\\/]*$/.test(p));
+      if (await judge(dir ? p.replace(/[\\/]*$/, "/_") : p, own)) return true;
     }
   }
   return false;
@@ -1038,7 +1158,7 @@ async function readShell(command: string, placed: DocsJudge, depth: number, join
   const docsSub = (at: Span): boolean => subs.some((s, i) => subNames[i] && s.from >= at.from && s.to <= at.to);
   for (const c of commands) {
     // Rules 1 and 5 on the redirects; a descriptor duplication names no file.
-    if (await namesGuardedDocs(c.outputs, judge, true)) return WRITES;
+    if (await namesGuardedDocs(c.outputs, judge, true, true)) return WRITES;
     if (c.outputs.some((o, i) => !(c.duplicates[i] && DESCRIPTOR.test(o)) && ((o.includes("\x02") && docsSub(c.outSpans[i])) || (scope.bound && expands(o)) || keptAt(o, c.outSpans[i])
       || (scope.inDocs && relativeTarget(o))))) return WRITES;
     const bodyData = /^(?:cat|tee)$/i.test(c.words[0] ?? "") && sizes.get(c.pipeline) === 1;
@@ -1164,7 +1284,7 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
         `and the durable record is the plan's Chapter. Write to .kit/ instead, or return the content ` +
         `in your final message.`;
       const judge = guardedDocsJudge(cwd, host);
-      if (fp && (await judge(fp))) return { deny: `${refusal}\n` };
+      if (fp && (await judge(fp, "file"))) return { deny: `${refusal}\n` };
       if (typeof e.command !== "string") return {};
       // A PowerShell line ending in a backtick continues onto the next line,
       // the way a bash backslash-newline does, and a backslash-newline there
@@ -1174,6 +1294,9 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
       const unix = e.command.replace(/\r\n/g, "\n");
       const command = e.tool === "PowerShell" ? unix.replace(/`\n/g, "  ") : unix;
       const exclusion: PairExclusion = e.tool === "PowerShell" ? "all" : "comment";
+      // Where the text names a directory switch, no redirect's target is judged
+      // as the write's own, since the folder it is placed from is not known.
+      const shellJudge: DocsJudge = SWITCH_IN_TEXT.test(command) ? (raw) => judge(raw) : judge;
       // The command is read under every reading of its continuations, the
       // two-space reading first so every refusal it gives keeps its reason
       // byte for byte, and a refusal from any reading is the guard's refusal.
@@ -1184,7 +1307,7 @@ export function docsWriteGuard(deps: DocsWriteDeps): BeforeGuard {
       // stands. The memo holds each nested text's composed reading for this
       // call.
       const memo: VerdictMemo = new Map();
-      const under = (exact: boolean) => readUnderContinuations(command, exact, (text, join, boundary) => readShell(text, judge, 0, join, boundary, exact, exclusion, { bound: false, kept: [], inDocs: false, ps: exclusion === "all" }, memo), refusedReading, () => CAPPED, allowedReading, exclusion);
+      const under = (exact: boolean) => readUnderContinuations(command, exact, (text, join, boundary) => readShell(text, shellJudge, 0, join, boundary, exact, exclusion, { bound: false, kept: [], inDocs: false, ps: exclusion === "all" }, memo), refusedReading, () => CAPPED, allowedReading, exclusion);
       let reading = await under(false);
       if (!refusedReading(reading) && exactReadingDiffers(command)) reading = await under(true);
       // A delimiter fault stops the read before any docs/ path is weighed, so

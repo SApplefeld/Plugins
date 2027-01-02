@@ -1,7 +1,7 @@
 // dispatch-docs.ts: the before-tool guard that keeps a docs/ write from
 // reaching an implementer through its dispatch brief.
 //
-// The docs-write guard refuses every implementer write under docs/, so a
+// The docs-write guard refuses an implementer's write under docs/, so a
 // brief that assigns an implementer a docs/ file sends it to a refusal or to a
 // shell route around one. This guard refuses that brief at the Agent call that
 // dispatches it, whatever the dispatching session has read. It matches every
@@ -54,11 +54,30 @@
 // stripped, and with any trailing run of ( ) [ ] < > @ : ; . ! ? stripped,
 // so sentence punctuation after a path is not read as part of it: docs/):
 // reads as docs/, and docs/x.md. as docs/x.md. A markdown link's text and
-// target are read as separate tokens. A token is a hit where it names
-// something under a docs/ directory: the shape test docs-write.ts holds, with
-// at least one character after the docs/ separator. So the template's own
-// words "none under docs/" are no hit, and neither is a bare docs/ token. One
-// hit refuses the call.
+// target are read as separate tokens.
+//
+// A token is a hit where it names something under a docs/ directory, by one
+// of two tests docs-write.ts exports. A relative token is read as a path below
+// the repository's root, its leading . segments dropped, by the rule that
+// guard gives a file tool's target, opensGuardedDocs. So docs/x.md, Docs/x.md
+// and reporting/docs/a.md are hits, while tests/Pages/Docs/PageTests.cs and
+// .kit/repo/docs/a.md are none. A token is relative where it opens with no
+// separator, no drive letter and no ~, holds no $, % or backtick, and holds no
+// .. segment. Every other token is read by shape alone, targetsDocs: a docs
+// folder in any letter case at any depth, so ../Docs/x.md is a hit. Under
+// either test the docs folder matched has at least one character after its
+// separator. So the template's own words "none under docs/" are no hit, and
+// neither is a bare docs/ token. One hit refuses the call.
+//
+// The test reads the token the strip leaves, with these effects. No
+// backtick reaches it, so `pwd`/Docs/x.md is read as pwd/Docs/x.md. A glob
+// that opens with **/ is left opening with a separator and is read by shape,
+// so **/Docs/a.cs refuses. docs/** is left as a bare docs/ and allows. A path
+// with a space in it is read in parts. And a name for the root that is none of
+// the marks above, as in <repo>/Docs/x.md, {repo}/Docs/x.md or a file:/// URI,
+// is read as a folder below the root, so a capital Docs after it allows. The
+// docs-write guard judges each write itself.
+//
 // The brief's other fields are not read: the spec path under docs/plans, a
 // verification row quoted under Verify, and the Orchestrator-held files
 // field, which is where a docs/ file beside code is listed, all pass.
@@ -68,9 +87,12 @@
 // docs/x.md |", is not read and allows. An instruction bullet inside the
 // block that names a docs/ file the orchestrator holds, such as
 // "- Orchestrator holds docs/x.md; return its text.", refuses: the refusal
-// names the Orchestrator-held files field, which ends the block. A path named
-// under the field and outside the project tree is judged by its shape alone
-// and refuses. Out of its reach: a
+// names the Orchestrator-held files field, which ends the block. The guard
+// does not place a path, so one that opens with a separator, a drive letter or
+// a ~ or holds a .. segment is judged by its shape alone, inside the project
+// tree or outside it, and refuses where it names a docs folder. A code file in
+// a deeper Docs folder is listed by its path from the repository's root, since
+// its absolute path refuses. Out of its reach: a
 // Workflow tool agent() dispatch and a SendMessage to an implementer already
 // running, since neither is an Agent call, and a brief that assigns a docs/
 // file in any field but Files in scope.
@@ -81,7 +103,7 @@
 
 import type { BeforeGuard, GuardCall } from "./runner";
 import { MUTATING_SEAT } from "./agent-class";
-import { targetsDocs } from "./docs-write";
+import { opensGuardedDocs, targetsDocs } from "./docs-write";
 
 // The fixed words of the refusal after the agent type and the path. No kit
 // command hook ever wrote them, so the guard carries no commandPhrase and a
@@ -151,11 +173,22 @@ const isBlank = (line: string) => !line.trim();
 // A path-shaped token: a / or \ with text after it, or a file extension.
 const isPathShaped = (token: string) => /[\\/]./.test(token) || /\.[A-Za-z0-9]{1,8}$/.test(token);
 
-// A token naming something under a docs/ directory: the docs-write guard's
-// shape test, with at least one character after the docs/ separator.
-const NAMES_UNDER_DOCS = /(^|[\\/])docs[\\/]./i;
+// A token that is not a relative path inside the repository: it opens with a
+// separator, a ~ or a drive letter, holds $, % or a backtick, or holds a ..
+// segment.
+const NOT_RELATIVE = /^(?:[\\/~]|[A-Za-z]:)|[$%`]|(?:^|[\\/])\.\.(?:[\\/]|$)/;
+
+// A relative token's leading . segments, each with the separators after it.
+const LEADING_DOTS = /^(?:\.[\\/]+)+/;
+
+// A token naming something under a docs/ directory: by the docs-write guard's
+// own rule where it is relative, else by that guard's shape test. Each test
+// matches a folder and its separator, so it is handed the token without its
+// last character: it still matches only where a character follows the
+// separator of the folder it matched.
 function namesUnderDocs(token: string): boolean {
-  return targetsDocs(token) && NAMES_UNDER_DOCS.test(token);
+  if (NOT_RELATIVE.test(token)) return targetsDocs(token.slice(0, -1));
+  return opensGuardedDocs(token.replace(LEADING_DOTS, "").slice(0, -1));
 }
 
 // The characters a token's trailing run strips. The strip walks back from the
